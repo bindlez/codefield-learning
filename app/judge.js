@@ -1,3 +1,4 @@
+import {debugSource} from '../src/debug-print.js';
 // Executes a learner's function against structured tests inside a Web Worker.
 // LeetCode publishes example inputs as one raw value per line plus a function signature in
 // metaData; this module turns those into typed arguments and comparable results.
@@ -135,6 +136,7 @@ const toJsLiteral = value => JSON.stringify(value === undefined ? null : value);
  * evaluates the learner's code, runs each test, and posts a serialisable report.
  */
 export function buildJudgeSource({ code, functionName, params = [], returns = { type: 'integer' }, tests = [], id = 0, boundedLogs = false }) {
+  code=debugSource('javascript',code);
   if (!identifier.test(functionName || '')) throw new Error('This problem does not expose a callable function.');
   const result = `"use strict";
 const __id = ${Number(id) || 0};

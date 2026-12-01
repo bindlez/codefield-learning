@@ -1,21 +1,37 @@
-body{margin:0;background:#0d121b;color:#e8eef5;font:15px/1.5 system-ui}
+body{margin:0;background:var(--cf-0d121b,#0d121b);color:var(--cf-e8eef5,#e8eef5);font:15px/1.5 system-ui}
+#command-form{max-width:42rem;margin:0 0 1rem}
+#command-form>div{display:flex;gap:.5rem}
+#command-text{flex:1;min-width:0;font:inherit;color:inherit;background:var(--cf-101820,#101820);border:1px solid var(--cf-506271,#506271);border-radius:8px;padding:.55rem}
+#command-preview{display:block;color:var(--cf-a8edda,#a8edda);overflow-wrap:anywhere;font-family:monospace}
 .voice-workspace{max-width:1600px;margin:auto;padding:clamp(12px,2vw,28px)}
-a{color:#a8edda}h1{margin:.3em 0}h2{font-size:1rem;margin:.3em 0 .6em}
-header p{margin:.25em 0 1em;color:#a9bac7}
+a{color:var(--cf-a8edda,#a8edda)}h1{margin:.3em 0}h2{font-size:1rem;margin:.3em 0 .6em}
+header p{margin:.25em 0 1em;color:var(--cf-a9bac7,#a9bac7)}
 .voice-actions{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
-button,select{font:inherit;background:#203631;color:#eafff7;border:1px solid #548577;border-radius:8px;padding:10px;min-height:44px}
-button[aria-pressed=true]{background:#a8edda;color:#10241d}
-label{display:grid;gap:4px}.speech-toggle{display:flex;align-items:center;min-height:44px;color:#bfd2d0}
+button,select{font:inherit;background:var(--cf-203631,#203631);color:var(--cf-eafff7,#eafff7);border:1px solid var(--cf-548577,#548577);border-radius:8px;padding:10px;min-height:44px}
+button[aria-pressed=true]{background:var(--cf-a8edda,#a8edda);color:var(--cf-10241d,#10241d)}
+label{display:grid;gap:4px}.speech-toggle{display:flex;align-items:center;min-height:44px;color:var(--cf-bfd2d0,#bfd2d0)}
 .voice-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px}
-.voice-grid section,.voice-grid aside{background:#151e29;border:1px solid #344455;border-radius:12px;padding:16px;min-width:0}
+.voice-grid section,.voice-grid aside{background:var(--cf-151e29,#151e29);border:1px solid var(--cf-344455,#344455);border-radius:12px;padding:16px;min-width:0}
 .voice-grid aside{display:flex;flex-direction:column;min-height:0}
-#editor{height:55vh;min-height:280px}#status{min-height:1.5em;color:#b8d8cc}
-#transcript{margin:.2em 0 1em;color:#a8edda;overflow-wrap:anywhere}
-#output{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;flex:1;min-height:180px;max-height:55vh;padding:12px;background:#0d151c;border-radius:8px}
-details summary{cursor:pointer;color:#b5ddcf}
+#editor{height:55vh;min-height:280px}#status{min-height:1.5em;color:var(--cf-b8d8cc,#b8d8cc)}
+#transcript{margin:.2em 0 1em;color:var(--cf-a8edda,#a8edda);overflow-wrap:anywhere}
+#output{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;flex:1;min-height:180px;max-height:55vh;padding:12px;background:var(--cf-0d151c,#0d151c);border-radius:8px}
+details summary{cursor:pointer;color:var(--cf-b5ddcf,#b5ddcf)}
 @media(max-width:700px){
  .voice-workspace{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
  .voice-grid{grid-template-columns:minmax(0,1fr);gap:8px}.voice-grid section,.voice-grid aside{padding:10px}
- .voice-actions{position:sticky;top:0;z-index:4;background:#0d121b;padding:6px 0}
+ .voice-actions{position:sticky;top:0;z-index:4;background:var(--cf-0d121b,#0d121b);padding:6px 0}
  #editor{height:42dvh;min-height:220px}#output{min-height:120px;max-height:30dvh}
 }
+
+.voice-workspace{max-width:1700px}
+.voice-workspace header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+.voice-workspace header h1{font-size:1.35rem}
+.voice-actions{background:var(--cf-16242a,#16242a);border:1px solid var(--cf-344c4d,#344c4d);border-radius:12px;padding:10px;margin-bottom:8px}
+#status{margin:6px 0 12px}
+.voice-grid{gap:10px}
+.voice-grid section,.voice-grid aside{padding:12px;background:var(--cf-142028,#142028);border-color:var(--cf-344b50,#344b50)}
+#command-form{max-width:none}
+#output{border:1px solid var(--cf-2b4143,#2b4143)}
+.voice-shortcuts{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.voice-shortcuts button{min-height:36px;padding:6px 10px;background:var(--cf-1a3030,#1a3030);font-size:13px}

@@ -1,4 +1,5 @@
 import {script} from './java-crystal.js';
+import {cExamples} from './c-practice.js';
 import {goScript} from './go-practice.js';
 import {elixirScript} from './elixir-practice.js';
 const dialects = {
@@ -57,7 +58,7 @@ function probes(lang,code) {
     const label='L'+(i+1)+' '+name;
     // Rust's generic initializer need not implement Debug. Log execution, preserve its type.
     if(lang==='rust') {
-      const value=eq.includes(':')?' = {}", cf_value':'"';
+      const value=(eq.includes(':') || /^-?\d+(?:i32|usize)?$|^(true|false)$/.test(expr.trim()))?' = {}", cf_value':'"';
       return start+name+eq+'{ let cf_value = '+expr+'; if cf_tick() { println!("[step] '+label+value+'); } cf_value };'+end;
     }
     if(lang==='csharp') return start+name+eq+'CfTrace.Value("'+label+'", '+expr+');'+end;
@@ -66,6 +67,7 @@ function probes(lang,code) {
 }
 
 export function compiledScript(lang,source,plan,trace=false) {
+  if(lang==='c')return cExamples(source,plan,trace);
   if(lang==='go')return goScript(source,plan,trace);
   if(lang==='elixir')return elixirScript(source,plan);
   if(lang==='java'||lang==='crystal')return script(lang,source,plan,trace);

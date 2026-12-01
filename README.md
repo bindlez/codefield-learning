@@ -8,6 +8,8 @@ An interactive coding workspace for learning, experimenting, and practicing prob
 
 **[Install the LeetCode extension](leetcode-extension/README.md)** · **[What’s new](docs/release-0.6.1-alpha.md)** · **[Next steps](docs/next-pass.md)**
 
+**[Product specification and delivery plan](docs/product-spec-and-plan.md)**
+
 ### Start here
 
 1. Download the extension archive from the latest GitHub release and extract it.
@@ -81,3 +83,14 @@ Ruby's lightweight inference also follows string arrays produced by `split`, num
 ## Ruby Trail
 
 Open **Ruby Trail** from the playground to explore Ruby lessons, a prediction review, and a guided tour of the official documentation. Progress and notebook entries stay in this browser. See the [Ruby Trail guide](docs/ruby-trail-guide.md) and [development journal](docs/ruby-trail-journal.md) for usage and current limits.
+
+**Editor insights:** The shared editor's panel includes code overview, inferred bindings, chains, recorded trace navigation, a self-reported skills checklist, find/replace, line navigation, and appearance settings. In the LeetCode extension, select a live variable to browse available methods. Trace markers navigate recorded steps; they do not pause execution. Coverage varies by language and inference never evaluates source merely to show a suggestion.
+In **Explore your code → Appearance**, choose a preset or adjust the syntax, text, background, gutter, caret, and selection colors. Edits apply immediately and the active palette is remembered locally. Enter a name and choose **Save** to keep a snapshot. Select a saved theme and choose **Load** to restore it. **Export current** downloads a JSON theme file. **Import** previews that file in another browser or in the extension, where you can save it under a new name. Browser data clearing removes local themes, so export any favorites you want to keep.
+
+### Explore values and customize the workspace
+
+Under the shared editor, open **Explore your code → Trace** after a run that records steps. The line-frequency bars jump to the next recorded visit to a line. The value comparison shows which bindings appeared, changed or left the snapshot. When a variable has at least two numeric readings, select its name to see its history. Use the slider to inspect a step. A gap means that step had no numeric reading for the selected variable.
+
+In the type and method explorer, preview a string, a flat collection or a string-frequency tally to see its distribution alongside the actual before-and-after values. Bars show up to eight of the most frequent values. The full preview stays available above the chart.
+
+Open **Explore your code → Appearance** to choose a preset or combine a light workspace with a dark editor. Under **Workspace colors**, search by component or hex value, or choose **Pick from page** and click the surface you want to change. Adjust RGB and opacity, or reset a swatch. Elements using the same swatch update together. Editor syntax, selection, caret and gutter have their own controls. Save named themes in this browser or export JSON to move one between the app and extension.

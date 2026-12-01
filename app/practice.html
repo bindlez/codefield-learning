@@ -10,21 +10,21 @@
   <link rel="stylesheet" href="../src/editor.css">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./shell.css">
-<link rel="stylesheet" href="./modern.css"></head>
+<link rel="stylesheet" href="./modern.css"><script defer src="./workspace-palette.js"></script><link rel="stylesheet" href="./unified-nav.css"><script defer src="./unified-nav.js"></script></head>
 <body>
 <header class="top">
   <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield <span class="badge">ALPHA 0.6.0</span></a>
-  <nav class="modes" aria-label="Workspace modes">
+  <nav class="modes" aria-label="Workspace modes"><a href="./learn-v2.html">Learn 2.0</a><a href="./problem-trails.html?browse=1">Problem browser</a><a href="./problem-trails.html">Programs</a>
     <a href="./index.html">Playground</a>
-    <a href="./beginner.html">Beginner</a><a href="./learn.html">Learn</a>
-    <a href="./practice.html" aria-current="page">Practice</a><a href="./practice.html?mode=problem">Problems</a>
-  <a href="./algorithm.html">Algorithm Studio</a><a href="./projects.html">Projects</a><a href="./voice.html">Voice</a></nav>
+    <a href="./first-problem.html">First problem</a><a href="./beginner.html">Beginner</a><a href="./documentation-lab.html">Docs lab</a><a href="./learn.html">Learn</a>
+    <a href="./practice.html" aria-current="page">Practice</a><a href="./practice.html?mode=problem">Problems</a><a href="./learning-paths.html">Problem paths</a>
+  <a href="./algorithm.html">Algorithm Studio</a><a href="./projects.html">Projects</a><a href="./visualization.html">Visual Studio</a><a href="./voice.html">Voice</a></nav>
   <div class="top-right">
     <span class="local">● &nbsp;Drafts save here</span>
     <button id="library-toggle" class="coach-toggle library-toggle" type="button">▤ Library</button>
     <button id="coach-toggle" class="coach-toggle" type="button"><span class="dot" aria-hidden="true"></span> AI coach</button>
   </div>
-<a class="offline-link" href="./offline.html">Offline playground</a><button class="offline-link" type="button" onclick="document.getElementById('server-help').showModal()">Start server</button></header><dialog id="server-help"><h2>Start Codefield</h2><p><a href="codefield://start">Start local server</a> · Run <strong>Enable site launcher.ps1</strong> once on Windows to enable this link. You can also double-click <strong>Start Codefield.cmd</strong>. The launcher starts the server and opens your browser.</p><form method="dialog"><button class="run">Got it</button></form></dialog>
+<a class="offline-link" href="./offline.html">Offline playground</a><button class="offline-link" type="button" onclick="document.getElementById('server-help').showModal()">Start server</button></header><details id="battle"><summary>Multiplayer rooms</summary><div data-controls><input aria-label="Player name" placeholder="Your name" maxlength="32"><select aria-label="Match mode"><option value="ffa">Free for all · 2–6</option><option value="duel">Duel · 1v1</option><option value="teams">Pair programming · 2v2</option><option value="coop">Work together · 2–6</option></select><select aria-label="Minutes"><option>15</option><option>5</option><option>30</option><option>60</option></select><button data-create>Create room</button><input aria-label="Room code" placeholder="Room code"><button data-join>Join</button></div><div data-match hidden><strong data-clock></strong><p data-standing></p><button data-start>Start match</button><button data-pen>Pass keyboard</button><button data-leave>Exit room view</button></div><p role="status"></p></details><dialog id="server-help"><h2>Start Codefield</h2><p><a href="codefield://start">Start local server</a> · Run <strong>Enable site launcher.ps1</strong> once on Windows to enable this link. You can also double-click <strong>Start Codefield.cmd</strong>. The launcher starts the server and opens your browser.</p><form method="dialog"><button class="run">Got it</button></form></dialog>
 
 <main class="practice-shell">
   <aside class="problem-list-panel" aria-label="Problem browser"><details id="problem-browser" open><summary class="browser-summary">Browse or search problems</summary>
@@ -71,7 +71,7 @@
 
     <div id="source-banner" class="practice-banner" hidden></div>
 
-    <div class="practice-quick"><button id="quick-code" class="run" type="button">Start coding →</button><button id="quick-learn" class="pill-button" type="button">Study guide</button><a class="pill-button" href="./practice.html?mode=problem">Problem workspace</a><a class="pill-button" href="./practice.html">Guided practice</a></div><section class="progress-card"><strong>Your practice</strong><span id="progress-summary">No solutions yet</span><div class="progress-chart" id="progress-chart" aria-label="Solutions by language"></div><div id="progress-legend"></div></section><section class="briefing" id="briefing" hidden aria-label="Before you code">
+    <div class="practice-quick"><button id="quick-code" class="run" type="button">Start coding →</button><button id="quick-learn" class="pill-button" type="button">Study guide</button></div><section class="progress-card"><strong>Your practice</strong><span id="progress-summary">No solutions yet</span><div class="progress-chart" id="progress-chart" aria-label="Solutions by language"></div><div id="progress-legend"></div></section><section class="briefing" id="briefing" hidden aria-label="Before you code">
       <div class="briefing-head">
         <p class="eyebrow">BEFORE YOU CODE</p>
         <h2 id="briefing-title">Preparing the lesson…</h2>
@@ -121,20 +121,20 @@
 
       <section class="workbench" aria-label="Solution editor">
         <div class="panel-bar">
-          <div class="panel-title"><span class="ruby-dot">◆</span><label for="practice-language" class="sr-only">Language</label><select id="practice-language" aria-label="Solution language"><option value="javascript">JavaScript</option><option value="ruby">Ruby</option><option value="python">Python</option><option value="rust">Rust</option><option value="cpp">C++</option><option value="csharp">C#</option><option value="java">Java</option><option value="crystal">Crystal</option><option value="go">Go</option><option value="elixir">Elixir</option></select><span class="saved" id="draft-status">Draft saved</span></div>
+          <div class="panel-title"><span class="ruby-dot">◆</span><label for="practice-language" class="sr-only">Language</label><select id="practice-language" aria-label="Solution language"><option value="javascript">JavaScript</option><option value="ruby">Ruby</option><option value="python">Python</option><option value="rust">Rust</option><option value="c">C</option><option value="cpp">C++</option><option value="csharp">C#</option><option value="java">Java</option><option value="crystal">Crystal</option><option value="go">Go</option><option value="elixir">Elixir</option></select><span class="saved" id="draft-status">Draft saved</span></div>
           <div class="actions">
             <button id="practice-reset" class="text-button" type="button">Reset code</button>
           </div>
         </div>
         <div class="approach-bar"><label for="approach-name">Approach</label><input id="approach-name" placeholder="e.g. Hash map" maxlength="80"><button id="save-approach" class="pill-button" type="button">Save solution</button><select id="saved-approaches" aria-label="Saved solutions"><option value="">Saved solutions</option></select><button id="open-approach" class="pill-button" type="button">Open</button></div>        <div class="workbench-actions">
           <button id="test-run" class="run" type="button">▶ &nbsp;Run examples</button>
-          <button id="test-hint" class="text-button" type="button">Hint</button><a id="voice-practice" class="pill-button" href="./voice.html">Voice coding</a><a id="playground-practice" class="pill-button" href="./index.html">Open in playground</a>
+          <button id="beginner-toggle" class="pill-button beginner-toggle" type="button" aria-pressed="false">✦ Beginner mode</button><button id="test-hint" class="text-button" type="button">Hint</button><a id="voice-practice" class="pill-button" href="./voice.html">Voice coding</a><a id="playground-practice" class="pill-button" href="./index.html">Open in playground</a>
           <button id="variant-start" class="pill-button" type="button" hidden>Try a harder version</button><button id="variant-exit" class="text-button" type="button" hidden>Return to original</button>
           <button id="test-reveal" class="text-button" type="button" hidden>Show a reference</button>
           <span class="run-hint" id="test-status">Runs in your browser · Ctrl + Enter</span>
         </div>
         <p id="variant-description" role="status" hidden></p>
-        <section class="trace-panel" aria-label="Live execution trace"><div class="trace-head"><div><strong>Live examples</strong><span id="trace-status">Your code and published examples run after you pause.</span></div><label><input type="checkbox" id="trace-toggle"> Auto-run</label></div><pre id="trace-output" aria-live="polite" hidden>Inputs, observed steps and results appear here.</pre></section><div id="practice-editor"></div><div class="hints-panel" id="practice-hints" hidden></div>
+        <section class="trace-panel" aria-label="Live execution trace"><div class="trace-head"><div><strong>Live examples</strong><span id="trace-status">Your code and published examples run after you pause.</span></div><label><input type="checkbox" id="trace-toggle"> Auto-run</label></div><pre id="trace-output" aria-live="polite" hidden>Inputs, observed steps and results appear here.</pre></section><section id="beginner-guide" class="beginner-guide" hidden><strong>One step at a time</strong><ol><li>Read the problem and identify the input and output.</li><li>Trace one example by hand. What changes at each step?</li><li>Write a small first version. Ask for a hint whenever you need one.</li><li>Run the examples, inspect any difference, and improve your code.</li></ol><button id="beginner-hint" class="pill-button" type="button">Give me a hint</button></section><div id="practice-editor"></div><div class="hints-panel" id="practice-hints" hidden></div>
         <div class="reveal-solution" id="reveal-box" hidden></div>
         <div class="results" id="results" role="log" aria-live="polite">
           <div class="results-empty">Run the examples to see each case, then read the diff instead of guessing.</div>

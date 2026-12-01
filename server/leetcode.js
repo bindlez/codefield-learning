@@ -232,3 +232,15 @@ export async function getProblem(slug, { preferLive = false } = {}) {
   });
   return seed ? {...seedDetail(seed), snippets:{...seedDetail(seed).snippets, ...data.snippets}} : data;
 }
+export async function getPublicProgress(username) {
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(username || '')) throw new LeetCodeError('Enter a valid LeetCode username.', 400);
+  const data = await graphql(`query CodefieldProgress($username: String!) {
+    matchedUser(username: $username) {
+      username
+      submitStatsGlobal { acSubmissionNum { difficulty count } }
+    }
+    recentAcSubmissionList(username: $username, limit: 20) { title titleSlug timestamp }
+  }`, {username});
+  if (!data?.matchedUser) throw new LeetCodeError('No public LeetCode profile found for that username.', 404);
+  return {username: data.matchedUser.username, counts: data.matchedUser.submitStatsGlobal?.acSubmissionNum || [], recent: data.recentAcSubmissionList || []};
+}

@@ -1,5 +1,6 @@
 import { nextLineIndent } from './indent.js';
 import { completionContext } from './completion.js';
+import {functionSuggestions} from './function-calls.js';
 
 /** A small native-input editor. Language tokenizers are supplied separately. */
 export function createEditor(target, options = {}) {
@@ -40,11 +41,11 @@ export function createEditor(target, options = {}) {
     input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-controls', completion.id);
     input.setAttribute('aria-expanded', 'false');
-    if(options.completionOverlay){root.classList.add('code-editor--completion-overlay');root.append(completion);}
+    if(options.completionOverlay!==false){root.classList.add('code-editor--completion-overlay');root.append(completion);}
     else container.append(completion);
   }
   const positionCompletion = () => {
-    if(!options.completionOverlay || !completion || completion.hidden)return;
+    if(options.completionOverlay===false || !completion || completion.hidden)return;
     const style=getComputedStyle(input),mirror=document.createElement('div'),marker=document.createElement('span');
     Object.assign(mirror.style,{position:'absolute',visibility:'hidden',pointerEvents:'none',whiteSpace:'pre',
       font:style.font,letterSpacing:style.letterSpacing,tabSize:style.tabSize,padding:style.padding,top:'0',left:'0'});
@@ -69,6 +70,7 @@ export function createEditor(target, options = {}) {
     completion.hidden = true;
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
+    options.onCompletionClose?.();
   };
   const paintCompletion = () => {
     completion.replaceChildren();
@@ -92,6 +94,32 @@ export function createEditor(target, options = {}) {
         options.onCompletionHighlight?.(item);
       });
       row.addEventListener('mousedown', event => { event.preventDefault(); completionIndex = index; acceptCompletion(); });
+      row.addEventListener('pointerdown', event => {
+        if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+        event.preventDefault();
+        row.dataset.touchX = String(event.clientX);
+        row.dataset.touchY = String(event.clientY);
+      });
+      row.addEventListener('pointerup', event => {
+        if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+        if (Math.hypot(event.clientX - Number(row.dataset.touchX), event.clientY - Number(row.dataset.touchY)) > 8) return;
+        if (row.dataset.touchSelected === 'true') {
+          completionIndex = index;
+          acceptCompletion();
+          return;
+        }
+        for (const element of completion.children) {
+          element.dataset.touchSelected = 'false';
+          element.classList.remove('selected');
+          element.setAttribute('aria-selected', 'false');
+        }
+        row.dataset.touchSelected = 'true';
+        row.classList.add('selected');
+        row.setAttribute('aria-selected', 'true');
+        completionIndex = index;
+        input.setAttribute('aria-activedescendant', row.id);
+        options.onCompletionHighlight?.(item);
+      });
       completion.append(row);
     });
     input.setAttribute('aria-activedescendant', `${completion.id}-${completionIndex}`);
@@ -113,15 +141,18 @@ export function createEditor(target, options = {}) {
   const requestCompletion = () => {
     if (!completion || input.selectionStart !== input.selectionEnd) { closeCompletion(); return; }
     const context = completionContext(input.value, input.selectionStart);
-    if (!context) { closeCompletion(); return; }
-    const { receiver, chain, prefix } = context, caret = input.selectionStart;
+    const caret=input.selectionStart;
+    const functions=functionSuggestions(options.language,input.value,caret);
+    if (!context && !functions.length) { closeCompletion(); return; }
+    const prefix=context?.prefix ?? functions[0].prefix;
     const request = ++completionRequest;
     clearTimeout(completionTimer);
     completionTimer = setTimeout(async () => {
       try {
-        const items = await options.complete(context);
+        const methods=context ? await options.complete(context) : [];
+        const items=[...functions,...(methods || []).filter(m=>!functions.some(f=>f.label===m.label))];
         if (request !== completionRequest || input.selectionStart !== caret || document.activeElement !== input) return;
-        completionItems = (items || []).filter(item => item.label.startsWith(prefix)).map(item => ({...item, from:caret-prefix.length}));
+        completionItems = (items || []).filter(item => item.label.toLowerCase().startsWith(prefix.toLowerCase())).map(item => ({...item, from:item.replaceReceiver ? caret-prefix.length-(input.value.slice(0,caret-prefix.length).match(/[ \t]*\.$/)?.[0].length || 1)-context.receiver.length : caret-prefix.length}));
         if (!completionItems.length) { closeCompletion(); return; }
         completionIndex = 0; completion.hidden = false; input.setAttribute('aria-expanded','true'); paintCompletion();
       } catch { if (request === completionRequest) closeCompletion(); }

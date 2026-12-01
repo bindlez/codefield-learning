@@ -5,7 +5,7 @@ export function nativeEditor(slug, operation, language, replacement, expectedVal
   const api = window.monaco?.editor;
   const editors = (api?.getEditors?.() || []).filter(editor => editor.getDomNode()?.getClientRects().length);
   const models = editors.length ? editors.map(e => e.getModel()) : (api?.getModels?.() || []);
-  const ids = {javascript:'javascript',python:'python',ruby:'ruby',cpp:'cpp',rust:'rust',csharp:'csharp',java:'java',go:'go',elixir:'elixir',crystal:'crystal'};
+  const ids = {javascript:'javascript',python:'python',ruby:'ruby',c:'c',cpp:'cpp',rust:'rust',csharp:'csharp',java:'java',go:'go',elixir:'elixir',crystal:'crystal'};
   const candidates = [...new Set(models)].filter(m => m && ids[m.getLanguageId()] && !m.isDisposed());
   if (candidates.length !== 1) return {error:'LeetCode’s native editor is unavailable. Paste your existing solution into Codefield, or use Copy code to take it back.'};
   const model = candidates[0], current = ids[model.getLanguageId()];

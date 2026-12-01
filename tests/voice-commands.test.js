@@ -2,6 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseVoiceCommand,resolveVoiceSelection,findVoiceMatches} from '../src/voice-commands.js';
 
+test('voice selects adjacent complete lines without changing code',()=>{
+  const code='first\nsecond\nthird';
+  assert.deepEqual(resolveVoiceSelection(code,7,parseVoiceCommand('select current line')),{start:6,end:12});
+  assert.deepEqual(resolveVoiceSelection(code,7,parseVoiceCommand('highlight previous line')),{start:0,end:5});
+  assert.deepEqual(resolveVoiceSelection(code,7,parseVoiceCommand('select next line')),{start:13,end:18});
+  assert.equal(resolveVoiceSelection(code,0,parseVoiceCommand('select previous line')),null);
+});
+
+test('voice selects current and adjacent words deterministically',()=>{
+  const code='one two three';
+  assert.deepEqual(resolveVoiceSelection(code,5,parseVoiceCommand('select current word')),{start:4,end:7});
+  assert.deepEqual(resolveVoiceSelection(code,4,parseVoiceCommand('select previous word')),{start:0,end:3});
+  assert.deepEqual(resolveVoiceSelection(code,4,parseVoiceCommand('select next word')),{start:4,end:7});
+  assert.equal(resolveVoiceSelection(code,code.length,parseVoiceCommand('select next word')),null);
+});
+
 test('voice selection handles identifiers and previous words without an LLM', () => {
   const code = 'word.chars.tally';
   assert.deepEqual(resolveVoiceSelection(code, code.length, parseVoiceCommand('highlight tally')), {start:11,end:16});

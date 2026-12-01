@@ -19,7 +19,7 @@ else setInterval(syncLauncher,1000);
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message.type !== 'question' || !/^[\w-]+$/.test(message.slug) || location.pathname.split('/')[2] !== message.slug) return;
-  const languageNames={'javascript':'javascript','ruby':'ruby','python':'python','python3':'python','python 3':'python','rust':'rust','c++':'cpp','c#':'csharp','java':'java','go':'go','golang':'go','elixir':'elixir','crystal':'crystal'};
+  const languageNames={'javascript':'javascript','ruby':'ruby','python':'python','python3':'python','python 3':'python','rust':'rust','c':'c','c++':'cpp','c#':'csharp','java':'java','go':'go','golang':'go','elixir':'elixir','crystal':'crystal'};
   const choices=[...document.querySelectorAll('main button,[id="main-content"] button')]
     .filter(element=>element.getClientRects().length)
     .map(element=>languageNames[element.textContent.trim().toLowerCase()])

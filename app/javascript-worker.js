@@ -1,5 +1,5 @@
 // JavaScript sessions use a persistent worker. Use var or globalThis for persistent bindings.
-self.onmessage = event => {
+self.onmessage = async event => {
   if (event.data.type === 'judge') {
     try {
       (0, eval)(event.data.source);
@@ -29,8 +29,9 @@ self.onmessage = event => {
   }
   const lines=[];
   const format = v => {if(typeof v==='string') return v;if(v===undefined)return 'undefined';try{return JSON.stringify(v,null,2) ?? String(v)}catch{return String(v)}};
+  const code=/^\s*p[ \t]+\S/m.test(event.data.code) ? (await import('../src/debug-print.js')).debugSource('javascript',event.data.code) : event.data.code;
   const old=console.log; console.log=(...args)=>{lines.push(args.map(format).join(' '))};
-  try { const value=(0,eval)(event.data.code); self.postMessage({type:'result',result:{ok:true,value:format(value),type:value===null?'null':typeof value,output:lines.join('\n'),methods:value == null?[]:Object.getOwnPropertyNames(Object.getPrototypeOf(value)).sort()}}); }
+  try { const value=(0,eval)(code); self.postMessage({type:'result',result:{ok:true,value:format(value),type:value===null?'null':typeof value,output:lines.join('\n'),methods:value == null?[]:Object.getOwnPropertyNames(Object.getPrototypeOf(value)).sort()}}); }
   catch(error){self.postMessage({type:'result',result:{ok:false,error:`${error.name}: ${error.message}`,output:lines.join('\n')}})} finally {console.log=old}
 };
 self.postMessage({type:'ready'});

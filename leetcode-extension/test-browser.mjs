@@ -116,6 +116,17 @@ try{
   assert.equal(await run("document.querySelector('#console pre').textContent"),'9\n18\n26\n2\n7\n11\n15');
   assert.equal(await run("document.querySelector('#console').open"),true);
   console.log('Ruby block and for-loop output captured');
+  assert.ok(await run("!!document.querySelector('.insights-donut')"),'insights overview below editor');
+  await run("[...document.querySelectorAll('.insights-tabs button')].find(b=>b.textContent==='Trace').click()");
+  assert.ok(await run("document.querySelector('.insights-body').textContent.includes('Step')"),'trace snapshots in insights');
+  await run("[...document.querySelectorAll('.insights-tabs button')].find(b=>b.textContent==='Skills').click()");
+  await run("document.querySelector('.insights-skills input').click()");
+  assert.ok(await run("document.querySelector('.insights-skills input').checked"),'skill checkbox');
+  await run("[...document.querySelectorAll('.insights-tabs button')].find(b=>b.textContent==='Overview').click()");
+  if(process.argv.includes('--insights-screenshot')){await run("document.querySelector('.insights-panel').scrollIntoView({block:'center'})");const shot=await panel.send('Page.captureScreenshot',{format:'png'});await writeFile(new URL('../.cache/insights.png',import.meta.url),Buffer.from(shot.data,'base64'));}
+  await run("[...document.querySelectorAll('#variables .variable')].find(card=>card.querySelector('strong')?.textContent==='nums').click()");
+  await until(()=>run("[...document.querySelectorAll('#method-list button')].some(button=>button.textContent==='each')"));
+  console.log('Live variable opens method list.');
   if(process.argv.includes('--screenshot'))console.log('Ruby return display:',await run("document.querySelector('#live-return').textContent"));
   if(process.argv.includes('--screenshot')){
     const shot=await panel.send('Page.captureScreenshot',{format:'png'});
@@ -191,6 +202,17 @@ try{
     await until(()=>run("[...document.querySelectorAll('.code-completion')].some(item=>item.textContent.includes('split'))"));
     await until(()=>run("[...document.querySelectorAll('#method-list button')].some(item=>item.textContent==='split')"));
     console.log('Merge Strings word1.s autocomplete and reference passed.');
+    await type('ruby',"def merge_alternately(word1,word2)\n  puts word1.chars\nend");
+    await run("(()=>{const t=document.querySelector('#editor textarea');t.focus();const p=t.value.indexOf('puts word1.chars');t.setSelectionRange(p,p+'puts word1.chars'.length);t.dispatchEvent(new Event('select',{bubbles:true}))})()");
+    await until(()=>run("[...document.querySelectorAll('#method-list button')].some(item=>item.textContent==='join')"));
+    await run("[...document.querySelectorAll('.insights-tabs button')].find(b=>b.textContent==='Appearance').click()");
+    await run("(()=>{const s=document.querySelector('.insights-appearance select');s.value='forest';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+    assert.equal(await run("document.querySelector('.code-editor').dataset.editorTheme"),'forest');
+    assert.equal(await run("JSON.parse(localStorage.getItem('codefield.editor.appearance')).theme"),'forest');
+    console.log('Selected print chain and saved editor appearance passed.');
+    await run("(async()=>{const f=document.querySelector('.theme-studio'),q=s=>f.querySelector(s);q('[maxlength]').value='Night study';q('[data-save]').click();const color=q('[data-color=string]');color.value='#abcdef';color.dispatchEvent(new Event('input'));q('[data-load]').click();if(color.value==='#abcdef')throw Error('Saved palette did not restore');let exported;const original=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){exported=fetch(this.href).then(r=>r.text())};try{q('[data-export]').click()}finally{HTMLAnchorElement.prototype.click=original}const data=JSON.parse(await exported);data.palette.keyword='#123456';const dt=new DataTransfer();dt.items.add(new File([JSON.stringify(data)],'test.json'));const input=q('[type=file]');input.files=dt.files;await input.onchange();if(q('[data-color=keyword]').value!=='#123456')throw Error('Import did not apply colors');})()");
+    console.log('Named theme save/load and portable theme round trip passed.');
+
     await type('ruby',"def merge_alternately(word1,word2)\n  a = word1.split('')\n  a.joi\nend");
     await run("(()=>{const t=document.querySelector('#editor textarea');t.focus();const p=t.value.indexOf('a.joi')+5;t.setSelectionRange(p,p);t.dispatchEvent(new Event('input',{bubbles:true}))})()");
     await until(()=>run("[...document.querySelectorAll('.code-completion')].some(item=>item.textContent.includes('join'))"));
@@ -205,6 +227,14 @@ try{
     await run("document.querySelector('#save-file').click();document.querySelector('#open-files').click()");
     assert.ok(await run("!!document.querySelector('dialog.file-manager[open]')"),'file explorer opens');
     console.log('Observed Code Map, example switching, join preview, solved status and files passed.');
+    await run("document.querySelector('dialog.file-manager').close();[...document.querySelectorAll('.insights-tabs button')].find(b=>b.textContent==='Edit').click()");
+    await run("(()=>{const inputs=document.querySelectorAll('.insights-edit input');inputs[0].value='result';inputs[1].value='answer';[...document.querySelectorAll('.insights-edit button')].find(b=>b.textContent==='Next').click()})()");
+    assert.equal(await run("(()=>{const t=document.querySelector('#editor textarea');return t.value.slice(t.selectionStart,t.selectionEnd)})()"),'result');
+    await run("[...document.querySelectorAll('.insights-edit button')].find(b=>b.textContent==='Replace').click()");
+    assert.ok(await run("document.querySelector('#editor textarea').value.includes('answer')"),'replace selected match');
+    await run("(()=>{document.querySelector('.insights-edit input[type=number]').value='2';[...document.querySelectorAll('.insights-edit button')].find(b=>b.textContent==='Go').click()})()");
+    assert.equal(await run("document.querySelector('#editor textarea').selectionStart"),solution.indexOf('\n')+1,'go to line');
+    console.log('Find, replace and line navigation passed.');
   }
   if(live)console.log('Loaded website editor:',await ev(page,"JSON.stringify({monaco:!!window.monaco,monacoViews:document.querySelectorAll('.monaco-editor').length,codeMirror:document.querySelectorAll('.cm-editor').length,otherEditors:[...document.querySelectorAll('textarea,[contenteditable=true]')].map(e=>e.className).slice(0,5)})"));
   console.log('Trace navigation, source selection and per-language drafts passed.');

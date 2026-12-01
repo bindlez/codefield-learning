@@ -3,6 +3,8 @@ import {documentationUrl} from './documentation.js';
 import {officialGuide} from './official-guide.js';
 import {pythonDocs} from './python-catalog.js';
 import {rubyMethods} from './ruby-catalog.js';
+import {previewKnownValue} from '../src/method-preview.js';
+import {transformationChart} from './value-charts.js';
 
 // Input is data, never evaluated as source code.
 export function parseExploreValue(input) {
@@ -112,7 +114,15 @@ export function mountValueExplorer(host,language,getEditor){
     if(item.preview?.signature)detail.append(text('pre',item.preview.signature,'vx-code'));
     if(item.preview?.example)detail.append(text('small','EXAMPLE'),text('pre',item.preview.example,'vx-code'));
     if(item.preview?.returns)detail.append(text('p','Returns: '+item.preview.returns,'vx-note'));
-    detail.append(text('p','A visual preview is not available for this method yet. Read its documentation before using it.','vx-note'));
+    const result=previewKnownValue(value,item.label,language);
+    if(result.available){
+      const flow=document.createElement('div');flow.className='vx-flow';
+      for(const [label,entry] of [['BEFORE',result.before],['AFTER',result.after]]){
+        const box=document.createElement('div');box.append(text('small',label),text('pre',shown(entry)));flow.append(box);
+      }
+      detail.append(flow);
+      const chart=transformationChart(result.before,result.after);if(chart)detail.append(chart);
+    }else detail.append(text('p','Choose arguments and run the method to inspect its result.','vx-note'));
     const link=text('a','Read official documentation');link.href=documentationUrl(language,typeOf(value),item.label);link.target='_blank';link.rel='noopener noreferrer';detail.append(link);
     const reference=language==='python'?(await pythonDocs(typeOf(value)).catch(()=>({})))[item.label]:await officialGuide(language,typeOf(value),item.label).catch(()=>null);
     if(turn!==detailRevision || !reference)return;

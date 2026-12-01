@@ -1,8 +1,14 @@
+import {debugSource} from '../src/debug-print.js';
 import {loadPyodide} from 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.mjs';
 let output=[],errors=[];
 try {
  const python=await loadPyodide({stdout:line=>output.push(line),stderr:line=>errors.push(line)});
  self.onmessage=async ({data})=>{
+  if(data.type==='block-library'){
+   const json=python.runPython(`import builtins, json
+json.dumps({name: {m: ("method" if callable(getattr(t, m)) else "property") for m in dir(t) if not m.startswith("_")} for name, t in vars(builtins).items() if isinstance(t, type)})`);
+   self.postMessage({type:'block-library',groups:JSON.parse(json)});return;
+  }
   if(data.type==='complete'){
    const allowed={String:'str',Array:'list',Hash:'dict',Set:'set',Integer:'int',Float:'float'};
    const type=allowed[data.staticType];
@@ -12,7 +18,7 @@ try {
    self.postMessage({type:'completion',id:data.id,methods:Object.keys(docs),docs});return;
   }
   output=[];errors=[];
-  try {const value=await python.runPythonAsync(data.code);self.postMessage({type:'result',result:{ok:true,output:output.join('\n'),stderr:errors.join('\n'),value:value==null?'':String(value),methods:[]}});if(value?.destroy)value.destroy()}
+  try {const value=await python.runPythonAsync(debugSource('python',data.code));self.postMessage({type:'result',result:{ok:true,output:output.join('\n'),stderr:errors.join('\n'),value:value==null?'':String(value),methods:[]}});if(value?.destroy)value.destroy()}
   catch(error){self.postMessage({type:'result',result:{ok:false,output:output.join('\n'),stderr:errors.join('\n'),error:String(error.message||error)}})}
  };
  self.postMessage({type:'ready'});

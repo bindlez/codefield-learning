@@ -39,7 +39,7 @@ function queueRun() {
   const version = ++sequence;
   const code = editor.getValue();
   if (!code.trim()) { result.textContent = 'Write some code to see a result.'; return; }
-  result.textContent = ['rust','cpp','csharp','java','crystal'].includes(language)
+  result.textContent = ['rust','c','go','cpp','csharp','java','crystal'].includes(language)
     ? 'Waiting… Run will send this code to the language service.'
     : 'Waiting for you to pause…';
   timer = setTimeout(async () => {

@@ -13,7 +13,7 @@ import {completeWithRuntime} from './shared-completion.js';
 import {content} from './content.js';
 import {methodGuide} from './method-guides.js';
 import {problemStarter} from './problem-starter.js';
-import {voiceCode} from '../src/voice-code.js';
+import {planVoiceEdit} from '../src/voice-compose.js';
 import {findSavedFile,saveNamedFile} from './file-manager.js';
 const $ = selector => document.querySelector(selector);
 const language = $('#language'), status = $('#status'), output = $('#output');
@@ -135,7 +135,7 @@ async function suggestMethods() {
   if(spokenFeedback.checked) speak(message);
 }
 async function run() {
-  if (['rust','cpp','csharp','java','crystal','go','elixir'].includes(language.value) && !remoteConsent.has(language.value)) { askConfirmation('run-remote','This sends your code to '+(language.value==='rust'?'Rust Playground':'Compiler Explorer')+'. Say “confirm” to run or “cancel”.'); return; }
+  if (['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language.value) && !remoteConsent.has(language.value)) { askConfirmation('run-remote','This sends your code to '+(language.value==='rust'?'Rust Playground':'Compiler Explorer')+'. Say “confirm” to run or “cancel”.'); return; }
   cancelPreview();controller?.abort(); controller = new AbortController();
   const current = controller;
   output.textContent = 'Running…';
@@ -163,114 +163,164 @@ async function run() {
 }
 $('#run').onclick=run;
 if(initialQuery.get('problem')) loadProblem(initialQuery.get('problem'));
+function commandPlan(text) {
+  const start=editor.getCaret();
+  return planVoiceEdit(text,language.value,editor.getValue(),start,start+editor.getSelection().length);
+}
+function dispatchCommand(text) {
+  $('#transcript').textContent=text;
+  const edit=commandPlan(text);
+  if(edit){
+    if(edit.message){status.textContent=edit.message;return;}
+    editor.selectRange(edit.start,edit.end);
+    editor.insert(edit.insert);
+    editor.selectRange(edit.caret,edit.caret);
+    status.textContent='Edited line '+editor.getValue().slice(0,edit.caret).split('\n').length+'. Say undo to reverse.';
+    return;
+  }
+  if(/^read (problem|statement)[.!]?$/i.test(text)){if(problem)speak(problem.title+'. '+textOf(problem.content || ''));else status.textContent='Open a practice problem first.';return;}
+  if(/^read example[.!]?$/i.test(text)){if(problem)speak($('#voice-example').textContent);else status.textContent='Open a practice problem first.';return;}
+  if(/^read (code|current code)[.!]?$/i.test(text)){speak(editor.getValue());return;}
+  if(/^read selection[.!]?$/i.test(text)){speak(editor.getSelection() || 'Nothing is selected.');return;}
+  const showInsight=/^(?:show|open) (overview|dissect|chains|trace|skills|edit|appearance)(?: tab)?[.!]?$/i.exec(text);
+  if(showInsight){const name=showInsight[1].toLowerCase(),tab=[...document.querySelectorAll('#editor .insights-tabs button')].find(item=>item.textContent.toLowerCase()===name);if(tab){tab.click();tab.scrollIntoView({block:'nearest'});status.textContent='Opened '+name+'.';}else status.textContent='That view is unavailable.';return;}
+  if(/^read (current )?line[.!]?$/i.test(text)){const source=editor.getValue(),at=editor.getCaret(),start=source.lastIndexOf('\n',at-1)+1,end=source.indexOf('\n',at);speak(source.slice(start,end<0?source.length:end)||'Empty line');return;}
+  if(/^go to (line start|start of line|line end|end of line)[.!]?$/i.test(text)){const source=editor.getValue(),at=editor.getCaret(),start=source.lastIndexOf('\n',at-1)+1,end=source.indexOf('\n',at),pos=/start/i.test(text)?start:end<0?source.length:end;editor.selectRange(pos,pos);status.textContent='Cursor moved to '+(/start/i.test(text)?'start':'end')+' of line.';return;}
+  if(/^next problem[.!]?$/i.test(text)){
+    const current=problem?.slug;
+    catalogIndex().then(items=>{const candidates=items.filter(item=>!item.paidOnly && item.slug!==current && !practiceStore().attempts?.[item.slug]?.passed);if(candidates.length)loadProblem(candidates[0].slug);else status.textContent='No further problem found.';}).catch(error=>{status.textContent=error.message;});
+    return;
+  }
+  if(/^(suggest|show) methods[.!]?$/i.test(text)){suggestMethods();return;}
+  const useSuggestion=/^(?:use|insert) (?:suggestion )?(\d+|first|second|third|fourth|fifth)[.!]?$/i.exec(text);
+  if(useSuggestion && suggestions){
+    const n=({first:1,second:2,third:3,fourth:4,fifth:5}[useSuggestion[1].toLowerCase()] || Number(useSuggestion[1]))-1;
+    const selected=suggestions.items[n];
+    if(suggestions.source!==editor.getValue() || suggestions.caret!==editor.getCaret())status.textContent='Code or cursor changed. Ask for suggestions again.';
+    else if(!selected)status.textContent='Choose a listed suggestion.';
+    else {editor.selectRange(suggestions.caret-suggestions.prefix.length,suggestions.caret);editor.insert(selected.insert || selected.label);status.textContent='Inserted '+selected.label;}
+    suggestions=null;return;
+  }
+  const explain=/^(?:explain|describe) (?:method )?([\w!?]+)[.!]?$/i.exec(text);
+  if(explain){
+    const method=explain[1],doc=(content[language.value]?.docs || []).find(d=>d.name.split(/[.#]/).at(-1)===method);
+    const guide=methodGuide(language.value,method,doc);const message=method+'. '+guide.description+(guide.example?' Example: '+guide.example:'');
+    status.textContent=message;if(spokenFeedback.checked)speak(message);return;
+  }
+  const choice=/^(?:choose|select) (\d+|first|second|third|fourth|fifth)[.!]?$/i.exec(text);
+  if(choice && pendingMatches){
+    const index=({first:1,second:2,third:3,fourth:4,fifth:5}[choice[1].toLowerCase()] || Number(choice[1]))-1;
+    if(editor.getValue()!==pendingMatches.source){status.textContent='Code changed. Ask to highlight the name again.';pendingMatches=null;return;}
+    const match=pendingMatches.matches[index];
+    if(match){editor.selectRange(match.start,match.end);status.textContent='Selected match '+(index+1)+'.';pendingMatches=null;}
+    else status.textContent='Choose a number from 1 to '+pendingMatches.matches.length+'.';
+    return;
+  }
+  const fileCommand=/^(save|open) file ([\w -]{1,64})[.!]?$/i.exec(text);
+  if(fileCommand){
+    const name=fileCommand[2].trim();
+    try {
+      if(fileCommand[1].toLowerCase()==='save'){
+        saveNamedFile(name,language.value,editor.getValue());
+        status.textContent='Saved '+name+'.';
+      } else {
+        const file=findSavedFile(name,language.value);
+        const legacy=localStorage.getItem('codefield.voice.file.'+language.value+'.'+name.toLowerCase());
+        const value=file?.code ?? legacy;
+        if(value===null)status.textContent='No file named '+name+'.';
+        else{editor.selectRange(0,editor.getValue().length);editor.insert(value);status.textContent='Opened '+name+'. Say undo to return.';}
+      }
+    } catch {status.textContent='Could not access saved files in this browser.';}
+    return;
+  }
+  const lineCommand=/^go to line (\d+)[.!]?$/i.exec(text);
+  if(lineCommand){
+    const lines=editor.getValue().split('\n'),n=Number(lineCommand[1]);
+    if(n>0&&n<=lines.length){const at=lines.slice(0,n-1).reduce((a,l)=>a+l.length+1,0);editor.selectRange(at,at);status.textContent='Line '+n;}
+    else status.textContent='Line outside this file.';
+    return;
+  }
+  const occurrence=/^(?:next|find) ([\w$]+)[.!]?$/i.exec(text);
+  if(occurrence){status.textContent=editor.find(occurrence[1])?'Selected '+occurrence[1]:'No matching text.';return;}
+  if(/^new file[.!]?$/i.test(text)){editor.selectRange(0,editor.getValue().length);askConfirmation('delete','Start a blank file? Say confirm or cancel.');return;}
+  if (/^cancel[.!]?$/i.test(text) && pendingAction) { cancelConfirmation(); return; }
+  if (/^confirm[.!]?$/i.test(text) && pendingAction) { confirmAction(); return; }
+  const replacement=/^replace selection with (.+)$/i.exec(text);
+  if(replacement){
+    if(!editor.getSelection())status.textContent='Select code before replacing it.';
+    else askConfirmation({type:'replace',text:replacement[1]},'Replace the selection? Say confirm or cancel.');
+    return;
+  }
+  const command=parseVoiceCommand(text), selection=resolveVoiceSelection(editor.getValue(),editor.getCaret(),command);
+  if(selection) { editor.selectRange(selection.start,selection.end); status.textContent='Selected: '+editor.getSelection(); }
+  else if(command.type === 'insert-method') { editor.insert('.'+command.name); status.textContent='Inserted method: '+command.name; }
+  else if(command.type === 'insert-symbol') { editor.insert(command.text); status.textContent='Inserted '+text+'.'; }
+  else if(command.type === 'highlight-name') {
+    const matches=findVoiceMatches(editor.getValue(),command.name);
+    if(matches.length>1){pendingMatches={matches,source:editor.getValue()};status.textContent=matches.length+' matches. Say “choose first” or “choose 2”, in file order.';}
+    else status.textContent='No matching name found.';
+  }
+  else if(command.type === 'select-line') status.textContent='That line is not available.';
+  else if(command.type === 'select-word') status.textContent='That word is not available.';
+  else if(command.type !== 'unknown') status.textContent='Not enough previous words.';
+  else if(/^run code[.!]?$/i.test(text)) run();
+  else if(/^select all[.!]?$/i.test(text)) { editor.selectRange(0,editor.getValue().length); status.textContent='Selected all code.'; }
+  else if(/^delete selection[.!]?$/i.test(text)) { if(!editor.getSelection()) status.textContent='Nothing is selected.'; else askConfirmation('delete','Say confirm to delete the selected text, or cancel.'); }
+  else if(/^undo[.!]?$/i.test(text)) { editor.undo(); status.textContent='Undo requested.'; }
+  else if(/^redo[.!]?$/i.test(text)) { editor.redo(); status.textContent='Redo requested.'; }
+  else if(/^go to (start|end)[.!]?$/i.test(text)) { const at=/start/i.test(text)?0:editor.getValue().length; editor.selectRange(at,at); status.textContent='Cursor moved.'; }
+  else if(/^read output[.!]?$/i.test(text) && window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(output.textContent.slice(0,2000))); status.textContent='Reading output.'; }
+  else if(/^stop (listening|microphone)[.!]?$/i.test(text)) { wantsListening=false; clearTimeout(restartTimer); recognition?.stop(); updateKeyboardMode(); announce('Microphone stopped.'); }
+  else if(/^tab[.!]?$/i.test(text)) { editor.insert('  '); status.textContent='Inserted indentation.'; }
+  else if(/^language (javascript|ruby|python|rust|c plus plus|c sharp|java|crystal|go|elixir)[.!]?$/i.test(text)) {
+    const spoken = text.toLowerCase().replace(/[.!?]+$/,'').replace(/^language /,'');
+    language.value = {'c plus plus':'cpp','c sharp':'csharp'}[spoken] || spoken;
+    mount(); updateKeyboardMode(); announce('Language changed to '+languages[language.value]+'.');
+  }
+  else if(/^dot[.!]?$/i.test(text)) { editor.insert('.'); suggestMethods(); }
+  else if(/^insert\s+/i.test(text)) { editor.insert(text.replace(/^insert\s+/i,'')); status.textContent='Inserted dictated text.'; }
+  else status.textContent='Command not recognized. Say “insert” before literal text.';
+}
+const commandField=$('#command-text'), commandPreview=$('#command-preview');
+const shortcuts=document.createElement('div');
+shortcuts.className='voice-shortcuts';
+shortcuts.setAttribute('aria-label','Example voice commands');
+for(const phrase of ['suggest methods','undo','read output','run code']){
+  const button=document.createElement('button');
+  button.type='button';button.textContent=phrase;
+  button.onclick=()=>{commandField.value=phrase;commandField.dispatchEvent(new Event('input',{bubbles:true}));commandField.focus();};
+  shortcuts.append(button);
+}
+$('#command-form').after(shortcuts);
+
+function previewCommand(){
+  const edit=commandPlan(commandField.value);
+  commandPreview.textContent=edit?.message || (edit ? 'Insert '+JSON.stringify(edit.insert) : '');
+}
+commandField.oninput=previewCommand;
+language.addEventListener('change',previewCommand);
+$('#command-form').onsubmit=event=>{
+  event.preventDefault();
+  const text=commandField.value.trim();
+  if(!text)return;
+  dispatchCommand(text);
+  commandField.value='';commandPreview.textContent='';
+  commandField.focus();
+};
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!Speech) { $('#microphone').disabled=true; status.textContent='Speech recognition is unavailable in this browser. You can still use the editor and run code.'; }
 else {
   recognition = new Speech(); recognition.continuous=true; recognition.interimResults=true;
   recognition.onresult = event => {
     for (let i=event.resultIndex;i<event.results.length;i++) {
-      if (!event.results[i].isFinal) { $('#transcript').textContent=event.results[i][0].transcript; continue; }
-      const text=event.results[i][0].transcript.trim(); $('#transcript').textContent=text;
-      const template=voiceCode(text,language.value);
-      if(template){const start=editor.getCaret();editor.insert(template.code);if(template.caret!==undefined)editor.selectRange(start+template.caret,start+template.caret);status.textContent='Inserted '+languages[language.value]+' code. Say undo to reverse.';continue;}
-      if(/^read (problem|statement)[.!]?$/i.test(text)){if(problem)speak(problem.title+'. '+textOf(problem.content || ''));else status.textContent='Open a practice problem first.';continue;}
-      if(/^read example[.!]?$/i.test(text)){if(problem)speak($('#voice-example').textContent);else status.textContent='Open a practice problem first.';continue;}
-      if(/^read (code|current code)[.!]?$/i.test(text)){speak(editor.getValue());continue;}
-      if(/^read (current )?line[.!]?$/i.test(text)){const source=editor.getValue(),at=editor.getCaret(),start=source.lastIndexOf('\n',at-1)+1,end=source.indexOf('\n',at);speak(source.slice(start,end<0?source.length:end)||'Empty line');continue;}
-      if(/^go to (line start|start of line|line end|end of line)[.!]?$/i.test(text)){const source=editor.getValue(),at=editor.getCaret(),start=source.lastIndexOf('\n',at-1)+1,end=source.indexOf('\n',at),pos=/start/i.test(text)?start:end<0?source.length:end;editor.selectRange(pos,pos);status.textContent='Cursor moved to '+(/start/i.test(text)?'start':'end')+' of line.';continue;}
-      if(/^next problem[.!]?$/i.test(text)){
-        const current=problem?.slug;
-        catalogIndex().then(items=>{const candidates=items.filter(item=>!item.paidOnly && item.slug!==current && !practiceStore().attempts?.[item.slug]?.passed);if(candidates.length)loadProblem(candidates[0].slug);else status.textContent='No further problem found.';}).catch(error=>{status.textContent=error.message;});
+      const text=event.results[i][0].transcript.trim();
+      if (!event.results[i].isFinal) {
+        const plan=commandPlan(text);
+        $('#transcript').textContent=plan?.insert ? text+' → '+plan.insert.trim() : text;
         continue;
       }
-      if(/^(suggest|show) methods[.!]?$/i.test(text)){suggestMethods();continue;}
-      const useSuggestion=/^(?:use|insert) (?:suggestion )?(\d+|first|second|third|fourth|fifth)[.!]?$/i.exec(text);
-      if(useSuggestion && suggestions){
-        const n=({first:1,second:2,third:3,fourth:4,fifth:5}[useSuggestion[1].toLowerCase()] || Number(useSuggestion[1]))-1;
-        const selected=suggestions.items[n];
-        if(suggestions.source!==editor.getValue() || suggestions.caret!==editor.getCaret())status.textContent='Code or cursor changed. Ask for suggestions again.';
-        else if(!selected)status.textContent='Choose a listed suggestion.';
-        else {editor.selectRange(suggestions.caret-suggestions.prefix.length,suggestions.caret);editor.insert(selected.insert || selected.label);status.textContent='Inserted '+selected.label;}
-        suggestions=null;continue;
-      }
-      const explain=/^(?:explain|describe) (?:method )?([\w!?]+)[.!]?$/i.exec(text);
-      if(explain){
-        const method=explain[1],doc=(content[language.value]?.docs || []).find(d=>d.name.split(/[.#]/).at(-1)===method);
-        const guide=methodGuide(language.value,method,doc);const message=method+'. '+guide.description+(guide.example?' Example: '+guide.example:'');
-        status.textContent=message;if(spokenFeedback.checked)speak(message);continue;
-      }
-      const choice=/^(?:choose|select) (\d+|first|second|third|fourth|fifth)[.!]?$/i.exec(text);
-      if(choice && pendingMatches){
-        const index=({first:1,second:2,third:3,fourth:4,fifth:5}[choice[1].toLowerCase()] || Number(choice[1]))-1;
-        if(editor.getValue()!==pendingMatches.source){status.textContent='Code changed. Ask to highlight the name again.';pendingMatches=null;continue;}
-        const match=pendingMatches.matches[index];
-        if(match){editor.selectRange(match.start,match.end);status.textContent='Selected match '+(index+1)+'.';pendingMatches=null;}
-        else status.textContent='Choose a number from 1 to '+pendingMatches.matches.length+'.';
-        continue;
-      }
-      const fileCommand=/^(save|open) file ([\w -]{1,64})[.!]?$/i.exec(text);
-      if(fileCommand){
-        const name=fileCommand[2].trim();
-        try {
-          if(fileCommand[1].toLowerCase()==='save'){
-            saveNamedFile(name,language.value,editor.getValue());
-            status.textContent='Saved '+name+'.';
-          } else {
-            const file=findSavedFile(name,language.value);
-            const legacy=localStorage.getItem('codefield.voice.file.'+language.value+'.'+name.toLowerCase());
-            const value=file?.code ?? legacy;
-            if(value===null)status.textContent='No file named '+name+'.';
-            else{editor.selectRange(0,editor.getValue().length);editor.insert(value);status.textContent='Opened '+name+'. Say undo to return.';}
-          }
-        } catch {status.textContent='Could not access saved files in this browser.';}
-        continue;
-      }
-      const lineCommand=/^go to line (\d+)[.!]?$/i.exec(text);
-      if(lineCommand){
-        const lines=editor.getValue().split('\n'),n=Number(lineCommand[1]);
-        if(n>0&&n<=lines.length){const at=lines.slice(0,n-1).reduce((a,l)=>a+l.length+1,0);editor.selectRange(at,at);status.textContent='Line '+n;}
-        else status.textContent='Line outside this file.';
-        continue;
-      }
-      const occurrence=/^(?:next|find) ([\w$]+)[.!]?$/i.exec(text);
-      if(occurrence){status.textContent=editor.find(occurrence[1])?'Selected '+occurrence[1]:'No matching text.';continue;}
-      if(/^new file[.!]?$/i.test(text)){editor.selectRange(0,editor.getValue().length);askConfirmation('delete','Start a blank file? Say confirm or cancel.');continue;}
-      if (/^cancel[.!]?$/i.test(text) && pendingAction) { cancelConfirmation(); continue; }
-      if (/^confirm[.!]?$/i.test(text) && pendingAction) { confirmAction(); continue; }
-      const replacement=/^replace selection with (.+)$/i.exec(text);
-      if(replacement){
-        if(!editor.getSelection())status.textContent='Select code before replacing it.';
-        else askConfirmation({type:'replace',text:replacement[1]},'Replace the selection? Say confirm or cancel.');
-        continue;
-      }
-      const command=parseVoiceCommand(text), selection=resolveVoiceSelection(editor.getValue(),editor.getCaret(),command);
-      if(selection) { editor.selectRange(selection.start,selection.end); status.textContent='Selected: '+editor.getSelection(); }
-      else if(command.type === 'insert-method') { editor.insert('.'+command.name); status.textContent='Inserted method: '+command.name; }
-      else if(command.type === 'insert-symbol') { editor.insert(command.text); status.textContent='Inserted '+text+'.'; }
-      else if(command.type === 'highlight-name') {
-        const matches=findVoiceMatches(editor.getValue(),command.name);
-        if(matches.length>1){pendingMatches={matches,source:editor.getValue()};status.textContent=matches.length+' matches. Say “choose first” or “choose 2”, in file order.';}
-        else status.textContent='No matching name found.';
-      }
-      else if(command.type !== 'unknown') status.textContent='Not enough previous words.';
-      else if(/^run code[.!]?$/i.test(text)) run();
-      else if(/^select all[.!]?$/i.test(text)) { editor.selectRange(0,editor.getValue().length); status.textContent='Selected all code.'; }
-      else if(/^delete selection[.!]?$/i.test(text)) { if(!editor.getSelection()) status.textContent='Nothing is selected.'; else askConfirmation('delete','Say confirm to delete the selected text, or cancel.'); }
-      else if(/^undo[.!]?$/i.test(text)) { editor.undo(); status.textContent='Undo requested.'; }
-      else if(/^redo[.!]?$/i.test(text)) { editor.redo(); status.textContent='Redo requested.'; }
-      else if(/^go to (start|end)[.!]?$/i.test(text)) { const at=/start/i.test(text)?0:editor.getValue().length; editor.selectRange(at,at); status.textContent='Cursor moved.'; }
-      else if(/^read output[.!]?$/i.test(text) && window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(output.textContent.slice(0,2000))); status.textContent='Reading output.'; }
-      else if(/^stop (listening|microphone)[.!]?$/i.test(text)) { wantsListening=false; clearTimeout(restartTimer); recognition.stop(); updateKeyboardMode(); announce('Microphone stopped.'); }
-      else if(/^new line[.!]?$/i.test(text)) { editor.insert('\n'); status.textContent='Inserted a new line.'; }
-      else if(/^tab[.!]?$/i.test(text)) { editor.insert('  '); status.textContent='Inserted indentation.'; }
-      else if(/^language (javascript|ruby|python|rust|c plus plus|c sharp|java|crystal|go|elixir)[.!]?$/i.test(text)) {
-        const spoken = text.toLowerCase().replace(/[.!?]+$/,'').replace(/^language /,'');
-        language.value = {'c plus plus':'cpp','c sharp':'csharp'}[spoken] || spoken;
-        mount(); updateKeyboardMode(); announce('Language changed to '+languages[language.value]+'.');
-      }
-      else if(/^dot[.!]?$/i.test(text)) { editor.insert('.'); suggestMethods(); }
-      else if(/^insert\s+/i.test(text)) { editor.insert(text.replace(/^insert\s+/i,'')); status.textContent='Inserted dictated text.'; }
-      else status.textContent='Command not recognized. Say “insert” before literal text.';
+      const literal=/^(insert|comment|replace selection with)\s|\btext\s/i.test(text);
+      dispatchCommand(literal ? text : text.replace(/[.!?]$/,''));
     }
   };
   recognition.onerror=event=>{

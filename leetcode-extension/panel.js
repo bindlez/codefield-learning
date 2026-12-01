@@ -28,7 +28,7 @@ function cancel() {
   stopPlayback();$('editor').style.removeProperty('--trace-top');
   observedBindings={};
   if($('variables').querySelector('.variable'))$('values-caption').textContent='Previous run · updating';
-  steps=[];$('replay').hidden=true;$('console').hidden=true;
+  steps=[];editor?.setTraceSteps([],0);$('replay').hidden=true;$('console').hidden=true;
   if(editor && lastSnapshot)editor.setObservedValues(lastSnapshot.variables,lastSnapshot.label+' · previous run');
   $('results-summary').hidden=true;
 }
@@ -89,7 +89,9 @@ function renderVariables(item,index) {
   for(const value of item.variables || []) {
     if(typeof value.name!=='string')continue;
     observedBindings[value.name]=typeName(value.type);
-    const card=document.createElement('div');card.className='variable';
+    const card=document.createElement('div');card.className='variable';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Explore methods for '+value.name);
+    const explore=()=>editor?.exploreValue(value.name);
+    card.addEventListener('click',explore);card.addEventListener('keydown',event=>{if(event.key==='Enter' || event.key===' '){event.preventDefault();explore();}});
     if(previous.has(value.name) && previous.get(value.name)!==value.value)card.classList.add('changed');
     const name=document.createElement('strong');name.textContent=value.name;
     const type=document.createElement('small');type.textContent=value.type || 'Value';
@@ -238,6 +240,7 @@ function drawStep(index,jump=false) {
   $('line').textContent=(index+1)+'/'+steps.length+' · Line '+item.line+' · '+item.event+'  '+line.trim().slice(0,100);
   $('locals').textContent=item.detail || 'No local values at this point.';
   renderVariables(item,index);
+  editor.setTraceSteps(steps,index,i=>{stopPlayback();drawStep(i,true);});
   highlightLine();
   if(jump) {const start=lines.slice(0,item.line-1).reduce((n,s)=>n+s.length+1,0);editor.selectRange(start,start+line.length);}
 }

@@ -1,0 +1,29 @@
+// The same argument names appear on blocks and in editor completions.
+const signatures={
+  c:'strlen(text) strcmp(left,right) strchr(text,character) puts(text) abs(number) sizeof(value)',
+  python:'len(value) sum(values) sorted(values) reversed(values) enumerate(values) zip(left,right) range(stop) min(values) max(values) abs(number) round(number) all(values) any(values) list(values) set(values) str(value) int(value) print(value) isinstance(value,type)',
+  go:'len(value) cap(value) append(slice,value) copy(destination,source) delete(mapping,key) make(type,size) new(type) clear(value) min(left,right) max(left,right) strings.Split(text,separator) strings.Join(values,separator) strings.Contains(text,part) strings.ToUpper(text) fmt.Println(value)',
+  javascript:'Number(value) String(value) Boolean(value) parseInt(text,radix) Array.from(values) Object.keys(object) Math.max(left,right) JSON.stringify(value)',
+  ruby:'Array(value) Integer(value) String(value) puts(value)',
+  java:'Math.abs(number) Math.max(left,right) String.valueOf(value) List.of(value)',
+  csharp:'Math.Abs(number) Math.Max(left,right) Convert.ToString(value) Console.WriteLine(value)',
+  cpp:'std::size(value) std::min(left,right) std::max(left,right)',
+  rust:'std::cmp::min(left,right) std::cmp::max(left,right) Some(value) Ok(value)',
+  crystal:'puts(value) print(value) Math.sqrt(number)',
+  elixir:'length(values) byte_size(binary) map_size(mapping) tuple_size(tuple) Enum.sum(values) String.split(text,separator)'
+};
+export function callsFor(lang){
+  return (signatures[lang] || '').split(' ').filter(Boolean).map(signature=>{
+    const [name,params]=signature.slice(0,-1).split('(');
+    return {name,signature,inputs:params.split(',')};
+  });
+}
+export function functionSuggestions(lang,source,caret){
+  const match=source.slice(0,caret).match(/(?:^|[^\w.:])([A-Za-z_]\w*(?:(?:\.|::)\w*)*)$/);
+  if(!match)return [];
+  const typed=match[1],prefix=typed.split(/\.|::/).at(-1),qualifier=typed.slice(0,typed.length-prefix.length);
+  return callsFor(lang).filter(c=>c.name.startsWith(typed)&&!/[.:]/.test(c.name.slice(qualifier.length))).map(c=>{
+    const label=c.name.slice(qualifier.length),parens=!/^\s*\(/.test(source.slice(caret));
+    return {label,prefix,insert:label+(parens?'()':''),cursorOffset:label.length+(parens?1:0),detail:c.signature};
+  });
+}

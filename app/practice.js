@@ -1,3 +1,10 @@
+import {instrumentInterpreted} from './trace.js';
+import {createValueHistoryPanel} from './value-history-panel.js';
+import {content} from './content.js';
+import {checkpointProgress} from './checkpoint-progress.js';
+import {followOutput} from './follow-output.js';
+import {createCelebration,likelyLanguage} from './practice-celebration.js';
+import {battleRoom} from './battle-room.js';
 import {instrumentPracticeJavaScript} from './trace.js';
 import {interpretedExample} from './interpreted-examples.js';
 import {runExamples, buildScript, describeExamplesTrace} from './multilang-judge.js';
@@ -5,14 +12,13 @@ import {tokenizeRuby} from '../src/languages/ruby.js';
 import {tokenizePython} from '../src/languages/python.js';
 import {tokenizeRust} from '../src/languages/rust.js';
 import {tokenizeCpp} from '../src/languages/cpp.js';
-import {runProgram} from './languages.js';
+import {runProgram, tokenizers as languageTokenizers} from './languages.js';
 import {practiceData, catalogIndex} from './practice-data.js';
 import {orderedPath,roadmaps} from './roadmaps.js';
 import {variants} from './variants.js';
 import {compiledScript} from './compiled-practice.js';
 import {problemStarter} from './problem-starter.js';
 const traceConsent = new Set();
-import {completeWithRuntime} from './shared-completion.js';
 import { createEditor } from './workspace-editor.js';
 import { tokenizeJavaScript } from '../src/languages/javascript.js';
 import { createJudgeRunner, testsFromProblem } from './judge.js';
@@ -23,12 +29,11 @@ import { curriculum } from './curriculum.js';
 import { relatedLessons } from './lesson-map.js';
 import { briefingFor } from './briefings.js';
 import { runOnce } from './run-js.js';
-import { javascriptCompletion, guideFor, typeForParam } from './js-methods.js';
-import { inferContext } from '../src/inference.js';
-import { createMethodCard } from './method-card.js';
+import { typeForParam } from './js-methods.js';
 
 const $ = selector => document.querySelector(selector);
-const storageKey = 'codefield.practice.v1';
+const roomId=new URLSearchParams(location.search).get('room');
+const storageKey = 'codefield.practice.v1'+(roomId?'.room.'+roomId:'');
 
 
 let store = { drafts: {}, attempts: {}, solutions: [] };
@@ -63,7 +68,6 @@ const state = {
 };
 
 let editor = null;
-let methodCard = null;
 let listController = null;
 let listToken = 0;
 let problemController = null;
@@ -79,6 +83,19 @@ function rememberProblem(stage) {
 }
 const languageSelect = $('#practice-language');
 const browserPanel = $('#problem-browser');
+const progressCard = document.querySelector('.progress-card');
+browserPanel.querySelector('.path-controls').append(progressCard);
+const approachBar = document.querySelector('.approach-bar');
+const savedWork = document.createElement('details');
+savedWork.className = 'practice-saved-work';
+const savedWorkTitle = document.createElement('summary');
+savedWorkTitle.textContent = 'Saved approaches';
+approachBar.before(savedWork);
+savedWork.append(savedWorkTitle, approachBar);
+const guide = document.createElement('details');
+guide.className = 'practice-guide';
+guide.innerHTML = '<summary>How this workspace fits together</summary><p>Read the description on the left. Choose a language and write your solution in the editor. Live examples check the published examples after you pause. Run examples checks them on demand. Hints and the study guide help when you get stuck. Files and saved approaches keep your work in this browser.</p>';
+document.querySelector('.workbench-actions').after(guide);
 const phoneMedia = matchMedia('(max-width: 760px)');
 let sprintDeadline = 0, sprintTimer = 0, sprintSlug = '';
 const sprintKey = 'codefield.practice.sprint.v1';
@@ -140,10 +157,26 @@ try {
 } catch {}
 browserPanel.open = !phoneMedia.matches;
 phoneMedia.addEventListener('change', event => { browserPanel.open = !event.matches; });
-const tokenizers = {javascript:tokenizeJavaScript, ruby:tokenizeRuby, python:tokenizePython, rust:tokenizeRust, cpp:tokenizeCpp, csharp:tokenizeCpp,java:tokenizeCpp,crystal:tokenizeRuby};
-const snippetKeys = {javascript:'javascript', ruby:'ruby', python:'python3', rust:'rust', cpp:'cpp', csharp:'csharp',java:'java',crystal:'crystal'};
+const tokenizers = languageTokenizers;
+const snippetKeys = {javascript:'javascript', ruby:'ruby', python:'python3', rust:'rust', c:'c',cpp:'cpp', csharp:'csharp',java:'java',crystal:'crystal'};
 const draftKey = () => (languageSelect.value === 'javascript' ? state.problem.slug : state.problem.slug + ':' + languageSelect.value) + (state.variant ? ':harder' : '');
+function recordLivePass(language,code) {
+  celebration.show(state.problem.slug,language,state.variant?'variant':'original',code);
+  state.lastVerifiedCode=code;
+  const key=state.problem.slug+(state.variant?':harder':'');
+  if(!store.attempts[key]?.passed){
+    store.attempts[key]={...store.attempts[key],passed:true,at:new Date().toISOString()};
+    saveStore();
+  }
+  renderVariantControl();
+}
 function renderVariantControl() {
+  const next=document.querySelector('#trail-continue');
+  if(next){
+    const trail=new URLSearchParams(location.search).get('trail');
+    next.hidden=!(trail && state.problem && store.attempts[state.problem.slug]?.passed);
+    next.href='./problem-trails.html?'+new URLSearchParams({trail:trail||''})+'#programs';
+  }
   const variant = state.problem && variants[state.problem.slug];
   $('#variant-start').hidden = !variant || state.variant || !store.attempts[state.problem.slug]?.passed;
   $('#variant-exit').hidden = !state.variant;
@@ -175,13 +208,13 @@ function renderProgress() {
   for (const item of solutions) counts[item.language] = (counts[item.language] || 0) + 1;
   const problems = new Set(solutions.map(item => item.slug)).size;
   $('#progress-summary').textContent = problems + ' problems · ' + solutions.length + ' saved approaches';
-  const colors = ['#8ed9b7','#a993ff','#f3bc76','#78acf7','#ed91ad','#c5d779'];
+  const colors = ['var(--cf-8ed9b7,#8ed9b7)','var(--cf-a993ff,#a993ff)','var(--cf-f3bc76,#f3bc76)','var(--cf-78acf7,#78acf7)','var(--cf-ed91ad,#ed91ad)','var(--cf-c5d779,#c5d779)'];
   let offset = 0;
   const segments = Object.entries(counts).map(([name,count],i) => {
     const start=offset; offset+=count/solutions.length*100;
     return colors[i%colors.length]+' '+start+'% '+offset+'%';
   });
-  $('#progress-chart').style.background = segments.length ? 'conic-gradient('+segments.join(',')+')' : '#34434a';
+  $('#progress-chart').style.background = segments.length ? 'conic-gradient('+segments.join(',')+')' : 'var(--cf-34434a,#34434a)';
   $('#progress-legend').textContent = Object.entries(counts).map(([name,count])=>name+' '+count).join('  ·  ') || 'Save your first approach to begin.';
 }
 function refreshApproaches() {
@@ -334,6 +367,7 @@ async function openProblem(slug, preloaded = null) {
   $('#playground-practice').href='./index.html?problem='+encodeURIComponent(slug)+'&language='+encodeURIComponent(languageSelect.value);
   state.variant = false;
   $('#variant-start').hidden = true; $('#variant-exit').hidden = true; $('#variant-description').hidden = true;
+  try { const visited=JSON.parse(localStorage.getItem('codefield.practice.visited.v1')||'{}'); visited[slug]=new Date().toISOString(); localStorage.setItem('codefield.practice.visited.v1',JSON.stringify(visited)); } catch {}
   state.selected = slug;
   state.problem = null;
   state.plan = null;
@@ -416,6 +450,8 @@ function showStage(stage, focus = false) {
   $('#briefing').hidden = !learning;
   $('#problem-grid').hidden = learning;
   $('#briefing-back').hidden = learning;
+  $('#quick-code').setAttribute('aria-pressed', String(!learning));
+  $('#quick-learn').setAttribute('aria-pressed', String(learning));
   if (learning) cancelTrace();
   else queueTrace();
   if (focus && learning) $('#briefing').scrollIntoView({block:'start',behavior:'smooth'});
@@ -617,6 +653,8 @@ function escapeHtml(text) {
 }
 
 function renderProblem() {
+  celebration.clear();
+  progressV2?.update();
   const problem = state.problem;
   $('#problem-title').textContent = `${problem.number ? `${problem.number}. ` : ''}${problem.title}`;
   const meta = $('#problem-meta');
@@ -630,6 +668,29 @@ function renderProblem() {
     chip.className = 'chip';
     chip.textContent = tag.name;
     meta.append(chip);
+  }
+  if(new URLSearchParams(location.search).get('original')==='1'){
+    const back=document.createElement('a');back.className='chip chip--violet';back.href='./original-track.html?problem='+encodeURIComponent(problem.slug);back.textContent='← Original challenge guide';meta.append(back);
+  }
+  const journey=new URLSearchParams(location.search).get('journey');
+  const trailId=new URLSearchParams(location.search).get('trail');
+  if(trailId && location.pathname.endsWith('/problems-v2.html')){
+    const back=document.createElement('a');
+    back.className='chip chip--violet';
+    back.href='./problem-trails.html?'+new URLSearchParams({trail:trailId})+'#programs';
+    back.textContent='← Return to program';
+    meta.append(back);
+  }
+  if(journey==='v2'){const back=document.createElement('a');back.className='chip chip--violet';back.href='./learn-v2.html?'+new URLSearchParams({language:languageSelect.value});back.textContent='← Continue Learn 2.0';meta.append(back);}
+  if(journey==='first'){
+    const back=document.createElement('a');back.className='chip chip--violet';
+    back.href='./first-problem.html?'+new URLSearchParams({language:languageSelect.value});back.textContent='← First problem route';meta.append(back);
+  }
+  const pathId=new URLSearchParams(location.search).get('path');
+  if(pathId){
+    const back=document.createElement('a');back.className='chip chip--violet';
+    back.href='./learning-paths.html?'+new URLSearchParams({path:pathId,language:languageSelect.value});
+    back.textContent='← Back to path';meta.append(back);
   }
   const related = relatedLessons((problem.tags || []).map(tag => tag.slug)).slice(0, 2);
   for (const id of related) {
@@ -726,28 +787,22 @@ function setTab(tab) {
 }
 
 function mountEditor() {
+  observed.clear('Run examples to see values');
   if (editor) editor.destroy();
+  document.querySelector('.practice-exploration')?.remove();
   $('#practice-editor').replaceChildren();
   $('#practice-method-card').replaceChildren();
-  methodCard = createMethodCard($('#practice-method-card'));
   const problem = state.problem;
-  const bindings = Object.fromEntries((state.plan?.params || []).map(param => [param.name, typeForParam(param.type)]));
+  const bindings = Object.fromEntries((state.plan?.params || []).map(param => [param.name, typeForParam(param.type, languageSelect.value)]));
   editor = createEditor('#practice-editor', {language:languageSelect.value,modelOpen:true,
     value: store.drafts[draftKey()] ?? starter(problem),
     label: `${problem.title} solution editor`,
     tokenize: tokenizers[languageSelect.value],
     autoIndent: true,
-    complete: context => completeWithRuntime(languageSelect.value,editor?.getValue() || '',editor?.getCaret() || 0,context,bindings),
-    onSelection: (value, parent) => {
-      if (!editor || languageSelect.value !== 'javascript') return;
-      const inferred = parent
-        ? inferContext(editor.getValue(), editor.getCaret(), 'javascript', parent.receiver, parent.chain)
-        : null;
-      const fallback = parent && !parent.chain.length ? bindings[parent.receiver] : '';
-      methodCard.show(guideFor(value, inferred?.type || fallback || ''));
-    },
+    getBindings: () => bindings,
     onChange: value => {
-      methodCard.hide();
+      celebration.clear();
+      progressV2?.update({edited:value!==v2Starter,detail:value===v2Starter?'Problem opened':'Draft edited · checks update after you pause'});
       if (!state.problem) return;
       store.drafts[draftKey()] = value;
       queueTrace();
@@ -756,10 +811,27 @@ function mountEditor() {
       $('#draft-status').textContent = 'Draft saved';
     }
   });
+  v2Starter=starter(problem);
+  const host = $('#practice-editor');
+  const workbench = host.parentElement;
+  solutionName.textContent = content[languageSelect.value].filename.replace(/^playground/, 'solution');
+  const files = workbench.querySelector('.file-manager-trigger');
+  if (files) solutionBar.querySelector('.actions').prepend(files);
+  const tools = document.createElement('details');
+  tools.className = 'practice-exploration';
+  const summary = document.createElement('summary');
+  summary.textContent = 'Explore values, methods, and editor tools';
+  tools.append(summary);
+  for (const item of workbench.querySelectorAll(':scope > .shared-editor-tools, :scope > .value-explorer, :scope > .file-manager-trigger, :scope > .file-manager')) tools.append(item);
+  const actions = host.querySelector('.type-actions');
+  if (actions) host.querySelector('.insights-panel')?.after(actions);
+  document.querySelector('.practice-display').after(tools);
   $('#draft-status').textContent = store.drafts[problem.slug] ? 'Draft restored' : 'New draft';
 }
 
 function renderResults(report, results) {
+  if(results.length){const passed=results.filter(item=>item.passed===true).length;const complete=passed===results.length && !report.loadError;progressV2?.update({edited:editor.getValue()!==v2Starter,checked:true,passed:complete,detail:complete?'All available examples passed':passed+' of '+results.length+' examples passed'});}
+
   const container = $('#results');
   container.replaceChildren();
   const head = document.createElement('div');
@@ -815,6 +887,11 @@ async function runTests() {
   cancelTrace();
   const problem = state.problem;
   if (!problem || !editor) return;
+  const suspected = likelyLanguage(editor.getValue());
+  if (suspected && suspected !== languageSelect.value) {
+    $('#test-status').textContent = 'This code looks like ' + (suspected === 'csharp' ? 'C#' : suspected) + ' · select that language above.';
+    return;
+  }
   if (languageSelect.value !== 'javascript') {
     const token = ++state.runToken;
     const language = languageSelect.value;
@@ -825,16 +902,19 @@ async function runTests() {
     let checked;
     try {
       checked = await runExamples(language, code, plan);
-      if (state.runToken !== token || state.problem !== problem || languageSelect.value !== language) return;
+      if (state.runToken !== token || state.problem !== problem || languageSelect.value !== language || editor.getValue() !== code) return;
       if (checked) {
         const passed = !checked.error && checked.results.length > 0 && checked.results.every(row => row.passed === true);
+        battle.report(checked.results,code);
         renderResults({ok:passed,loadError:checked.error}, checked.results);
-        if (passed) { state.lastVerifiedCode = code; const key=problem.slug+(state.variant?':harder':''); store.attempts[key] = {...store.attempts[key], passed:true, at:new Date().toISOString()}; saveStore(); renderVariantControl(); if(!state.variant) sprintSolved(); }
+        showFullOutput('Manual run · '+language,[checked.output,checked.stderr,checked.error,resultText(checked.results)]);
+        if (passed) { celebration.show(problem.slug,language,state.variant?'variant':'original',code); state.lastVerifiedCode = code; const key=problem.slug+(state.variant?':harder':''); store.attempts[key] = {...store.attempts[key], passed:true, at:new Date().toISOString()}; saveStore(); renderVariantControl(); if(!state.variant) sprintSolved(); }
         $('#test-status').textContent = passed ? 'All examples passed ✓' : checked.error ? 'Execution failed' : 'Review your results';
       } else {
         const result = await runProgram(language, code);
-        if (state.runToken !== token || state.problem !== problem || languageSelect.value !== language) return;
+        if (state.runToken !== token || state.problem !== problem || languageSelect.value !== language || editor.getValue() !== code) return;
         $('#results').textContent = [result.output, result.stderr, result.ok ? result.value : result.error].filter(Boolean).join('\n') || '(no output)';
+        showFullOutput('Manual run · '+language,[result.output,result.stderr,result.ok?result.value:result.error]);
         $('#test-status').textContent = result.ok ? 'Program finished · check output against examples' : 'Execution failed';
       }
     } catch(error) {
@@ -857,16 +937,22 @@ async function runTests() {
   $('#test-run').disabled = true;
   $('#test-status').textContent = 'Running in a fresh worker…';
   const tests = plan.tests.map(test => ({ args: test.args, expected: test.known === false ? undefined : test.expected }));
+  const code=editor.getValue();
   const { report, results } = await runner.run({
-    code: editor.getValue(),
+    code,
     functionName: plan.functionName,
     params: plan.params,
     returns: plan.returns,
     tests
   });
-  if (token !== state.runToken || state.problem !== problem) return;
+  if (token !== state.runToken || state.problem !== problem || editor.getValue() !== code) {
+    if(token === state.runToken)$('#test-run').disabled = false;
+    return;
+  }
   $('#test-run').disabled = false;
+  battle.report(results,code);
   renderResults(report, results);
+  showFullOutput('Manual run · JavaScript',[report.loadError,resultText(results)]);
   const passed = results.filter(row => row.passed === true).length;
   $('#test-status').textContent = report.loadError ? 'Could not run. Read the error below.' : `${passed}/${results.length} pass · ${results.reduce((sum, row) => sum + (row.ms || 0), 0)} ms`;
   state.lastReport = [
@@ -874,11 +960,12 @@ async function runTests() {
     results.map(row => `case ${row.index + 1}: ${row.passed === true ? 'pass' : row.passed === null ? 'self-check' : 'fail'} | ${row.input} | expected ${JSON.stringify(row.expected)} | actual ${JSON.stringify(row.actual)} ${row.error || ''}`).join('\n')
   ].filter(Boolean).join('\n');
   if (report.ok && results.length && results.every(row => row.passed === true)) {
+    celebration.show(problem.slug,languageSelect.value,state.variant?'variant':'original',code);
     state.lastVerifiedCode=editor.getValue();
     $('#test-status').textContent += ' · All examples passed ✓';
     const key = problem.slug + (state.variant ? ':harder' : '');
     const attempt = store.attempts[key] || { runs: 0 };
-    attempt.runs += 1;
+    attempt.runs = (attempt.runs || 0) + 1;
     attempt.passed = true;
     attempt.at = new Date().toISOString();
     store.attempts[key] = attempt;
@@ -941,6 +1028,136 @@ function cancelTrace() {
   traceRunner = null;
   traceController?.abort(); traceController = null;
 }
+const progressV2=location.pathname.endsWith('/problems-v2.html')?checkpointProgress(document.querySelector('.trace-panel')):null;
+let v2Starter='';
+const celebration=createCelebration(document.querySelector('.trace-panel'));
+const practiceDisplay=document.createElement('div');
+practiceDisplay.className='practice-display';
+const resultRail=document.createElement('section');
+resultRail.className='practice-result-rail';
+resultRail.setAttribute('aria-label','Example results and output');
+const resultHeader=document.createElement('h2');
+resultHeader.textContent='Results';
+const resultLinks=document.createElement('nav');resultLinks.className='practice-result-links';resultLinks.setAttribute('aria-label','Result sections');
+const statusSlot=document.createElement('div');
+statusSlot.className='practice-result-status';
+const outputPanel=document.createElement('section');
+outputPanel.className='practice-output-panel';
+const outputTitle=document.createElement('h3');
+outputTitle.textContent='Run results';
+const liveValues=document.createElement('section');
+liveValues.className='practice-live-values';
+const liveValuesTitle=document.createElement('h3');
+liveValuesTitle.textContent='Live example values';
+const liveValuesBody=document.createElement('div');
+liveValuesBody.className='live-values-list';
+liveValuesBody.setAttribute('aria-live','polite');
+liveValuesBody.textContent='Run or enable auto-run to see results.';
+liveValues.append(liveValuesTitle,liveValuesBody);
+function renderLiveValues(results){
+  liveValuesBody.replaceChildren();
+  if(!results?.length){liveValuesBody.textContent='No example values available yet.';return}
+  results.forEach((row,index)=>{
+    const card=document.createElement('div');card.className='live-value-card';
+    const heading=document.createElement('strong');heading.textContent='Example '+(index+1)+' · '+(row.passed===true?'✓ Passed':row.passed===false?'Needs work':'Self-check');
+    const value=document.createElement('code');value.textContent='Returned '+(row.error || (JSON.stringify(row.actual) ?? 'No value'));
+    card.append(heading,value);
+    if(row.passed===false){const expected=document.createElement('code');expected.textContent='Expected '+JSON.stringify(row.expected);card.append(expected)}
+    liveValuesBody.append(card);
+  });
+}
+const fullOutput=document.createElement('section');
+fullOutput.className='practice-full-output';
+fullOutput.setAttribute('aria-label','Complete output');
+const fullTitle=document.createElement('h3');fullTitle.textContent='Complete output';
+const fullStatus=document.createElement('span');fullStatus.textContent='Run examples or enable auto-run';
+const fullText=document.createElement('pre');fullText.setAttribute('role','log');fullText.setAttribute('aria-label','Complete output and observed trace');
+fullText.textContent='Printed output, observed trace and example results appear here.';
+const fullHead=document.createElement('div');fullHead.className='full-output-head';fullHead.append(fullTitle,fullStatus);
+fullOutput.append(fullHead,fullText);
+function showFullOutput(label,parts){
+  fullStatus.textContent=label;
+  fullText.textContent=parts.filter(part=>part!==undefined && part!==null && part!=='').join('\n\n')||'No output.';
+}
+function resultText(results){return results.map((row,index)=>'Example '+(index+1)+' · '+(row.passed===true?'passed':row.passed===false?'needs work':'self-check')+'\nInput '+(typeof row.input==='string'?row.input:JSON.stringify(row.input))+'\n'+(row.logs?.length?'Printed / observed\n'+row.logs.join('\n')+'\n':'')+(row.error?'Error '+row.error:'Returned '+(JSON.stringify(row.actual)??'no value'))+(row.expected===undefined?'':'\nExpected '+JSON.stringify(row.expected))).join('\n\n')}
+const programOutput=document.createElement('section');
+programOutput.className='practice-program-output';
+const programTitle=document.createElement('h3');programTitle.textContent='Live output';
+const programText=document.createElement('pre');programText.setAttribute('aria-label','Live program output');programText.textContent='Printed output appears here.';
+programOutput.append(programTitle,programText);
+function showProgramOutput(lines,error,results=[]){
+  const text=lines.filter(line=>!/^\[(?:line|step)(?:\s|\])/.test(line) && !line.startsWith('__CODEFIELD_CASE__')).join('\n');
+  const returned=results.map((row,index)=>row.error?'':('Example '+(index+1)+' ⇒ '+(JSON.stringify(row.actual) ?? 'no returned value'))).filter(Boolean).join('\n');
+  programText.textContent=[text,returned,error].filter(Boolean).join('\n')||'(no printed output)';
+  programOutput.dataset.stale='false';
+}
+const observed = createValueHistoryPanel();
+const observedPanel = observed.panel;
+observedPanel.classList.add('practice-values');
+function showObservedValues(lines) {
+  const changes = [], latest = new Map(), other = [];
+  for (const line of lines) {
+    if (line.startsWith('__CODEFIELD_CASE__')) break;
+    const match = /^\[(?:line|step) (\d+)\] (.*)$/.exec(line);
+    if (!match) {
+      const scalar=/^\[step\] L(\d+) (\w+) = (.+)$/.exec(line);
+      if(scalar){
+        const [,number,name,value]=scalar, entry={name,value,line:Number(number)};
+        if(latest.get(name)?.value!==value)changes.push(entry);
+        latest.set(name,entry);
+      }else if(line.startsWith('[step]'))other.push(line);
+      continue;
+    }
+    let locals;
+    try { locals = JSON.parse(match[2]); } catch { other.push(line); continue; }
+    if (!locals || typeof locals !== 'object') continue;
+    for (const [name, value] of Object.entries(locals)) {
+      if (typeof value !== 'string' || latest.get(name)?.value === value) continue;
+      const entry = {name, value, line:Number(match[1])};
+      changes.push(entry);
+      latest.set(name, entry);
+    }
+  }
+  if (other.length && !changes.length) observed.show(other.map(value => ({name:'Trace', value})), false);
+  else observed.show(changes, false);
+  editor?.setObservedValues([...latest.values()], 'Example 1');
+}
+const tracePanel=document.querySelector('.trace-panel');
+tracePanel.before(practiceDisplay);
+statusSlot.append(document.querySelector('.practice-celebration'));
+outputPanel.append(outputTitle,$('#results'));
+followOutput(outputPanel.querySelector('#results'),outputTitle);
+followOutput($('#trace-output'),tracePanel.querySelector('.trace-head'));
+for(const [label,target] of [['Output',programOutput],['Values',observedPanel],['Trace',tracePanel],['Tests',outputPanel]]){
+  const link=document.createElement('button');link.type='button';link.textContent=label;
+  link.onclick=()=>{target.scrollIntoView({block:'nearest',behavior:'smooth'});const focus=target.querySelector('pre,button,[tabindex]') || target;focus.setAttribute('tabindex','-1');focus.focus({preventScroll:true})};
+  resultLinks.append(link);
+}
+const fullLink=document.createElement('button');fullLink.type='button';fullLink.textContent='Complete output';
+fullLink.onclick=()=>{fullOutput.scrollIntoView({block:'nearest',behavior:'smooth'});fullText.setAttribute('tabindex','-1');fullText.focus({preventScroll:true})};
+resultLinks.append(fullLink);
+resultRail.append(resultHeader,resultLinks,statusSlot,programOutput,observedPanel,liveValues,tracePanel,outputPanel);
+
+followOutput(programText,programTitle);
+const padColumn = document.createElement('div');
+padColumn.className = 'practice-pad-column';
+const solutionBar = document.querySelector('.workbench > .panel-bar');
+const solutionName = document.createElement('strong');
+const outputJump = document.createElement('button');
+outputJump.className = 'text-button practice-output-jump';
+outputJump.type = 'button';
+outputJump.textContent = 'Output ↓';
+outputJump.onclick = () => {
+  programText.tabIndex = -1;
+  programText.focus({preventScroll:true});
+  programOutput.scrollIntoView({block:'center'});
+};
+solutionBar.querySelector('.actions').prepend(outputJump);
+solutionBar.querySelector('.panel-title').prepend(solutionName);
+padColumn.append(solutionBar, $('#practice-editor'));
+practiceDisplay.append(padColumn, resultRail);
+practiceDisplay.after(fullOutput);
+followOutput(fullText,fullHead);
 const traceNavigation=document.createElement('div');
 traceNavigation.className='trace-navigation';traceNavigation.hidden=true;
 traceNavigation.innerHTML='<button type="button" aria-label="Previous trace step">←</button><span role="status"></span><button type="button" aria-label="Next trace step">→</button>';
@@ -964,24 +1181,34 @@ function setTraceText(text){
 }
 function queueTrace() {
   cancelTrace();
+  observed.pending($('#trace-toggle').checked);
+  programOutput.dataset.stale = 'true';
   traceNavigation.hidden=true;
   const status = $('#trace-status'), output = $('#trace-output');
   if (!$('#trace-toggle').checked) {
     traceNavigation.hidden=true;
+    programText.textContent='Enable auto-run to see live output.';
     status.textContent = 'Turn on live trace to follow the published examples.';
     return;
   }
   if (!state.problem || !editor || $('#problem-grid').hidden) return;
   const plan = state.plan, code = editor.getValue(), test = plan?.tests?.[0];
   const language = languageSelect.value;
+  const suspected = likelyLanguage(code);
+  if (suspected && suspected !== language) {
+    status.textContent = 'This code looks like ' + (suspected === 'csharp' ? 'C#' : suspected) + ' · select that language above.';
+    output.hidden = false;
+    output.textContent = 'Select the matching language to run these examples.';
+    return;
+  }
   if (language !== 'javascript') {
-    const remote = ['rust','cpp','csharp','java','crystal','go','elixir'].includes(language);
+    const remote = ['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language);
     if (remote && !traceConsent.has(language)) {
       $('#trace-toggle').checked=false; output.hidden=true;
       status.textContent='Enable Live Trace to send this example to '+(language==='rust'?'Rust Playground.':'Compiler Explorer.');
       return;
     }
-    const source = test && (remote ? compiledScript(language,code,plan,true) : interpretedExample(language,code,plan));
+    const source = test && (remote ? compiledScript(language,code,plan,true) : interpretedExample(language,code,plan,{instrument:(lang,src)=>instrumentInterpreted(lang,src,true)}));
     if (!source) {
       status.textContent = 'Line trace is not available for this language or problem shape yet.';
       output.textContent = 'Use the solution method and a problem with supported example types.';
@@ -997,8 +1224,15 @@ function queueTrace() {
       if (version !== traceVersion) return;
       traceController = null;
       const preview=describeExamplesTrace(result,plan.tests,plan.returns?.type);
+      renderLiveValues(preview.results);
+      showProgramOutput((result.output||'').split(/\r?\n/),result.error,preview.results||[]);
+      showObservedValues((result.output||'').split(/\r?\n/));
       setTraceText(preview.text);
+      showFullOutput('Live run · '+language,[result.output?.split(/\r?\n/).filter(line=>!line.startsWith('__CODEFIELD_CASE__')).join('\n'),result.stderr,result.error,resultText(preview.results||[])]);
       status.textContent=preview.verdict+' · published examples';
+      if(preview.results?.length){const passed=preview.results.filter(item=>item.passed===true).length;const all=preview.results.length===plan.tests.length && passed===plan.tests.length;progressV2?.update({edited:code!==v2Starter,checked:true,passed:all,detail:all?'All available examples passed':passed+' of '+plan.tests.length+' examples passed'});}
+      if(result.ok && preview.results?.length && preview.results.length===plan.tests.length && preview.results.every(row=>row.passed===true))recordLivePass(language,code);
+      else if(result.ok && preview.results?.length)celebration.progress(preview.results,plan.tests.length);
     },1500);
     return;
   }
@@ -1011,7 +1245,7 @@ function queueTrace() {
   output.textContent = '';
   traceTimer = setTimeout(async () => {
     if (version !== traceVersion) return;
-    const instrumented = instrumentPracticeJavaScript(code);
+    const instrumented = instrumentPracticeJavaScript(code,true);
     traceRunner = createJudgeRunner({timeoutMs:2500});
     status.textContent = 'Running the first example…';
     const {report, results} = await traceRunner.run({
@@ -1020,6 +1254,10 @@ function queueTrace() {
     });
     if (version !== traceVersion) return;
     traceRunner?.dispose(); traceRunner = null;
+    renderLiveValues(results);
+    showProgramOutput(results.flatMap(item=>item.logs||[]),report.loadError,results);
+    showObservedValues(results[0]?.logs || []);
+    showFullOutput('Live run · JavaScript',[report.loadError,resultText(results)]);
     const row = results[0];
     if (report.loadError || !row) {
       status.textContent = 'Waiting for runnable code.';
@@ -1029,11 +1267,14 @@ function queueTrace() {
     const known=results.filter(item=>item.passed!==null),passed=known.filter(item=>item.passed).length;
     setTraceText(results.map((item,i)=>'Example '+(i+1)+' · '+(item.passed===null?'self-check':item.passed?'passes':'needs work')+'\nInput '+item.input+'\n'+(item.logs||[]).join('\n')+'\n'+(item.error?'Error '+item.error:'Returned '+JSON.stringify(item.actual)+(item.passed===null?'':'\nExpected '+JSON.stringify(item.expected)))).join('\n\n').slice(0,24000));
     status.textContent = passed+'/'+known.length+' known examples pass · published examples';
+    if(results.length)progressV2?.update({edited:code!==v2Starter,checked:true,passed:results.length===plan.tests.length && passed===results.length,detail:passed+' of '+plan.tests.length+' examples passed'});
+    if(!report.loadError && results.length===plan.tests.length && results.length && results.every(item=>item.passed===true))recordLivePass(language,code);
+    else if(!report.loadError && results.length)celebration.progress(results,plan.tests.length);
   }, 1500);
 }
 $('#trace-toggle').onchange = () => {
   const lang=languageSelect.value;
-  if ($('#trace-toggle').checked && ['cpp','rust','csharp','java','crystal','go','elixir'].includes(lang) && !traceConsent.has(lang)) {
+  if ($('#trace-toggle').checked && ['cpp','c','rust','csharp','java','crystal','go','elixir'].includes(lang) && !traceConsent.has(lang)) {
     if(confirm('Automatically send this solution and its published examples to '+(lang==='rust'?'Rust Playground':'Compiler Explorer')+' after edits?')) traceConsent.add(lang);
     else $('#trace-toggle').checked=false;
   }
@@ -1052,6 +1293,7 @@ $('#playground-practice').onclick = event => {
   catch { event.preventDefault(); toast('Could not save the draft. Copy it before leaving.',true); }
 };
 languageSelect.onchange = async () => {
+  celebration.clear();
   if (!state.problem) return;
   const problem = state.problem;
   const language = languageSelect.value;
@@ -1059,7 +1301,7 @@ languageSelect.onchange = async () => {
   $('#playground-practice').href='./index.html?problem='+encodeURIComponent(problem.slug)+'&language='+encodeURIComponent(language)+(state.variant?'&variant=harder':'');
   cancelTrace();
   try { if(['ruby','python','javascript'].includes(language) && localStorage.getItem('codefield.trace.enabled')!=='0'){$('#trace-toggle').checked=true;$('#trace-output').hidden=false;} } catch {}
-  if(['rust','cpp','csharp','java','crystal','go','elixir'].includes(language) && $('#trace-toggle').checked && !traceConsent.has(language)) {
+  if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language) && $('#trace-toggle').checked && !traceConsent.has(language)) {
     if(confirm('Send this solution and its published examples to '+(language==='rust'?'Rust Playground':'Compiler Explorer')+' automatically after edits?')) traceConsent.add(language);
     else {$('#trace-toggle').checked=false;$('#trace-output').hidden=true;}
   }
@@ -1183,6 +1425,7 @@ initCoach({
   }
 });
 
+const battle=battleRoom(()=>({problem:state.problem?.slug,language:languageSelect.value,source:state.problem?starter(state.problem):'',editor}));
 const requested = new URLSearchParams(location.search).get('p');
 const requestedLanguage = new URLSearchParams(location.search).get('language');
 let last = null;
@@ -1195,3 +1438,12 @@ if (last && (!requested || requested === last.slug)) { window.__resumeSlug = las
 initLibrary({ getEditor: () => editor });
 loadProblems();
 
+
+const beginnerToggle=document.querySelector('#beginner-toggle'),beginnerGuide=document.querySelector('#beginner-guide');
+if(beginnerToggle&&beginnerGuide){
+  function setBeginner(enabled){beginnerGuide.hidden=!enabled;beginnerToggle.setAttribute('aria-pressed',String(enabled));try{localStorage.setItem('codefield.beginner.mode',enabled?'1':'0')}catch{}}
+  let enabled=false;try{enabled=localStorage.getItem('codefield.beginner.mode')==='1'}catch{}
+  setBeginner(enabled);
+  beginnerToggle.addEventListener('click',()=>setBeginner(beginnerToggle.getAttribute('aria-pressed')!=='true'));
+  document.querySelector('#beginner-hint').addEventListener('click',()=>{nextHint();document.querySelector('#practice-hints')?.scrollIntoView({block:'nearest'})});
+}

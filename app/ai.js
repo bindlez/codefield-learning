@@ -1,4 +1,5 @@
-import {browserProviders, chatResponse, discover} from './connection.js';
+import {coachPanel} from './coach-panel.js';
+import {browserProviders, chatResponse, discover, askConnected} from './connection.js';
 import { drills } from './ai-drills.js';
 import { renderMarkdown } from './markdown.js';
 import { apiBase, modelCandidates, STRATA_DESKTOP, STRATA_TERMINAL } from './provider-utils.js';
@@ -64,9 +65,9 @@ function savedSettings() {
 
 function readSettings() {
   try {
-    return { ...{ provider: 'ollama', model: '', baseUrl: '', apiKey: '', level: 'guided', includeCode: true, think: false }, ...savedSettings() };
+    return { ...{ provider: 'gemini', model: '', baseUrl: '', apiKey: '', level: 'guided', includeCode: true, think: false }, ...savedSettings() };
   } catch {
-    return { provider: 'ollama', model: '', baseUrl: '', apiKey: '', level: 'guided', includeCode: true, think: false };
+    return { provider: 'gemini', model: '', baseUrl: '', apiKey: '', level: 'guided', includeCode: true, think: false };
   }
 }
 
@@ -101,44 +102,7 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   aside.id = 'coach';
   aside.setAttribute('aria-label', 'AI coach');
   aside.setAttribute('aria-hidden', 'true');
-  aside.innerHTML = `
-    <header class="coach-head">
-      <div class="coach-heading"><span class="coach-spark" aria-hidden="true">✦</span><div><strong>AI coach</strong><small id="coach-status">Checking for a local model…</small></div></div>
-      <div class="coach-head-actions"><button type="button" class="coach-icon" id="coach-new" title="Start a new conversation">＋</button><button type="button" class="coach-icon" id="coach-close" title="Close coach" aria-label="Close coach">✕</button></div>
-    </header>
-    <div class="coach-config">
-      <button type="button" class="pill-button" id="coach-detect">Detect local model</button>
-      <div class="coach-field-row">
-        <label class="coach-field">Provider<select id="coach-provider"></select></label>
-        <label class="coach-field">Teaching style<select id="coach-level">
-          <option value="guided">Guided</option>
-          <option value="balanced">Balanced</option>
-          <option value="expert">Expert</option>
-        </select></label>
-      </div>
-      <label class="coach-field">Model<input id="coach-model" list="coach-models" placeholder="Choose or type a model" autocomplete="off"><datalist id="coach-models"></datalist></label>
-      <label class="coach-field" id="coach-key-field" hidden>API key<input id="coach-key" type="password" placeholder="Provider key, if required" autocomplete="off"></label>
-      <div class="coach-config-foot">
-        <label class="coach-check"><input type="checkbox" id="coach-include"> Include my current code</label>
-        <details class="coach-details">
-          <summary>Connection</summary>
-          <label class="coach-field">Address<input id="coach-base" placeholder="Provider default" autocomplete="off"></label>
-          <label class="coach-check"><input type="checkbox" id="coach-think"> Deep reasoning (slower)</label>
-          <div class="coach-detail-actions"><button type="button" class="text-button" id="coach-recheck">Find models</button><span class="coach-note">Local servers use the workspace connection. Hosted models receive requests directly.</span></div>
-        </details>
-      </div>
-    </div>
-    <div class="coach-quick" id="coach-quick" aria-label="Quick prompts"></div>
-    <div class="coach-log" id="coach-log" role="log" aria-live="polite"></div>
-    <form class="coach-form" id="coach-form">
-      <label class="sr-only" for="coach-input">Ask the coach</label>
-      <textarea id="coach-input" rows="2" placeholder="Ask about your code, a bug, or the next step…"></textarea>
-      <div class="coach-send-row">
-        <span class="coach-key">Ctrl + Enter to send</span>
-        <button type="button" class="coach-stop" id="coach-stop" hidden>Stop</button>
-        <button type="submit" class="coach-send" id="coach-send">Send</button>
-      </div>
-    </form>`;
+  aside.innerHTML = coachPanel;
   document.body.append(aside);
   const backdrop = document.createElement('div');
   backdrop.className = 'coach-backdrop';
@@ -159,6 +123,11 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   const keyField = $('#coach-key-field');
   const includeCode = $('#coach-include');
   const levelSelect = $('#coach-level');
+  const toggle = document.querySelector('#coach-toggle');
+  const connect = $('#gemini-connect');
+  status.setAttribute('role','status');
+  toggle?.setAttribute('aria-controls','coach');
+  toggle?.setAttribute('aria-expanded','false');
 
   providerSelect.innerHTML = providers.map(provider => `<option value="${provider.id}">${escapeHtml(provider.label)}</option>`).join('');
   providerSelect.value = settings.provider;
@@ -187,14 +156,33 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     } catch {}
   };
 
+  let verified=false;
+  let triedLocal=false;
+  function showView(view){
+    $('#coach-connection').hidden=view!=='setup';
+    $('#coach-conversation').hidden=view!=='chat';
+    for(const button of aside.querySelectorAll('[data-view]')){
+      button.setAttribute('aria-pressed',String(button.dataset.view===view));
+    }
+  }
+  for(const button of aside.querySelectorAll('[data-view]')){
+    button.onclick=()=>showView(button.dataset.view);
+  }
+  showView('setup');
   const setStatus = (text, tone = '') => {
     status.textContent = text;
     status.dataset.tone = tone;
+    if(toggle){
+      toggle.textContent=verified?'✓ AI tutor':'✦ Connect AI';
+      toggle.title=text;
+    }
   };
 
   const updateKeyVisibility = () => {
     const provider = providers.find(item => item.id === providerSelect.value);
     keyField.hidden = !provider || provider.kind === 'ollama';
+    $('#gemini-setup').hidden=provider?.id!=='gemini';
+    $('#coach-address').hidden=provider?.id==='gemini';
     baseInput.disabled = provider?.id === 'gemini';
   };
 
@@ -204,6 +192,7 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
       mode = context().mode || 'playground';
     } catch {}
     const actions = [...(quickActions[mode] || quickActions.playground)];
+    actions.push(['Syntax lesson','Teach one useful feature of my current language with a runnable example and a practice question.'],['Recommend a problem','Recommend a specific LeetCode problem for my current topic and level. Explain the skill it practices and give a first hint.']);
     if (mode !== 'playground') actions.push(...drills);
     $('#coach-quick').innerHTML = '';
     for (const [label, prompt] of actions) {
@@ -300,7 +289,7 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     if (!settings.messages.length) {
       const empty = document.createElement('div');
       empty.className = 'coach-empty';
-      empty.innerHTML = `<p><strong>Stuck is a fine place to start.</strong></p><p>Ask a question, or use a shortcut above. The coach sees the code on this page when you allow it.</p>`;
+      empty.innerHTML = `<p><strong>What are you working on?</strong></p><p>Ask about your code, explore a language, or choose a practice problem.</p>`;
       log.append(empty);
       return;
     }
@@ -355,9 +344,12 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     if (!question) return;
     const model = modelInput.value.trim();
     if (!model) {
+      showView('setup');
+      if(providerSelect.value==='gemini'){notify('Enter your Gemini key, then choose an available model.',true);keyInput.focus();return;}
       notify('Choose a model first. Start Ollama, Strata, or LM Studio, then choose Detect local model.', true);
       return;
     }
+    showView('chat');
     settings.messages.push({ role: 'user', content: label ? `${label}: ${question}` : question });
     addMessage('user', label || question);
     renderQuick();
@@ -370,6 +362,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     send.disabled = true;
     stop.hidden = false;
     controller = new AbortController();
+    const requestRevision=modelRequest;
     let answer = '';
     const paint = () => {
       pending.body.dataset.raw = answer;
@@ -429,10 +422,11 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
         renderTimer = 0;
         paint();
       }
-      if (!answer.trim()) answer = 'The model finished without sending text. Try a different model or a shorter question.';
+      if (!answer.trim()) throw Error('The model returned an empty reply. Try another model in Connection.');
       pending.body.dataset.raw = answer;
       pending.body.innerHTML = renderMarkdown(answer);
       decorateCodeBlocks(pending.body);
+      if(requestRevision===modelRequest){verified=true;setStatus('✓ Verified · '+model,'ok');}
       lastAssistant.content = answer;
       persist();
       const finished = addMessage('assistant', answer);
@@ -440,6 +434,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       finished.article.dataset.final = '1';
     } catch (error) {
       const aborted = error.name === 'AbortError';
+      if(!aborted && requestRevision===modelRequest){verified=false;setStatus('Reply failed · check Connection.','warn');}
       const message = aborted
         ? 'Stopped.'
         : /HTTP 40[13]/.test(error.message)
@@ -479,9 +474,14 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     await loadModels();
   }
 
-  async function loadModels() {
+  async function loadModels(verify=false) {
+    verified=false;
     const request = ++modelRequest;
-    setStatus('Looking for a local model…');
+    if(providerSelect.value==='gemini'){
+      if(!navigator.onLine){setStatus('Offline · reconnect to check Gemini.','warn');return;}
+      if(!keyInput.value.trim()){setStatus('Key needed · paste your Gemini API key.');return;}
+    }
+    setStatus('Finding available models…');
     const provider = providers.find(item => item.id === providerSelect.value);
     const typed = baseInput.value.trim();
     const remembered = !keyInput.value.trim() && providerSelect.value === 'strata' && [STRATA_DESKTOP, STRATA_TERMINAL].includes(typed.replace(/\/+$/, ''));
@@ -529,13 +529,32 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
         modelInput.value = data.suggested && models.includes(data.suggested) ? data.suggested : models[0];
       }
       persist();
-      if (models.length) setStatus(`${data.label} · ${models.length} model${models.length === 1 ? '' : 's'} ready`, 'ok');
+      if(models.length){
+        if(verify)await verifyModel(request);
+        else setStatus('Ready to check · '+modelInput.value);
+      }
       else if (data.ok) setStatus(`${data.label} is running, but no model is loaded.`, 'warn');
       else setStatus(`${data.label} is reachable at ${usedBase || stateFallback()} · type the model name.`, 'warn');
     } catch (error) {
       if (request !== modelRequest) return;
       setStatus(error.message || 'No model server answered.', 'warn');
+      if(verify)showView('setup');
     }
+  }
+
+  function testConnection(options){
+    return askConnected({...options,signal:AbortSignal.timeout(90000),think:false,
+      messages:[{role:'user',content:'Reply with the single word ready.'}]});
+  }
+  async function verifyModel(request){
+    setStatus('Testing '+modelInput.value+'…');
+    await testConnection(connection());
+    if(request!==modelRequest)return;
+    verified=true;
+    setStatus('✓ Verified · '+modelInput.value,'ok');
+    persist();
+    showView('chat');
+    if(aside.classList.contains('open'))input.focus();
   }
 
   const stateFallback = () => providerSelect.value === 'strata' ? '47831' : 'the default port';
@@ -558,16 +577,28 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
 
   function open() {
     updateKeyVisibility();
+    showView(verified?'chat':'setup');
+    if(!verified && !triedLocal){
+      triedLocal=true;
+      providersReady.then(()=>{
+        if(verified || !aside.classList.contains('open') || location.hash==='#gemini')return;
+        if(providerSelect.value==='gemini' && !keyInput.value.trim())detectLocal();
+        else loadModels(true);
+      });
+    }
     aside.classList.add('open');
     document.body.classList.add('coach-open');
     aside.removeAttribute('aria-hidden');
     backdrop.hidden = window.innerWidth > 1100;
     renderQuick();
     if (!settings.messages.length) renderHistory();
-    setTimeout(() => input.focus(), 120);
+    toggle?.setAttribute('aria-expanded','true');
+    setTimeout(() => {if(aside.classList.contains('open'))(providerSelect.value==='gemini' && !keyInput.value ? keyInput : input).focus();}, 120);
   }
 
   function close() {
+    toggle?.setAttribute('aria-expanded','false');
+    recognition?.abort();
     aside.classList.remove('open');
     document.body.classList.remove('coach-open');
     aside.setAttribute('aria-hidden', 'true');
@@ -583,7 +614,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     renderHistory();
     input.focus();
   };
-  $('#coach-recheck').onclick = () => loadModels();
+
   providerSelect.onchange = () => {
     settings.provider = providerSelect.value;
     modelInput.value = '';
@@ -596,6 +627,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     loadModels();
   };
   modelInput.onchange = () => {
+    ++modelRequest;verified=false;setStatus('Check the selected model.');
     settings.model = modelInput.value.trim();
     persist();
   };
@@ -609,36 +641,91 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   };
   $('#coach-think').onchange = () => persist();
   baseInput.oninput = () => {
-    ++modelRequest;
+    ++modelRequest;verified=false;setStatus('Check the server address.');
     keyInput.value = '';
     modelInput.value = '';
     modelList.replaceChildren();
   };
   baseInput.onchange = () => { persist(); loadModels(); };
-  keyInput.onchange = () => { persist(); loadModels(); };
-  $('#coach-detect').onclick = async () => {
+  keyInput.oninput = () => {
+    verified=false;
+    ++modelRequest;
+    modelInput.value='';
+    setStatus(keyInput.value.trim()?'Check your connection to continue.':'Key needed · paste your Gemini API key.');
+  };
+  keyInput.onchange = () => { if(providerSelect.value!=='gemini'){persist();loadModels();} };
+  connect.onclick = () => {persist();loadModels(true);};
+  keyInput.onkeydown = event => {if(event.key==='Enter' && !connect.hidden){event.preventDefault();connect.click();}};
+  function openGemini(){
+    if(providerSelect.value!=='gemini'){providerSelect.value='gemini';providerSelect.onchange();}
+    open();
+    showView('setup');
+  }
+
+  window.addEventListener('offline',()=>{if(providerSelect.value==='gemini'){++modelRequest;verified=false;setStatus('Offline · reconnect to check Gemini.','warn');}});
+  window.addEventListener('online',()=>{if(providerSelect.value==='gemini')loadModels();});
+  async function detectLocal(){
     const request = ++modelRequest;
+    verified=false;
     setStatus('Checking local model servers…');
     const candidates = providers.filter(item => ['ollama','strata','lmstudio','llamacpp'].includes(item.id));
     for (const provider of candidates) {
       const addresses = modelCandidates({providerId:provider.id, kind:provider.kind, preferred:provider.baseUrl});
       for (const address of addresses) {
         let result;
-        try { result = await discover({backend, provider:provider.id, baseUrl:address || provider.baseUrl}); } catch {}
+        try { result = await discover({backend, provider:provider.id, baseUrl:address || provider.baseUrl,signal:AbortSignal.timeout(4000)}); } catch {}
         if (request !== modelRequest) return;
-        const model = result?.models?.find(id => !/embed/i.test(id));
-        if (!model) continue;
-        providerSelect.value = provider.id;
-        baseInput.value = result.baseUrl || address || provider.baseUrl;
-        keyInput.value = '';
-        modelInput.value = model;
-        updateKeyVisibility();
-        persist();
-        await loadModels();
-        return;
+        const names=(result?.models || []).filter(name=>!/embed/i.test(name));
+        names.sort((a,b)=>Number(/fast|mini|small/i.test(b))-Number(/fast|mini|small/i.test(a)));
+        for(const model of names){
+          setStatus('Testing '+model+'…');
+          try{
+            await testConnection({backend,provider:provider.id,baseUrl:address || provider.baseUrl,model});
+          }catch{if(request!==modelRequest)return;continue;}
+          if(request!==modelRequest)return;
+          providerSelect.value=provider.id;
+          settings.provider=provider.id;
+          baseInput.value=address || provider.baseUrl || '';
+          keyInput.value='';
+          modelInput.value=model;
+          modelList.replaceChildren(...names.map(name=>new Option(name)));
+          updateKeyVisibility();
+          verified=true;
+          persist();
+          setStatus('✓ Verified · '+model,'ok');
+          showView('chat');
+          return;
+        }
       }
     }
-    setStatus('No loaded local model found. Start a model server or select a hosted provider.', 'warn');
+    if(request===modelRequest){
+      setStatus('No local model replied. Connect Gemini or start a local server.','warn');
+      showView('setup');
+    }
+  }
+  $('#coach-detect').onclick=detectLocal;
+  const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition;
+  const microphone=$('#coach-mic');
+  let recognition=null;
+  microphone.onclick=()=>{
+    if(recognition){recognition.abort();return;}
+    if(!Recognition){notify('Voice input is unavailable in this browser. Type a question below.',true);return;}
+    const session=new Recognition();
+    recognition=session;
+    session.lang=document.documentElement.lang || 'en-US';
+    session.onresult=event=>{
+      const spoken=event.results[0][0].transcript.trim();
+      const routes={playground:'index.html',learn:'learn.html',practice:'practice.html',problems:'practice.html?mode=problem',projects:'projects.html',visualization:'visualization.html',voice:'voice.html',beginner:'beginner.html','python course':'learn.html?course=python','rust course':'learn.html?course=rust','go course':'learn.html?course=go'};
+      const command=/^(?:open|go to|show me) (?:the )?(.+?)[.!?]?$/i.exec(spoken);
+      const destination=command?.[1].toLowerCase();
+      if(Object.hasOwn(routes,destination)){location.assign(routes[destination]);return;}
+      input.value=spoken;
+      if(!streaming && modelInput.value.trim())$('#coach-form').requestSubmit();
+    };
+    session.onerror=event=>notify('Microphone: '+event.error,true);
+    session.onend=()=>{recognition=null;microphone.textContent='Voice';microphone.setAttribute('aria-pressed','false');};
+    try{session.start();microphone.textContent='Listening…';microphone.setAttribute('aria-pressed','true');}
+    catch{recognition=null;notify('Microphone could not start.',true);}
   };
   $('#coach-form').onsubmit = event => {
     event.preventDefault();
@@ -654,7 +741,6 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   });
   stop.onclick = () => controller?.abort();
 
-  const toggle = document.querySelector('#coach-toggle');
   toggle?.addEventListener('click', () => {
     if (aside.classList.contains('open')) close();
     else open();
@@ -671,7 +757,9 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   settings.messages = Array.isArray(settings.messages) ? settings.messages.slice(-16) : [];
   renderHistory();
   renderQuick();
-  loadProviders();
+  const providersReady=loadProviders();
+  if(location.hash==='#gemini')openGemini();
+  window.addEventListener('hashchange',()=>{if(location.hash==='#gemini')openGemini();});
   const api = { connection, open, close, isOpen: () => aside.classList.contains('open'), notify, ask };
   window.codefieldCoach = api;
   return api;

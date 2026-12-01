@@ -7,8 +7,8 @@ const tracks = [
   },
   {
     id: 'core',
-    title: 'Core JavaScript',
-    blurb: 'The small language underneath every framework.',
+    title: 'Programming fundamentals',
+    blurb: 'Values, functions, collections, and text.',
     lessonIds: ['values-types', 'functions-scope', 'arrays-loops', 'objects-maps', 'strings-regex']
   },
   {

@@ -1,9 +1,11 @@
+import {debugSource} from '../src/debug-print.js';
 import {parse} from '../src/vendor/acorn.js';
 import {traceJavaScript} from '../src/javascript-trace.js';
 
 // Practice uses the same source-aware probes as the LeetCode extension.
 // Incomplete code is sent unchanged so the runner can report the syntax error.
-export function instrumentPracticeJavaScript(source) {
+export function instrumentPracticeJavaScript(source, structured = false) {
+  source=debugSource('javascript',source);
   try {
     const traced=traceJavaScript(String(source),parse);
     const helper=`
@@ -30,9 +32,10 @@ const ${traced.probe} = (() => {
   function observe(line,event,reads,value) {
     if(count++>=120)return;
     const locals=[];
-    for(const [name,read] of reads){try{const v=read();if(typeof v!=='function')locals.push(name+' = '+show(v));}catch{}}
+    for(const [name,read] of reads){try{const v=read();if(typeof v!=='function')locals.push(${structured ? '[name,show(v)]' : "name+' = '+show(v)"});}catch{}}
     const result=arguments.length===4?' → '+show(value):'';
-    console.log('[step '+line+'] '+event+': '+locals.join(', ')+result);
+    ${structured ? "if(arguments.length===4)locals.push([event==='condition'?'Condition':'Return',show(value)]);" : ''}
+    console.log('[step '+line+'] '+${structured ? "JSON.stringify(Object.fromEntries(locals))" : "event+': '+locals.join(', ')+result"});
   }
   observe.result=(line,reads,value)=>{observe(line,'return',reads,value);return value;};
   observe.test=(line,reads,value)=>{observe(line,'condition',reads,Boolean(value));return value;};
@@ -72,10 +75,19 @@ function __codefieldTraceValue(line, name, value) {
 
 // Trace only frames belonging to the submitted solution. Bound output to keep
 // tight loops from overwhelming the interface.
-export function instrumentInterpreted(language, code) {
+export function instrumentInterpreted(language, code, structured = false) {
   const source = JSON.stringify(String(code));
-  if (language === 'python') return `import sys as __cf_sys\nimport itertools as __cf_itertools\n__cf_count = 0\ndef __cf_safe(value, depth=0):\n    if type(value) in (int,float,str,bool,type(None)): return repr(value)[:100]\n    if depth < 2 and type(value) in (list,tuple): return '[' + ', '.join(__cf_safe(v,depth+1) for v in value[:12]) + (', …' if len(value)>12 else '') + ']'\n    if depth < 2 and type(value) in (set,frozenset): return 'set(' + ', '.join(__cf_safe(v,depth+1) for v in __cf_itertools.islice(value,12)) + (', …' if len(value)>12 else '') + ')'\n    if depth < 2 and type(value) is dict: return '{' + ', '.join(__cf_safe(k,depth+1)+': '+__cf_safe(v,depth+1) for k,v in __cf_itertools.islice(value.items(),12)) + (', …' if len(value)>12 else '') + '}'\n    return '<'+type(value).__name__+'>'\ndef __cf_trace(frame, event, arg):\n    global __cf_count\n    if event in ('line', 'return') and frame.f_code.co_filename == '<codefield-solution>' and __cf_count < 120:\n        __cf_count += 1\n        values = {k: __cf_safe(v) for k,v in list(frame.f_locals.items())[:50] if not k.startswith('__')}\n        print('[line %s] %s%s' % (frame.f_lineno, values, (' → ' + __cf_safe(arg)) if event == 'return' else ''))\n    return __cf_trace\n__cf_sys.settrace(__cf_trace)\nexec(compile(${source}, '<codefield-solution>', 'exec'), globals())\n`;
-  if (language === 'ruby') return `def __cf_safe(value, depth=0)\n  return value.inspect[0,100] if value.nil? || value.equal?(true) || value.equal?(false) || value.instance_of?(Integer) || value.instance_of?(Float) || value.instance_of?(String)\n  if depth < 2 && value.instance_of?(Array)\n    return '[' + value.first(12).map { |v| __cf_safe(v,depth+1) }.join(', ') + (value.length > 12 ? ', …' : '') + ']'\n  end\n  if depth < 2 && defined?(Set) && value.instance_of?(Set)\n    return 'Set[' + value.each.take(12).map { |v| __cf_safe(v,depth+1) }.join(', ') + (value.length > 12 ? ', …' : '') + ']'\n  end\n  if depth < 2 && value.instance_of?(Hash)\n    return '{' + value.first(12).map { |k,v| __cf_safe(k,depth+1) + ' => ' + __cf_safe(v,depth+1) }.join(', ') + (value.length > 12 ? ', …' : '') + '}'\n  end\n  '<' + value.class.to_s + '>'\nend\n__cf_count = 0\n__cf_trace = TracePoint.new(:line, :return) do |event|\n  if event.path == '<codefield-solution>' && __cf_count < 120\n    __cf_count += 1\n    values = event.binding.local_variables.first(50).each_with_object({}) do |name, out|\n      out[name] = __cf_safe(event.binding.local_variable_get(name)) unless name.to_s.start_with?('__')\n    end\n    puts "[line #{event.lineno}] #{values}"\n  end\nend\n__cf_trace.enable\neval([${[...new TextEncoder().encode(String(code))].join(',')}].pack('C*').force_encoding('UTF-8'), TOPLEVEL_BINDING, '<codefield-solution>')\n`;
+  if (language === 'python') return `import json as __cf_trace_json\nimport sys as __cf_sys\nimport itertools as __cf_itertools\n__cf_count = 0\ndef __cf_safe(value, depth=0):\n    if type(value) in (int,float,str,bool,type(None)): return repr(value)[:100]\n    if depth < 2 and type(value) in (list,tuple): return '[' + ', '.join(__cf_safe(v,depth+1) for v in value[:12]) + (', …' if len(value)>12 else '') + ']'\n    if depth < 2 and type(value) in (set,frozenset): return 'set(' + ', '.join(__cf_safe(v,depth+1) for v in __cf_itertools.islice(value,12)) + (', …' if len(value)>12 else '') + ')'\n    if depth < 2 and type(value) is dict: return '{' + ', '.join(__cf_safe(k,depth+1)+': '+__cf_safe(v,depth+1) for k,v in __cf_itertools.islice(value.items(),12)) + (', …' if len(value)>12 else '') + '}'\n    return '<'+type(value).__name__+'>'\ndef __cf_trace(frame, event, arg):\n    global __cf_count\n    if event in ('line', 'return') and frame.f_code.co_filename == '<codefield-solution>' and __cf_count < 120:\n        __cf_count += 1\n        values = {k: __cf_safe(v) for k,v in list(frame.f_locals.items())[:50] if not k.startswith('__')}\n        print('[line %s] %s%s' % (frame.f_lineno, ${structured ? '__cf_trace_json.dumps(dict(values, Return=__cf_safe(arg)) if event == "return" else values)' : 'values'}, (' → ' + __cf_safe(arg)) if event == 'return'${structured ? ' and False' : ''} else ''))\n    return __cf_trace\n__cf_sys.settrace(__cf_trace)\nexec(compile(${source}, '<codefield-solution>', 'exec'), globals())\n`;
+  if (language === 'ruby') return `def __cf_safe(value, depth=0)\n  return value.inspect[0,100] if value.nil? || value.equal?(true) || value.equal?(false) || value.instance_of?(Integer) || value.instance_of?(Float) || value.instance_of?(String)\n  if depth < 2 && value.instance_of?(Array)\n    return '[' + value.first(12).map { |v| __cf_safe(v,depth+1) }.join(', ') + (value.length > 12 ? ', …' : '') + ']'\n  end\n  if depth < 2 && defined?(Set) && value.instance_of?(Set)\n    return 'Set[' + value.each.take(12).map { |v| __cf_safe(v,depth+1) }.join(', ') + (value.length > 12 ? ', …' : '') + ']'\n  end\n  if depth < 2 && value.instance_of?(Hash)\n    return '{' + value.first(12).map { |k,v| __cf_safe(k,depth+1) + ' => ' + __cf_safe(v,depth+1) }.join(', ') + (value.length > 12 ? ', …' : '') + '}'\n  end\n  '<' + value.class.to_s + '>'\nend\n__cf_count = 0\n__cf_trace = TracePoint.new(:line, :return${structured ? ', :b_return' : ''}) do |event|\n  if event.path == '<codefield-solution>' && __cf_count < 120\n    __cf_count += 1\n    values = event.binding.local_variables.first(50).each_with_object({}) do |name, out|\n      out[name] = __cf_safe(event.binding.local_variable_get(name)) unless name.to_s.start_with?('__')\n    end\n    puts "[line #{event.lineno}] #{${structured ? 'JSON.generate(values)' : 'values'}}"\n  end\nend\n__cf_trace.enable\neval([${[...new TextEncoder().encode(String(code))].join(',')}].pack('C*').force_encoding('UTF-8'), TOPLEVEL_BINDING, '<codefield-solution>')\n`;
   return null;
+}
+
+export function instrumentRubyStructured(code) {
+  const instrumented = instrumentInterpreted('ruby', code);
+  const original = 'puts "[line #{event.lineno}] #{values}"';
+  const replacement = `record = {line: event.lineno, event: event.event.to_s, variables: values.map { |name, value| {name: name.to_s, value: value} }}
+    puts "__CODEFIELD_STEP__" + JSON.generate(record)`;
+  if (!instrumented.includes(original)) throw Error('Ruby instrumentation unavailable.');
+  return 'require "json"\n' + instrumented.replace(original, replacement);
 }
 

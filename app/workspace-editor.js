@@ -1,3 +1,5 @@
+import {mobilePad} from './mobile-pad.js';
+import {mountTypeActions} from './type-actions.js';
 import {createEditor as mountInput} from '../src/editor.js';
 import {inferVariables,inferContext} from '../src/inference.js';
 import {completeWithRuntime} from './shared-completion.js';
@@ -9,39 +11,156 @@ import {officialGuide} from './official-guide.js';
 import {documentationUrl} from './documentation.js';
 import {pythonDocs} from './python-catalog.js';
 import {pythonGuide} from './python-methods.js';
-import {completionContext} from '../src/completion.js';
-import {methodPreview,previewText,expressionPreview} from '../src/method-preview.js';
+import {completionContext,selectionContext} from '../src/completion.js';
+import {methodPreview,previewText,expressionPreview,visibleBindings,previewKnownValue} from '../src/method-preview.js';
 import {mountFileManager} from './file-manager.js';
 import {mountValueExplorer} from './value-explorer.js';
+import {mountInsights} from './insights-panel.js';
+import {createValueHistoryPanel} from './value-history-panel.js';
 
 export function createEditor(target,options) {
   const host=typeof target==='string'?document.querySelector(target):target;
   const language=options.language;
+  host.classList.add('editor-host');
   const docs=content[language]?.docs || [];
   const tools=document.createElement('details');
   tools.className='shared-editor-tools';
   tools.innerHTML='<summary>Editor tools</summary><div class="edit-actions"><input type="search" aria-label="Find code" placeholder="Find in code"><button type="button">Find next</button><button type="button">Indent</button><button type="button">Undo</button><button type="button">Redo</button><button type="button">Download</button></div><p class="editor-symbols"></p><div class="editor-reference"><select aria-label="Quick reference"></select><pre aria-live="polite"></pre><a target="_blank" rel="noopener noreferrer">Official reference ↗</a></div>';
   const picker=tools.querySelector('select'), detail=tools.querySelector('pre');
   const preview=document.createElement('pre');preview.className='method-value-preview';preview.setAttribute('aria-live','polite');tools.append(preview);
+  const peek=document.createElement('aside');
+  peek.className='method-peek';
+  peek.setAttribute('aria-label','Method explorer');
+  const peekTitle=document.createElement('strong');
+  const peekDescription=document.createElement('p');
+  const peekPreview=document.createElement('small');
+  const peekValues=document.createElement('div');peekValues.className='method-peek-values';
+  peekTitle.textContent='Method preview';
+  peekDescription.textContent='Highlight a suggestion to explore its result.';
+  const peekClose=document.createElement('button');
+  peekClose.type='button';peekClose.textContent='×';peekClose.setAttribute('aria-label','Close method explorer');
+  peekClose.hidden=true;
+  peek.append(peekClose,peekTitle,peekDescription,peekValues,peekPreview);
+  const valueName=document.createElement('select');
+  valueName.setAttribute('aria-label','Inspect variable');
+  const valueDisplay=document.createElement('div');
+  valueDisplay.className='canvas-value';
+  const valueCaption=document.createElement('small');
+  const valueType=document.createElement('strong');
+  valueType.className='canvas-type';
+  const methodList=document.createElement('select');
+  methodList.setAttribute('aria-label','Browse operations for this value');
+  const allValues=document.createElement('section');
+  allValues.className='editor-all-values';
+  allValues.setAttribute('aria-label','Values in this code');
+  const allHeading=document.createElement('strong');allHeading.textContent='Values';
+  const allList=document.createElement('div');allList.className='editor-values-list';
+  allValues.append(allHeading,allList);
+  const valueArea=document.createElement('div');
+  valueArea.className='canvas-binding';
+  valueArea.append(valueName,valueType,valueCaption,valueDisplay,methodList);
+  peek.prepend(allValues,valueArea);
+  const currentValue=document.createElement('div');
+  currentValue.className='editor-current-value';
+  currentValue.setAttribute('aria-label','Current value');
+  const currentLabel=document.createElement('span');
+  currentLabel.textContent='CURRENT VALUE';
+  const currentText=document.createElement('code');
+  currentText.textContent='Select or define a value';
+  const currentOrigin=document.createElement('small');
+  currentValue.append(currentLabel,currentText,currentOrigin);
+  let snapshot, latestBindings=new Map(), browseItems=[], browseContext=null, observedSnapshot;
+  function observation(){return options.getObservedValues?.() || observedSnapshot}
+  function showValue(target,value){
+    target.replaceChildren();
+    const cells=Array.isArray(value)?value:[value];
+    for(const item of cells.slice(0,32)){
+      const chip=document.createElement('code');
+      chip.textContent=JSON.stringify(item) ?? String(item);
+      target.append(chip);
+    }
+    if(!cells.length)target.textContent='[]';
+    if(cells.length>32)target.append('… '+(cells.length-32)+' more');
+    target.title=JSON.stringify(value)??'';
+  }
+  function refreshBinding(force=false){
+    if(options.minimal)return;
+    const source=editor.getValue(), caret=editor.getCaret();
+    const current=completionContext(source,caret);
+    const values=visibleBindings(source.slice(0,caret),language,observation());
+    const all=visibleBindings(source,language,observation());
+    const names=[...values.keys()];
+    const name=force && values.has(valueName.value)?valueName.value:current?.receiver && values.has(current.receiver)?current.receiver:names.at(-1);
+    const next=JSON.stringify([name,names,[...all],values.get(name),current?.chain]);
+    if(next===snapshot&&!force)return;
+    snapshot=next;latestBindings=values;
+    allList.replaceChildren();
+    if(!all.size)allList.textContent='Values appear as you write or run code.';
+    for(const [itemName,item] of all){
+      const row=document.createElement('button');row.type='button';row.className='editor-value-row';
+      const key=document.createElement('strong');key.textContent=itemName;
+      const value=document.createElement('code');value.textContent=item.known?(JSON.stringify(item.value) ?? String(item.value)):'Awaiting observation';
+      const origin=document.createElement('small');origin.textContent=item.known?item.origin:'Run to observe';
+      row.append(key,value,origin);
+      row.onclick=()=>{editor.find(itemName);editor.exploreValue(itemName)};
+      allList.append(row);
+    }
+    detailRevision++;
+    peekValues.replaceChildren();peekPreview.textContent='';peekTitle.textContent='Method preview';
+    peekDescription.textContent='Browse an operation to inspect its effect.';
+    methodList.replaceChildren(new Option('Loading operations…',''));
+    valueName.replaceChildren(...names.map(n=>new Option(n,n)));
+    valueArea.hidden=!name;
+    if(!name){currentText.textContent='Select or define a value';currentOrigin.textContent='';return;}
+    valueName.value=name;
+    const binding=values.get(name);
+    const inferredType=new Map(inferVariables(source,caret,language)).get(name);
+    const type=inferredType || (binding.known?(Array.isArray(binding.value)?'Array':binding.value===null?'null':typeof binding.value):'Unknown');
+    valueType.textContent='Type · '+type;
+    currentText.textContent=name+' = '+(binding.known?(JSON.stringify(binding.value) ?? String(binding.value)):'unknown');
+    currentText.title=currentText.textContent;
+    currentOrigin.textContent=(binding.known?binding.origin:'Run to observe')+' · '+type;
+    valueCaption.textContent=binding.known?binding.origin+(Array.isArray(binding.value)?' · '+binding.value.length+' items':''):'Value available after execution';
+    if(binding.known)showValue(valueDisplay,binding.value);else valueDisplay.replaceChildren();
+    browseContext=current?.receiver===name?current:{receiver:name,chain:[],prefix:''};
+    listMethods(name,browseContext);
+  }
+  valueName.onchange=()=>refreshBinding(true);
+  methodList.onchange=()=>{const item=browseItems[Number(methodList.value)];if(methodList.value!==''&&item)inspect(item.label,item,browseContext)};
   let previewContext=null;
   picker.add(new Option('Method reference',''));
   for(const doc of docs) picker.add(new Option(doc.name,doc.name));
   let referenceType='';
   let detailRevision=0;
-  function inspect(name,completionItem) {
+  function inspect(name,completionItem,explicitContext) {
     if(typeof name!=='string' || /\s/.test(name) || name.length>80)return;
     const doc=docs.find(d=>d.name===name || d.name.split(/[.#]/).at(-1)===name);
     const method=doc?.name.split(/[.#]/).at(-1) || name;
     if(!method)return;
     const currentDetail=++detailRevision;
-    const context=completionContext(editor.getValue(),editor.getCaret()) || previewContext;
-    preview.textContent=previewText(methodPreview({source:editor.getValue(),caret:editor.getCaret(),language,receiver:context?.receiver,chain:context?.chain || [],method,observed:options.getObservedValues?.()}));
+    const context=explicitContext || completionContext(editor.getValue(),editor.getCaret()) || previewContext;
+    let result=methodPreview({source:editor.getValue(),caret:editor.getCaret(),language,receiver:context?.receiver,chain:context?.chain || [],method:completionItem?.replaceReceiver && language==='python' && method==='len'?'__len__':method,observed:observation()});
+    const binding=latestBindings.get(context?.receiver);
+    if(!result.available && binding?.known && !context?.chain?.length){const simulated=previewKnownValue(binding.value,method,language);if(simulated.available)result={...simulated,label:binding.origin+" value · preview"};}
+    preview.textContent=previewText(result);
     if(doc)picker.value=doc.name;
     const guide=completionItem?.preview || (language==='python'?pythonGuide(method):methodGuide(language,method,doc));
     let signature=guide.signature || doc?.name || method,description=guide.description || '',example=guide.example || '';
     detail.textContent=[doc?.name || method,guide.description,guide.example].filter(Boolean).join('\n');
     tools.querySelector('.editor-reference a').href=documentationUrl(language,referenceType,method);
-    const publish=()=>options.onReferenceUpdate?.({method,type:referenceType,signature,description,example,preview:preview.textContent,url:tools.querySelector('.editor-reference a').href});
+    const publish=()=>{
+      peekTitle.textContent=signature;
+      peekDescription.textContent=description || 'Select the language reference for more details.';
+      peekValues.replaceChildren();
+      if(result.available){
+        for(const [label,value] of [['Before',result.before],['After',result.after]]){
+          const cell=document.createElement('div'),caption=document.createElement('small'),text=document.createElement('code');
+          caption.textContent=label;text.textContent=JSON.stringify(value);cell.append(caption,text);peekValues.append(cell);
+        }
+      }
+      peekPreview.textContent=result.available?result.label:result.reason;
+      options.onReferenceUpdate?.({method,type:referenceType,signature,description,example,preview:preview.textContent,url:tools.querySelector('.editor-reference a').href});
+    };
     publish();
     officialGuide(language,referenceType,method).then(reference=>{
       if(reference && currentDetail===detailRevision && detail.isConnected){signature=reference.signature || signature;description=reference.description || description;detail.textContent=[signature,description,reference.source].filter(Boolean).join('\n');publish();}
@@ -52,22 +171,25 @@ export function createEditor(target,options) {
   async function listMethods(name,parent) {
     const revision=++selectionRevision;
     const code=editor.getValue(),caret=editor.getCaret();
-    const receiver=parent?.receiver || name;
-    const inferred=inferContext(code,caret,language,receiver,parent?.chain || []);
+    const context=parent || selectionContext(name) || {receiver:name,chain:[]};
+    const receiver=context.receiver;
+    const inferred=inferContext(code,caret,language,receiver,context.chain || []);
     const bindings=options.getBindings?.() || {};
     try {
-      const completions=await completeWithRuntime(language,code,caret,{receiver,chain:parent?.chain || [],prefix:''},bindings);
+      const completions=await completeWithRuntime(language,code,caret,{receiver,chain:context.chain || [],prefix:''},bindings);
       const methods=completions.map(item=>item.label);
       if(revision!==selectionRevision || code!==editor.getValue() || !host.isConnected)return;
-      if(!methods.length)return;
+      browseItems=completions;
+      methodList.replaceChildren(new Option('Browse '+methods.length+' operations',''),...methods.map((n,i)=>new Option(n,String(i))));
+      if(!methods.length){picker.replaceChildren(new Option('No known methods',''));detail.textContent='No methods could be inferred for this selection. Try a known value or consult the language reference.';options.onReferenceMethods?.([],{receiver,chain:context.chain || []});return;}
       referenceType=completions[0]?.receiverType || inferred?.type || bindings[receiver] || '';
       picker.replaceChildren(new Option((referenceType || 'Available')+' methods',''),...methods.filter(n=>/^[a-zA-Z_]/.test(n)).map(n=>new Option(n,n)));
       detail.textContent='Select a '+(referenceType || 'matching')+' method to explore it.';
-      options.onReferenceMethods?.(completions,{receiver,chain:parent?.chain || []});
+      options.onReferenceMethods?.(completions,{receiver,chain:context.chain || []});
     } catch { /* Keep the local reference available if Ruby cannot load. */ }
   }
   picker.onchange=()=>inspect(picker.value);
-  let model;
+  let model,typeActions;
   const editor=mountInput(host,{...options,tokenize:tokenizers[language] || options.tokenize,
     complete:options.complete || (async ctx=>{
       const items=await completeWithRuntime(language,editor.getValue(),editor.getCaret(),ctx,options.getBindings?.() || {});
@@ -78,11 +200,22 @@ export function createEditor(target,options) {
         return {...item,detail:item.preview?.description || (language==='ruby'?guide.description:item.detail || guide.description)};
       });
     }),
-    onCompletionHighlight:item=>{if(item?.label && !options.playground){referenceType=item.receiverType || item.preview?.owner || referenceType;inspect(item.label,item);if(!options.onReferenceUpdate)tools.open=true;}options.onCompletionHighlight?.(item);},
-    onSelection:(name,parent)=>{previewContext=parent || {receiver:name,chain:[]};inspect(name);listMethods(name,parent);model?.select(name);options.onSelection?.(name,parent);},
-    onChange:(value,info)=>{previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();},
-    onSetValue:value=>{previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onSetValue?.(value);model?.schedule();}
+    onCompletionHighlight:item=>{if(item?.label && !options.minimal){referenceType=item.receiverType || item.preview?.owner || referenceType;peek.hidden=false;inspect(item.label,item);}options.onCompletionHighlight?.(item);},
+    onCompletionClose:()=>{options.onCompletionClose?.();},
+    onSelection:(name,parent)=>{const context=parent || selectionContext(name) || {receiver:name,chain:[]};previewContext=context;const selected=parent?name:(context.chain?.at(-1) || name);inspect(selected);listMethods(name,context);model?.select(name);options.onSelection?.(name,parent);},
+    onChange:(value,info)=>{observedSnapshot=null;model?.clearObserved();typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();},
+    onSetValue:value=>{observedSnapshot=null;model?.clearObserved();queueMicrotask(updateExpression);typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onSetValue?.(value);model?.schedule();}
   });
+  let previewLayout;
+  const history = options.playground && ['ruby','c'].includes(language) && !options.minimal ? createValueHistoryPanel() : null;
+  if(!options.minimal){
+    const codeArea=host.querySelector('.code-editor');
+    if(codeArea){previewLayout=document.createElement('div');previewLayout.className='editor-preview-layout';codeArea.before(previewLayout);previewLayout.append(currentValue,codeArea,peek);}
+    if (history && previewLayout) {
+      previewLayout.classList.add('with-value-history');
+      previewLayout.insertBefore(history.panel, codeArea);
+    }
+  }
   function renderMap() {
     const symbols=tools.querySelector('.editor-symbols');
     symbols.replaceChildren();
@@ -91,10 +224,12 @@ export function createEditor(target,options) {
       button.onclick=()=>editor.find(name);symbols.append(button);
     }
   }
+  if(!options.minimal)typeActions=mountTypeActions(host,language,editor,observation);
   let expressionCard;
   function updateExpression(){
     if(!expressionCard)return;
-    const result=expressionPreview(editor.getValue(),editor.getCaret(),language,options.getObservedValues?.());
+    refreshBinding();
+    const result=expressionPreview(editor.getValue(),editor.getCaret(),language,observation());
     expressionCard.hidden=!result;
     if(result)expressionCard.textContent=result.expression+'  →  '+JSON.stringify(result.after)+'  ·  '+result.label;
   }
@@ -103,10 +238,30 @@ export function createEditor(target,options) {
     host.addEventListener('input',updateExpression);host.addEventListener('keyup',updateExpression);host.addEventListener('click',updateExpression);
     queueMicrotask(updateExpression);
   }
+  const insights=options.minimal?null:mountInsights(host,language,()=>editor,observation);
   if(!options.minimal && !options.playground) host.before(tools);
   const removeFiles = options.minimal ? () => {} : mountFileManager(host, language, () => editor);
-  const removeValueExplorer = options.minimal ? () => {} : mountValueExplorer(host,language,()=>editor);
-  if(!options.minimal) model=modelPanel(host,language,()=>editor,name=>{inspect(name);if(!options.playground && !options.onReferenceUpdate)tools.open=true;},!!options.modelOpen,!!options.compactModel);
+  if (options.playground && previewLayout) {
+    const toolbar = host.parentElement.querySelector('.editor-tools');
+    const files = host.parentElement.querySelector('.file-manager-trigger');
+    if (toolbar && files) toolbar.prepend(files);
+    const actions = host.querySelector('.type-actions');
+    if (actions) host.querySelector('.insights-panel')?.after(actions);
+  }
+  let explorerDock;
+  let removeValueExplorer = () => {};
+  if(!options.minimal){
+    explorerDock=document.createElement('div');
+    explorerDock.className='editor-explorer-dock';
+    explorerDock.setAttribute('aria-label','Code and value explorers');
+    host.append(explorerDock);
+    removeValueExplorer=mountValueExplorer(host,language,()=>editor);
+    const valuePanel=host.previousElementSibling;
+    if(valuePanel?.classList.contains('value-explorer'))explorerDock.append(valuePanel);
+    model=modelPanel(host,language,()=>editor,name=>{inspect(name);if(!options.playground && !options.onReferenceUpdate)tools.open=true;},!!options.modelOpen,!!options.compactModel);
+    const codePanel=host.previousElementSibling;
+    if(codePanel?.classList.contains('semantic-panel'))explorerDock.prepend(codePanel);
+  }
   if(options.modelOpen) model?.schedule();
   tools.ontoggle=()=>{if(tools.open) renderMap();};
   const [find,indent,undo,redo,download]=tools.querySelectorAll('.edit-actions button');
@@ -117,9 +272,24 @@ export function createEditor(target,options) {
     const link=document.createElement('a');link.href=url;link.download=content[language]?.filename||'solution.txt';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
+  const removeMobile = previewLayout ? mobilePad(previewLayout, editor, language) : null;
   const destroy=editor.destroy;
+  editor.valueHistory = history;
   editor.inspectMethod=(name,type,item)=>{referenceType=type || referenceType;inspect(name,item);};
-  editor.setObservedValues=(values,label)=>{model?.setObservedValues(values,label);updateExpression();};
-  editor.destroy=()=>{selectionRevision++;detailRevision++;removeValueExplorer();removeFiles();host.removeEventListener('input',updateExpression);host.removeEventListener('keyup',updateExpression);host.removeEventListener('click',updateExpression);expressionCard?.remove();tools.remove();model?.destroy();destroy();};
+  editor.exploreValue=name=>{if(typeof name==='string' && /^[A-Za-z_$][\w$]*$/.test(name)){previewContext={receiver:name,chain:[]};listMethods(name,previewContext);}};
+  editor.setObservedValues=(values,label)=>{
+    const parsed=Object.create(null);
+    for(const item of Array.isArray(values)?values:[]){
+      if(typeof item.name!=='string'||typeof item.value!=='string')continue;
+      try{parsed[item.name]=JSON.parse(item.value)}catch{}
+    }
+    observedSnapshot={values:parsed,label};
+    model?.setObservedValues(values,label);
+    typeActions?.schedule();
+    snapshot=null;
+    updateExpression();
+  };
+  editor.setTraceSteps=(steps,index,onStep)=>insights?.setTrace(steps,index,onStep);
+  editor.destroy=()=>{removeMobile?.();typeActions?.destroy();insights?.destroy();selectionRevision++;detailRevision++;removeValueExplorer();explorerDock?.remove();removeFiles();host.removeEventListener('input',updateExpression);host.removeEventListener('keyup',updateExpression);host.removeEventListener('click',updateExpression);expressionCard?.remove();tools.remove();model?.destroy();destroy();previewLayout?.remove();};
   return editor;
 }

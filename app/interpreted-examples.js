@@ -1,3 +1,4 @@
+import {debugSource} from '../src/debug-print.js';
 import {instrumentInterpreted} from './trace.js';
 
 const pythonNodes = `
@@ -105,6 +106,7 @@ end
 // The scaffolding executes outside the traced source file, keeping line numbers
 // aligned with the editor even when LeetCode supplies commented node definitions.
 export function interpretedExample(language,source,plan,{trace=true,instrument=instrumentInterpreted}={}) {
+  source=debugSource(language,source);
   if (!['ruby','python'].includes(language) || !plan?.tests?.length || !Array.isArray(plan.params)) return null;
   const python=language==='python';
   const prelude=python?'from typing import *\nfrom collections import *\n':'';

@@ -19,7 +19,7 @@ let lessons = {}, practice = {attempts:{},solutions:[]};
 try { lessons = JSON.parse(localStorage.getItem('codefield.learn.v1') || '{}').completed || {}; } catch {}
 try { practice = JSON.parse(localStorage.getItem('codefield.practice.v1') || '{}'); } catch {}
 function complete(step) {
-  if (step.lesson) return Boolean(lessons[step.lesson]);
+  if (step.lesson) {const lang=document.querySelector('#path-language')?.value || 'javascript';return Boolean(lessons[step.lesson+(lang==='javascript'?'':':'+lang)]);}
   return Boolean(practice.attempts?.[step.problem]?.passed || (Array.isArray(practice.solutions) && practice.solutions.some(item => item.slug === step.problem && item.verified)));
 }
 let selected = steps.findIndex(step => !complete(step));
@@ -50,14 +50,16 @@ function render() {
   const task=document.createElement('p');task.textContent=step.task;
   const tip=document.createElement('p');tip.className='beginner-tip';tip.textContent='Try this · '+step.tip;
   const action=document.createElement('a');action.className='beginner-action';action.href=step.lesson ? './learn.html?lesson='+encodeURIComponent(step.lesson) : './practice.html?mode=problem&p='+encodeURIComponent(step.problem);
+  const lang=document.querySelector('#path-language')?.value || 'javascript';action.href+=(action.href.includes('?')?'&':'?')+'language='+encodeURIComponent(lang);
   action.textContent=step.lesson ? 'Open lesson →' : 'Open problem →';
-  const guide=document.createElement('p');guide.className='beginner-guide';guide.textContent=step.lesson ? 'Read the lesson, run the examples, and finish the checkpoint. Return here to continue.' : 'Run the examples. A passing JavaScript run completes this step. For Python or Ruby, save the verified solution to complete it.';
+  const guide=document.createElement('p');guide.className='beginner-guide';guide.textContent=step.lesson ? 'Read the lesson, run the examples, and finish the checkpoint. Return here to continue.' : 'Run the examples. Passing the available examples completes this step.';
   card.append(taskTitle,task,tip,action,guide);
   const buttons=document.createElement('div');buttons.className='beginner-controls';
   for (const [label,next] of [['← Previous',selected-1],['Next →',selected+1]]) {
     const button=document.createElement('button');button.type='button';button.className='pill-button';button.textContent=label;button.disabled=next<0||next>=steps.length;button.onclick=()=>{selected=next;render();};buttons.append(button);
   }
-  const note=document.createElement('p');note.className='beginner-note';note.textContent='Lessons use JavaScript examples. The practice editor also supports other languages.';
+  const note=document.createElement('p');note.className='beginner-note';note.textContent='Your selected language follows you into lessons and practice.';
   panel.append(meta,title,why,card,buttons,note);
 }
+document.querySelector('#path-language')?.addEventListener('change',render);
 render();

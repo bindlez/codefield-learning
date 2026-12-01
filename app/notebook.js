@@ -23,6 +23,7 @@ export function createNotebook({ onAsk } = {}) {
   let methodCard = null;
   let currentKey = '';
   let original = '';
+  let originalLanguage='javascript';
   let language = 'javascript';
   let notebookTitle = '';
   const draftId = () => language === 'javascript' ? notebookTitle : notebookTitle + ':' + language;
@@ -84,7 +85,7 @@ export function createNotebook({ onAsk } = {}) {
     document.body.classList.add('notebook-open');
   };
 
-  const open = (code, title = 'Example') => {
+  const open = (code, title = 'Example', sourceLanguage='javascript') => {
     if (editor) {
       saveDraft();
       editor.destroy();
@@ -93,7 +94,8 @@ export function createNotebook({ onAsk } = {}) {
     currentKey = title;
     notebookTitle = title;
     original = String(code ?? '');
-    language = 'javascript';
+    originalLanguage=sourceLanguage;
+    language=sourceLanguage;
     $('#notebook-language').value = language;
     titleNode.textContent = title;
     $('#notebook-method-card').replaceChildren();
@@ -109,7 +111,7 @@ export function createNotebook({ onAsk } = {}) {
   function mountEditor() {
     editor?.destroy();
     editor = createEditor('#notebook-editor', {language,
-      value: drafts[draftId()] ?? (language === 'javascript' ? original : ''),
+      value: drafts[draftId()] ?? (language === originalLanguage ? original : ''),
       label: `${notebookTitle} notebook editor`,
       tokenize: tokenizers[language],
       autoIndent: true,
@@ -159,7 +161,7 @@ export function createNotebook({ onAsk } = {}) {
 
   $('#notebook-reset').onclick = () => {
     if (!editor) return;
-    editor.setValue(language === 'javascript' ? original : '');
+    editor.setValue(language === originalLanguage ? original : '');
     delete drafts[draftId()];
     saveDraft();
     output.hidden = true;

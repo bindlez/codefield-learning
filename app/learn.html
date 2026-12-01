@@ -4,21 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Guided JavaScript lessons with runnable examples, checkpoints and an AI coach that runs locally.">
+  <meta name="description" content="Guided programming lessons with runnable examples, checkpoints and an AI coach that runs locally.">
   <title>Learn — Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../src/editor.css">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./shell.css">
-<link rel="stylesheet" href="./modern.css"></head>
+<link rel="stylesheet" href="./modern.css"><script defer src="./workspace-palette.js"></script><link rel="stylesheet" href="./unified-nav.css"><script defer src="./unified-nav.js"></script></head>
 <body>
 <header class="top">
   <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield <span class="badge">ALPHA 0.6.0</span></a>
-  <nav class="modes" aria-label="Workspace modes">
+  <nav class="modes" aria-label="Workspace modes"><a href="./learn-v2.html">Learn 2.0</a><a href="./problem-trails.html">Problems 2.0</a>
     <a href="./index.html">Playground</a>
-    <a href="./beginner.html">Beginner</a><a href="./learn.html" aria-current="page">Learn</a>
-    <a href="./practice.html">Practice</a><a href="./practice.html?mode=problem">Problems</a>
-  <a href="./algorithm.html">Algorithm Studio</a><a href="./projects.html">Projects</a><a href="./voice.html">Voice</a></nav>
+    <a href="./first-problem.html">First problem</a><a href="./beginner.html">Beginner</a><a href="./documentation-lab.html">Docs lab</a><a href="./learn.html" aria-current="page">Learn</a>
+    <a href="./practice.html">Practice</a><a href="./practice.html?mode=problem">Problems</a><a href="./learning-paths.html">Problem paths</a>
+  <a href="./algorithm.html">Algorithm Studio</a><a href="./projects.html">Projects</a><a href="./visualization.html">Visual Studio</a><a href="./voice.html">Voice</a></nav>
   <div class="top-right">
     <span class="local">● &nbsp;Progress saves here</span>
     <button id="library-toggle" class="coach-toggle library-toggle" type="button">▤ Library</button>
@@ -29,7 +29,7 @@
 <main class="learn-shell">
   <aside class="track-panel" aria-label="Curriculum">
     <div class="track-head">
-      <h2>Curriculum</h2>
+      <h2>Learning path</h2>
       <p id="track-summary">Loading lessons…</p>
       <div class="progress-meter" role="progressbar" aria-label="Lesson progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="learn-meter"><i id="learn-progress" style="width:0%"></i></div>
       <p id="learn-progress-label" style="margin-top:8px;font-size:10.5px;color:#7f8da2"></p>

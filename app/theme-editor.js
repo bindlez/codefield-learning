@@ -1,0 +1,96 @@
+import {inkControls} from './ink-controls.js';
+const activeKey = 'codefield.editor.appearance';
+const libraryKey = activeKey + '.library';
+const midnight = {
+  background:'#111827', foreground:'#e5ecf8', keyword:'#c7a4ff', string:'#a7d9a4',
+  number:'#f4c481', comment:'#91a2b9', method:'#85c8ea', gutter:'#151c29',
+  lineNumbers:'#99a9c2', caret:'#ffffff', selection:'#45649a', size:14
+};
+const presets = {
+  midnight, forest:{...midnight, background:'#10221d', foreground:'#e1f5e9', gutter:'#152d25', keyword:'#dfa9ea'},
+  light:{...midnight,background:'#f7f8fa',foreground:'#172133',keyword:'#6434a6',string:'#236b36',
+    number:'#915300',comment:'#546679',method:'#20558a',gutter:'#e6ebf0',lineNumbers:'#515e71',caret:'#111111',selection:'#98bdf2'}
+};
+const colors = Object.keys(midnight).filter(key=>key!=='size');
+const hex = /^#[0-9a-f]{6}$/i;
+function normalize(data, strict=false) {
+  if(!data || typeof data!=='object')throw Error('Invalid theme.');
+  const theme=Object.hasOwn(presets,data.theme)?data.theme:'custom';
+  const result={...(presets[theme] || midnight),theme};
+  for(const key of colors){
+    if(typeof data[key]==='string' && hex.test(data[key]))result[key]=data[key];
+    else if(strict)throw Error('Invalid color in theme.');
+  }
+  if(Number.isInteger(data.size) && data.size>=12 && data.size<=22)result.size=data.size;
+  else if(strict)throw Error('Invalid text size.');
+  result.mode=data.mode==='light' || (!data.mode && theme==='light')?'light':'dark';
+  result.inks={};
+  for(const [key,value] of Object.entries(data.inks || {})){
+    if(/^(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(key) && typeof value==='string' && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value))result.inks[key]=value;
+    else if(strict)throw Error('Invalid workspace color.');
+  }
+  return result;
+}
+function read(key,fallback){try{return JSON.parse(localStorage.getItem(key)) ?? fallback;}catch{return fallback;}}
+function library(){const rows=read(libraryKey,[]);return Array.isArray(rows)?rows.filter(row=>typeof row?.name==='string' && row.palette):[];}
+export function themeEditor(host){
+  let palette=normalize(read(activeKey,{theme:'midnight'}));
+  function paint(){
+    window.codefieldPalette?.apply(palette);
+    const area=host.querySelector('.code-editor');
+    if(!area)return;
+    area.dataset.editorTheme=palette.theme;
+    for(const key of colors)area.style.setProperty('--editor-'+key,palette[key]);
+    area.style.setProperty('--editor-font-size',palette.size+'px');
+  }
+  paint();
+  function render(body){
+    body.replaceChildren();
+    const form=document.createElement('div');form.className='insights-appearance theme-studio';
+    form.innerHTML='<label>Palette <select data-presets><option value="midnight">Midnight</option><option value="forest">Forest</option><option value="light">Light</option><option value="custom" disabled>Custom</option></select></label><label>Workspace <select data-mode><option value="dark">Dark</option><option value="light">Light</option></select></label><label>Text size <input type="range" min="12" max="22"><output></output></label><div class="theme-swatches"></div><details class="workspace-inks"></details><fieldset><legend>My themes</legend><input aria-label="Theme name" maxlength="60" placeholder="Theme name"><button type="button" data-save>Save</button><select aria-label="Saved themes"></select><button type="button" data-load>Load</button><button type="button" data-delete>Delete</button><button type="button" data-export>Export current</button><button type="button" data-import>Import…</button><input type="file" accept=".json,application/json" hidden></fieldset><small role="status"></small>';
+    body.append(form);
+    const q=s=>form.querySelector(s), preset=q('[data-presets]'), size=q('[type=range]'),name=q('[maxlength]'),list=q('[aria-label="Saved themes"]'),status=q('[role=status]');
+    const message=text=>status.textContent=text;
+    function persist(){paint();try{localStorage.setItem(activeKey,JSON.stringify(palette));}catch{message('Browser storage is unavailable. Export to keep your theme.');}}
+    const mode=q('[data-mode]');
+    const syncInks=inkControls(q('.workspace-inks'),()=>palette,(key,value)=>{
+      if(value)palette.inks[key]=value;else delete palette.inks[key];
+      palette.theme='custom';preset.value='custom';persist();
+    });
+    mode.onchange=()=>{palette.mode=mode.value;palette.theme='custom';persist();sync();};
+    function sync(){
+      mode.value=palette.mode;syncInks();
+      preset.value=palette.theme;size.value=palette.size;q('output').textContent=palette.size+' px';
+      for(const field of form.querySelectorAll('[data-color]'))field.value=palette[field.dataset.color];
+    }
+    function refresh(selected){
+      list.replaceChildren(new Option('Choose a saved theme',''));
+      for(const row of library())list.add(new Option(row.name,row.name));
+      list.value=selected || '';
+    }
+    for(const key of colors){
+      const label=document.createElement('label'),input=document.createElement('input');
+      input.type='color';input.dataset.color=key;
+      label.append(input,key==='lineNumbers'?'Line numbers':key[0].toUpperCase()+key.slice(1));
+      q('.theme-swatches').append(label);
+      input.oninput=()=>{palette[key]=input.value;palette.theme='custom';preset.value='custom';persist();};
+    }
+    preset.onchange=()=>{palette=normalize({...presets[preset.value],theme:preset.value,size:palette.size});persist();sync();};
+    size.oninput=()=>{palette.size=Number(size.value);q('output').textContent=size.value+' px';persist();};
+    q('[data-save]').onclick=()=>{
+      const title=name.value.trim();if(!title){message('Enter a theme name.');name.focus();return;}
+      const rows=library();const index=rows.findIndex(row=>row.name===title);
+      if(index>=0 && !confirm('Replace saved theme “'+title+'”?'))return;
+      if(index>=0)rows.splice(index,1);
+      rows.push({name:title,palette});
+      try{localStorage.setItem(libraryKey,JSON.stringify(rows));refresh(title);message('Saved '+title+'.');}catch{message('Could not save. Export a copy instead.');}
+    };
+    q('[data-load]').onclick=()=>{const row=library().find(row=>row.name===list.value);if(!row){message('Choose a saved theme.');return;}palette=normalize(row.palette);name.value=row.name;persist();sync();message('Loaded '+row.name+'.');};
+    q('[data-delete]').onclick=()=>{if(!list.value || !confirm('Delete saved theme “'+list.value+'”?'))return;try{localStorage.setItem(libraryKey,JSON.stringify(library().filter(row=>row.name!==list.value)));refresh();message('Deleted saved copy.');}catch{message('Could not delete the saved copy.');}};
+    q('[data-export]').onclick=()=>{const title=name.value.trim() || 'Codefield theme';const file=new Blob([JSON.stringify({format:'codefield-theme',version:1,name:title,palette},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=title.replace(/[^\w -]/g,'_')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+    const upload=q('[type=file]');q('[data-import]').onclick=()=>upload.click();
+    upload.onchange=async()=>{const file=upload.files[0];if(!file)return;try{if(file.size>131072)throw Error('Theme file exceeds 128 KB.');const data=JSON.parse(await file.text());if(data.format!=='codefield-theme'||data.version!==1)throw Error('Unsupported theme format.');palette=normalize(data.palette,true);name.value=String(data.name || 'Imported theme').slice(0,60);list.value='';persist();sync();message('Imported. Choose Save to keep a named copy.');}catch(error){message(error.message);}finally{upload.value='';}};
+    refresh();sync();
+  }
+  return {render};
+}

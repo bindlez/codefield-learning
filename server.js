@@ -3,6 +3,10 @@ import { readFile, stat } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleApi } from './server/api.js';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+const compress=promisify(gzip);
+const compressed=new Map();
 
 const root = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.CODEFIELD_PORT || process.env.PORT) || 8765;
@@ -40,7 +44,23 @@ async function serveStatic(req, res, pathname) {
     return;
   }
   try {
-    const data = await readFile(path);
+    const info=await stat(path);
+    const packed=info.size>=2048 && /\.(css|html|js|json|svg)$/.test(path) && /\bgzip\b(?!\s*;\s*q=0(?:\.0*)?(?:,|$))/.test(req.headers['accept-encoding']||'');
+    const etag='W/"'+info.size+'-'+info.mtimeMs+'-'+Number(packed)+'"';
+    res.setHeader('Vary','Accept-Encoding');
+    res.setHeader('ETag',etag);
+    if(req.headers['if-none-match']===etag){res.writeHead(304).end();return;}
+    let data;
+    if(packed){
+      let cached=compressed.get(path);
+      if(cached?.etag!==etag){
+        if(compressed.size>=80)compressed.delete(compressed.keys().next().value);
+        cached={etag,bytes:readFile(path).then(raw=>compress(raw,{level:4}))};
+        compressed.set(path,cached);
+      }
+      try{data=await cached.bytes;}catch(error){compressed.delete(path);throw error;}
+      res.setHeader('Content-Encoding','gzip');
+    }else data=await readFile(path);
     res.writeHead(200, {
       'Content-Type': types[extname(path).toLowerCase()] || 'application/octet-stream',
       'Content-Length': data.length,

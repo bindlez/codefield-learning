@@ -1,3 +1,4 @@
+import {debugSource} from './src/debug-print.js';
 import {buildJudgeSource,compareValues} from './app/judge.js';
 import {interpretedExample} from './app/interpreted-examples.js';
 import {compiledScript} from './app/compiled-practice.js';
@@ -9,7 +10,7 @@ import {instrumentStructured} from './structured-trace.js';
 export const localLanguages = new Set(['javascript','ruby','python']);
 export function compilerOrigin(language) {
   if (language === 'rust') return 'https://play.rust-lang.org/*';
-  if (['cpp','csharp','java','go','crystal'].includes(language)) return 'https://godbolt.org/*';
+  if (['c','cpp','csharp','java','go','crystal'].includes(language)) return 'https://godbolt.org/*';
   return null;
 }
 const assets = new Map();
@@ -55,6 +56,7 @@ export function sandboxRunner(frame) {
 }
 
 export async function runExample({language,source,plan,signal,execute}) {
+  if(language==='javascript')source=debugSource(language,source);
   const test=plan.tests[0];
   if(language==='javascript') {
     const {code,probe}=traceJavaScript(source,parse);

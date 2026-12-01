@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import {selectionContext} from '../src/completion.js';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -22,4 +23,9 @@ test('method discovery reflects the receiver type without executing getters', ()
   self.onmessage({data:{type:'complete',id:3,receiver:'"hi"'}});
   assert.ok(messages.at(-1).methods.includes('toUpperCase'));
   assert.equal(messages.at(-1).methods.includes('map'),false);
+});
+
+test('selection resolves simple print expressions without evaluating them',()=>{
+  assert.deepEqual(selectionContext('puts word.chars'),{receiver:'word',chain:['chars'],prefix:''});
+  assert.deepEqual(selectionContext('console.log(word.chars)'),{receiver:'word',chain:['chars'],prefix:''});
 });

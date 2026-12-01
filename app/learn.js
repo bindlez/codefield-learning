@@ -1,5 +1,7 @@
+import {concepts} from './universal-concepts.js';
+import {goVisual} from './go-visual.js';
 import {languages,tokenizers,languageOptions,runProgram} from './languages.js';
-import { curriculum } from './curriculum.js';
+import { curriculum as coreCurriculum } from './curriculum.js';
 import { createEditor } from './workspace-editor.js';
 import { tokenizeJavaScript } from '../src/languages/javascript.js';
 import { sanitizeHtml } from './sanitize.js';
@@ -13,15 +15,24 @@ import { initLibrary } from './library.js';
 import {completeWithRuntime} from './shared-completion.js';
 import {lessonSolutions} from './lesson-solutions.js';
 import {lessonLanguageNotes} from './lesson-language-notes.js';
+import {cLessonSolutions} from './lesson-c-solutions.js';
 import {cppLessonSolutions} from './lesson-cpp-solutions.js';
 import {goLessonSolutions} from './lesson-go-solutions.js';
 import {javaLessonSolutions} from './lesson-java-solutions.js';
 import {rustLessonSolutions} from './lesson-rust-solutions.js';
 import {csharpLessonSolutions} from './lesson-csharp-solutions.js';
 
+const journeyId=new URLSearchParams(location.search).get('journey');
+if(journeyId==='v2'){const back=document.createElement('a');back.href='./learn-v2.html?'+new URLSearchParams({language:new URLSearchParams(location.search).get('language')||'javascript'});back.textContent='← Learn 2.0';back.className='offline-link';document.querySelector('.top-right')?.prepend(back);}
+if(journeyId==='first'){const back=document.createElement('a');back.href='./first-problem.html?'+new URLSearchParams({language:new URLSearchParams(location.search).get('language')||'javascript'});back.textContent='← First problem route';back.className='offline-link';document.querySelector('.top-right')?.prepend(back);}
+const pathId=new URLSearchParams(location.search).get('path');
+if(pathId){const back=document.createElement('a');back.href='./learning-paths.html?'+new URLSearchParams({path:pathId,language:new URLSearchParams(location.search).get('language')||'javascript'});back.textContent='← Back to problem path';back.className='offline-link';document.querySelector('.top-right')?.prepend(back);}
 const progressKey = 'codefield.learn.v1';
 const $ = selector => document.querySelector(selector);
 
+const courseKey=new URLSearchParams(location.search).get('course');
+const course='';
+const curriculum=coreCurriculum;
 const lessons = curriculum.lessons;
 const byId = new Map(lessons.map(lesson => [lesson.id, lesson]));
 const trackById = new Map(curriculum.tracks.map(track => [track.id, track]));
@@ -36,8 +47,9 @@ try {
 let activeId = '';
 let activeLesson = null;
 let checkpointEditor = null;
-let lessonLanguage = 'javascript';
-const draftId = id => lessonLanguage === 'javascript' ? id : id + ':' + lessonLanguage;
+const requestedLanguage = new URLSearchParams(location.search).get('language') || (['python','rust','go'].includes(courseKey)?courseKey:'');
+let lessonLanguage = Object.hasOwn(languages,requestedLanguage) ? requestedLanguage : 'javascript';
+const draftId = id => lessonLanguage === 'javascript' ? id : id + ':' + lessonLanguage + (course ? ':course' : '');
 let lastCheck = '';
 let focusSnippet = null;
 let notebook = null;
@@ -138,7 +150,7 @@ function sectionNode(section) {
     const bar = document.createElement('div');
     bar.className = 'snippet-bar';
     const label = document.createElement('strong');
-    label.textContent = 'JavaScript';
+    label.textContent = languages[section.language || course || 'javascript'];
     const run = document.createElement('button');
     run.type = 'button';
     run.className = 'pill-button';
@@ -168,7 +180,7 @@ function sectionNode(section) {
     openButton.className = 'text-button';
     openButton.textContent = 'Open in editor';
     openButton.onclick = () => {
-      notebook?.open(section.code, `${activeLesson?.title || 'Lesson'} · ${section.caption || 'example'}`);
+      notebook?.open(section.code, `${activeLesson?.title || 'Lesson'} · ${section.caption || 'example'}`, section.language || course || 'javascript');
     };
     bar.append(label, openButton, ask, copy, run);
     const pre = document.createElement('pre');
@@ -187,7 +199,7 @@ function sectionNode(section) {
       run.disabled = true;
       output.textContent = 'Running…';
       output.classList.remove('error');
-      const result = await runOnce(section.code);
+      const result = await runProgram(section.language || course || 'javascript',section.code);
       output.textContent = result.ok
         ? [result.output, result.value && result.value !== 'undefined' ? `⇒ ${result.value}` : ''].filter(Boolean).join('\n') || '(no output)'
         : `${result.error || 'The snippet failed.'}${result.output ? `\n${result.output}` : ''}`;
@@ -297,12 +309,37 @@ function renderLesson() {
     item.textContent = objective;
     objectives.append(item);
   }
-  main.append(top, title, summary, objectives);
+  const languageBar=document.createElement('label');languageBar.className='lesson-language-switch';languageBar.textContent='Working language ';
+  const languagePicker=document.createElement('select');languagePicker.setAttribute('aria-label','Lesson language');languageOptions(languagePicker,lessonLanguage);
+  languagePicker.onchange=()=>{saveDraft();lessonLanguage=languagePicker.value;const url=new URL(location.href);url.searchParams.set('language',lessonLanguage);url.searchParams.delete('course');history.replaceState(null,'',url);renderSidebar();renderProgress();renderLesson();};
+  languageBar.append(languagePicker);main.append(top, title, summary,languageBar, objectives);
 
-  for (const section of lesson.sections || []) {
-    const node = sectionNode(section);
-    if (node) main.append(node);
+  const concept=concepts[lesson.id];
+  if(concept){
+    const panel=document.createElement('section');panel.className='universal-concept';
+    const heading=document.createElement('h2');heading.textContent=concept[0];
+    const explanation=document.createElement('p');explanation.textContent=concept[1];
+    const exercise=document.createElement('p');exercise.textContent=concept[2];
+    panel.append(heading,explanation,exercise);main.append(panel);
   }
+  const visual=lessonLanguage==='go' && goVisual(lesson.id);
+  if(visual)main.append(visual);
+  const walkthrough=document.createElement('details');walkthrough.className='lesson-walkthrough';
+  const walkthroughTitle=document.createElement('summary');walkthroughTitle.textContent='Worked examples and quiz · JavaScript';walkthrough.append(walkthroughTitle);
+  for (const section of lesson.sections || []) {
+    const node=sectionNode(section);if(node)walkthrough.append(node);
+  }
+  if(lessonLanguage!=='javascript'){
+    const nativeSolutions={go:goLessonSolutions,c:cLessonSolutions,cpp:cppLessonSolutions,rust:rustLessonSolutions,csharp:csharpLessonSolutions,java:javaLessonSolutions};
+    const code=nativeSolutions[lessonLanguage]?.[lesson.id] || lessonSolutions[lesson.id]?.[lessonLanguage];
+    if(code){
+      const native=document.createElement('details');native.className='lesson-walkthrough';native.open=true;
+      const summary=document.createElement('summary');summary.textContent='Worked example · '+languages[lessonLanguage];
+      native.append(summary,sectionNode({type:'code',language:lessonLanguage,code,caption:'Predict the output. Open the example in the editor and change one input.'}));
+      main.append(native);
+    }
+  }
+  main.append(walkthrough);
 
   main.append(checkpointNode(lesson));
   main.append(footerNode(lesson));
@@ -356,7 +393,8 @@ function checkpointNode(lesson) {
   const language = document.createElement('select');
   language.setAttribute('aria-label','Checkpoint language');
   languageOptions(language, lessonLanguage);
-  actions.append(language, run, hint, reset, solution, status);
+  language.hidden=false;
+  language.hidden=true;actions.append(run, hint, reset, solution, status);
   const hints = document.createElement('div');
   hints.className = 'hint-list';
   const result = document.createElement('div');
@@ -369,8 +407,8 @@ function checkpointNode(lesson) {
   const languageNote = document.createElement('p');
   languageNote.className = 'lesson-language-note';
   languageNote.setAttribute('aria-live', 'polite');
-  const compiledSolutions = {go:goLessonSolutions, java:javaLessonSolutions, cpp:cppLessonSolutions, rust:rustLessonSolutions, csharp:csharpLessonSolutions};
-  const selectedSolution = () => lessonLanguage === 'javascript' ? checkpoint.solution
+  const compiledSolutions = {c:cLessonSolutions,go:goLessonSolutions, java:javaLessonSolutions, cpp:cppLessonSolutions, rust:rustLessonSolutions, csharp:csharpLessonSolutions};
+  const selectedSolution = () => course ? checkpoint.solution : lessonLanguage === 'javascript' ? checkpoint.solution
     : compiledSolutions[lessonLanguage]?.[lesson.id] ?? lessonSolutions[lesson.id]?.[lessonLanguage];
   solutionPre.textContent = selectedSolution() || '';
   const useSolution = document.createElement('button');
@@ -383,12 +421,19 @@ function checkpointNode(lesson) {
     toast('Reference solution copied into the editor. Read it, then change something.');
   };
   solutionBox.append(useSolution, solutionPre);
-  body.append(languageNote, editorHost, guideHost, actions, hints, result, solutionBox);
+  const workspace=document.createElement('div');workspace.className='learning-workspace';
+  const resultPanel=document.createElement('section');resultPanel.className='learning-output';
+  const resultTitle=document.createElement('h3');resultTitle.textContent='Output & check';
+  result.textContent='Run your code to see the result here.';
+  resultPanel.append(resultTitle,result);
+  workspace.append(editorHost,resultPanel);
+  body.append(languageNote, workspace, guideHost, actions, hints, solutionBox);
   card.append(head, body);
 
   function mountCheckpoint() {
     if (!editorHost.isConnected) return;
     languageNote.textContent = lessonLanguageNotes[lesson.id]?.[lessonLanguage] || '';
+    if(lessonLanguage!=='javascript')languageNote.textContent=[languageNote.textContent, selectedSolution() ? 'Use Show solution to inspect a complete reference in this language. Write your own version in the editor.' : 'Write a solution in this language. The JavaScript walkthrough provides the input data.'].filter(Boolean).join(' ');
     languageNote.hidden = !languageNote.textContent;
     checkpointEditor?.destroy();
     methodCard.hide();
@@ -397,11 +442,21 @@ function checkpointNode(lesson) {
     solutionBox.hidden = true;
     solution.textContent = 'Show solution';
     checkpointEditor = createEditor(editorHost, {language:lessonLanguage,
-      value: progress.drafts[draftId(lesson.id)] ?? (lessonLanguage === 'javascript' ? checkpoint.starter || '' : ''),
+      value: progress.drafts[draftId(lesson.id)] ?? (course || lessonLanguage === 'javascript' ? checkpoint.starter || '' : ''),
       label: `${lesson.title} checkpoint editor`,
       tokenize: tokenizers[lessonLanguage],
       autoIndent: true,
       complete: context => completeWithRuntime(lessonLanguage,checkpointEditor?.getValue() || '',checkpointEditor?.getCaret() || 0,context),
+      onReferenceUpdate: reference => {
+        methodCard.show({
+          owner: reference.type,
+          name: reference.method,
+          signature: reference.signature,
+          description: reference.description,
+          example: [reference.example, reference.preview].filter(Boolean).join('\n'),
+          returns: ''
+        });
+      },
       onSelection: (value, parent) => {
         if (!checkpointEditor || lessonLanguage !== 'javascript') return;
         const inferred = parent
@@ -418,11 +473,8 @@ function checkpointNode(lesson) {
   language.onchange = () => {
     saveDraft();
     lessonLanguage = language.value;
-    renderSidebar();
-    renderProgress();
-    mountCheckpoint();
-    result.textContent = '';
-    status.textContent = lessonLanguage === 'javascript' ? '' : 'Write your solution in ' + languages[lessonLanguage] + '.';
+    const url=new URL(location.href);url.searchParams.set('language',lessonLanguage);url.searchParams.delete('course');history.replaceState(null,'',url);
+    renderSidebar();renderProgress();renderLesson();
   };
   requestAnimationFrame(mountCheckpoint);
 
@@ -434,13 +486,14 @@ function checkpointNode(lesson) {
     }
     const item = document.createElement('div');
     item.className = 'hint-item';
-    item.textContent = checkpoint.hints[hintIndex];
+    item.textContent = lessonLanguage === 'javascript' ? checkpoint.hints[hintIndex] : (lessonLanguageNotes[lesson.id]?.[lessonLanguage] || 'Follow the checkpoint requirements and inspect your output.');
     hints.append(item);
     hintIndex++;
-    hint.textContent = hintIndex >= (checkpoint.hints || []).length ? 'No more hints' : `Hint ${hintIndex + 1}`;
+    hint.textContent = hintIndex >= (checkpoint.hints || []).length || lessonLanguage!=='javascript' ? 'No more hints' : `Hint ${hintIndex + 1}`;
+    if(lessonLanguage!=='javascript')hintIndex=(checkpoint.hints || []).length;
   };
   reset.onclick = () => {
-    checkpointEditor?.setValue(lessonLanguage === 'javascript' ? checkpoint.starter || '' : '');
+    checkpointEditor?.setValue(course || lessonLanguage === 'javascript' ? checkpoint.starter || '' : '');
     saveDraft();
     result.className = 'checkpoint-result';
     result.textContent = '';
@@ -534,7 +587,7 @@ function openLesson(id) {
   const lesson = byId.get(id);
   if (!lesson) return;
   if (activeLesson && checkpointEditor) {
-    progress.drafts[activeLesson.id] = checkpointEditor.getValue();
+    progress.drafts[draftId(activeLesson.id)] = checkpointEditor.getValue();
   }
   activeId = id;
   activeLesson = lesson;
@@ -542,7 +595,9 @@ function openLesson(id) {
   progress.lastId = id;
   lastCheck = '';
   save();
-  history.replaceState(null, '', `?lesson=${encodeURIComponent(id)}`);
+  const lessonURL=new URL(location.href);
+  lessonURL.searchParams.set('lesson',id);
+  history.replaceState(null,'',lessonURL);
   renderSidebar();
   renderLesson();
   window.scrollTo({ top: 0, behavior: 'smooth' });

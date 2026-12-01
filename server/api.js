@@ -1,8 +1,10 @@
+import {makeProblemPack, readProblemPack} from '../app/problem-sdk.js';
+import {roomAction} from './rooms.js';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import { AiError, listModels, readChatRequest, streamChat } from './ai.js';
-import { LeetCodeError, getProblem, resolveProblem, searchProblems } from './leetcode.js';
+import { LeetCodeError, getProblem, resolveProblem, searchProblems, getPublicProgress } from './leetcode.js';
 import { publicProviders } from './providers.js';
 
 const runFile = promisify(execFile);
@@ -95,6 +97,7 @@ async function chat(req, res) {
 export async function handleApi(req, res, url) {
   const path = url.pathname;
   try {
+    if(path==='/api/rooms' && req.method==='POST')return json(res,200,roomAction(await readBody(req)));
     if (path === '/api/floating-window' && req.method === 'POST') {
       if (process.platform !== 'win32') return json(res, 501, {error:'Borderless windows are available on Windows.'});
       const body = await readBody(req);
@@ -110,6 +113,14 @@ export async function handleApi(req, res, url) {
         return json(res, 503, {error:'Could not configure the floating window.'});
       }
     }
+    if (path === '/api/problem-packs/validate' && req.method === 'POST') {
+      const body = await readBody(req);
+      try { return json(res, 200, readProblemPack(body)); } catch (error) { return json(res, 400, {error:error.message}); }
+    }
+    if (path === '/api/problem-packs/create' && req.method === 'POST') {
+      const body = await readBody(req);
+      try { return json(res, 200, makeProblemPack(body.problems)); } catch (error) { return json(res, 400, {error:error.message}); }
+    }
     if (path === '/api/health' && req.method === 'GET') {
       return json(res, 200, { ok: true, name: 'codefield', version: '0.6.0-alpha', providers: publicProviders().map(item => item.id) });
     }
@@ -123,6 +134,9 @@ export async function handleApi(req, res, url) {
     }
     if (path === '/api/ai/chat' && req.method === 'POST') {
       return await chat(req, res);
+    }
+    if (path === '/api/leetcode/progress' && req.method === 'GET') {
+      return json(res, 200, await getPublicProgress(url.searchParams.get('username')));
     }
     if (path === '/api/leetcode/problems' && req.method === 'GET') {
       const result = await searchProblems({

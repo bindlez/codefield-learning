@@ -1,6 +1,10 @@
 // Interpret editing commands locally. Speech recognition is intentionally separate.
 export function parseVoiceCommand(transcript) {
   const text = String(transcript).trim().replace(/[.!?]+$/, '');
+  const line = /^(?:select|highlight) (?:the )?(current|next|previous) line$/i.exec(text);
+  if(line)return {type:'select-line', direction:line[1].toLowerCase()};
+  const word = /^(?:select|highlight) (?:the )?(current|next|previous) word$/i.exec(text);
+  if(word)return {type:'select-word', direction:word[1].toLowerCase()};
   const back = /^highlight back (\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/i.exec(text);
   const numbers = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};
   if (back) return {type:'highlight-back', count:numbers[back[1].toLowerCase()] || Number(back[1])};
@@ -15,7 +19,18 @@ export function parseVoiceCommand(transcript) {
 
 export function resolveVoiceSelection(code, caret, command) {
   const source = String(code), end = Math.max(0, Math.min(source.length, caret));
+  if(command.type==='select-line'){
+    const starts=[0];for(let i=0;i<source.length;i++)if(source[i]==='\n')starts.push(i+1);
+    const current=starts.findLastIndex(start=>start<=end);
+    const index=current+(command.direction==='next'?1:command.direction==='previous'?-1:0);
+    if(index<0 || index>=starts.length)return null;
+    return {start:starts[index],end:index+1<starts.length?starts[index+1]-1:source.length};
+  }
   const tokens = [...source.matchAll(/[A-Za-z_$][\w$]*|\d+/g)];
+  if(command.type==='select-word'){
+    const token=command.direction==='next'?tokens.find(item=>item.index>=end):command.direction==='previous'?tokens.findLast(item=>item.index+item[0].length<=end):tokens.find(item=>item.index<=end && end<=item.index+item[0].length);
+    return token?{start:token.index,end:token.index+token[0].length}:null;
+  }
   if (command.type === 'highlight-back') {
     const previous = tokens.filter(token => token.index + token[0].length <= end);
     if (!Number.isSafeInteger(command.count) || command.count < 1 || previous.length < command.count) return null;

@@ -1,6 +1,6 @@
 import {compiledStarter} from './compiled-starter.js';
 
-const snippetKeys={javascript:'javascript',ruby:'ruby',python:'python3',rust:'rust',cpp:'cpp',csharp:'csharp',java:'java',crystal:'crystal',go:'golang',elixir:'elixir'};
+const snippetKeys={javascript:'javascript',ruby:'ruby',python:'python3',rust:'rust',c:'c',cpp:'cpp',csharp:'csharp',java:'java',crystal:'crystal',go:'golang',elixir:'elixir'};
 export function problemStarter(problem,plan,language){
   const existing=(language==='javascript' && problem.starter) || problem.snippets?.[snippetKeys[language]];
   if(existing)return existing;

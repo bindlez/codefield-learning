@@ -4,6 +4,19 @@ Open Voice from the navigation or from a problem, choose a language, then start 
 
 ## Build a program
 
+Try this from an empty JavaScript, Python or Ruby draft. Speak each line as one command, or enter it in the Voice command field. The field previews code before you choose Apply. While listening, Heard shows a provisional interpretation. Only a final speech result edits the draft.
+
+1. `define function double with parameter value`
+2. `return expression value times two`
+3. `finish block`
+4. `print expression call double with argument five`
+
+After the preview runs, Output shows **10**. Say `next print expression call double with argument three` to add another call underneath and see **6** too.
+
+**Placement.** A block template places the cursor inside its body. Say `next` before a statement to add it below the current line, `new line` to keep the indentation, or `finish block` from the body to continue at the enclosing indentation. Use `undo` to reverse an edit. Function definitions also support Crystal and Elixir. In Elixir define the function inside a module and use a final expression for its result. For typed signatures in other languages, start from a language starter or dictate the signature literally.
+
+**Expressions.** Use `with parameters left and right` in a definition and `call add with arguments three comma five` in an expression. Use `print expression text Hello world` for quoted text.
+
 Speak one command at a time. New commands insert at the cursor or replace the current selection. They do not automatically add a newline.
 
 1. Say `variable count equals 3`.
@@ -56,3 +69,6 @@ Say `read problem`, `read example`, `read code`, `read line`, `read output`, `ru
 `save file demo` and `open file demo` use the shared Files collection for the selected language. Opening replaces the editor; Undo restores it. Older voice-only saves can still be opened. Export valuable work separately because clearing browser storage deletes saved drafts.
 
 Switch with `language ruby`, `language python`, `language javascript`, `language rust`, `language c plus plus`, `language c sharp`, `language java`, `language crystal`, `language go`, or `language elixir`. Say `stop listening` to stop the microphone. Remote compilation asks for confirmation before sending code.
+
+You can say **select current line**, **select next line**, or **highlight previous line** to select a whole line. These commands work on the current editor text without an AI model; speech recognition still depends on your browser. See [voice research and next steps](voice-research.md).
+You can also say **select current word**, **select previous word**, **select next word**, **read selection**, or **show trace** (also overview, dissect, chains, skills, edit, or appearance). These commands use Codefield's local editor state and do not require an AI model.

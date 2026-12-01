@@ -32,7 +32,7 @@ async function shared(name) {
     await shared(target);
   }
 }
-for(const name of ['app/workspace-editor.js','app/languages.js','app/problems.js','app/judge.js','app/multilang-judge.js','app/trace.js','app/problem-starter.js','src/javascript-trace.js','src/vendor/acorn-LICENSE','src/editor.css','app/vendor/prism/LICENSE.md'])await shared(name);
+for(const name of ['app/execution-explorer.js','app/python-record.py','app/python-replay.js','app/workspace-palette.js','app/workspace-editor.js','app/languages.js','app/problems.js','app/judge.js','app/multilang-judge.js','app/trace.js','app/problem-starter.js','src/javascript-trace.js','src/vendor/acorn-LICENSE','src/editor.css','app/vendor/prism/LICENSE.md'])await shared(name);
 const npm=path.join(root,'node_modules');
 await copy(path.join(root,'pyodide-LICENSE.txt'),'vendor/pyodide-LICENSE.txt');
 for(const name of ['pyodide.js','pyodide.asm.js','pyodide.asm.wasm','python_stdlib.zip','pyodide-lock.json'])

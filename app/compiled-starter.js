@@ -1,5 +1,7 @@
+import {cStarter} from './c-practice.js';
 import {starter} from './java-crystal.js';
 export function compiledStarter(language,plan) {
+  if(language==='c')return cStarter(plan);
   if(language==='java'||language==='crystal')return starter(language,plan);
   if(!['rust','cpp','csharp'].includes(language) || !plan?.functionName) return '';
   const basic={integer:['i32','int','int'],string:['String','string','string'],boolean:['bool','bool','bool'],double:['f64','double','double']};

@@ -39,7 +39,7 @@ export function describeExamplesTrace(result, tests, returnType) {
 }
 
 export function buildScript(language, code, plan) {
-  if (['rust','cpp','csharp','java','crystal','go','elixir'].includes(language)) return compiledScript(language,code,plan);
+  if (['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language)) return compiledScript(language,code,plan);
   return interpretedExample(language,code,plan,{trace:false});
 }
 
@@ -47,14 +47,14 @@ export async function runExamples(language, code, plan, {signal} = {}) {
   const source = buildScript(language, code, plan);
   if (!source) return null;
   const result = await runProgram(language, source, {signal});
-  if (!result.ok) return {error:result.error || result.stderr || 'Execution failed.', results:[]};
+  if (!result.ok) return {error:result.error || result.stderr || 'Execution failed.', output:result.output || '', stderr:result.stderr || '', results:[]};
   const lines = (result.output || '').split(/\r?\n/).filter(line => line.startsWith('__CODEFIELD_CASE__'));
-  if (lines.length !== plan.tests.length) return {error:'The program did not return all example results.',results:[]};
+  if (lines.length !== plan.tests.length) return {error:'The program did not return all example results.',output:(result.output || '').split(/\r?\n/).filter(line=>!line.startsWith('__CODEFIELD_CASE__')).join('\n'),stderr:result.stderr || '',results:[]};
   try {
-    return {results:lines.map((line,index) => {
+    return {output:(result.output || '').split(/\r?\n/).filter(line=>!line.startsWith('__CODEFIELD_CASE__')).join('\n'), stderr:result.stderr || '', results:lines.map((line,index) => {
       const actual = JSON.parse(line.slice('__CODEFIELD_CASE__'.length));
       const test = plan.tests[index];
       return {index,input:JSON.stringify(test.args),actual,expected:test.expected,passed:test.known === false ? null : compareValues(actual,test.expected,plan.returns?.type)};
     })};
-  } catch(error) { return {error:'Could not read example results: ' + error.message,results:[]}; }
+  } catch(error) { return {error:'Could not read example results: ' + error.message,output:result.output || '',stderr:result.stderr || '',results:[]}; }
 }

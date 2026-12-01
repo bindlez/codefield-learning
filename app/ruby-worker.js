@@ -1,5 +1,6 @@
 // A dedicated VM per session. The runtime is loaded only when Ruby is selected.
 import { DefaultRubyVM } from 'https://cdn.jsdelivr.net/npm/@ruby/wasm-wasi@2.10.1/dist/browser/+esm';
+import { rubyValueHistory } from './ruby-value-history.js';
 let vm;
 async function boot() {
   const response = await fetch('https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/ruby+stdlib.wasm');
@@ -61,16 +62,22 @@ rescue StandardError
   [].to_json
 end
 
-def __codefield_run(source)
+${rubyValueHistory}
+
+def __codefield_run(source, observe)
   previous_stdout, previous_stderr = $stdout, $stderr
   output, errors = StringIO.new, StringIO.new
   $stdout, $stderr = output, errors
   begin
-    value = eval(source, $codefield_binding, '(playground)')
+    history = CodefieldValueHistory.new if observe
+    program = -> { eval(source, $codefield_binding, '(playground)') }
+    value = history ? history.run($codefield_binding, &program) : program.call
+    history&.record('Result', value, nil)
     { ok: true, value: value.inspect, type: value.class.to_s, output: output.string, stderr: errors.string,
-      methods: value.methods.map(&:to_s).sort.take(200) }.to_json
+      methods: value.methods.map(&:to_s).sort.take(200), observations: history&.entries, observationsLimited: history&.limited }.to_json
   rescue Exception => error
-    { ok: false, error: "#{error.class}: #{error.message}", output: output.string, stderr: errors.string }.to_json
+    { ok: false, error: "#{error.class}: #{error.message}", output: output.string, stderr: errors.string,
+      observations: history&.entries, observationsLimited: history&.limited }.to_json
   ensure
     $stdout, $stderr = previous_stdout, previous_stderr
   end
@@ -80,6 +87,15 @@ end`);
 self.onmessage = async event => {
   try {
     if (event.data.type === 'init') { await boot(); return; }
+    if (event.data.type === 'block-library') {
+      const json=vm.eval(`ObjectSpace.each_object(Module).each_with_object({}) do |mod, groups|
+        name = mod.name
+        next unless name && name.match?(/\\A[A-Z]\\w*(?:::[A-Z]\\w*)*\\z/)
+        groups[name] = mod.public_instance_methods.to_h { |m| [m.to_s, 'method'] }
+        groups[name + ' static'] = mod.singleton_methods(false).to_h { |m| [m.to_s, 'static'] }
+      end.to_json`).toString();
+      self.postMessage({type:'block-library',groups:JSON.parse(json)});return;
+    }
     if (event.data.type === 'complete') {
       self.__codefieldReceiver = event.data.receiver;
       self.__codefieldChain = JSON.stringify(event.data.chain || []);
@@ -91,7 +107,7 @@ self.onmessage = async event => {
     }
     if (event.data.type === 'run') {
       self.__codefieldSource = event.data.code;
-      const result = vm.eval('__codefield_run(JS.global[:__codefieldSource].to_s)').toString();
+      const result = vm.eval(`__codefield_run(JS.global[:__codefieldSource].to_s, ${event.data.observe === true ? 'true' : 'false'})`).toString();
       self.postMessage({type:'result', result:JSON.parse(result)});
     }
   } catch (error) { self.postMessage({type:'failure', error:String(error?.message || error)}); }
