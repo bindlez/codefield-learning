@@ -455,6 +455,8 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
 
   async function loadProviders() {
     try {
+      const localServer = /^(?:127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname) || location.port === '8765';
+      if (!localServer) throw new Error('offline');
       const response = await fetch('/api/ai/providers');
       if (!response.ok) throw new Error('offline');
       const data = await response.json();
