@@ -6,7 +6,7 @@ An interactive coding workspace for learning, experimenting, and practicing prob
 
 ![Codefield for LeetCode: editor, live values, trace, and method explorer](docs/images/leetcode-workspace.png)
 
-**[Install the LeetCode extension](leetcode-extension/README.md)** · **[What’s new](docs/release-0.6.1-alpha.md)** · **[Next steps](docs/next-pass.md)**
+**[Open Codefield](https://bindlez.github.io/codefield-learning/app/)** · **[Install the LeetCode extension](leetcode-extension/README.md)** · **[What’s new](docs/release-0.6.1-alpha.md)** · **[Next steps](docs/next-pass.md)**
 
 **[Product specification and delivery plan](docs/product-spec-and-plan.md)**
 

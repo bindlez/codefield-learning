@@ -17,16 +17,30 @@ import {mountFileManager} from './file-manager.js';
 import {mountValueExplorer} from './value-explorer.js';
 import {mountInsights} from './insights-panel.js';
 import {createValueHistoryPanel} from './value-history-panel.js';
+import {createEditorModel} from './editor-model.js';
+import {mountTraceAtlas} from './trace-atlas.js';
+import {mountExecutionScene} from './execution-scene.js';
+import {recordExecution} from './record-trace.js';
 
 export function createEditor(target,options) {
   const host=typeof target==='string'?document.querySelector(target):target;
   const language=options.language;
+  const session=createEditorModel({surface:options.surface,language,source:options.value,options});
+  const plan=session.plan;
+  const has=layer=>plan.has(layer);
   host.classList.add('editor-host');
   const docs=content[language]?.docs || [];
   const tools=document.createElement('details');
   tools.className='shared-editor-tools';
-  tools.innerHTML='<summary>Editor tools</summary><div class="edit-actions"><input type="search" aria-label="Find code" placeholder="Find in code"><button type="button">Find next</button><button type="button">Indent</button><button type="button">Undo</button><button type="button">Redo</button><button type="button">Download</button></div><p class="editor-symbols"></p><div class="editor-reference"><select aria-label="Quick reference"></select><pre aria-live="polite"></pre><a target="_blank" rel="noopener noreferrer">Official reference ↗</a></div>';
+  tools.innerHTML='<summary>Editor tools</summary><div class="edit-actions"><input type="search" aria-label="Find code" placeholder="Find in code"><button type="button">Find next</button><button type="button">Indent</button><button type="button">Undo</button><button type="button">Redo</button><button type="button">Download</button><button type="button" class="format-code">Format</button></div><label class="auto-indent-toggle"><input type="checkbox"> Auto-indent</label><label class="format-on-enter-toggle"><input type="checkbox"> Format on Enter</label><p class="editor-symbols"></p><div class="editor-reference"><select aria-label="Quick reference"></select><pre aria-live="polite"></pre><a target="_blank" rel="noopener noreferrer">Official reference ↗</a></div>';
   const picker=tools.querySelector('select'), detail=tools.querySelector('pre');
+  const autoIndentToggle=tools.querySelector('.auto-indent-toggle input');
+  const formatOnEnterToggle=tools.querySelector('.format-on-enter-toggle input');
+  const formatButton=tools.querySelector('.format-code');
+  const initialAutoIndent=options.autoIndent===false?false:(()=>{try{return localStorage.getItem('codefield.autoindent')!=='0'}catch{return true}})();
+  const initialFormatOnEnter=options.formatOnEnter===false?false:(()=>{try{return localStorage.getItem('codefield.formatonenter')!=='0'}catch{return true}})();
+  autoIndentToggle.checked=initialAutoIndent;
+  formatOnEnterToggle.checked=initialFormatOnEnter;
   const preview=document.createElement('pre');preview.className='method-value-preview';preview.setAttribute('aria-live','polite');tools.append(preview);
   const peek=document.createElement('aside');
   peek.className='method-peek';
@@ -84,7 +98,7 @@ export function createEditor(target,options) {
     target.title=JSON.stringify(value)??'';
   }
   function refreshBinding(force=false){
-    if(options.minimal)return;
+    if(!has('values'))return;
     const source=editor.getValue(), caret=editor.getCaret();
     const current=completionContext(source,caret);
     const values=visibleBindings(source.slice(0,caret),language,observation());
@@ -190,7 +204,7 @@ export function createEditor(target,options) {
   }
   picker.onchange=()=>inspect(picker.value);
   let model,typeActions;
-  const editor=mountInput(host,{...options,tokenize:tokenizers[language] || options.tokenize,
+  const editor=mountInput(host,{...options,autoIndent:initialAutoIndent,formatOnEnter:initialFormatOnEnter,tokenize:tokenizers[language] || options.tokenize,
     complete:options.complete || (async ctx=>{
       const items=await completeWithRuntime(language,editor.getValue(),editor.getCaret(),ctx,options.getBindings?.() || {});
       if(!options.completionOverlay)return items;
@@ -200,15 +214,18 @@ export function createEditor(target,options) {
         return {...item,detail:item.preview?.description || (language==='ruby'?guide.description:item.detail || guide.description)};
       });
     }),
-    onCompletionHighlight:item=>{if(item?.label && !options.minimal){referenceType=item.receiverType || item.preview?.owner || referenceType;peek.hidden=false;inspect(item.label,item);}options.onCompletionHighlight?.(item);},
+    onCompletionHighlight:item=>{if(item?.label && has('values')){referenceType=item.receiverType || item.preview?.owner || referenceType;peek.hidden=false;inspect(item.label,item);}options.onCompletionHighlight?.(item);},
     onCompletionClose:()=>{options.onCompletionClose?.();},
     onSelection:(name,parent)=>{const context=parent || selectionContext(name) || {receiver:name,chain:[]};previewContext=context;const selected=parent?name:(context.chain?.at(-1) || name);inspect(selected);listMethods(name,context);model?.select(name);options.onSelection?.(name,parent);},
-    onChange:(value,info)=>{observedSnapshot=null;model?.clearObserved();typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();},
-    onSetValue:value=>{observedSnapshot=null;model?.clearObserved();queueMicrotask(updateExpression);typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onSetValue?.(value);model?.schedule();}
+    onChange:(value,info)=>{session.setSource(value,info);observedSnapshot=null;model?.clearObserved();typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();},
+    onSetValue:value=>{session.setSource(value);observedSnapshot=null;model?.clearObserved();queueMicrotask(updateExpression);typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onSetValue?.(value);model?.schedule();}
   });
+  autoIndentToggle.onchange=()=>{editor.setAutoIndent(autoIndentToggle.checked);try{localStorage.setItem('codefield.autoindent',autoIndentToggle.checked?'1':'0')}catch{}};
+  formatOnEnterToggle.onchange=()=>{editor.setFormatOnEnter(formatOnEnterToggle.checked);try{localStorage.setItem('codefield.formatonenter',formatOnEnterToggle.checked?'1':'0')}catch{}};
+  formatButton.onclick=()=>{editor.format();editor.focus()};
   let previewLayout;
-  const history = options.playground && ['ruby','c'].includes(language) && !options.minimal ? createValueHistoryPanel() : null;
-  if(!options.minimal){
+  const history = options.playground && ['ruby','c'].includes(language) && has('history') ? createValueHistoryPanel() : null;
+  if(has('values')){
     const codeArea=host.querySelector('.code-editor');
     if(codeArea){previewLayout=document.createElement('div');previewLayout.className='editor-preview-layout';codeArea.before(previewLayout);previewLayout.append(currentValue,codeArea,peek);}
     if (history && previewLayout) {
@@ -224,7 +241,7 @@ export function createEditor(target,options) {
       button.onclick=()=>editor.find(name);symbols.append(button);
     }
   }
-  if(!options.minimal)typeActions=mountTypeActions(host,language,editor,observation);
+  if(has('values'))typeActions=mountTypeActions(host,language,editor,observation);
   let expressionCard;
   function updateExpression(){
     if(!expressionCard)return;
@@ -233,14 +250,14 @@ export function createEditor(target,options) {
     expressionCard.hidden=!result;
     if(result)expressionCard.textContent=result.expression+'  →  '+JSON.stringify(result.after)+'  ·  '+result.label;
   }
-  if(!options.minimal){
+  if(has('preview')){
     expressionCard=document.createElement('div');expressionCard.className='expression-preview';expressionCard.setAttribute('aria-live','polite');expressionCard.hidden=true;host.append(expressionCard);
     host.addEventListener('input',updateExpression);host.addEventListener('keyup',updateExpression);host.addEventListener('click',updateExpression);
     queueMicrotask(updateExpression);
   }
-  const insights=options.minimal?null:mountInsights(host,language,()=>editor,observation);
-  if(!options.minimal && !options.playground) host.before(tools);
-  const removeFiles = options.minimal ? () => {} : mountFileManager(host, language, () => editor);
+  const insights=has('insights')?mountInsights(host,language,()=>editor,observation):null;
+  if(has('workspace') && !options.playground) host.before(tools);
+  const removeFiles = has('workspace') ? mountFileManager(host, language, () => editor) : () => {};
   if (options.playground && previewLayout) {
     const toolbar = host.parentElement.querySelector('.editor-tools');
     const files = host.parentElement.querySelector('.file-manager-trigger');
@@ -250,15 +267,17 @@ export function createEditor(target,options) {
   }
   let explorerDock;
   let removeValueExplorer = () => {};
-  if(!options.minimal){
+  if(has('values') || has('insights')){
     explorerDock=document.createElement('div');
     explorerDock.className='editor-explorer-dock';
     explorerDock.setAttribute('aria-label','Code and value explorers');
     host.append(explorerDock);
-    removeValueExplorer=mountValueExplorer(host,language,()=>editor);
-    const valuePanel=host.previousElementSibling;
-    if(valuePanel?.classList.contains('value-explorer'))explorerDock.append(valuePanel);
-    model=modelPanel(host,language,()=>editor,name=>{inspect(name);if(!options.playground && !options.onReferenceUpdate)tools.open=true;},!!options.modelOpen,!!options.compactModel);
+    if(has('values')){
+      removeValueExplorer=mountValueExplorer(host,language,()=>editor);
+      const valuePanel=host.previousElementSibling;
+      if(valuePanel?.classList.contains('value-explorer'))explorerDock.append(valuePanel);
+    }
+    if(has('insights'))model=modelPanel(host,language,()=>editor,name=>{inspect(name);if(!options.playground && !options.onReferenceUpdate)tools.open=true;},!!options.modelOpen,!!options.compactModel);
     const codePanel=host.previousElementSibling;
     if(codePanel?.classList.contains('semantic-panel'))explorerDock.prepend(codePanel);
   }
@@ -274,10 +293,99 @@ export function createEditor(target,options) {
   };
   const removeMobile = previewLayout ? mobilePad(previewLayout, editor, language) : null;
   const destroy=editor.destroy;
+  let atlas=null, atlasOff=null, scene=null, sceneOff=null, sceneLaunch=null, viewSwitch=null, removeViewSwitch=()=>{};
+  if(has('execution') && insights?.element){
+    if(options.playground){
+      scene=mountExecutionScene(document.body, {
+        modal:true,
+        title:'Execution scene',
+        subtitle:'The source, its values, and the path this run took.',
+        traceLabel:'Record a run',
+        onSelect:index=>editor.selectTraceStep?.(index),
+        onRecord:async()=>{
+          try{
+            scene?.setPending('Recording this run…', editor.getValue());
+            const recorded=await recordExecution(editor,language);
+            editor.setTrace(recorded.trace);
+            editor.setTraceSteps(recorded.trace.steps,0,next=>editor.selectTraceStep?.(next));
+          }catch(error){
+            scene?.clear(error?.message || 'Could not record this run.', editor.getValue());
+          }
+        }
+      });
+      scene.clear('Record a run to wake the scene.', session.source);
+      sceneLaunch=document.createElement('button');
+      sceneLaunch.type='button';
+      sceneLaunch.className='atlas-launch scene-launch';
+      sceneLaunch.innerHTML='<span class="atlas-spark" aria-hidden="true">✦</span><span class="atlas-launch-label">Scene</span><small>full view</small>';
+      sceneLaunch.title='Open the execution scene full view';
+      sceneLaunch.onclick=()=>scene?.open();
+    }
+    atlas=mountTraceAtlas({
+      language,
+      getTrace:()=>session.trace,
+      getSteps:()=>session.steps,
+      getSource:()=>session.source,
+      getStale:()=>session.stale,
+      getIndex:()=>session.stepIndex,
+      onRecord:async()=>{
+        const recorded=await recordExecution(editor,language);
+        editor.setTrace(recorded.trace);
+        editor.setTraceSteps(recorded.trace.steps,0,next=>editor.selectTraceStep?.(next));
+      },
+      onSelect:next=>editor.selectTraceStep?.(next)
+    });
+    const toolbar=host.parentElement?.querySelector('.editor-tools');
+    if(options.playground && toolbar){
+      let writingFocus=true;
+      try{writingFocus=localStorage.getItem('codefield.writefocus')!=='0';}catch{}
+      viewSwitch=document.createElement('div');
+      viewSwitch.className='editor-view-switch';
+      viewSwitch.setAttribute('role','group');
+      viewSwitch.setAttribute('aria-label','Editor view');
+      const write=document.createElement('button'), explore=document.createElement('button');
+      write.type='button';write.textContent='Write';explore.type='button';explore.textContent='Explore';
+      viewSwitch.append(write,explore);
+      const applyWriting=()=>{
+        write.setAttribute('aria-pressed',String(writingFocus));
+        explore.setAttribute('aria-pressed',String(!writingFocus));
+        const panel=host.closest('.panel');
+        panel?.classList.toggle('writing-focus',writingFocus);
+        host.closest('.layout')?.classList.toggle('writing-focus-layout',writingFocus);
+      };
+      write.onclick=()=>{writingFocus=true;applyWriting();try{localStorage.setItem('codefield.writefocus','1');}catch{}};
+      explore.onclick=()=>{writingFocus=false;applyWriting();try{localStorage.setItem('codefield.writefocus','0');}catch{}};
+      applyWriting();
+      const spacer=toolbar.querySelector('.tool-spacer');
+      toolbar.insertBefore(viewSwitch,spacer || null);
+      toolbar.insertBefore(atlas.launch,spacer || null);
+      if(sceneLaunch)toolbar.insertBefore(sceneLaunch,spacer || null);
+      removeViewSwitch=()=>viewSwitch?.remove();
+    }else{
+      insights.element.querySelector('.insights-heading')?.append(atlas.launch);
+    }
+    atlasOff=session.subscribe(reason=>{
+      if(reason==='step')atlas?.syncIndex(session.stepIndex);
+      else if(reason==='trace'||reason==='steps'||reason==='source')atlas?.refresh();
+    });
+    if(scene)sceneOff=session.subscribe(reason=>{
+      if(reason==='step')scene.syncIndex(session.stepIndex);
+      else if(reason==='trace'||reason==='steps'){
+        if(session.steps.length)scene.setSteps(session.steps,session.source,session.stepIndex);
+        else scene.clear(session.trace?'This trace has no steps.':'Record a run to wake the scene.',session.source);
+      }else if(reason==='source'){
+        scene.clear(session.stale?'Source changed. Record a run to refresh the scene.':'Record a run to wake the scene.',session.source);
+      }
+    });
+    if(sceneLaunch && !sceneLaunch.isConnected){
+      insights.element.querySelector('.insights-heading')?.append(sceneLaunch);
+    }
+  }
   editor.valueHistory = history;
   editor.inspectMethod=(name,type,item)=>{referenceType=type || referenceType;inspect(name,item);};
   editor.exploreValue=name=>{if(typeof name==='string' && /^[A-Za-z_$][\w$]*$/.test(name)){previewContext={receiver:name,chain:[]};listMethods(name,previewContext);}};
   editor.setObservedValues=(values,label)=>{
+    session.observe(values,label);
     const parsed=Object.create(null);
     for(const item of Array.isArray(values)?values:[]){
       if(typeof item.name!=='string'||typeof item.value!=='string')continue;
@@ -289,7 +397,14 @@ export function createEditor(target,options) {
     snapshot=null;
     updateExpression();
   };
-  editor.setTraceSteps=(steps,index,onStep)=>insights?.setTrace(steps,index,onStep);
-  editor.destroy=()=>{removeMobile?.();typeActions?.destroy();insights?.destroy();selectionRevision++;detailRevision++;removeValueExplorer();explorerDock?.remove();removeFiles();host.removeEventListener('input',updateExpression);host.removeEventListener('keyup',updateExpression);host.removeEventListener('click',updateExpression);expressionCard?.remove();tools.remove();model?.destroy();destroy();previewLayout?.remove();};
+  if(has('execution')){
+    editor.setTraceSteps=(steps,index,onStep)=>{session.setSteps(steps,index,onStep);insights?.setTrace(steps,index,onStep);};
+    editor.selectTraceStep=index=>{const step=session.selectStep(index);insights?.selectTraceStep?.(session.stepIndex);return step;};
+    editor.setTrace=trace=>session.recordTrace(trace);
+  }
+  editor.model=session;
+  editor.plan=plan;
+  editor.openAtlas=atlas?.open;
+  editor.destroy=()=>{atlasOff?.();atlas?.destroy();sceneOff?.();scene?.destroy();sceneLaunch?.remove();removeViewSwitch();removeMobile?.();typeActions?.destroy();insights?.destroy();selectionRevision++;detailRevision++;removeValueExplorer();explorerDock?.remove();removeFiles();host.removeEventListener('input',updateExpression);host.removeEventListener('keyup',updateExpression);host.removeEventListener('click',updateExpression);expressionCard?.remove();tools.remove();model?.destroy();session.destroy();destroy();previewLayout?.remove();};
   return editor;
 }

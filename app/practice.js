@@ -8,6 +8,8 @@ import {battleRoom} from './battle-room.js';
 import {instrumentPracticeJavaScript} from './trace.js';
 import {interpretedExample} from './interpreted-examples.js';
 import {runExamples, buildScript, describeExamplesTrace} from './multilang-judge.js';
+import {traceFromPracticeLogs} from './practice-trace.js';
+import {mountExecutionScene} from './execution-scene.js';
 import {tokenizeRuby} from '../src/languages/ruby.js';
 import {tokenizePython} from '../src/languages/python.js';
 import {tokenizeRust} from '../src/languages/rust.js';
@@ -22,6 +24,7 @@ const traceConsent = new Set();
 import { createEditor } from './workspace-editor.js';
 import { tokenizeJavaScript } from '../src/languages/javascript.js';
 import { createJudgeRunner, testsFromProblem } from './judge.js';
+import {mountPracticeStage} from './run-stage-adapters.js';
 import { sanitizeHtml, textOf } from './sanitize.js';
 import { initCoach } from './ai.js';
 import { initLibrary } from './library.js';
@@ -48,6 +51,8 @@ const saveStore = () => {
   } catch {}
 };
 
+let practiceStage = null;
+let practiceScene = null;
 const state = {
   query: '',
   difficulty: '',
@@ -185,7 +190,7 @@ function renderVariantControl() {
 }
 function switchVariant(enabled) {
   if (!state.problem || (enabled && !variants[state.problem.slug])) return;
-  cancelTrace(); state.runToken++; $('#test-run').disabled=false;
+  cancelTrace(); state.runToken++; $('#test-run').disabled=false; practiceStage?.reset('Ready'); practiceScene?.clear('Run this version to wake the scene.', editor?.getValue() || '');
   store.drafts[draftKey()] = editor.getValue(); saveStore();
   state.variant = enabled;
   $('#playground-practice').href='./index.html?problem='+encodeURIComponent(state.problem.slug)+'&language='+encodeURIComponent(languageSelect.value)+(enabled?'&variant=harder':'');
@@ -374,6 +379,8 @@ async function openProblem(slug, preloaded = null) {
   state.runToken++;
   $('#test-run').disabled = false;
   $('#test-status').textContent = '';
+  practiceStage?.reset('Ready');
+  practiceScene?.clear('Run this problem to wake the scene.', editor?.getValue() || '');
   state.lastReport = '';
   state.lastVerifiedCode = '';
   state.hintIndex = 0;
@@ -794,7 +801,7 @@ function mountEditor() {
   $('#practice-method-card').replaceChildren();
   const problem = state.problem;
   const bindings = Object.fromEntries((state.plan?.params || []).map(param => [param.name, typeForParam(param.type, languageSelect.value)]));
-  editor = createEditor('#practice-editor', {language:languageSelect.value,modelOpen:true,
+  editor = createEditor('#practice-editor', {language:languageSelect.value,surface:'practice',modelOpen:true,
     value: store.drafts[draftKey()] ?? starter(problem),
     label: `${problem.title} solution editor`,
     tokenize: tokenizers[languageSelect.value],
@@ -899,10 +906,14 @@ async function runTests() {
     const plan = state.plan || testsFromProblem(problem);
     $('#results').textContent = 'Running…';
     $('#test-run').disabled = true;
+    practiceStage?.begin();
     let checked;
     try {
       checked = await runExamples(language, code, plan);
-      if (state.runToken !== token || state.problem !== problem || languageSelect.value !== language || editor.getValue() !== code) return;
+      if (state.runToken !== token || state.problem !== problem || languageSelect.value !== language || editor.getValue() !== code) {
+        if (state.runToken === token) practiceStage?.reset('Run cancelled');
+        return;
+      }
       if (checked) {
         const passed = !checked.error && checked.results.length > 0 && checked.results.every(row => row.passed === true);
         battle.report(checked.results,code);
@@ -910,15 +921,20 @@ async function runTests() {
         showFullOutput('Manual run · '+language,[checked.output,checked.stderr,checked.error,resultText(checked.results)]);
         if (passed) { celebration.show(problem.slug,language,state.variant?'variant':'original',code); state.lastVerifiedCode = code; const key=problem.slug+(state.variant?':harder':''); store.attempts[key] = {...store.attempts[key], passed:true, at:new Date().toISOString()}; saveStore(); renderVariantControl(); if(!state.variant) sprintSolved(); }
         $('#test-status').textContent = passed ? 'All examples passed ✓' : checked.error ? 'Execution failed' : 'Review your results';
+        practiceStage?.settle(passed ? 'pass' : 'fail', passed ? 'All examples passed' : checked.error ? 'Execution failed' : 'Review your results');
       } else {
         const result = await runProgram(language, code);
-        if (state.runToken !== token || state.problem !== problem || languageSelect.value !== language || editor.getValue() !== code) return;
+        if (state.runToken !== token || state.problem !== problem || languageSelect.value !== language || editor.getValue() !== code) {
+          if (state.runToken === token) practiceStage?.reset('Run cancelled');
+          return;
+        }
         $('#results').textContent = [result.output, result.stderr, result.ok ? result.value : result.error].filter(Boolean).join('\n') || '(no output)';
         showFullOutput('Manual run · '+language,[result.output,result.stderr,result.ok?result.value:result.error]);
         $('#test-status').textContent = result.ok ? 'Program finished · check output against examples' : 'Execution failed';
+        practiceStage?.settle(result.ok ? 'done' : 'fail', result.ok ? 'Program finished · check output' : 'Execution failed');
       }
     } catch(error) {
-      if (state.runToken === token) $('#results').textContent = error.message;
+      if (state.runToken === token) { $('#results').textContent = error.message; practiceStage?.fail('Could not run'); }
     } finally {
       if (state.runToken === token) { $('#test-run').disabled = false; queueTrace(); }
     }
@@ -936,17 +952,29 @@ async function runTests() {
   const token = ++state.runToken;
   $('#test-run').disabled = true;
   $('#test-status').textContent = 'Running in a fresh worker…';
+  practiceStage?.begin();
   const tests = plan.tests.map(test => ({ args: test.args, expected: test.known === false ? undefined : test.expected }));
   const code=editor.getValue();
-  const { report, results } = await runner.run({
-    code,
-    functionName: plan.functionName,
-    params: plan.params,
-    returns: plan.returns,
-    tests
-  });
+  let outcome;
+  try {
+    outcome = await runner.run({
+      code,
+      functionName: plan.functionName,
+      params: plan.params,
+      returns: plan.returns,
+      tests
+    });
+  } catch (error) {
+    if (token === state.runToken) {
+      $('#test-run').disabled = false;
+      $('#test-status').textContent = 'Could not run. Read the error below.';
+      practiceStage?.fail('Could not run');
+    }
+    return;
+  }
+  const { report, results } = outcome;
   if (token !== state.runToken || state.problem !== problem || editor.getValue() !== code) {
-    if(token === state.runToken)$('#test-run').disabled = false;
+    if (token === state.runToken) { $('#test-run').disabled = false; practiceStage?.reset('Run cancelled'); }
     return;
   }
   $('#test-run').disabled = false;
@@ -954,12 +982,15 @@ async function runTests() {
   renderResults(report, results);
   showFullOutput('Manual run · JavaScript',[report.loadError,resultText(results)]);
   const passed = results.filter(row => row.passed === true).length;
-  $('#test-status').textContent = report.loadError ? 'Could not run. Read the error below.' : `${passed}/${results.length} pass · ${results.reduce((sum, row) => sum + (row.ms || 0), 0)} ms`;
+  const allPassed = report.ok && results.length > 0 && results.every(row => row.passed === true);
+  const summary = `${passed}/${results.length} pass · ${results.reduce((sum, row) => sum + (row.ms || 0), 0)} ms`;
+  $('#test-status').textContent = report.loadError ? 'Could not run. Read the error below.' : summary;
+  practiceStage?.settle(allPassed ? 'pass' : 'fail', report.loadError ? 'Could not run' : allPassed ? `${summary} · All examples passed` : summary);
   state.lastReport = [
     report.loadError || '',
     results.map(row => `case ${row.index + 1}: ${row.passed === true ? 'pass' : row.passed === null ? 'self-check' : 'fail'} | ${row.input} | expected ${JSON.stringify(row.expected)} | actual ${JSON.stringify(row.actual)} ${row.error || ''}`).join('\n')
   ].filter(Boolean).join('\n');
-  if (report.ok && results.length && results.every(row => row.passed === true)) {
+  if (allPassed) {
     celebration.show(problem.slug,languageSelect.value,state.variant?'variant':'original',code);
     state.lastVerifiedCode=editor.getValue();
     $('#test-status').textContent += ' · All examples passed ✓';
@@ -1155,6 +1186,22 @@ outputJump.onclick = () => {
 solutionBar.querySelector('.actions').prepend(outputJump);
 solutionBar.querySelector('.panel-title').prepend(solutionName);
 padColumn.append(solutionBar, $('#practice-editor'));
+practiceScene = mountExecutionScene(padColumn, {
+  className: 'practice-scene',
+  title: 'Live execution scene',
+  subtitle: 'Source, values, and the run in one picture.',
+  traceLabel: 'Trace this run',
+  onSelect: (_, step) => { if (step?.line) selectTraceLine(step.line); },
+  onTrace: () => {
+    const toggle = $('#trace-toggle');
+    if (toggle && !toggle.checked) {
+      toggle.checked = true;
+      toggle.dispatchEvent(new Event('change'));
+      return;
+    }
+    queueTrace();
+  }
+});
 practiceDisplay.append(padColumn, resultRail);
 practiceDisplay.after(fullOutput);
 followOutput(fullText,fullHead);
@@ -1163,12 +1210,16 @@ traceNavigation.className='trace-navigation';traceNavigation.hidden=true;
 traceNavigation.innerHTML='<button type="button" aria-label="Previous trace step">←</button><span role="status"></span><button type="button" aria-label="Next trace step">→</button>';
 $('#trace-output').before(traceNavigation);
 let traceSteps=[],traceIndex=0;
+function selectTraceLine(line){
+  if(!editor)return;
+  const lines=editor.getValue().split('\n');if(!Number.isInteger(line) || line<1 || line>lines.length)return;
+  const offset=lines.slice(0,line-1).reduce((n,item)=>n+item.length+1,0);
+  editor.selectRange(offset,offset+lines[line-1].length);
+}
 function showTraceStep(){
   const step=traceSteps[traceIndex];if(!step || !editor)return;
   traceNavigation.querySelector('span').textContent='Observed step '+(traceIndex+1)+' / '+traceSteps.length+' · '+step.text;
-  const lines=editor.getValue().split('\n');if(step.line>lines.length)return;
-  const offset=lines.slice(0,step.line-1).reduce((n,line)=>n+line.length+1,0);
-  editor.selectRange(offset,offset+lines[step.line-1].length);
+  selectTraceLine(step.line);
 }
 const traceButtons=traceNavigation.querySelectorAll('button');
 traceButtons[0].onclick=()=>{traceIndex=Math.max(0,traceIndex-1);showTraceStep();};
@@ -1178,6 +1229,17 @@ function setTraceText(text){
   traceSteps=text.split('\n').flatMap(line=>{const match=line.match(/^\[(?:line (\d+)|step (\d+)\]|step\] L(\d+))/);return match?[{line:Number(match[1] || match[2] || match[3]),text:line}]:[];});
   traceIndex=0;traceNavigation.hidden=!traceSteps.length;
   if(traceSteps.length)traceNavigation.querySelector('span').textContent=traceSteps.length+' observed steps · use arrows to inspect';
+}
+function setCanonicalTrace(logs, source){
+  const trace=traceFromPracticeLogs(logs, languageSelect.value, source);
+  if(trace?.steps?.length)practiceScene?.setTrace(trace);
+  else practiceScene?.clear('No step trace for this run yet.', source);
+  if(!editor?.setTraceSteps)return;
+  editor.setTrace?.(trace);
+  editor.setTraceSteps(trace?.steps || [],0,next=>{
+    const step=trace?.steps?.[next];
+    if(step?.line)selectTraceLine(step.line);
+  });
 }
 function queueTrace() {
   cancelTrace();
@@ -1189,9 +1251,13 @@ function queueTrace() {
     traceNavigation.hidden=true;
     programText.textContent='Enable auto-run to see live output.';
     status.textContent = 'Turn on live trace to follow the published examples.';
+    practiceScene?.clear('Turn on live trace to wake the scene.', editor?.getValue() || '');
     return;
   }
-  if (!state.problem || !editor || $('#problem-grid').hidden) return;
+  if (!state.problem || !editor || $('#problem-grid').hidden) {
+    practiceScene?.clear('Open a problem and write code to wake the scene.', editor?.getValue() || '');
+    return;
+  }
   const plan = state.plan, code = editor.getValue(), test = plan?.tests?.[0];
   const language = languageSelect.value;
   const suspected = likelyLanguage(code);
@@ -1199,6 +1265,7 @@ function queueTrace() {
     status.textContent = 'This code looks like ' + (suspected === 'csharp' ? 'C#' : suspected) + ' · select that language above.';
     output.hidden = false;
     output.textContent = 'Select the matching language to run these examples.';
+    practiceScene?.clear('Match the editor language to light the scene.', code);
     return;
   }
   if (language !== 'javascript') {
@@ -1206,17 +1273,20 @@ function queueTrace() {
     if (remote && !traceConsent.has(language)) {
       $('#trace-toggle').checked=false; output.hidden=true;
       status.textContent='Enable Live Trace to send this example to '+(language==='rust'?'Rust Playground.':'Compiler Explorer.');
+      practiceScene?.clear('Enable live trace to send this example for a run.', code);
       return;
     }
     const source = test && (remote ? compiledScript(language,code,plan,true) : interpretedExample(language,code,plan,{instrument:(lang,src)=>instrumentInterpreted(lang,src,true)}));
     if (!source) {
       status.textContent = 'Line trace is not available for this language or problem shape yet.';
       output.textContent = 'Use the solution method and a problem with supported example types.';
+      practiceScene?.clear('This example shape has no step trace yet.', code);
       return;
     }
     const version = traceVersion;
     status.textContent = 'Waiting for you to pause…';
     output.textContent = '';
+    practiceScene?.setPending('Tracing the first example…', code);
     traceTimer = setTimeout(async () => {
       traceController = new AbortController();
       status.textContent = 'Tracing the first example…';
@@ -1228,6 +1298,7 @@ function queueTrace() {
       showProgramOutput((result.output||'').split(/\r?\n/),result.error,preview.results||[]);
       showObservedValues((result.output||'').split(/\r?\n/));
       setTraceText(preview.text);
+      setCanonicalTrace((result.output||'').split(/\r?\n/), code);
       showFullOutput('Live run · '+language,[result.output?.split(/\r?\n/).filter(line=>!line.startsWith('__CODEFIELD_CASE__')).join('\n'),result.stderr,result.error,resultText(preview.results||[])]);
       status.textContent=preview.verdict+' · published examples';
       if(preview.results?.length){const passed=preview.results.filter(item=>item.passed===true).length;const all=preview.results.length===plan.tests.length && passed===plan.tests.length;progressV2?.update({edited:code!==v2Starter,checked:true,passed:all,detail:all?'All available examples passed':passed+' of '+plan.tests.length+' examples passed'});}
@@ -1238,11 +1309,13 @@ function queueTrace() {
   }
   if (!test || !plan.functionName || !code.trim()) {
     status.textContent = 'Add a solution and select a problem with an example.';
+    practiceScene?.clear('Add a solution and an example to wake the scene.', code);
     return;
   }
   const version = traceVersion;
   status.textContent = 'Waiting for you to pause…';
   output.textContent = '';
+  practiceScene?.setPending('Tracing the first example…', code);
   traceTimer = setTimeout(async () => {
     if (version !== traceVersion) return;
     const instrumented = instrumentPracticeJavaScript(code,true);
@@ -1262,10 +1335,12 @@ function queueTrace() {
     if (report.loadError || !row) {
       status.textContent = 'Waiting for runnable code.';
       output.textContent = report.loadError || 'No example result yet.';
+      practiceScene?.clear(report.loadError || 'No example result yet.', code);
       return;
     }
     const known=results.filter(item=>item.passed!==null),passed=known.filter(item=>item.passed).length;
     setTraceText(results.map((item,i)=>'Example '+(i+1)+' · '+(item.passed===null?'self-check':item.passed?'passes':'needs work')+'\nInput '+item.input+'\n'+(item.logs||[]).join('\n')+'\n'+(item.error?'Error '+item.error:'Returned '+JSON.stringify(item.actual)+(item.passed===null?'':'\nExpected '+JSON.stringify(item.expected)))).join('\n\n').slice(0,24000));
+    setCanonicalTrace(results[0]?.logs || [], code);
     status.textContent = passed+'/'+known.length+' known examples pass · published examples';
     if(results.length)progressV2?.update({edited:code!==v2Starter,checked:true,passed:results.length===plan.tests.length && passed===results.length,detail:passed+' of '+plan.tests.length+' examples passed'});
     if(!report.loadError && results.length===plan.tests.length && results.length && results.every(item=>item.passed===true))recordLivePass(language,code);
@@ -1308,6 +1383,8 @@ languageSelect.onchange = async () => {
   rememberProblem();
   state.runToken++;
   $('#test-run').disabled = false;
+  practiceStage?.reset('Ready');
+  practiceScene?.clear('Run this version to wake the scene.', '');
   state.lastVerifiedCode = '';
   mountEditor();
   refreshApproaches();
@@ -1393,6 +1470,7 @@ $('#practice-reset').addEventListener('click', () => {
   editor.setValue(starter(state.problem));
   store.drafts[draftKey()] = editor.getValue();
   saveStore();
+  practiceScene?.clear('Run the restored starter to wake the scene.', editor.getValue());
   queueTrace();
   toast('Starter code restored. Your old draft was overwritten.');
 });
@@ -1447,3 +1525,4 @@ if(beginnerToggle&&beginnerGuide){
   beginnerToggle.addEventListener('click',()=>setBeginner(beginnerToggle.getAttribute('aria-pressed')!=='true'));
   document.querySelector('#beginner-hint').addEventListener('click',()=>{nextHint();document.querySelector('#practice-hints')?.scrollIntoView({block:'nearest'})});
 }
+practiceStage = mountPracticeStage();

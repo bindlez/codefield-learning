@@ -26,9 +26,8 @@ function renderMap() {
     button.onclick = () => {
       const match = new RegExp('\\b' + name + '\\b(?=\\s*(?::[^=]+)?=)').exec(editor.getValue());
       if (!match) return;
-      const input = document.querySelector('#editor textarea');
       editor.focus();
-      input.setSelectionRange(match.index, match.index + name.length);
+      editor.selectRange(match.index, match.index + name.length);
     };
     variables.append(button);
   }
@@ -54,7 +53,7 @@ function mount(nextLanguage, code) {
   if (!tokenizers[nextLanguage]) return;
   language = nextLanguage;
   if (editor) editor.destroy();
-  editor = createEditor('#editor', {language,minimal:true,
+  editor = createEditor('#editor', {language,surface:'popout',
     value:code, label: language + ' floating code editor', tokenize:tokenizers[language], autoIndent:true,
     onChange(value) {
       try { localStorage.setItem('codefield.floating.draft', JSON.stringify({language,code:value})); } catch {}

@@ -1,18 +1,33 @@
-import {instrumentScalars} from './scalar-trace.js';
-import {runProgram} from './languages.js';
-import {instrumentRubyStructured, instrumentPracticeJavaScript} from './trace.js';
-import {inferVariables} from '../src/inference.js';
+import {recordExecution} from './record-trace.js';
 import {traceCharts} from './value-charts.js';
 
 export function executionExplorer(body, editor, state, language) {
   body.innerHTML = '<div class="replay-toolbar"><button type="button" data-run>Record execution</button></div><p role="status"></p><div data-output></div><div class="replay-controls"><button type="button" data-prev>← Previous</button><input type="range" min="0" aria-label="Execution step"><button type="button" data-next>Next →</button></div><div data-steps></div><div data-charts></div>';
   const q = selector => body.querySelector(selector);
   const slider = q('input');
+  function adoptModel() {
+    const model = editor.model;
+    if (!model) return false;
+    if (state.trace === model.trace && state.steps === model.steps) {
+      if (model.steps.length && state.index !== model.stepIndex) {
+        state.index = model.stepIndex;
+        return true;
+      }
+      return false;
+    }
+    state.trace = model.trace;
+    state.steps = model.steps;
+    state.index = model.stepIndex;
+    state.source = editor.getValue();
+    state.output = model.trace?.output || '';
+    state.message = model.steps.length ? (model.trace?.error ? 'Recorded runtime steps with an error.' : 'Recorded runtime steps.') : '';
+    return true;
+  }
   function draw() {
     const steps = state.steps || [];
     state.index = Math.max(0, Math.min(state.index || 0, steps.length - 1));
     const step = steps[state.index];
-    q('[role=status]').textContent = state.message || '';
+    q('[role=status]').textContent = state.message || (step?.story || '');
     q('[data-output]').textContent = state.output ? 'Output\n' + state.output : '';
     q('[data-output]').style.whiteSpace = 'pre-wrap';
     q('.replay-controls').hidden = !step;
@@ -25,59 +40,54 @@ export function executionExplorer(body, editor, state, language) {
     q('[data-charts]').replaceChildren();
     if (!step) return;
     const title = document.createElement('strong');
-    title.textContent = 'Step ' + (state.index + 1) + ' of ' + steps.length + ' · line ' + step.line + ' · ' + step.event;
+    title.textContent = 'Step ' + (state.index + 1) + ' of ' + steps.length + (step.line ? ' · line ' + step.line : '') + ' · ' + step.event;
+    const story = document.createElement('p');
+    story.textContent = step.story || '';
     const source = document.createElement('pre');
-    source.textContent = (state.source.split('\n')[step.line - 1] || '').trim();
-    container.append(title, source);
-    for (const variable of step.variables) {
+    source.textContent = step.line ? (state.source.split('\n')[step.line - 1] || '').trim() : '';
+    container.append(title, story, source);
+    for (const change of step.changes || []) {
       const row = document.createElement('div');
-      row.textContent = variable.name + ' = ' + variable.value;
+      row.textContent = change.path + ': ' + (change.before?.display ?? '—') + ' → ' + (change.after?.display ?? '—');
       container.append(row);
     }
-    q('[data-charts]').append(traceCharts(steps, state.index, next => {state.index = next; draw();}, state.chartPreference ||= {}));
+    for (const variable of step.snapshot?.vars || step.variables || []) {
+      const row = document.createElement('div');
+      row.textContent = variable.name + ' = ' + (variable.display ?? variable.value);
+      container.append(row);
+    }
+    const chartSteps = steps.map(item => ({line:item.line, variables:(item.snapshot?.vars || item.variables || []).map(variable => ({name:variable.name, value:variable.display ?? variable.value}))}));
+    q('[data-charts]').append(traceCharts(chartSteps, state.index, selectStep, state.chartPreference ||= {}));
   }
-  slider.oninput = () => {state.index = Number(slider.value); draw();};
-  q('[data-prev]').onclick = () => {state.index--; draw();};
-  q('[data-next]').onclick = () => {state.index++; draw();};
+  function selectStep(next) {
+    const maximum = Math.max(0, state.steps.length - 1);
+    state.index = Math.max(0, Math.min(maximum, Number(next) || 0));
+    editor.selectTraceStep(state.index);
+    draw();
+  }
+  slider.oninput = () => selectStep(Number(slider.value));
+  q('[data-prev]').onclick = () => selectStep(state.index - 1);
+  q('[data-next]').onclick = () => selectStep(state.index + 1);
   q('[data-run]').onclick = async () => {
     const button = q('[data-run]');
     button.disabled = true;
     q('[role=status]').textContent = 'Recording execution…';
-    const source = editor.getValue();
     try {
-      let code = source;
-      if (language === 'javascript') code = instrumentPracticeJavaScript(source).code;
-      if (language === 'ruby') code = instrumentRubyStructured(source);
-      if (!['ruby','javascript'].includes(language)) code=instrumentScalars(language,source);
-      const result = await runProgram(language, code);
-      const steps = [], output = [];
-      for (const line of (result.output || '').split('\n')) {
-        const scalar = (language==='c' && line.match(/^\[step\] L(\d+) (\w+) = (-?\d+)$/)) || line.match(/^__CF_SCALAR_(\d+)_([A-Za-z_]\w*)__([\s\S]*)$/);
-        if (scalar) { steps.push({line:Number(scalar[1]),event:'assignment',variables:[{name:scalar[2],value:scalar[3]}]}); continue; }
-        if (language === 'ruby' && line.startsWith('__CODEFIELD_STEP__')) {
-          try { steps.push(JSON.parse(line.slice('__CODEFIELD_STEP__'.length))); }
-          catch { output.push(line); }
-          continue;
-        }
-        const js = line.match(/^\[step (\d+)\] ([^:]+): (.*)$/);
-        const ruby = line.match(/^\[line (\d+)\] (.*)$/);
-        if (js) {
-          const variables = [];
-          for (const part of js[3].split(/, (?=[\w$]+ = )/)) {
-            const match = part.match(/^([\w$]+) = (.*)$/);
-            if (match) variables.push({name:match[1], value:match[2]});
-          }
-          steps.push({line:Number(js[1]),event:js[2],variables});
-        } else if (ruby) {
-          steps.push({line:Number(ruby[1]),event:'line',variables:[{name:'Local values',value:ruby[2]}]});
-        } else if (line) output.push(line);
-      }
-      const inferred = [...inferVariables(source, source.length, language)];
-      state.steps = steps;
+      const recorded = await recordExecution(editor, language);
+      editor.setTrace(recorded.trace);
+      // The editor model owns the recorded trace; this panel reads it back
+      // rather than keeping a second canonical copy.
+      state.trace = editor.model.trace;
+      state.steps = editor.model.steps;
       state.index = 0;
-      state.source = source;
-      state.output = output.join('\n');
-      state.message = [result.error || '', steps.length ? 'Recorded runtime steps.' : 'No runtime steps captured.', inferred.length ? 'Inferred bindings: ' + inferred.map(([name,type]) => name + ' · ' + type).join(', ') : ''].filter(Boolean).join(' ');
+      editor.setTraceSteps(recorded.trace.steps, 0, next => {state.index = next; editor.selectTraceStep(next); draw();});
+      state.source = recorded.source;
+      state.output = recorded.output;
+      state.message = [
+        recorded.error || '',
+        recorded.trace.steps.length ? 'Recorded runtime steps.' : 'No runtime steps captured.',
+        recorded.inferred.length ? 'Inferred bindings: ' + recorded.inferred.map(([name,type]) => name + ' · ' + type).join(', ') : ''
+      ].filter(Boolean).join(' ');
     } catch (error) {
       state.message = error.message;
     } finally {
@@ -85,5 +95,23 @@ export function executionExplorer(body, editor, state, language) {
       if (body.isConnected) draw();
     }
   };
+  adoptModel();
   draw();
+  // The editor model owns the recorded trace. When Atlas records a new run,
+  // this panel adopts the same trace and selected step instead of keeping its
+  // own stale copy.
+  const offStep = editor.model?.subscribe(reason=>{
+    if(reason==='trace'||reason==='steps'){
+      if(adoptModel()) draw();
+      return;
+    }
+    if(reason==='step' && state.steps?.length && editor.model.stepIndex!==state.index){
+      state.index=editor.model.stepIndex;
+      draw();
+    }
+  });
+  // Insights replaces its body on every tab change. Without this teardown an
+  // old panel keeps a subscription and can draw through the shared body into
+  // the new tab's title while its captured slider is already detached.
+  return () => offStep?.();
 }

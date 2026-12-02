@@ -6,8 +6,27 @@ import {runProgram} from './app/languages.js';
 import {parse} from './src/vendor/acorn.js';
 import {traceJavaScript} from './src/javascript-trace.js';
 import {instrumentStructured} from './structured-trace.js';
+import {buildTrace} from './src/trace-normalize.js';
 
 export const localLanguages = new Set(['javascript','ruby','python']);
+
+function entryValues(plan) {
+  const args=plan.tests?.[0]?.args || [];
+  return (plan.params || []).map((param,index)=>({name:param.name,value:args[index]}));
+}
+
+function traceFrom(source,language,plan,rawSteps,logs,error) {
+  return buildTrace({
+    language,
+    source,
+    entryName:plan.functionName,
+    entryVars:entryValues(plan),
+    rawSteps,
+    output:(logs || []).join('\n'),
+    error,
+    limits:{steps:120}
+  });
+}
 export function compilerOrigin(language) {
   if (language === 'rust') return 'https://play.rust-lang.org/*';
   if (['c','cpp','csharp','java','go','crystal'].includes(language)) return 'https://godbolt.org/*';
@@ -62,7 +81,10 @@ export async function runExample({language,source,plan,signal,execute}) {
     const {code,probe}=traceJavaScript(source,parse);
     const raw=await execute(language,buildJudgeSource({...plan,code,boundedLogs:true}),probe,signal);
     const row=raw.report?.results?.[0];
-    return {steps:raw.steps || [],omitted:raw.omitted,actual:row?.actual,logs:row?.logs || [],error:raw.error || raw.report?.report?.loadError || row?.error};
+    const logs=row?.logs || [];
+    const error=raw.error || raw.report?.report?.loadError || row?.error;
+    const trace=traceFrom(source,language,plan,raw.steps || [],logs,error);
+    return {steps:raw.steps || [],trace,omitted:raw.omitted,actual:row?.actual,logs,error};
   }
   let result;
   if(localLanguages.has(language)) {
@@ -93,7 +115,8 @@ export async function runExample({language,source,plan,signal,execute}) {
     }
   }
   const error=(result.error || (!returned?'The example did not return a readable result.':'')).replace(/\x1b\[[0-9;]*[A-Za-z]/g,'');
-  return {actual,steps,logs,error};
+  const trace=traceFrom(source,language,plan,steps,logs,error);
+  return {actual,steps,trace,logs,error};
 }
 
 export function matchesExample(result,test,type,slug) {

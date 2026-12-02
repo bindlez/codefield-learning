@@ -22,7 +22,7 @@ export function exampleWorkbench(parent, language, topic) {
   try {source = localStorage.getItem(key) ?? source} catch {}
   let controller;
   const editor = createEditor(host,{
-    language,value:source,label:topic.name+' example',autoIndent:true,
+    language,surface:'example',value:source,label:topic.name+' example',autoIndent:true,
     onChange(value){
       try {localStorage.setItem(key,value)} catch {}
       controller?.abort();

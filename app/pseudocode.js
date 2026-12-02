@@ -10,6 +10,7 @@ const rules=[
   ['function',new RegExp('^FUNCTION ('+id+')\\(('+id+')(?:,\\s*('+id+'))?\\)$','i')],
   ['each',new RegExp('^FOR EACH ('+id+') IN ('+id+')$','i')],
   ['set',new RegExp('^SET ('+id+') = (.+)$','i')],
+  ['elseif',/^ELSE IF (.+)$/i],['else',/^ELSE$/i],
   ['if',/^IF (.+)$/i],['return',/^RETURN (.+)$/i],['end',/^END (IF|FOR|FUNCTION)$/i]
 ];
 function expression(text,scope){
@@ -27,11 +28,14 @@ export function parseAlgorithm(text){
       const [kind,rx]=rule; const [,a,b,c]=rx.exec(s.trim());const scope=new Set(scopes.flatMap(set=>[...set]));
       if(!stack.length && (kind!=='function'||rows.length))throw Error('Start with one FUNCTION name(nums)');
       if(kind==='function' && stack.length)throw Error('Nested function');
+      if(kind==='elseif'&&stack.at(-1)!=='if')throw Error('ELSE IF must follow IF');
+      if(kind==='else'&&stack.at(-1)!=='if')throw Error('ELSE must follow IF');
       if(kind==='end'){
         if(stack.pop()!==a.toLowerCase())throw Error('Mismatched END '+a);
         scopes.pop();
       }
       const row={kind,line:i+1,depth:stack.length,a,b,c};
+      if(kind==='elseif'||kind==='else')row.depth=Math.max(0,stack.length-1);
       if(kind==='function'){stack.push('function');scopes.push(new Set(c?[b,c]:[b]));}
       if(kind==='each'){if(!scope.has(b))throw Error('Unknown collection '+b);stack.push('for');scopes.push(new Set([a]));}
       if(kind==='map')scopes.at(-1).add(a);
@@ -44,7 +48,7 @@ export function parseAlgorithm(text){
         Object.assign(row,{a:seen.a,b:seen.b,c:loop.b});
       }
       if(kind==='set'){row.b=expression(b,scope);row.declare=!scope.has(a);scopes.at(-1).add(a);}
-      if(kind==='if'||kind==='return'){row.a=expression(a,scope);if(kind==='if'){stack.push('if');scopes.push(new Set());}}
+      if(kind==='if'||kind==='elseif'||kind==='return'){row.a=expression(a,scope);if(kind==='if'){stack.push('if');scopes.push(new Set());}}
       rows.push(row);
     }catch(e){errors.push('Line '+(i+1)+' · '+e.message);break;}
   }
@@ -71,6 +75,8 @@ export function generateAlgorithm(ast,lang){
     }
     if(r.kind==='set') s=(r.declare && semi?(rs?'let mut ':js?'let ':'int '):'')+r.a+' = '+r.b+(semi?';':'');
     if(r.kind==='each')s=ruby?r.b+'.each do |'+r.a+'|':py?'for '+r.a+' in '+r.b+':':rs?'for &'+r.a+' in &'+r.b+' {':js?'for (const '+r.a+' of '+r.b+') {':lang==='csharp'?'foreach (int '+r.a+' in '+r.b+') {':'for (int '+r.a+' : '+r.b+') {';
+    if(r.kind==='elseif')s=ruby?'elsif '+r.a:py?'elif '+r.a+':':rs?'} else if '+r.a+' {':'} else if ('+r.a+') {';
+    if(r.kind==='else')s=ruby?'else':py?'else:':'} else {';
     if(r.kind==='if')s=ruby?'if '+r.a:py?'if '+r.a+':':rs?'if '+r.a+' {':'if ('+r.a+') {';
     if(r.kind==='return')s='return '+r.a+(semi?';':'');
     if(r.kind==='end')s=ruby?'end':py?'':'}';

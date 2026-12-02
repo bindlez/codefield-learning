@@ -1,7 +1,8 @@
 import {practiceData} from './practice-data.js';
 import {testsFromProblem,createJudgeRunner} from './judge.js';
 import {describeExamplesTrace} from './multilang-judge.js';
-import {instrumentPracticeJavaScript} from './trace.js';
+import {instrumentPracticeJavaScript,instrumentInterpreted} from './trace.js';
+import {traceFromPracticeLogs} from './practice-trace.js';
 import {interpretedExample} from './interpreted-examples.js';
 import {compiledScript} from './compiled-practice.js';
 import {runProgram} from './languages.js';
@@ -24,7 +25,26 @@ export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
   const title=bar.querySelector('strong'), statement=bar.querySelector('p'), output=bar.querySelector('pre'), link=bar.querySelector('[data-return]');
   const trace=bar.querySelector('[data-trace]'),traceOutput=trace.querySelector('pre'),stepStatus=trace.querySelector('span');
   let steps=[],stepIndex=0;
-  function clearTrace(){steps=[];stepIndex=0;trace.hidden=true;traceOutput.textContent='';}
+  function selectTraceLine(line){
+    const current=editor();if(!current)return;
+    const lines=current.getValue().split('\n');if(!Number.isInteger(line) || line<1 || line>lines.length)return;
+    const start=lines.slice(0,line-1).reduce((sum,item)=>sum+item.length+1,0);
+    current.selectRange(start,start+lines[line-1].length);
+  }
+  function clearTrace(){
+    steps=[];stepIndex=0;trace.hidden=true;traceOutput.textContent='';
+    const current=editor();current?.setTrace?.(null);current?.setTraceSteps?.([],0);
+  }
+  function setCanonicalTrace(logs,source){
+    const current=editor();if(!current?.setTraceSteps)return;
+    const canonical=traceFromPracticeLogs(logs,currentLanguage(),source);
+    current.setTrace(canonical);
+    current.setTraceSteps(canonical?.steps || [],0,next=>{
+      const step=canonical?.steps?.[next];
+      if(step?.line)selectTraceLine(step.line);
+    });
+  }
+  function currentLanguage(){return active?.language || language();}
   function setTrace(text){
     traceOutput.textContent=text;
     steps=text.split('\n').flatMap(line=>{
@@ -94,26 +114,28 @@ export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
     if(!task.plan.tests.length){output.textContent='No runnable published examples are available for this problem.';return;}
     output.textContent='Checking published examples…';bar.querySelector('[data-check]').disabled=true;
     try{
-      let results,error,traceText='';
+      let results,error,traceText='',traceLogs=[];
       if(task.language==='javascript'){
         runner?.dispose();runner=createJudgeRunner();
-        const checked=await runner.run({code:instrumentPracticeJavaScript(code).code,functionName:task.plan.functionName,params:task.plan.params,returns:task.plan.returns,tests:task.plan.tests.map(t=>({args:t.args,expected:t.known===false?undefined:t.expected}))});
+        const checked=await runner.run({code:instrumentPracticeJavaScript(code,true).code,functionName:task.plan.functionName,params:task.plan.params,returns:task.plan.returns,tests:task.plan.tests.map(t=>({args:t.args,expected:t.known===false?undefined:t.expected}))});
         error=checked.report.loadError;results=checked.results;
         traceText=results.flatMap((row,i)=>['Example '+(i+1),...(row.logs || [])]).join('\n');
+        traceLogs=results?.[0]?.logs || [];
       }else{
         controller=new AbortController();
-        const source=isRemote(task.language)?compiledScript(task.language,code,task.plan,true):interpretedExample(task.language,code,task.plan);
+        const source=isRemote(task.language)?compiledScript(task.language,code,task.plan,true):interpretedExample(task.language,code,task.plan,{instrument:(lang,src)=>instrumentInterpreted(lang,src,true)});
         if(!source){output.textContent='This signature needs a custom test call. Continue in practice for more options.';return;}
         const checked=await runProgram(task.language,source,{signal:controller.signal});
         if(current!==revision || active!==task || code!==editor().getValue())return;
         if(!checked.ok){output.textContent=checked.error || 'Execution failed.';return;}
         const preview=describeExamplesTrace(checked,task.plan.tests,task.plan.returns?.type);
         error=preview.results?null:preview.verdict;results=preview.results;
-        traceText=preview.text;
+        traceText=preview.text;traceLogs=(checked.output||'').split(/\r?\n/);
       }
       if(current!==revision || active!==task || code!==editor().getValue())return;
       if(error){output.textContent=error;return;}
       setTrace(traceText);
+      setCanonicalTrace(traceLogs,code);
       const known=results.filter(row=>row.passed!==null),passes=known.filter(row=>row.passed).length;
       output.textContent=passes+'/'+known.length+' published examples pass\n'+results.map((row,i)=>'Example '+(i+1)+' · '+(row.passed===null?'self-check':row.passed?'passes':'needs work')+' · returned '+JSON.stringify(row.actual)+(row.passed===false?' · expected '+JSON.stringify(row.expected):'')).join('\n');
     }catch(error){if(current===revision)output.textContent=error.message;}

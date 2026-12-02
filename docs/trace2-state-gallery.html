@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trace 2.0 — state gallery</title>
+<style>
+  :root {
+    --bg: #0c101a; --panel: #151b27; --panel-2: #101722; --line: #2a3242;
+    --line-soft: #232a38; --text: #e8ecf5; --muted: #8d9ab0; --faint: #6d798d;
+    --violet: #b7a1f9; --mint: #7fd8b0; --amber: #f0c987; --rose: #ff9aa8; --blue: #9dc4ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(circle at 12% 0%, #172031 0, var(--bg) 46%);
+    color: var(--text); font: 12px/1.45 "Segoe UI", system-ui, sans-serif;
+    padding: 6px;
+  }
+  .page { width: 1240px; margin: 0 auto; }
+  .meta { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px 95px; color: var(--muted); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+  .meta strong { color: var(--text); font-size: 14px; letter-spacing: -.01em; text-transform: none; }
+  .meta .kicker { color: var(--mint); font-weight: 700; letter-spacing: .16em; }
+  .meta .ref { margin-left: auto; color: var(--faint); letter-spacing: 0; text-transform: none; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .panel { height: 330px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 16px 45px rgba(0,0,0,.22); }
+  .head { flex: none; display: flex; align-items: center; gap: 9px; padding: 10px 12px 8px; border-bottom: 1px solid var(--line-soft); }
+  .head strong { font-size: 12.5px; letter-spacing: -.1px; }
+  .head .status { margin-left: auto; display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
+  .dot.amber { background: var(--amber); }
+  .dot.rose { background: var(--rose); }
+  .head .step { color: var(--faint); font: 9.5px var(--mono); }
+  .body { padding: 8px 10px 0; display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+  .story { border: 1px solid #3a3452; border-radius: 8px; background: linear-gradient(150deg, #1c182b, #141b27 72%); padding: 8px 10px; }
+  .storyTop { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .badge { color: #d9d0ff; border: 1px solid #4c416a; background: #29223e; border-radius: 999px; padding: 2px 6px; font-size: 9px; }
+  .lineTag { color: var(--muted); font: 9.5px var(--mono); }
+  .story p { margin: 0; font-size: 12.5px; line-height: 1.45; color: #f1f4fa; }
+  .story code { font: 10.5px var(--mono); color: var(--mint); background: #172a24; border: 1px solid #2b5042; border-radius: 3px; padding: 0 3px; }
+  .more { margin-top: 4px; color: var(--violet); font-size: 9.5px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 7px 9px; }
+  .cardHead { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 5px; }
+  .cardHead span:last-child { margin-left: auto; color: var(--faint); letter-spacing: 0; text-transform: none; }
+  .diff { display: grid; grid-template-columns: 1fr 40px 12px 40px 58px; align-items: center; gap: 4px; font: 10.5px var(--mono); }
+  .path { color: #d8e2ef; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .before { color: var(--muted); text-align: right; }
+  .arrow { color: var(--faint); text-align: center; }
+  .after { color: var(--mint); text-align: right; font-weight: 700; }
+  .kind { justify-self: end; color: var(--mint); border: 1px solid #2c5a49; background: #14261f; border-radius: 999px; padding: 1px 5px; font: 8.5px "Segoe UI", sans-serif; }
+  .kind.remove { color: var(--rose); border-color: #5c3039; background: #26171b; }
+  .kind.neutral { color: var(--muted); border-color: #39465a; background: #121925; }
+  .stack { display: flex; align-items: center; gap: 5px; font: 10px var(--mono); color: #c9d6e6; overflow: hidden; }
+  .stack .frame { border: 1px solid #344156; border-radius: 5px; padding: 2px 5px; color: var(--muted); white-space: nowrap; }
+  .stack .frame.current { color: var(--mint); border-color: #315647; background: #14251f; }
+  .stack .sep { color: var(--faint); }
+  .source { font: 10px/1.65 var(--mono); color: #b8c7d9; }
+  .source div { display: grid; grid-template-columns: 19px 1fr; gap: 6px; padding: 0 2px; border-left: 2px solid transparent; }
+  .source .n { color: #5e6d82; text-align: right; }
+  .source .active { color: #e1eee8; background: rgba(127,216,176,.08); border-left-color: var(--mint); }
+  .source .active .n { color: var(--mint); }
+  .rail { display: flex; flex-direction: column; gap: 1px; padding-top: 1px; }
+  .railRow { display: grid; grid-template-columns: 18px 12px 1fr auto; gap: 5px; align-items: center; padding: 2px 4px; color: #8fa0b6; font: 9.5px var(--mono); border-left: 2px solid transparent; }
+  .railRow .no { color: #59677c; text-align: right; }
+  .railRow .glyph { color: var(--faint); text-align: center; }
+  .railRow .where { color: #526176; font-size: 8.5px; }
+  .railRow.active { color: #e4f5ed; background: #1a2431; border-left-color: var(--mint); }
+  .railRow.active .no, .railRow.active .glyph { color: var(--mint); }
+  .railRow.depth1 { margin-left: 12px; }
+  .railRow.depth2 { margin-left: 24px; }
+  .railRow.depth3 { margin-left: 36px; }
+  .metaRow { color: var(--faint); font: 9.5px var(--mono); }
+  .banners { display: flex; flex-direction: column; gap: 7px; }
+  .banner { border: 1px solid #5a4630; background: #211b13; color: #e8d3b0; border-radius: 7px; padding: 7px 9px; font-size: 11px; display: flex; align-items: center; gap: 7px; }
+  .banner strong { color: #f0d6a4; font-weight: 600; }
+  .banner .action { margin-left: auto; border: 1px solid #6a5337; border-radius: 5px; padding: 2px 6px; color: #f5d9a6; font-size: 9.5px; white-space: nowrap; }
+  .banner.truncated { border-color: #4d4630; background: #1e1c15; color: #d8cba9; }
+  .empty { border: 1px dashed #344156; border-radius: 8px; padding: 10px; color: var(--muted); background: #101722; }
+  .empty strong { display: block; color: #dce7f2; font-size: 11.5px; margin-bottom: 3px; }
+  .empty span { color: var(--faint); font-size: 10px; }
+  .empty .action { display: inline-block; margin-top: 6px; border: 1px solid #315647; background: #14251f; color: var(--mint); border-radius: 5px; padding: 3px 7px; font-size: 10px; }
+  .caption { margin: 10px 0 0 2px; color: var(--faint); font-size: 10px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="meta">
+    <span class="kicker">Trace 2.0</span>
+    <strong>Edge states</strong>
+    <span>what the replay must make legible</span>
+    <span class="ref">Design reference · not shipped</span>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <div class="head"><strong>Recursion · depth</strong><div class="status"><span class="dot"></span>Complete <span class="step">9 / 20</span></div></div>
+      <div class="body">
+        <div class="story">
+          <div class="storyTop"><span class="badge">call</span><span class="lineTag">Line 3</span></div>
+          <p>Called <code>factorial</code> with <code>n = 3</code>; entered at depth 1.</p>
+          <div class="more">solve › factorial 4 › factorial 3</div>
+        </div>
+        <div class="card">
+          <div class="cardHead">What changed <span>call boundary</span></div>
+          <div class="metaRow">No value changes. The frame stack is the event.</div>
+        </div>
+        <div class="card">
+          <div class="cardHead">Call stack <span>2 frames</span></div>
+          <div class="stack"><span class="frame">factorial · 4</span><span class="sep">›</span><span class="frame current">factorial · 3</span></div>
+        </div>
+        <div class="rail">
+          <div class="railRow active"><span class="no">09</span><span class="glyph">▸</span><span>call factorial 3</span><span class="where">d1</span></div>
+          <div class="railRow depth1"><span class="no">10</span><span class="glyph">?</span><span>condition false</span><span class="where">d1</span></div>
+          <div class="railRow depth1"><span class="no">11</span><span class="glyph">▸</span><span>call factorial 2</span><span class="where">d2</span></div>
+          <div class="railRow depth2"><span class="no">12</span><span class="glyph">?</span><span>condition false</span><span class="where">d2</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="head"><strong>Map diff · cap</strong><div class="status"><span class="dot"></span>Complete <span class="step">12 / 18</span></div></div>
+      <div class="body">
+        <div class="story">
+          <div class="storyTop"><span class="badge">mutation</span><span class="lineTag">Line 4</span></div>
+          <p>Updated <code>seen["a"]</code> from <code>1</code> to <code>2</code>.</p>
+          <div class="more">More · 4 changes on this line</div>
+        </div>
+        <div class="card">
+          <div class="cardHead">What changed <span>4 paths</span></div>
+          <div class="diff"><span class="path">seen["a"]</span><span class="before">1</span><span class="arrow">→</span><span class="after">2</span><span class="kind">changed</span></div>
+          <div class="diff"><span class="path">seen["b"]</span><span class="before">3</span><span class="arrow">→</span><span class="after">—</span><span class="kind remove">removed</span></div>
+          <div class="diff"><span class="path">seen["c"]</span><span class="before">4</span><span class="arrow">→</span><span class="after">5</span><span class="kind">changed</span></div>
+          <div class="diff"><span class="path">+1 more</span><span class="before"></span><span class="arrow"></span><span class="after"></span><span class="kind neutral">expand</span></div>
+        </div>
+        <div class="card">
+          <div class="cardHead">Collection <span>seen</span></div>
+          <div class="metaRow">{ "a": 1, "b": 3, "c": 4 } → { "a": 2, "c": 5 }</div>
+        </div>
+        <div class="rail">
+          <div class="railRow"><span class="no">06</span><span class="glyph">=</span><span>added "a" 1</span><span class="where">L3</span></div>
+          <div class="railRow active"><span class="no">07</span><span class="glyph">=</span><span>updated "a" 2</span><span class="where">L4</span></div>
+          <div class="railRow"><span class="no">08</span><span class="glyph">=</span><span>removed "b" 3</span><span class="where">L5</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="head"><strong>Error · stopped</strong><div class="status"><span class="dot rose"></span>Stopped by error <span class="step">2 steps</span></div></div>
+      <div class="body">
+        <div class="story" style="border-color:#5c3039;background:linear-gradient(150deg,#25161b,#141b27 72%)">
+          <div class="storyTop"><span class="badge" style="color:#ffc0c9;border-color:#64343d;background:#2b191e">exception</span><span class="lineTag">Line 2</span></div>
+          <p><code style="color:#ffb3be;background:#2b191e;border-color:#64343d">Error: boom</code> stopped execution.</p>
+          <div class="more">2 steps before the error are still available.</div>
+        </div>
+        <div class="card">
+          <div class="cardHead">What changed <span>no value diff</span></div>
+          <div class="metaRow">The exception is the event. Prior steps remain readable.</div>
+        </div>
+        <div class="card">
+          <div class="cardHead">Call stack <span>1 frame</span></div>
+          <div class="stack"><span class="frame current">solve · line 2</span></div>
+        </div>
+        <div class="card">
+          <div class="cardHead">Source <span>Details</span></div>
+          <div class="source"><div class="active"><span class="n">2</span><span>throw new Error("boom");</span></div></div>
+        </div>
+        <div class="metaRow">Details: recorded error summary and frames · no host stack</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="head"><strong>States · honest</strong><div class="status"><span class="dot amber"></span>Mixed</div></div>
+      <div class="body">
+        <div class="banners">
+          <div class="banner"><span class="dot amber"></span><strong>Code changed since this recording.</strong><span class="action">Record again</span></div>
+          <div class="banner truncated"><span class="dot amber"></span><strong>Trace capped at 240 steps.</strong><span class="action">240 / 240</span></div>
+        </div>
+        <div class="empty"><strong>Record execution</strong><span>See each change, call, and return in one pass.</span><br><span class="action">Record execution</span></div>
+        <div class="card">
+          <div class="cardHead">No change <span>condition step</span></div>
+          <div class="metaRow">No tracked value changed on this step. Source and stack remain visible.</div>
+        </div>
+        <div class="rail">
+          <div class="railRow"><span class="no">04</span><span class="glyph">?</span><span>condition true</span><span class="where">L4</span></div>
+          <div class="railRow"><span class="no">08</span><span class="glyph">?</span><span>condition false</span><span class="where">L4</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+    </div>
+</body>
+</html>

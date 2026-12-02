@@ -11,7 +11,7 @@ function render(){
   controller?.abort();const items=tracks[track].items;index=Math.max(0,Math.min(index,items.length-1));const item=items[index];
   $('track-title').textContent=tracks[track].title;$('kicker').textContent=tracks[track].title.toUpperCase()+' · '+(index+1)+' / '+items.length;
   $('title').textContent=item.title;$('explain').textContent=item.explain;$('visual').textContent=item.visual;$('prompt').textContent='Change the example, then run it to see what happens.';$('question').textContent=item.question;$('answer').textContent=item.answer;$('reference').href=item.url;$('output').textContent='Output appears here.';$('status').textContent='';document.querySelector('.reflection details').open=false;
-  editor?.destroy();editor=createEditor($('editor'),{language:'ruby',value:item.code,label:'Ruby lesson code',autoIndent:true,modelOpen:true});
+  editor?.destroy();editor=createEditor($('editor'),{language:'ruby',surface:'learn',value:item.code,label:'Ruby lesson code',autoIndent:true,modelOpen:true});
   const completed=items.filter((_,i)=>saved.done[track+':'+i]).length;$('progress').textContent=completed+' of '+items.length+' marked complete';$('lessons').replaceChildren();
   items.forEach((row,i)=>{const b=document.createElement('button');b.textContent=(saved.done[track+':'+i]?'✓  ':'')+row.title;b.setAttribute('aria-current',String(i===index));b.onclick=()=>{index=i;render();};$('lessons').append(b);});
   document.querySelectorAll('[data-track]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.track===track)));

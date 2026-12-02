@@ -4,6 +4,7 @@ import {traceCharts} from './value-charts.js';
 import {themeEditor} from './theme-editor.js';
 import {inferVariables} from '../src/inference.js';
 import {expressionPreview} from '../src/method-preview.js';
+import {createTraceView} from '../src/trace-view.js';
 
 // This panel never evaluates the learner's code. Trace data is supplied by its host.
 export function mountInsights(host,language,getEditor,getObservation){
@@ -13,7 +14,7 @@ export function mountInsights(host,language,getEditor,getObservation){
   if (pad) pad.after(root);
   else host.append(root);
   const tabs=root.querySelector('.insights-tabs'),body=root.querySelector('.insights-body');
-  const names=['Overview','Code structure','Dissect','Chains','Trace','Skills','Edit','Appearance'];let active='Overview',steps=[],index=0,onStep=null,marker=0,timer,renderRevision=0;
+  const names=['Overview','Code structure','Dissect','Chains','Trace','Skills','Edit','Appearance'];let active='Overview',steps=[],index=0,onStep=null,marker=0,timer,renderRevision=0,traceView=null,disposeView=()=>{};
   const expand=document.createElement('button');
   expand.type='button';expand.className='insights-expand';expand.textContent='Expand';expand.setAttribute('aria-expanded','false');
   expand.onclick=()=>{const open=root.classList.toggle('insights-expanded');expand.textContent=open?'Compact':'Expand';expand.setAttribute('aria-expanded',String(open));};
@@ -27,6 +28,7 @@ export function mountInsights(host,language,getEditor,getObservation){
   function tabbar(){tabs.replaceChildren();for(const name of names){const b=button(name,()=>{active=name;render();});b.setAttribute('role','tab');b.setAttribute('aria-selected',String(name===active));tabs.append(b);}}
   function analyze(source){const lines=source.split('\n');let blank=0,comment=0;for(const line of lines){if(!line.trim())blank++;else if(/^\s*(#|\/\/|\*)/.test(line))comment++;}return {lines,blank,comment,code:lines.length-blank-comment};}
   function render(){
+    disposeView();disposeView=()=>{};
     const revision=++renderRevision;tabbar();body.replaceChildren();const editor=getEditor();if(!editor)return;const source=editor.getValue(),stats=analyze(source);
     const caret=editor.getCaret();
     const before=source.slice(0,caret);
@@ -34,7 +36,7 @@ export function mountInsights(host,language,getEditor,getObservation){
     body.dataset.view=active.toLowerCase();
     if(active==='Execution'){
       if(language==='python')import('./python-replay.js').then(({pythonReplay})=>{if(active==='Execution' && revision===renderRevision)pythonReplay(body,editor,replay);});
-      else import('./execution-explorer.js').then(({executionExplorer})=>{if(active==='Execution' && revision===renderRevision)executionExplorer(body,editor,replay,language);});
+      else import('./execution-explorer.js').then(({executionExplorer})=>{if(active==='Execution' && revision===renderRevision){const cleanup=executionExplorer(body,editor,replay,language);if(typeof cleanup==='function')disposeView=cleanup;}});
     }
     else if(active==='Overview'){
       const total=stats.lines.length,parts=[['Code',stats.code,'var(--cf-85ddba,#85ddba)'],['Comments',stats.comment,'var(--cf-aa9bec,#aa9bec)'],['Blank',stats.blank,'var(--cf-687b91,#687b91)']];
@@ -67,10 +69,13 @@ export function mountInsights(host,language,getEditor,getObservation){
       body.append(make('p','Chain order comes from source text; it is not an execution trace.','insights-note'));
     } else if(active==='Trace'){
       if(!steps.length){body.append(make('p','Trace snapshots appear here when this workspace provides them.'));return;}
-      index=Math.max(0,Math.min(index,steps.length-1));const step=steps[index];body.append(make('strong',`Step ${index+1} of ${steps.length} · line ${step.line} · ${step.event}`));
+      index=Math.max(0,Math.min(index,steps.length-1));if(traceView && steps[index]?.id)traceView.selectIndex(index);const step=(traceView && steps[index]?.id ? traceView.selectedStep() : null) || steps[index];body.append(make('strong',`Step ${index+1} of ${steps.length}${step.line?' · line '+step.line:''} · ${step.event}`));
+      if(step.story)body.append(make('p',step.story,'insights-trace-story'));
       const controls=make('div',undefined,'insights-controls');controls.append(button('← Previous',()=>onStep?.(Math.max(0,index-1))),button('Next →',()=>onStep?.(Math.min(steps.length-1,index+1))));const input=make('input');input.type='number';input.min='1';input.placeholder='Line';input.value=marker || '';input.setAttribute('aria-label','Replay marker line');input.onchange=()=>{marker=Math.max(0,Number(input.value)||0);};controls.append(input,button('Next marker',()=>{const next=steps.findIndex((entry,i)=>i>index&&entry.line===marker);if(next>=0)onStep?.(next);else{const note=root.querySelector('.insights-marker');if(note)note.textContent='No later recorded step at that line.';}}));body.append(controls,make('p','Markers navigate recorded steps; they do not pause execution.','insights-note insights-marker'));
-      body.append(traceCharts(steps,index,next=>onStep?.(next),historyPreference));
-      const values=make('div',undefined,'insights-items');for(const value of step.variables || [])values.append(make('span',value.name+' = '+value.value));body.append(values);
+      const chartSteps=steps.map(item=>({line:item.line,variables:(item.snapshot?.vars || item.variables || []).map(value=>({name:value.name,value:value.display ?? value.value}))}));
+      body.append(traceCharts(chartSteps,index,next=>onStep?.(next),historyPreference));
+      if(step.changes?.length){const changes=make('div',undefined,'insights-items');for(const change of step.changes.slice(0,6))changes.append(make('span',change.path+' '+((change.before?.display)??'—')+' → '+((change.after?.display)??'—')));body.append(changes);}
+      const values=make('div',undefined,'insights-items');for(const value of step.snapshot?.vars || step.variables || [])values.append(make('span',value.name+' = '+(value.display ?? value.value)));body.append(values);
     } else if(active==='Skills') {
       body.append(make('p','Build your path · mark the concepts you have practiced on this device.','insights-note'));const topics=['Values & variables','Conditions','Loops','Collections','Functions','Problem solving'];const tree=make('div',undefined,'insights-skills');let saved=[];try{saved=JSON.parse(localStorage.getItem('codefield.insight.skills.'+language)||'[]');if(!Array.isArray(saved))saved=[];}catch{}
       topics.forEach((topic,i)=>{const label=make('label'),check=make('input');check.type='checkbox';check.checked=saved.includes(i);check.onchange=()=>{saved=check.checked?[...new Set([...saved,i])]:saved.filter(v=>v!==i);try{localStorage.setItem('codefield.insight.skills.'+language,JSON.stringify(saved));}catch{}};label.append(check,make('span',topic));tree.append(label);});body.append(tree,make('p','Self-reported progress · stored in this browser.','insights-note'));
@@ -97,5 +102,5 @@ export function mountInsights(host,language,getEditor,getObservation){
     },180);
   }
   host.addEventListener('input',schedule);host.addEventListener('keyup',schedule);host.addEventListener('click',schedule);render();
-  return {setTrace(next,selected,handler){steps=next || [];index=selected || 0;onStep=handler || onStep;if(active==='Trace')render();},destroy(){clearTimeout(timer);host.removeEventListener('input',schedule);host.removeEventListener('keyup',schedule);host.removeEventListener('click',schedule);root.remove();}};
+  return {element:root,setTrace(next,selected,handler){steps=next || [];index=selected || 0;onStep=handler || onStep;traceView=steps.length?createTraceView({steps},{selectedId:steps[index]?.id}):null;if(active==='Trace')render();},selectTraceStep(next){index=Math.max(0,Math.min(steps.length-1,Number(next)||0));if(active==='Trace')render();},destroy(){disposeView();clearTimeout(timer);host.removeEventListener('input',schedule);host.removeEventListener('keyup',schedule);host.removeEventListener('click',schedule);root.remove();}};
 }

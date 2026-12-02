@@ -1,17 +1,28 @@
-import { nextLineIndent } from './indent.js';
+import { nextLineIndent, indentUnit } from './indent.js';
 import { completionContext } from './completion.js';
-import {functionSuggestions} from './function-calls.js';
+import { functionSuggestions } from './function-calls.js';
+import { matchingBrackets, wordOccurrences } from './brackets.js';
+import { formatRange } from './format.js';
+import { duplicateLines, indentLines, outdentLines } from './editing.js';
+
+const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
+const closing = /[)\]}"']/;
 
 /** A small native-input editor. Language tokenizers are supplied separately. */
 export function createEditor(target, options = {}) {
   const container = typeof target === 'string' ? document.querySelector(target) : target;
   if (!(container instanceof HTMLElement)) throw new Error('Editor target not found');
+  const language = options.language || '';
   const root = document.createElement('div');
   root.className = 'code-editor';
+  const currentLine = document.createElement('div');
+  currentLine.className = 'code-current-line';
+  currentLine.setAttribute('aria-hidden', 'true');
+  currentLine.hidden = true;
   const gutter = document.createElement('pre');
   gutter.className = 'code-gutter';
   gutter.setAttribute('aria-hidden', 'true');
-  root.append(gutter);
+  root.append(currentLine, gutter);
   const input = document.createElement('textarea');
   input.className = 'code-input';
   input.setAttribute('aria-label', options.label || 'Code editor');
@@ -31,6 +42,10 @@ export function createEditor(target, options = {}) {
   root.append(input);
   container.append(root);
   let completion, completionItems = [], completionIndex = 0, completionRequest = 0, completionTimer, selectionTimer;
+  let autoIndent = !!options.autoIndent;
+  let formatOnEnter = options.formatOnEnter ?? !!language;
+  let tabEscape = false, tabEscapeTimer;
+  let hintFrame, renderedValue = null, renderedCaret = -1;
   if (options.complete) {
     completion = document.createElement('div');
     completion.className = 'code-completions';
@@ -41,27 +56,45 @@ export function createEditor(target, options = {}) {
     input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-controls', completion.id);
     input.setAttribute('aria-expanded', 'false');
-    if(options.completionOverlay!==false){root.classList.add('code-editor--completion-overlay');root.append(completion);}
+    if (options.completionOverlay !== false) { root.classList.add('code-editor--completion-overlay'); root.append(completion); }
     else container.append(completion);
   }
   const positionCompletion = () => {
-    if(options.completionOverlay===false || !completion || completion.hidden)return;
-    const style=getComputedStyle(input),mirror=document.createElement('div'),marker=document.createElement('span');
-    Object.assign(mirror.style,{position:'absolute',visibility:'hidden',pointerEvents:'none',whiteSpace:'pre',
-      font:style.font,letterSpacing:style.letterSpacing,tabSize:style.tabSize,padding:style.padding,top:'0',left:'0'});
-    mirror.textContent=input.value.slice(0,input.selectionStart);
-    marker.textContent='\u200b';mirror.append(marker);root.append(mirror);
-    const parent=root.getBoundingClientRect(),position=marker.getBoundingClientRect();
-    const lineHeight=parseFloat(style.lineHeight) || 20;
-    const x=position.left-parent.left-input.scrollLeft,y=position.top-parent.top-input.scrollTop;
-    const width=Math.min(300,Math.max(120,root.clientWidth-16));
-    completion.style.width=width+'px';
-    completion.style.left=Math.max(8,Math.min(x,root.clientWidth-width-8))+'px';
-    const height=Math.min(140,Math.floor(root.clientHeight*.55),completion.scrollHeight);
-    completion.style.maxHeight=height+'px';
-    const below=y+lineHeight+4,spaceBelow=root.clientHeight-below-4;
-    completion.style.top=(spaceBelow>=height?below:Math.max(4,y-height-4))+'px';
+    if (options.completionOverlay === false || !completion || completion.hidden) return;
+    const style = getComputedStyle(input), mirror = document.createElement('div'), marker = document.createElement('span');
+    Object.assign(mirror.style, { position: 'absolute', visibility: 'hidden', pointerEvents: 'none', whiteSpace: 'pre',
+      font: style.font, letterSpacing: style.letterSpacing, tabSize: style.tabSize, padding: style.padding, top: '0', left: '0' });
+    mirror.textContent = input.value.slice(0, input.selectionStart);
+    marker.textContent = '\u200b'; mirror.append(marker); root.append(mirror);
+    const parent = root.getBoundingClientRect(), position = marker.getBoundingClientRect();
+    const lineHeight = parseFloat(style.lineHeight) || 20;
+    const x = position.left - parent.left - input.scrollLeft, y = position.top - parent.top - input.scrollTop;
+    const width = Math.min(300, Math.max(120, root.clientWidth - 16));
+    completion.style.width = width + 'px';
+    completion.style.left = Math.max(8, Math.min(x, root.clientWidth - width - 8)) + 'px';
+    const height = Math.min(140, Math.floor(root.clientHeight * .55), completion.scrollHeight);
+    completion.style.maxHeight = height + 'px';
+    const below = y + lineHeight + 4, spaceBelow = root.clientHeight - below - 4;
+    completion.style.top = (spaceBelow >= height ? below : Math.max(4, y - height - 4)) + 'px';
     mirror.remove();
+  };
+  const positionCurrentLine = () => {
+    if (options.highlightCurrentLine === false) { currentLine.hidden = true; return; }
+    const style = getComputedStyle(input);
+    const lineHeight = parseFloat(style.lineHeight) || 26;
+    const paddingTop = parseFloat(style.paddingTop) || 16;
+    const paddingLeft = parseFloat(style.paddingLeft) || 0;
+    const line = input.value.slice(0, input.selectionStart).split('\n').length - 1;
+    currentLine.hidden = false;
+    currentLine.style.top = (paddingTop + line * lineHeight - input.scrollTop) + 'px';
+    currentLine.style.height = lineHeight + 'px';
+    currentLine.style.left = paddingLeft + 'px';
+  };
+  // Escape followed by Tab lets keyboard users leave an editor that traps Tab.
+  const allowTabOut = () => {
+    tabEscape = true;
+    clearTimeout(tabEscapeTimer);
+    tabEscapeTimer = setTimeout(() => { tabEscape = false; }, 1500);
   };
   const closeCompletion = () => {
     completionRequest++;
@@ -84,13 +117,13 @@ export function createEditor(target, options = {}) {
       const detail = document.createElement('small'); detail.textContent = item.detail || 'method';
       row.append(name, detail);
       row.addEventListener('mouseenter', () => {
-        if(index===completionIndex)return;
-        completionIndex=index;
-        for(const [rowIndex,element] of [...completion.children].entries()){
-          element.classList.toggle('selected',rowIndex===index);
-          element.setAttribute('aria-selected',String(rowIndex===index));
+        if (index === completionIndex) return;
+        completionIndex = index;
+        for (const [rowIndex, element] of [...completion.children].entries()) {
+          element.classList.toggle('selected', rowIndex === index);
+          element.setAttribute('aria-selected', String(rowIndex === index));
         }
-        input.setAttribute('aria-activedescendant',row.id);
+        input.setAttribute('aria-activedescendant', row.id);
         options.onCompletionHighlight?.(item);
       });
       row.addEventListener('mousedown', event => { event.preventDefault(); completionIndex = index; acceptCompletion(); });
@@ -133,44 +166,77 @@ export function createEditor(target, options = {}) {
     const item = completionItems[completionIndex];
     if (!item) return;
     input.setSelectionRange(item.from, input.selectionStart);
-    const start=item.from;
+    const start = item.from;
     insertText(item.insert || item.label);
-    if(item.cursorOffset !== undefined) input.setSelectionRange(start+item.cursorOffset,start+item.cursorOffset);
+    if (item.cursorOffset !== undefined) input.setSelectionRange(start + item.cursorOffset, start + item.cursorOffset);
     closeCompletion(); input.focus();
   };
   const requestCompletion = () => {
     if (!completion || input.selectionStart !== input.selectionEnd) { closeCompletion(); return; }
     const context = completionContext(input.value, input.selectionStart);
-    const caret=input.selectionStart;
-    const functions=functionSuggestions(options.language,input.value,caret);
+    const caret = input.selectionStart;
+    const functions = functionSuggestions(options.language, input.value, caret);
     if (!context && !functions.length) { closeCompletion(); return; }
-    const prefix=context?.prefix ?? functions[0].prefix;
+    const prefix = context?.prefix ?? functions[0].prefix;
     const request = ++completionRequest;
     clearTimeout(completionTimer);
     completionTimer = setTimeout(async () => {
       try {
-        const methods=context ? await options.complete(context) : [];
-        const items=[...functions,...(methods || []).filter(m=>!functions.some(f=>f.label===m.label))];
+        const methods = context ? await options.complete(context) : [];
+        const items = [...functions, ...(methods || []).filter(method => !functions.some(fn => fn.label === method.label))];
         if (request !== completionRequest || input.selectionStart !== caret || document.activeElement !== input) return;
-        completionItems = (items || []).filter(item => item.label.toLowerCase().startsWith(prefix.toLowerCase())).map(item => ({...item, from:item.replaceReceiver ? caret-prefix.length-(input.value.slice(0,caret-prefix.length).match(/[ \t]*\.$/)?.[0].length || 1)-context.receiver.length : caret-prefix.length}));
+        completionItems = (items || []).filter(item => item.label.toLowerCase().startsWith(prefix.toLowerCase())).map(item => ({ ...item, from: item.replaceReceiver ? caret - prefix.length - (input.value.slice(0, caret - prefix.length).match(/[ \t]*\.$/)?.[0].length || 1) - context.receiver.length : caret - prefix.length }));
         if (!completionItems.length) { closeCompletion(); return; }
-        completionIndex = 0; completion.hidden = false; input.setAttribute('aria-expanded','true'); paintCompletion();
+        completionIndex = 0; completion.hidden = false; input.setAttribute('aria-expanded', 'true'); paintCompletion();
       } catch { if (request === completionRequest) closeCompletion(); }
     }, 120);
   };
+  const appendToken = (fragment, text, type, decoration) => {
+    if (!decoration && !(type && /^[a-z-]+$/.test(type))) { fragment.append(document.createTextNode(text)); return; }
+    const span = document.createElement('span');
+    span.className = [type && /^[a-z-]+$/.test(type) ? `code-token-${type}` : '', decoration].filter(Boolean).join(' ');
+    span.textContent = text;
+    fragment.append(span);
+  };
+  const decorations = () => {
+    const ranges = [];
+    if (options.matchBrackets !== false) {
+      const match = matchingBrackets(input.value, input.selectionStart, language);
+      if (match) for (const bracket of match) ranges.push({ start: bracket.index, end: bracket.index + 1, className: bracket.unmatched ? 'code-bracket-unmatched' : 'code-bracket-match' });
+    }
+    if (options.highlightOccurrences !== false) {
+      for (const range of wordOccurrences(input.value, input.selectionStart, language)) ranges.push({ ...range, className: 'code-occurrence' });
+    }
+    return ranges;
+  };
   const render = () => {
     const lineCount = input.value.split('\n').length;
-    gutter.textContent = Array.from({length: lineCount}, (_, i) => i + 1).join('\n');
+    gutter.textContent = Array.from({ length: lineCount }, (_, index) => index + 1).join('\n');
     gutter.scrollTop = input.scrollTop;
+    positionCurrentLine();
+    renderedValue = input.value;
+    renderedCaret = input.selectionStart;
     if (!display) return;
+    const ranges = decorations();
     const fragment = document.createDocumentFragment();
+    let offset = 0;
     for (const token of options.tokenize(input.value)) {
-      if (token.type && /^[a-z-]+$/.test(token.type)) {
-        const span = document.createElement('span');
-        span.className = `code-token-${token.type}`;
-        span.textContent = token.text;
-        fragment.append(span);
-      } else fragment.append(document.createTextNode(token.text));
+      const text = token.text;
+      if (!text) continue;
+      const start = offset, end = offset + text.length;
+      const hits = ranges.filter(range => range.start < end && range.end > start).sort((a, b) => a.start - b.start);
+      if (!hits.length) appendToken(fragment, text, token.type);
+      else {
+        let cursor = start;
+        for (const hit of hits) {
+          const from = Math.max(start, hit.start), to = Math.min(end, hit.end);
+          if (from > cursor) appendToken(fragment, input.value.slice(cursor, from), token.type);
+          if (to > from) appendToken(fragment, input.value.slice(from, to), token.type, hit.className);
+          cursor = Math.max(cursor, to);
+        }
+        if (cursor < end) appendToken(fragment, input.value.slice(cursor, end), token.type);
+      }
+      offset = end;
     }
     // Preserve the final empty line in the visual layer.
     fragment.append(document.createTextNode('\n'));
@@ -182,11 +248,23 @@ export function createEditor(target, options = {}) {
   const insertText = text => {
     if (!document.execCommand('insertText', false, text)) {
       input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
-      input.dispatchEvent(new Event('input', {bubbles:true}));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     }
   };
-  const onInput = () => { render(); options.onChange?.(input.value,{caret:input.selectionStart}); requestCompletion(); };
-  const onScroll = () => { gutter.scrollTop=input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCompletion(); };
+  const replaceRange = (from, to, text) => {
+    input.focus();
+    input.setSelectionRange(from, to);
+    insertText(text);
+  };
+  const scheduleHints = () => {
+    cancelAnimationFrame(hintFrame);
+    hintFrame = requestAnimationFrame(() => {
+      if (renderedValue === input.value && renderedCaret === input.selectionStart) return;
+      render();
+    });
+  };
+  const onInput = () => { tabEscape = false; render(); options.onChange?.(input.value, { caret: input.selectionStart }); requestCompletion(); };
+  const onScroll = () => { gutter.scrollTop = input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCurrentLine(); positionCompletion(); };
   const notifySelection = (value, start) => {
     const before = input.value.slice(0, start);
     const parent = before.endsWith('.') ? completionContext(before) : null;
@@ -194,20 +272,67 @@ export function createEditor(target, options = {}) {
   };
   const onSelect = () => {
     clearTimeout(selectionTimer);
+    scheduleHints();
     if (!options.onSelection || input.selectionStart === input.selectionEnd) return;
-    const start=input.selectionStart, value = input.value.slice(start, input.selectionEnd);
+    const start = input.selectionStart, value = input.value.slice(start, input.selectionEnd);
     selectionTimer = setTimeout(() => notifySelection(value, start), 180);
   };
   const onClick = () => {
     closeCompletion();
+    scheduleHints();
     if (!options.onSelection || input.selectionStart !== input.selectionEnd) return;
     const at = input.selectionStart, source = input.value;
-    let start=at, end=at;
-    while(start>0 && /[A-Za-z0-9_$]/.test(source[start-1])) start--;
-    while(end<source.length && /[A-Za-z0-9_$!?]/.test(source[end])) end++;
-    if(end>start) { clearTimeout(selectionTimer); const value=source.slice(start,end); selectionTimer=setTimeout(()=>notifySelection(value,start),180); }
+    let start = at, end = at;
+    while (start > 0 && /[A-Za-z0-9_$]/.test(source[start - 1])) start--;
+    while (end < source.length && /[A-Za-z0-9_$!?]/.test(source[end])) end++;
+    if (end > start) { clearTimeout(selectionTimer); const value = source.slice(start, end); selectionTimer = setTimeout(() => notifySelection(value, start), 180); }
   };
-  // Opt in: preserve indentation on Enter. Tab remains available for keyboard navigation.
+  const duplicateSelection = () => {
+    const result = duplicateLines(input.value, input.selectionStart, input.selectionEnd);
+    input.focus();
+    input.setSelectionRange(result.at, result.at);
+    insertText(result.insertion);
+    input.setSelectionRange(result.selectionStart, result.selectionEnd);
+  };
+  const indentSelection = () => {
+    if (input.selectionStart === input.selectionEnd) { insertText(indentUnit(input.value)); return; }
+    const result = indentLines(input.value, input.selectionStart, input.selectionEnd, indentUnit(input.value));
+    if (!result.changed) return;
+    replaceRange(result.from, result.to, result.text);
+    input.setSelectionRange(result.selectionStart, result.selectionEnd);
+  };
+  const outdentSelection = () => {
+    if (input.selectionStart === input.selectionEnd) {
+      const start = input.selectionStart, source = input.value;
+      const from = source.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+      const found = source.indexOf('\n', start);
+      const to = found < 0 ? source.length : found;
+      if (to <= from) return;
+      const result = outdentLines(source, from, to, indentUnit(source));
+      if (!result.changed) return;
+      const removed = to - from - result.text.length;
+      replaceRange(result.from, result.to, result.text);
+      const caret = Math.max(from, start - removed);
+      input.setSelectionRange(caret, caret);
+      return;
+    }
+    const result = outdentLines(input.value, input.selectionStart, input.selectionEnd, indentUnit(input.value));
+    if (!result.changed) return;
+    replaceRange(result.from, result.to, result.text);
+    input.setSelectionRange(result.selectionStart, result.selectionEnd);
+  };
+  const formatSelection = () => {
+    const source = input.value, start = input.selectionStart, end = input.selectionEnd;
+    const result = formatRange(source, start, end, language);
+    if (result.text === source.slice(result.from, result.to)) return false;
+    const delta = result.text.length - (result.to - result.from);
+    const caret = Math.min(result.from + result.text.length, Math.max(result.from, start + delta));
+    replaceRange(result.from, result.to, result.text);
+    input.setSelectionRange(caret, caret);
+    return true;
+  };
+  // Opt in: preserve and extend indentation on Enter. Tab stays available for
+  // keyboard navigation when the editor is not in an indenting mode.
   const onKeyDown = event => {
     if (event.isComposing) return;
     if (completion && !completion.hidden) {
@@ -215,55 +340,118 @@ export function createEditor(target, options = {}) {
         event.preventDefault(); completionIndex = (completionIndex + (event.key === 'ArrowDown' ? 1 : -1) + completionItems.length) % completionItems.length; paintCompletion(); return;
       }
       if ((event.key === 'Enter' || event.key === 'Tab') && !event.ctrlKey && !event.metaKey) { event.preventDefault(); acceptCompletion(); return; }
-      if (event.key === 'Escape') { event.preventDefault(); closeCompletion(); return; }
+      if (event.key === 'Escape') { event.preventDefault(); closeCompletion(); allowTabOut(); return; }
     }
-    if ((event.ctrlKey || event.metaKey) && event.key === ']') {
-      event.preventDefault(); insertText('  '); return;
+    if (event.key === 'Escape') { allowTabOut(); return; }
+    const command = event.ctrlKey || event.metaKey;
+    if (command && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'd') {
+      event.preventDefault(); duplicateSelection(); return;
     }
-    if (!event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && options.autoClose !== false) {
-      const pairs = {'(':')','[':']','{':'}','"':'"',"'":"'"};
-      if (input.selectionStart === input.selectionEnd && /[)\]}"']/.test(event.key) && input.value[input.selectionStart] === event.key) {
-        event.preventDefault(); input.setSelectionRange(input.selectionStart+1,input.selectionStart+1); return;
+    if (command && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') {
+      event.preventDefault(); formatSelection(); return;
+    }
+    if (command && event.key === ']') {
+      event.preventDefault(); insertText(indentUnit(input.value)); return;
+    }
+    if (!command && !event.altKey && !event.metaKey && !event.shiftKey && options.autoClose !== false) {
+      if (input.selectionStart === input.selectionEnd && closing.test(event.key) && input.value[input.selectionStart] === event.key) {
+        event.preventDefault(); input.setSelectionRange(input.selectionStart + 1, input.selectionStart + 1); return;
       }
       if (pairs[event.key] && input.selectionStart !== input.selectionEnd) {
-        event.preventDefault(); const selected=input.value.slice(input.selectionStart,input.selectionEnd); insertText(event.key+selected+pairs[event.key]); return;
+        event.preventDefault(); const selected = input.value.slice(input.selectionStart, input.selectionEnd); insertText(event.key + selected + pairs[event.key]); return;
       }
       if (pairs[event.key] && input.selectionStart === input.selectionEnd) {
-        event.preventDefault(); const at=input.selectionStart; insertText(event.key+pairs[event.key]); input.setSelectionRange(at+1,at+1); return;
+        event.preventDefault(); const at = input.selectionStart; insertText(event.key + pairs[event.key]); input.setSelectionRange(at + 1, at + 1); return;
       }
     }
-    if (!options.autoIndent || event.key !== 'Enter' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-    const indent = nextLineIndent(input.value, input.selectionStart);
-    if (!indent) return;
+    if (!command && !event.altKey && event.key === 'Tab' && (options.tabIndents ?? autoIndent)) {
+      if (tabEscape) { tabEscape = false; return; }
+      event.preventDefault();
+      if (event.shiftKey) outdentSelection(); else indentSelection();
+      return;
+    }
+    if (event.key !== 'Enter' || command || event.altKey || event.shiftKey) return;
+    let caret = input.selectionStart;
+    if (formatOnEnter && caret === input.selectionEnd) {
+      const source = input.value, lineStart = source.lastIndexOf('\n', Math.max(0, caret - 1)) + 1;
+      let lineEnd = source.indexOf('\n', caret);
+      if (lineEnd < 0) lineEnd = source.length;
+      if (caret === lineEnd) {
+        const result = formatRange(source, caret, caret, language);
+        const line = source.slice(result.from, result.to);
+        if (result.text !== line) { replaceRange(result.from, result.to, result.text); caret = result.from + result.text.length; }
+      }
+    }
+    if (!autoIndent) return;
+    const source = input.value;
+    const indent = nextLineIndent(source, caret, language);
+    const unit = indentUnit(source);
     event.preventDefault();
+    if ((source[caret - 1] === '{' || source[caret - 1] === '[') && source[caret] === pairs[source[caret - 1]]) {
+      insertText('\n' + indent + unit + '\n' + indent);
+      const position = caret + 1 + indent.length + unit.length;
+      input.setSelectionRange(position, position);
+      return;
+    }
     insertText('\n' + indent);
   };
+  const onSelectionChange = () => { if (document.activeElement === input) scheduleHints(); };
   input.addEventListener('keydown', onKeyDown);
   input.addEventListener('input', onInput);
   input.addEventListener('scroll', onScroll);
   input.addEventListener('blur', closeCompletion);
   input.addEventListener('click', onClick);
   input.addEventListener('select', onSelect);
+  input.addEventListener('keyup', scheduleHints);
+  input.addEventListener('mouseup', scheduleHints);
+  input.addEventListener('focus', scheduleHints);
+  document.addEventListener('selectionchange', onSelectionChange);
   render();
   return {
     getValue: () => input.value,
-    getSelection: () => input.value.slice(input.selectionStart,input.selectionEnd),
+    getSelection: () => input.value.slice(input.selectionStart, input.selectionEnd),
     getCaret: () => input.selectionStart,
+    getSelectionRange: () => ({ start: input.selectionStart, end: input.selectionEnd }),
+    getLanguage: () => language,
     selectRange(start, end) { input.focus(); input.setSelectionRange(start, end); },
+    replaceRange(start, end, text) { replaceRange(start, end, text); },
     undo() { input.focus(); document.execCommand('undo'); },
     redo() { input.focus(); document.execCommand('redo'); },
     setValue(value) { closeCompletion(); input.value = String(value); render(); options.onSetValue?.(input.value); },
     focus: () => input.focus(),
     find(text, backwards = false) {
       if (!text) return false;
-      const source=input.value.toLocaleLowerCase(), query=text.toLocaleLowerCase();
-      let index = backwards ? source.lastIndexOf(query, Math.max(0,input.selectionStart-1)) : source.indexOf(query,input.selectionEnd);
-      if(index<0) index=backwards ? source.lastIndexOf(query) : source.indexOf(query);
-      if(index<0)return false;
-      input.focus(); input.setSelectionRange(index,index+text.length); return true;
+      const source = input.value.toLocaleLowerCase(), query = text.toLocaleLowerCase();
+      let index = backwards ? source.lastIndexOf(query, Math.max(0, input.selectionStart - 1)) : source.indexOf(query, input.selectionEnd);
+      if (index < 0) index = backwards ? source.lastIndexOf(query) : source.indexOf(query);
+      if (index < 0) return false;
+      input.focus(); input.setSelectionRange(index, index + text.length); scheduleHints(); return true;
     },
     insert(text) { input.focus(); insertText(String(text)); },
-    destroy() { closeCompletion(); clearTimeout(selectionTimer); input.removeEventListener('keydown', onKeyDown); input.removeEventListener('input', onInput); input.removeEventListener('scroll', onScroll); input.removeEventListener('blur', closeCompletion); input.removeEventListener('click', onClick); input.removeEventListener('select', onSelect); root.remove(); completion?.remove(); }
+    duplicateLine: duplicateSelection,
+    indentSelection,
+    outdentSelection,
+    format: formatSelection,
+    setAutoIndent(value) { autoIndent = !!value; },
+    getAutoIndent: () => autoIndent,
+    setFormatOnEnter(value) { formatOnEnter = !!value; },
+    getFormatOnEnter: () => formatOnEnter,
+    destroy() {
+      closeCompletion();
+      clearTimeout(selectionTimer);
+      clearTimeout(tabEscapeTimer);
+      cancelAnimationFrame(hintFrame);
+      input.removeEventListener('keydown', onKeyDown);
+      input.removeEventListener('input', onInput);
+      input.removeEventListener('scroll', onScroll);
+      input.removeEventListener('blur', closeCompletion);
+      input.removeEventListener('click', onClick);
+      input.removeEventListener('select', onSelect);
+      input.removeEventListener('keyup', scheduleHints);
+      input.removeEventListener('mouseup', scheduleHints);
+      input.removeEventListener('focus', scheduleHints);
+      document.removeEventListener('selectionchange', onSelectionChange);
+      root.remove(); completion?.remove();
+    }
   };
 }
-

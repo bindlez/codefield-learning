@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Script Board · Codefield</title>
+  <link rel="stylesheet" href="./shell.css">
+  <link rel="stylesheet" href="./script-board.css">
+  <link rel="stylesheet" href="./unified-nav.css">
+  <script type="module" src="./unified-nav.js"></script>
+</head>
+<body class="board-page">
+<header class="top board-top">
+  <a class="brand" href="./index.html"><span class="brand-icon">⌘</span> codefield <span class="badge">SCRIPT BOARD</span></a>
+  <nav aria-label="Main navigation"><a href="./index.html">Playground</a><a href="./projects.html">Projects</a></nav>
+  <span class="local" id="save-status" role="status">Saved locally</span>
+  <a class="board-back" href="./projects.html">Projects ↗</a>
+</header>
+
+<main class="script-board-shell">
+  <header class="board-hero">
+    <div class="board-hero-copy">
+      <p class="eyebrow">SCENE / 01 <span>/</span> SCRIPT BOARD</p>
+      <div class="board-title-row">
+        <h1>Script Board<span class="accent">.</span></h1>
+        <span class="board-scene-chip">SCENE 01</span>
+      </div>
+      <p class="board-subtitle" id="board-hero-meta">Seven behaviours on one board. Every exposed value writes straight into the live scene.</p>
+    </div>
+    <div class="board-hero-actions">
+      <span class="board-mode"><i aria-hidden="true"></i>Live sandbox</span>
+      <button class="board-quiet-button" id="reset-board" type="button">Restore sample</button>
+    </div>
+  </header>
+
+  <div class="script-board-layout">
+    <aside class="script-shelf" aria-label="Scene hierarchy and script library">
+      <div class="panel-bar">
+        <div>
+          <p class="eyebrow">SCENE</p>
+          <h2 id="hierarchy-title">Hierarchy</h2>
+        </div>
+        <span class="board-count" id="hierarchy-count">7</span>
+      </div>
+      <div class="hierarchy-list" id="hierarchy-list" role="tree" aria-labelledby="hierarchy-title"></div>
+      <div class="panel-divider"></div>
+      <div class="panel-bar panel-bar-add">
+        <div>
+          <p class="eyebrow">LIBRARY</p>
+          <h2 id="shelf-title">Add script</h2>
+        </div>
+        <span class="board-count" id="shelf-count">7</span>
+      </div>
+      <p class="shelf-intro">Drag or tap to attach.</p>
+      <div class="shelf-list" id="shelf-list"></div>
+      <p class="shelf-scroll-note">Scroll for all scripts →</p>
+      <p class="shelf-foot"><span>Autosaved in this browser</span><span>LOCAL</span></p>
+    </aside>
+
+    <section class="board-center">
+      <section class="scene-panel" aria-labelledby="scene-title">
+        <div class="scene-head">
+          <div class="scene-heading">
+            <p class="eyebrow">VIEWPORT</p>
+            <div class="scene-title-row">
+              <span class="live-mark" id="scene-live" data-live="live">LIVE</span>
+              <h2 id="scene-title">Scene 01</h2>
+            </div>
+          </div>
+          <div class="scene-actions">
+            <button class="board-quiet-button" id="play-toggle" type="button">❚❚ Pause</button>
+            <button class="board-quiet-button" id="reset-time" type="button">Reset clock</button>
+          </div>
+        </div>
+        <div class="scene-wrap">
+          <canvas id="scene-canvas" role="img" aria-label="Live scene rendered from the scripts attached to the board"></canvas>
+          <div class="scene-corner scene-corner-top" aria-hidden="true">LIVE / COMPOSITE</div>
+          <div class="scene-corner scene-corner-bottom" aria-hidden="true"><span>↳</span> values flow straight into the scene</div>
+        </div>
+        <div class="scene-foot">
+          <span id="scene-note">Every field is live. No run button.</span>
+          <span class="scene-foot-right"><span class="scene-time" id="scene-time">00:00.0</span><span class="keyboard-hint">Arrows move a selected card</span></span>
+        </div>
+      </section>
+
+      <section class="board-panel" aria-labelledby="board-title">
+        <div class="board-head">
+          <div class="board-panel-heading">
+            <div>
+              <p class="eyebrow">COMPONENT BOARD</p>
+              <h2 id="board-title">Attached scripts <span class="board-count" id="script-count">7 scripts</span></h2>
+            </div>
+          </div>
+          <div class="board-head-actions">
+            <button class="board-quiet-button" id="tidy-board" type="button">Tidy layout</button>
+            <button class="board-quiet-button" id="clear-board" type="button">Clear board</button>
+          </div>
+        </div>
+        <div class="component-board" id="component-board" role="group" aria-label="Scripts attached to the live scene">
+          <div class="board-empty" id="board-empty">
+            <span class="board-empty-glyph" aria-hidden="true">✦</span>
+            <strong>Drop a script here</strong>
+            <p>Tap a script in the library, or drag one onto the board. Attach several to compose the scene.</p>
+            <button class="board-add-button" id="board-sample" type="button">Start from the sample board</button>
+          </div>
+        </div>
+        <p class="board-status" id="board-status" role="status">7 scripts attached to the live scene.</p>
+      </section>
+    </section>
+
+    <aside class="inspector-panel" id="inspector" aria-label="Script inspector"></aside>
+  </div>
+
+  <footer class="editor-statusbar">
+    <div class="statusbar-left"><span class="status-dot" aria-hidden="true"></span><span id="footer-summary">7 components · 43 exposed values</span></div>
+    <div class="statusbar-hints"><span><kbd>Drag</kbd> attach</span><span><kbd>↑↓</kbd> nudge</span><span><kbd>Del</kbd> remove</span></div>
+    <div class="statusbar-right"><span id="footer-save">Autosaved</span><span class="statusbar-version">v1</span></div>
+  </footer>
+
+  <p class="sr-only" id="scene-description" aria-live="polite"></p>
+</main>
+
+<script type="module" src="./script-board.js"></script>
+</body>
+</html>

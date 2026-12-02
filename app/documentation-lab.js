@@ -43,7 +43,7 @@ function mount(){
   $('#expected').value=saved.expected[current] || '';
   $('#output').textContent='Run your code to see the result.';
   $('#check-result').textContent='';$('#status').textContent='';lastRun=null;
-  editor=createEditor('#editor',{language:current,value:saved.drafts[current] ?? content[current].starter,label:languages[current]+' documentation editor',modelOpen:true,onChange:value=>{saved.drafts[current]=value;save();lastRun=null;$('#check-result').textContent='';}});
+  editor=createEditor('#editor',{language:current,surface:'documentation',value:saved.drafts[current] ?? content[current].starter,label:languages[current]+' documentation editor',modelOpen:true,onChange:value=>{saved.drafts[current]=value;save();lastRun=null;$('#check-result').textContent='';}});
   const url=new URL(location.href);url.searchParams.set('language',current);history.replaceState(null,'',url);
 }
 language.onchange=mount;

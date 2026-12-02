@@ -10,12 +10,20 @@ import {completeWithRuntime} from './app/shared-completion.js';
 import {inferContext} from './src/inference.js';
 import {loadQuestion} from './question-bridge.js';
 import {saveNamedFile} from './app/file-manager.js';
+import {mountExecutionScene} from './app/execution-scene.js';
 
 const $=id=>document.getElementById(id);
 const execute=sandboxRunner($('runner'));
 const notice=text=>{$('notice').textContent=text;};
 let context,editor,problem,plan,language,routeVersion=0,runVersion=0,timer,controller,playback,steps=[];
 let observedBindings={},methodItems=[],methodRevision=0,methodTimer,selectedMethod='',latestReturn=null;
+const executionScene=mountExecutionScene($('execution-scene'), {
+  title: 'Execution scene',
+  subtitle: 'The line, its values, and the path this example took.',
+  traceLabel: 'Trace this example',
+  onSelect: (index) => {stopPlayback();drawStep(index, true);},
+  onTrace: () => {if(!$('auto').checked)$('auto').checked=true;schedule();}
+});
 let lastSnapshot=null,traceSource='',traceExample='',allExamplesTimer;
 const enabledRemote=new Set();
 const draftKey=()=>['codefield',context.slug,language].join('.');
@@ -29,6 +37,7 @@ function cancel() {
   observedBindings={};
   if($('variables').querySelector('.variable'))$('values-caption').textContent='Previous run · updating';
   steps=[];editor?.setTraceSteps([],0);$('replay').hidden=true;$('console').hidden=true;
+  executionScene?.clear('Run an example to wake the scene.', editor?.getValue() || '');
   if(editor && lastSnapshot)editor.setObservedValues(lastSnapshot.variables,lastSnapshot.label+' · previous run');
   $('results-summary').hidden=true;
 }
@@ -83,10 +92,12 @@ function clearValues() {
   $('live-return').hidden=true;$('live-return').textContent='';
 }
 function renderVariables(item,index) {
-  const previous=new Map((steps[index-1]?.variables || []).map(value=>[value.name,value.value]));
+  const previousVars=steps[index-1]?.snapshot?.vars || steps[index-1]?.variables || [];
+  const previous=new Map(previousVars.map(value=>[value.name,value.display ?? value.value]));
+  const currentVars=(item.snapshot?.vars || item.variables || []).map(value=>({...value,value:value.display ?? value.value}));
   const variables=$('variables');variables.replaceChildren();
   observedBindings={};
-  for(const value of item.variables || []) {
+  for(const value of currentVars) {
     if(typeof value.name!=='string')continue;
     observedBindings[value.name]=typeName(value.type);
     const card=document.createElement('div');card.className='variable';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Explore methods for '+value.name);
@@ -110,11 +121,12 @@ function renderVariables(item,index) {
   if(!variables.childElementCount){const message=document.createElement('p');message.textContent=item.detail || 'No local variables observed at this step.';variables.append(message);}
   const eventLabel=item.event==='return'?'Return':item.event==='exit'?'Method exit':item.event==='line'?'Before line '+item.line:item.event;
   $('values-caption').textContent=eventLabel+' · '+(index+1)+' / '+steps.length;
-  lastSnapshot={variables:item.variables || [],source:traceSource,example:traceExample,label:exampleLabel()+' · step '+(index+1)};
+  lastSnapshot={variables:currentVars,source:traceSource,example:traceExample,label:exampleLabel()+' · step '+(index+1)};
   editor?.setObservedValues(lastSnapshot.variables,lastSnapshot.label);
-  const returned=item.event==='return' && item.result!==null && item.result!==undefined;
+  const resultText=item.result && typeof item.result==='object' ? (item.result.display ?? '') : String(item.result ?? '');
+  const returned=item.event==='return' && Boolean(resultText);
   $('live-return').hidden=latestReturn===null && !returned;
-  $('live-return').textContent=[latestReturn===null?'':'Example returned '+latestReturn,returned?'This step returned '+item.result:''].filter(Boolean).join(' · ');
+  $('live-return').textContent=[latestReturn===null?'':'Example returned '+latestReturn,returned?'This step returned '+resultText:''].filter(Boolean).join(' · ');
   try {
     const result=JSON.parse(latestReturn);
     if(Array.isArray(result) && result.length && result.length<=12 && result.every(part=>typeof part==='string' || typeof part==='number')){
@@ -187,7 +199,7 @@ function stopPlayback(){
 }
 function highlightLine(){
   const item=steps[Number($('step').value)-1],input=$('editor').querySelector('textarea');
-  if(!item || !input)return;
+  if(!item || !input || !Number.isInteger(item.line))return;
   const style=getComputedStyle(input);
   const y=parseFloat(style.paddingTop)+(item.line-1)*parseFloat(style.lineHeight)-input.scrollTop;
   $('editor').style.setProperty('--trace-top',y+'px');
@@ -201,7 +213,7 @@ async function native(op='read',expected='') {
 function mount(value) {
   clearTimeout(methodTimer);methodRevision++;methodItems=[];selectedMethod='';clearValues();renderMethods();
   editor?.destroy();
-  editor=createEditor($('editor'),{language,label:'LeetCode solution',value,autoIndent:true,completionOverlay:true,modelOpen:true,compactModel:true,getBindings:bindings,getObservedValues:previewObservation,
+  editor=createEditor($('editor'),{language,surface:'extension',label:'LeetCode solution',value,autoIndent:true,completionOverlay:true,modelOpen:true,compactModel:true,getBindings:bindings,getObservedValues:previewObservation,
     onReferenceUpdate:showReference,onReferenceMethods:(items,reference)=>{methodItems=items;$('method-context').textContent=reference.receiver+' methods';renderMethods();},
     onCompletionHighlight:()=>refreshMethods(),onChange:changed,onSetValue:changed});
   document.querySelector('.semantic-panel summary').textContent='Code Map';
@@ -236,13 +248,14 @@ function activePlan() {
 function drawStep(index,jump=false) {
   const item=steps[index];if(!item)return;
   $('step').value=index+1;$('prev').disabled=index===0;$('next').disabled=index===steps.length-1;
-  const lines=editor.getValue().split('\n'),line=lines[item.line-1] || '';
-  $('line').textContent=(index+1)+'/'+steps.length+' · Line '+item.line+' · '+item.event+'  '+line.trim().slice(0,100);
-  $('locals').textContent=item.detail || 'No local values at this point.';
+  const lines=editor.getValue().split('\n'),line=item.line?lines[item.line-1] || '':'';
+  $('line').textContent=(index+1)+'/'+steps.length+' · '+(item.line?'Line '+item.line+' · ':'')+item.event+'  '+line.trim().slice(0,100);
+  $('locals').textContent=item.story || item.detail || 'No local values at this point.';
   renderVariables(item,index);
+  executionScene?.syncIndex(index);
   editor.setTraceSteps(steps,index,i=>{stopPlayback();drawStep(i,true);});
   highlightLine();
-  if(jump) {const start=lines.slice(0,item.line-1).reduce((n,s)=>n+s.length+1,0);editor.selectRange(start,start+line.length);}
+  if(jump && item.line) {const start=lines.slice(0,item.line-1).reduce((n,s)=>n+s.length+1,0);editor.selectRange(start,start+line.length);}
 }
 function resultSummary(message,state='checking'){
   const panel=$('results-summary');panel.hidden=false;panel.dataset.state=state;panel.textContent=message;
@@ -270,8 +283,9 @@ function schedule() {
   const version=runVersion,origin=compilerOrigin(language);
   const remoteAllowed=enabledRemote.has(origin);
   $('remote').hidden=!origin || remoteAllowed;
-  if(!$('auto').checked){$('verdict').textContent='Auto-run paused.';return;}
+  if(!$('auto').checked){executionScene?.clear('Auto-run paused. Enable it to wake the scene.', editor.getValue());$('verdict').textContent='Auto-run paused.';return;}
   if(!localLanguages.has(language) && !remoteAllowed){
+    executionScene?.clear(origin?'Enable the online runner to wake the scene.':'This language has no extension runner yet.', editor.getValue());
     $('verdict').textContent=origin?'Enable '+new URL(origin).hostname+' to send this solution and example for online execution.':'Editing and Code Map available. This language has no extension runner.';return;
   }
   $('verdict').textContent='Waiting for a pause…';
@@ -281,15 +295,26 @@ function schedule() {
       const current=activePlan(),source=editor.getValue();
       if(source.length>100000)throw Error('Live trace supports solutions up to 100,000 characters.');
       $('verdict').textContent='Tracing example…';
+      executionScene?.setPending('Tracing this example…', source);
       const result=await runExample({language,source,plan:current,execute,signal:controller.signal});
       if(version!==runVersion)return;
       traceSource=source;traceExample=$('example').value;
-      steps=result.steps || [];
+      steps=result.trace?.steps || result.steps || [];
       latestReturn=result.error?null:(JSON.stringify(result.actual) ?? 'undefined');
       $('verdict').textContent=outcome(result,current.tests[0],current.returns?.type,context.slug)+(steps.length===120?' · First 120 steps':'');
       $('replay').hidden=!steps.length;$('step').max=steps.length || 1;
-      if(steps.length){drawStep(steps.length-1);refreshMethods();}
-      else {$('values-caption').textContent=result.error?($('variables').querySelector('.variable')?'Previous run · latest failed':'Run failed'):'No variable checkpoints';$('live-return').hidden=!!result.error;$('live-return').textContent=result.error || 'Example returned '+latestReturn;}
+      if(steps.length){
+        // Canonical traces always end with a `end` marker; start on the last
+        // real observation so the panel does not open on an empty end step.
+        let last=steps.length-1;
+        while(last>0 && steps[last].event==='end')last--;
+        executionScene?.setSteps(steps, traceSource, last);
+        drawStep(last);refreshMethods();
+      }
+      else {
+        executionScene?.clear(result.error || 'No variable checkpoints for this example.', traceSource);
+        $('values-caption').textContent=result.error?($('variables').querySelector('.variable')?'Previous run · latest failed':'Run failed'):'No variable checkpoints';$('live-return').hidden=!!result.error;$('live-return').textContent=result.error || 'Example returned '+latestReturn;
+      }
       $('console').hidden=!result.logs?.length;
       $('console').open=!!result.logs?.length;
       $('console').querySelector('pre').textContent=(result.logs || []).join('\n').slice(0,10000);
@@ -300,7 +325,7 @@ function schedule() {
       allExamplesTimer=setTimeout(()=>checkPublishedExamples(result,current,source,signal,version).catch(error=>{
         if(version===runVersion && !signal.aborted)resultSummary('Could not check all examples: '+error.message,'fail');
       }),1000);
-    } catch(error) {if(version===runVersion){$('verdict').textContent=error.message;$('values-caption').textContent=$('variables').querySelector('.variable')?'Previous run · latest failed':'Run failed';$('live-return').hidden=true;}}
+    } catch(error) {if(version===runVersion){executionScene?.clear(error.message, editor.getValue());$('verdict').textContent=error.message;$('values-caption').textContent=$('variables').querySelector('.variable')?'Previous run · latest failed':'Run failed';$('live-return').hidden=true;}}
   },origin?1350:650);
 }
 async function openProblem(tabId,slug) {

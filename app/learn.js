@@ -441,7 +441,7 @@ function checkpointNode(lesson) {
     solutionPre.textContent=selectedSolution() || '';
     solutionBox.hidden = true;
     solution.textContent = 'Show solution';
-    checkpointEditor = createEditor(editorHost, {language:lessonLanguage,
+    checkpointEditor = createEditor(editorHost, {language:lessonLanguage,surface:'learn',
       value: progress.drafts[draftId(lesson.id)] ?? (course || lessonLanguage === 'javascript' ? checkpoint.starter || '' : ''),
       label: `${lesson.title} checkpoint editor`,
       tokenize: tokenizers[lessonLanguage],

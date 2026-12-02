@@ -12,7 +12,7 @@ function open(path){
   $('#files').replaceChildren(...project.files.map(f=>new Option(f.path,f.path)));
   $('#files').value=path;
   editor?.destroy();
-  editor=createEditor('#editor',{language:extensions[path.split('.').at(-1)]||'text',modelOpen:true,autoIndent:true,label:path,value:file.code,onChange:v=>{file.code=v;save();}});
+  editor=createEditor('#editor',{language:extensions[path.split('.').at(-1)]||'text',surface:'projects',modelOpen:true,autoIndent:true,label:path,value:file.code,onChange:v=>{file.code=v;save();}});
   save();
 }
 function add(path,code){

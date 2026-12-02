@@ -35,11 +35,20 @@ function element(tag,text){const el=document.createElement(tag);if(text!==undefi
 function button(text,action){const b=element('button',text);b.type='button';b.onclick=action;return b;}
 function nodeAt(path){return path.slice(1).reduce((node,index)=>node.slots[index],nodes[path[0]]);}
 function snapshot(){history.push(JSON.stringify(nodes));if(history.length>50)history.shift();}
+function countBlocks(list){
+  return (list || []).reduce((total,node)=>total+1+countBlocks(node.slots.filter(slot=>typeof slot==='object')),0);
+}
+function updateProgramSummary(){
+  const blocks=countBlocks(nodes),steps=nodes.length;
+  const summary=$('program-summary');
+  if(summary)summary.textContent=blocks+' block'+(blocks===1?'':'s')+' · '+steps+' step'+(steps===1?'':'s');
+}
 function save(){
   try{localStorage.setItem(key(),JSON.stringify(nodes));}catch{say('Browser storage is full. Open the generated code in Playground to keep a copy.');}
   runner?.abort();runner=null;
   $('code').textContent=compileBlocks(nodes,picker.value);
   $('result').textContent='Ready to run.';$('undo').disabled=!history.length;
+  updateProgramSummary();
 }
 function dropZone(el,action){
   el.ondragover=e=>{if(drag){e.preventDefault();e.stopPropagation();}};
@@ -58,6 +67,8 @@ function showLibrary(){
   const group=$('group').value,query=$('search').value.trim().toLowerCase();
   const matches=catalog.filter(b=>(group==='All blocks'||group===b.group)&&(!query||(b.group+' '+b.name).toLowerCase().includes(query)));
   const host=$('palette');host.replaceChildren();
+  const libraryCount=$('library-count');
+  if(libraryCount)libraryCount.textContent=String(matches.length);
   function page(start){
     for(const spec of matches.slice(start,start+60)){
       const b=button(spec.name,()=>add(spec));b.append(element('small',spec.group));b.dataset.group=spec.group;
@@ -123,6 +134,7 @@ $('search').oninput=showLibrary;$('group').onchange=showLibrary;
 picker.onchange=load;mode.onchange=load;
 $('open').onclick=()=>{try{sessionStorage.setItem('codefield.blocks.transfer',JSON.stringify({language:picker.value,code:$('code').textContent}));location.assign('./index.html?from=blocks');}catch{say('Browser storage is unavailable. Copy the generated code into Playground.');}};
 $('run').onclick=async()=>{
+  showPanel('output');
   const lang=picker.value;
   if(lang==='elixir'){say('Open the generated program in Playground and download the .exs file to run with Elixir.');return;}
   if(!['ruby','javascript','python'].includes(lang)&&!confirm('Send this program to '+(lang==='rust'?'Rust Playground':'Compiler Explorer')+' to run it?'))return;
@@ -157,3 +169,22 @@ fetch('./ruby-official-docs.json').then(r=>r.ok?r.json():{}).then(data=>{docs=da
 $('show-blocks').onclick=()=>{ $('block-studio').hidden=false; $('explorer-view').hidden=true; $('show-blocks').setAttribute('aria-pressed','true'); $('show-explorer').setAttribute('aria-pressed','false'); };
 $('show-explorer').onclick=()=>{ $('block-studio').hidden=true; $('explorer-view').hidden=false; $('show-blocks').setAttribute('aria-pressed','false'); $('show-explorer').setAttribute('aria-pressed','true'); };
 dropZone($('tree'),spec=>add(spec,null));
+
+function showPanel(name){
+  const codeTab=$('code-tab'),outputTab=$('output-tab'),codePanel=$('code-panel'),outputPanel=$('output-panel');
+  if(!codeTab||!outputTab)return;
+  const code=name==='code';
+  codeTab.setAttribute('aria-selected',String(code));outputTab.setAttribute('aria-selected',String(!code));
+  codePanel.hidden=!code;outputPanel.hidden=code;
+}
+for(const [tab,name] of [[$('code-tab'),'code'],[$('output-tab'),'output']]){
+  tab?.addEventListener('click',()=>showPanel(name));
+  tab?.addEventListener('keydown',event=>{if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;event.preventDefault();showPanel(name==='code'?'output':'code');(name==='code'?$('output-tab'):$('code-tab')).focus();});
+}
+$('copy-code')?.addEventListener('click',async()=>{
+  const text=$('code').textContent;
+  try{await navigator.clipboard.writeText(text);say('Generated code copied.');}
+  catch{say('Copy is unavailable in this browser. Select the code and copy it manually.');}
+});
+showPanel('code');
+updateProgramSummary();

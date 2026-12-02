@@ -1,7 +1,163 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Visual Studio · Codefield</title><link rel="stylesheet" href="./visualization.css"><link rel="stylesheet" href="./shell.css"><script defer src="./workspace-palette.js"></script><link rel="stylesheet" href="./unified-nav.css"><script defer src="./unified-nav.js"></script></head>
-<body><header><a href="./index.html">⌘ &nbsp; codefield</a><span>/ &nbsp; Visual Studio</span><label>Language <select id="language"></select></label><button type="button" id="coach-toggle" class="coach-toggle">AI coach</button></header>
-<main><div class="heading"><div><h1>Visual Studio</h1><p>Explore ideas, connect blocks, and see the code you create.</p></div><label>Workspace <select id="mode"><option value="free">Free build</option><option value="length">Measure a word</option><option value="math">Scale a sum</option></select></label></div>
-<nav class="studio-tabs" aria-label="Visual Studio sections"><button type="button" id="show-blocks" aria-pressed="true">Block Studio</button><button type="button" id="show-explorer" aria-pressed="false">Skills explorer</button></nav><div id="block-studio"><details class="intro"><summary>New to coding? Start here</summary><ol><li>Choose <b>Measure a word</b> under Workspace. The quoted word is a string, a value that holds text.</li><li>Press Run to print the word. Output shows what your program did.</li><li>Select the <b>value ↙</b> socket on Print. Find <b>Length</b> in Transform and click it. Select its value socket, then choose a text block in Values and enter <code>"hello"</code>.</li><li>Run again to see <b>5</b>. Try a longer word. Watch Generated code to see how your language spells this operation.</li><li>Explore <b>Functions</b> for named arguments, or choose a type to explore its methods. Open Playground whenever you want to edit the code directly.</li></ol></details><p id="task" hidden></p><div class="layout"><section class="library"><h2>Block library</h2><input id="search" type="search" placeholder="Find a type or method" aria-label="Find a type or method"><select id="group" aria-label="Block category"></select><div id="palette"></div><details><summary>Create a reusable block</summary><form id="custom-form"><label>Block name<input name="blockName" required placeholder="My transform"></label><label>Code template<textarea name="pattern" required placeholder="Use {1}, {2} for sockets"></textarea></label><button>Save block</button></form></details></section>
-<section class="canvas"><div class="bar"><h2>Program</h2><button id="undo" disabled>Undo</button></div><p id="destination">Choose a block to add a step. Select a socket to nest a block inside it.</p><div id="tree"></div><button id="append">＋ Add program step</button></section>
-<section class="preview"><div class="bar"><h2>Generated code</h2><button id="open">Playground ↗</button></div><pre id="code"></pre><div class="bar"><h2>Output</h2><button id="run">Run</button></div><pre id="result" aria-live="polite">Ready to run.</pre></section></div><p role="status" id="status"></p></div><section id="explorer-view" hidden><iframe id="explorer-frame" title="Skills explorer" loading="lazy" src="skill-explorer.html?embedded=1"></iframe></section></main><script type="module" src="./visualization.js"></script><script type="module" src="./section-coach.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Visual Studio · Codefield</title>
+  <link rel="stylesheet" href="./shell.css">
+  <link rel="stylesheet" href="./unified-nav.css">
+  <link rel="stylesheet" href="./studio-shell.css">
+  <link rel="stylesheet" href="./visualization.css">
+  <script defer src="./workspace-palette.js"></script>
+  <script type="module" src="./unified-nav.js"></script>
+<link rel="stylesheet" href="./board-ui.css">
+</head>
+<body class="studio-page">
+<header class="top studio-top">
+  <a class="brand" href="./index.html"><span class="brand-icon">⌘</span> codefield <span class="badge">VISUAL STUDIO</span></a>
+  <nav aria-label="Main navigation"><a href="./index.html">Playground</a><a href="./projects.html">Projects</a></nav>
+  <div class="studio-top-actions">
+    <span class="local">Saved in this browser</span>
+    <button type="button" id="coach-toggle" class="coach-toggle">✦ AI coach</button>
+  </div>
+</header>
+
+<main class="studio-workspace">
+  <header class="studio-hero">
+    <div class="studio-hero-copy">
+      <p class="eyebrow">EXPLORE <span>/</span> VISUAL STUDIO</p>
+      <div class="studio-title-row">
+        <h1>Visual Studio<span class="accent">.</span></h1>
+        <span class="studio-chip">Live build</span>
+      </div>
+      <p class="studio-subtitle">Connect blocks into a program, then watch the generated code take shape beside it.</p>
+    </div>
+    <div class="studio-hero-tools">
+      <label class="studio-field">Workspace
+        <select id="mode">
+          <option value="free">Free build</option>
+          <option value="length">Measure a word</option>
+          <option value="math">Scale a sum</option>
+        </select>
+      </label>
+      <label class="studio-field">Language
+        <select id="language"></select>
+      </label>
+    </div>
+  </header>
+
+  <nav class="studio-page-tabs" aria-label="Visual Studio sections">
+    <button type="button" id="show-blocks" aria-pressed="true">Block Studio</button>
+    <button type="button" id="show-explorer" aria-pressed="false">Skills explorer</button>
+    <span class="studio-tab-note">drag a block · choose a socket</span>
+  </nav>
+
+  <section id="block-studio" class="studio-view">
+    <div class="studio-layout">
+      <aside class="studio-pane studio-library-pane" aria-label="Block library">
+        <div class="studio-pane-head">
+          <div class="studio-pane-title">
+            <p class="eyebrow">LIBRARY</p>
+            <h2>Block library</h2>
+          </div>
+          <span class="studio-count" id="library-count">0</span>
+        </div>
+        <div class="studio-pane-body">
+          <div class="studio-library-tools">
+            <input id="search" type="search" placeholder="Find a type or method" aria-label="Find a type or method">
+            <select id="group" aria-label="Block category"></select>
+          </div>
+          <div id="palette"></div>
+          <details class="studio-help">
+            <summary>Create a reusable block</summary>
+            <form id="custom-form">
+              <label>Block name<input name="blockName" required placeholder="My transform"></label>
+              <label>Code template<textarea name="pattern" required placeholder="Use {1}, {2} for sockets"></textarea></label>
+              <button class="studio-button" type="submit">Save block</button>
+            </form>
+          </details>
+          <details class="studio-help">
+            <summary>New to coding? Start here</summary>
+            <ol>
+              <li>Choose <b>Measure a word</b> above. The quoted word is a string, a value that holds text.</li>
+              <li>Press Run in the Output tab to print the word.</li>
+              <li>Select the <b>value ↙</b> socket on Print. Find <b>Length</b> in Transform and click it. Select its value socket, then choose a text block in Values and enter <code>"hello"</code>.</li>
+              <li>Run again to see <b>5</b>. Watch Generated code to see how your language spells the operation.</li>
+              <li>Explore <b>Functions</b> for named arguments, or choose a type to explore its methods. Open Playground to edit the code directly.</li>
+            </ol>
+          </details>
+        </div>
+      </aside>
+
+      <section class="studio-pane studio-canvas-pane" aria-label="Program canvas">
+        <div class="studio-pane-head">
+          <div class="studio-pane-title">
+            <p class="eyebrow">PROGRAM</p>
+            <h2>Program canvas</h2>
+          </div>
+          <button class="studio-button" id="undo" disabled>Undo</button>
+        </div>
+        <div class="studio-pane-body studio-canvas-body">
+          <div class="studio-canvas-bar">
+            <span class="studio-canvas-dot" aria-hidden="true"></span>
+            <p id="destination">Choose a block to add a step. Select a socket to nest a block inside it.</p>
+            <span class="studio-canvas-hint">DRAG / CLICK</span>
+          </div>
+          <p id="task" hidden></p>
+          <div id="tree"></div>
+          <button id="append" type="button">＋ Add program step</button>
+        </div>
+      </section>
+
+      <aside class="studio-pane studio-preview-pane" aria-label="Generated code and output">
+        <div class="studio-tabs" role="tablist" aria-label="Generated code and output">
+          <button type="button" id="code-tab" role="tab" aria-selected="true" aria-controls="code-panel">Generated</button>
+          <button type="button" id="output-tab" role="tab" aria-selected="false" aria-controls="output-panel">Output</button>
+        </div>
+        <div id="code-panel" class="studio-tab-panel" role="tabpanel" aria-labelledby="code-tab">
+          <div class="studio-tab-toolbar">
+            <strong>Generated code</strong>
+            <div class="studio-tab-actions">
+              <button class="studio-button" id="copy-code" type="button">Copy</button>
+              <button class="studio-button" id="open" type="button">Playground ↗</button>
+            </div>
+          </div>
+          <pre id="code" class="studio-code"></pre>
+        </div>
+        <div id="output-panel" class="studio-tab-panel" role="tabpanel" aria-labelledby="output-tab" hidden>
+          <div class="studio-tab-toolbar">
+            <strong>Output</strong>
+            <button class="studio-run" id="run" type="button">Run</button>
+          </div>
+          <pre id="result" class="studio-output" aria-live="polite">Ready to run.</pre>
+          <p class="studio-output-note">Runs in this browser where supported. Remote languages confirm before sending code.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="explorer-view" class="studio-explorer-view" hidden>
+    <iframe id="explorer-frame" title="Skills explorer" loading="lazy" src="skill-explorer.html?embedded=1"></iframe>
+  </section>
+
+  <footer class="studio-statusbar">
+    <div>
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="program-summary">1 block · 1 step</span>
+      <span aria-hidden="true">·</span>
+      <span id="status" role="status"></span>
+    </div>
+    <div class="studio-status-hints">
+      <span><kbd>Drag</kbd> attach block</span>
+      <span><kbd>Socket</kbd> nest</span>
+      <span><kbd>Tab</kbd> generated / output</span>
+    </div>
+    <div class="studio-status-right"><span>Autosaved</span><span aria-hidden="true">·</span><strong>BLOCKS</strong></div>
+  </footer>
+</main>
+
+<script type="module" src="./visualization.js"></script>
+<script type="module" src="./section-coach.js"></script>
+</body>
+</html>

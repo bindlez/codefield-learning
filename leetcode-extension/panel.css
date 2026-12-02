@@ -26,19 +26,26 @@ section{margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/
 .method-path{display:flex;flex-wrap:wrap;gap:5px}
 .method-path span{padding:3px 7px;border:1px solid var(--cf-527765,#527765);border-radius:5px;font:12px ui-monospace,monospace;color:var(--cf-a9eed1,#a9eed1)}
 .quick-reference .method-list{margin-top:8px;max-height:260px}
+.execution-scene-host{min-width:0}
+.execution-scene-host .xscene{margin:4px 0}
+.execution-scene-host .xscene-stage{height:320px;min-height:320px}
+#workspace>.execution-scene-host{grid-column:1/-1}
 @media(min-width:560px){.reference-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(min-width:760px){
  #workspace{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(220px,1fr);gap:8px;align-items:start}
- #workspace>nav,#workspace>.live-values,#workspace>.reference-grid{grid-column:1/-1}
- #workspace>section[aria-label="Solution"]{grid-column:1;grid-row:3;margin:0}
- #workspace>.trace{grid-column:2;grid-row:3;margin:0;max-height:60vh;overflow:auto}
- #workspace>.reference-grid{grid-row:4}
+ #workspace>nav,#workspace>.live-values,#workspace>.execution-scene-host,#workspace>.reference-grid{grid-column:1/-1}
+ #workspace>nav{grid-row:1}
+ #workspace>.live-values{grid-row:2}
+ #workspace>.execution-scene-host{grid-row:3}
+ #workspace>section[aria-label="Solution"]{grid-column:1;grid-row:4;margin:0}
+ #workspace>.trace{grid-column:2;grid-row:4;margin:0;max-height:60vh;overflow:auto}
+ #workspace>.reference-grid{grid-row:5}
 }
 @media(min-width:900px){
  #workspace{grid-template-columns:minmax(300px,2.5fr) minmax(140px,1fr) minmax(145px,1fr) minmax(160px,1.2fr)}
  #workspace>.reference-grid{display:contents}
- .reference-grid>.quick-reference{grid-column:3;grid-row:3;max-height:60vh;overflow:auto}
- .reference-grid>.method-detail{grid-column:4;grid-row:3;max-height:60vh;overflow:auto}
+ .reference-grid>.quick-reference{grid-column:3;grid-row:4;max-height:60vh;overflow:auto}
+ .reference-grid>.method-detail{grid-column:4;grid-row:4;max-height:60vh;overflow:auto}
 }
 
 /* Keep the workspace spacious while reclaiming the outside margins. */

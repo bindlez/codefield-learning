@@ -470,7 +470,7 @@ body { zoom: .88; }
  .practice-display .code-editor{height:58dvh;min-height:360px}
  .practice-result-rail{height:620px;grid-template-rows:auto auto minmax(40px,auto) minmax(170px,1.7fr) repeat(3,minmax(85px,1fr))}
 }
-.practice-observed-values{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:.5rem;border:1px solid var(--cf-647aa0,#647aa0);border-radius:.5rem;background:var(--cf-141d2d,#141d2d)}.practice-observed-values h3{display:flex;justify-content:space-between;margin:0 0 .3rem;color:var(--cf-dad4ff,#dad4ff);font-size:.86rem}.practice-observed-values[data-stale=true] h3:after{content:'Waiting for update';font-size:.67rem;font-weight:400;color:var(--cf-f5c46a,#f5c46a)}.practice-observed-values pre{flex:1;min-height:0;overflow:auto;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--cf-e5f5ed,#e5f5ed);font:13px/1.5 ui-monospace,monospace;overscroll-behavior:contain}.practice-result-rail{overflow-y:auto;grid-template-rows:auto auto minmax(45px,auto) minmax(170px,2fr) minmax(150px,1.5fr) repeat(3,minmax(95px,1fr))}@media(max-width:759px){.practice-result-rail{grid-template-rows:auto auto minmax(40px,auto) minmax(150px,1.5fr) minmax(150px,1.5fr) repeat(3,minmax(90px,1fr))}}
+.practice-observed-values{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:.5rem;border:1px solid var(--cf-647aa0,#647aa0);border-radius:.5rem;background:var(--cf-141d2d,#141d2d)}.practice-observed-values h3{display:flex;justify-content:space-between;margin:0 0 .3rem;color:var(--cf-dad4ff,#dad4ff);font-size:.86rem}.practice-observed-values[data-stale=true] h3:after{content:'Waiting for update';font-size:.67rem;font-weight:400;color:var(--cf-f5c46a,#f5c46a)}.practice-observed-values pre{flex:1;min-height:0;overflow:auto;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--cf-e5f5ed,#e5f5ed);font:13px/1.5 ui-monospace,monospace;overscroll-behavior:contain}.practice-result-rail{overflow-y:auto;grid-template-rows:auto minmax(44px,auto) minmax(40px,auto) minmax(130px,1.5fr) minmax(120px,1.5fr) repeat(2,minmax(80px,1fr))}@media(max-width:759px){.practice-result-rail{grid-template-rows:auto minmax(44px,auto) minmax(40px,auto) minmax(130px,1.5fr) minmax(120px,1.5fr) repeat(2,minmax(80px,1fr))}}
 
 @media (min-width:1100px) {
   .workspace .editor-area {
@@ -521,4 +521,13 @@ body { zoom: .88; }
 .practice-pad-column .code-editor,.editor-preview-layout .code-editor {min-width:0;max-width:100%}
 @media (max-width: 759px) {
   .practice-display .code-editor,.workspace .editor-area .code-editor {height:55dvh;min-height:320px}
+}
+
+/* Let the workbench and the live scene breathe on wide displays. */
+.practice-shell {width:min(1740px,100%)}
+@media (min-width:1100px) {
+  .practice-shell {grid-template-columns:230px minmax(0,1fr);padding:20px clamp(16px,2vw,28px) 60px;gap:20px}
+  .practice-shell .problem-grid {grid-template-columns:minmax(260px,28%) minmax(0,1fr)}
+  .practice-shell .problem-grid > * {min-width:0}
+  .practice-display {grid-template-columns:minmax(0,1fr) minmax(220px,26%)}
 }

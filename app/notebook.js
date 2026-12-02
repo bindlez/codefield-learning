@@ -110,7 +110,7 @@ export function createNotebook({ onAsk } = {}) {
 
   function mountEditor() {
     editor?.destroy();
-    editor = createEditor('#notebook-editor', {language,
+    editor = createEditor('#notebook-editor', {language,surface:'notebook',
       value: drafts[draftId()] ?? (language === originalLanguage ? original : ''),
       label: `${notebookTitle} notebook editor`,
       tokenize: tokenizers[language],

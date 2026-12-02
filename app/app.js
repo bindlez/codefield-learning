@@ -4,10 +4,13 @@ import {estimateProgram} from '../src/fast-estimate.js';
 import {previewVerdict} from '../src/preview-verdict.js';
 import {initPlaygroundProblem} from './playground-problem.js';
 import {methodPreview,previewText} from '../src/method-preview.js';
-import {sharedCompletion} from './shared-completion.js';
+import {sharedCompletion,memberMethods,methodInsert} from './shared-completion.js';
+import {cOperations} from './c-operations.js';
+import {elixirOperations} from './elixir-operations.js';
+import {goOperations} from './go-explorer.js';
 import {observeCIntegers,splitCObservations} from './c-observations.js';
 import {runProgram,tokenizers} from './languages.js';
-import {pythonMethods,pythonGuide} from './python-methods.js';
+import {pythonGuide} from './python-methods.js';
 import {officialGuide} from './official-guide.js';
 import {pythonDocs} from './python-catalog.js';
 import { createEditor } from './workspace-editor.js';
@@ -16,10 +19,8 @@ import { tokenizeJavaScript } from '../src/languages/javascript.js';
 import { selectionContext } from '../src/completion.js';
 import { inferContext, inferCurrent, inferVariables } from '../src/inference.js';
 import { tokenizeRust } from '../src/languages/rust.js';
-import { rustMethods } from './rust-methods.js';
 import { tokenizePython } from '../src/languages/python.js';
 import { tokenizeCpp } from '../src/languages/cpp.js';
-import { cppMethods } from './cpp-methods.js';
 import { content } from './content.js';
 import { documentationUrl } from './documentation.js';
 import { methodGuide } from './method-guides.js';
@@ -27,6 +28,7 @@ import { cppProgram } from './cpp-snippet.js';
 import { rustProgram } from './rust-snippet.js';
 import { initStudio } from './studio.js';
 import { initAI } from './ai-studio.js';
+import { mountPlaygroundStage } from './run-stage-adapters.js';
 const $ = selector => document.querySelector(selector);
 const storageKey = 'codefield.workspace.v2';
 let state = {language:'ruby',code:{},history:[],notes:''};
@@ -43,7 +45,7 @@ if(new URLSearchParams(location.search).get('from')==='blocks'){
   }
  }catch{}
 }
-let editor, worker, timer, ready=false, pending=false, booting=false, currentMethods=[], submittedCode="", completionId=0;
+let editor, worker, timer, ready=false, pending=false, booting=false, currentMethods=[], submittedCode="", completionId=0, playgroundStage=null;
 let selectionId=0, selectedItems=null, selectedReceiver='', selectedType='', selectedOwners={}, selectedIsInferred=false;
 let inferTimer, rustAbort;
 let activeProblem=null, editingProblemId=null, problemControl;
@@ -184,41 +186,71 @@ const completionRequests = new Map();
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));$('#save-status').textContent='Saved locally';return true}catch{$('#save-status').textContent='Local save unavailable';return false}}
 function stop(){if(worker)worker.terminate();if(rustAbort)rustAbort.abort();rustAbort=null;worker=null;clearTimeout(timer);clearTimeout(inferTimer);selectionId++;for(const resolve of completionRequests.values())resolve({methods:[],receiverType:null});completionRequests.clear();ready=false;booting=false;pending=false;$('#run').disabled=false}
 function requestMethods({receiver,chain,staticType}){
- if(state.language==='c')return Promise.resolve({methods:sharedCompletion('c','',0,{receiver:'',chain:[],prefix:''},{'':staticType}).map(item=>item.label),receiverType:staticType||null});
- if(state.language==='rust')return Promise.resolve({methods:rustMethods[staticType]||[],receiverType:staticType||null});
- if(state.language==='python')return Promise.race([pythonDocs(staticType),new Promise(resolve=>setTimeout(()=>resolve(null),1000))]).then(docs=>({methods:docs?Object.keys(docs):pythonMethods[staticType]||[],receiverType:staticType||null})).catch(()=>({methods:pythonMethods[staticType]||[],receiverType:staticType||null}));
- if(state.language==='csharp')return Promise.resolve({methods:[],receiverType:null});
- if(state.language==='cpp')return Promise.resolve({methods:cppMethods[staticType]||[],receiverType:staticType||null});
+ const language=state.language;
+ if(['go','elixir','c'].includes(language)){
+  const items=sharedCompletion(language,'value.',6,{receiver:'value',chain:[],prefix:''},{value:staticType||''});
+  return Promise.resolve({methods:[...new Set(items.map(item=>item.label))],receiverType:staticType||null});
+ }
+ if(['rust','cpp','csharp','java','crystal'].includes(language))return Promise.resolve({methods:memberMethods(language,staticType),receiverType:staticType||null});
+ if(language==='python')return Promise.race([pythonDocs(staticType),new Promise(resolve=>setTimeout(()=>resolve(null),1000))]).then(docs=>({methods:docs?Object.keys(docs):memberMethods('python',staticType),receiverType:staticType||null})).catch(()=>({methods:memberMethods('python',staticType),receiverType:staticType||null}));
  if(!worker || !ready || $('#run').disabled){
-  const methods=state.language==='ruby' && staticType ? content.ruby.docs.filter(d=>d.name.startsWith(staticType+'#')).map(d=>d.name.split('#')[1]) : [];
+  const methods=memberMethods(language,staticType);
   return Promise.resolve({methods,receiverType:staticType||null});
  }
  const id=++completionId;
  return new Promise(resolve=>{completionRequests.set(id,resolve);worker.postMessage({type:'complete',id,receiver,chain,staticType});setTimeout(()=>{if(completionRequests.has(id)){completionRequests.delete(id);resolve({methods:[],receiverType:null})}},3000)});
 }
+// Runtime workers can take seconds to warm up. For the runtime-backed
+// languages show the local catalogue after a short pause, then use the worker
+// as soon as it answers.
+function requestMethodsSoon(args,inferred){
+ if(!['javascript','ruby','python'].includes(state.language) || !inferred?.type)return requestMethods(args);
+ const fallback=memberMethods(state.language,inferred.type);
+ if(!fallback.length)return requestMethods(args);
+ return Promise.race([
+  requestMethods(args),
+  new Promise(resolve=>setTimeout(()=>resolve({methods:fallback,receiverType:inferred.type,staticFallback:true}),180))
+ ]);
+}
 function documentationFor(label,type){
- return content[state.language].docs.find(d=>{
+ const doc=content[state.language].docs.find(d=>{
   const parts=d.name.split(/[.#]/), owner=parts[0], method=parts.at(-1).replace(/\(\)$/,'');
   return method===label && !!type && (owner===type || (state.language==='rust' && owner==='str' && ['&str','String'].includes(type)) || (state.language==='ruby' && owner==='Enumerable' && ['Array','Hash','Range'].includes(type)));
  });
+ if(doc || !type)return doc;
+ let operation=null;
+ if(state.language==='c')operation=cOperations(type,'value').find(item=>item.label===label);
+ else if(state.language==='elixir')operation=elixirOperations(type,'value').find(item=>item.label===label);
+ else if(state.language==='go')operation=goOperations(type,'value').find(item=>{
+  const match=item.code.match(/^(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\(/);
+  return match?.[1]===label;
+ });
+ return operation?{name:label,description:operation.description,url:operation.url}:undefined;
 }
 async function complete(context){
  if(['go','elixir','c'].includes(state.language)){
   const items=sharedCompletion(state.language,editor.getValue(),editor.getCaret(),context);
-  const result={methods:items.map(x=>x.label),receiverType:context.receiver,owners:{}};
-  return items.map(item=>({...item,explore:{context,result,inferred:null,language:state.language}}));
+  const inferred=inferContext(editor.getValue(),editor.getCaret(),state.language,context.receiver,context.chain);
+  const result={methods:items.map(x=>x.label),receiverType:inferred?.type||context.receiver,owners:{}};
+  return items.map(item=>({...item,explore:{context,result,inferred,language:state.language}}));
  }
  let inferred=inferContext(editor.getValue(),editor.getCaret(),state.language,context.receiver,context.chain);
  if(state.language==='ruby'&&context.blockResult&&['map','collect'].includes(context.blockMethod)&&context.chain.at(-1)===context.blockMethod){
   const receiver=inferContext(editor.getValue(),editor.getCaret(),state.language,context.receiver,context.chain.slice(0,-1));
   if(['Array','Enumerator','Hash'].includes(receiver?.type))inferred={...receiver,type:'Array',uncertain:true};
  }
- const result=await requestMethods({...context,staticType:inferred?.type}).catch(()=>({methods:[],receiverType:inferred?.type,owners:{}}));
- const parens=['rust','cpp'].includes(state.language);
- const noArgs=new Set(['as_bytes','as_mut_str','as_slice','as_str','back','begin','bytes','c_str','capacity','chars','clear','clone','count','empty','end','enumerate','first','front','is_ascii','is_empty','iter','iter_mut','last','len','length','lines','next','pop','pop_back','reverse','rev','size','sort','to_lowercase','to_owned','to_string','to_uppercase','trim','trim_end','trim_start']);
+ let result=await requestMethodsSoon({...context,staticType:inferred?.type},inferred).catch(()=>({methods:[],receiverType:inferred?.type,owners:{}}));
+ // A warming runtime can return an empty list; the local catalogue still knows
+ // this receiver, so never leave the user without suggestions.
+ if(!result.methods.length && inferred?.type)result={...result,methods:memberMethods(state.language,inferred.type),receiverType:inferred.type};
  const local=sharedCompletion(state.language,editor.getValue(),editor.getCaret(),context);
- const builtins=local.filter(item=>item.replaceReceiver || !result.methods.length);
- return [...builtins,...result.methods.filter(visibleMethod).map(label=>({label,display:parens?label+'()':label,insert:parens?label+'()':label,cursorOffset:parens?label.length+(noArgs.has(label)?2:1):undefined,detail:(inferred?.uncertain?'Tentative type · ':'')+(documentationFor(label,result.receiverType)?.description||'method'),explore:{context,result,inferred,language:state.language}}))];
+ // Prefix forms like Rust `Some(...)` replace the receiver, so only offer them
+ // when there is no receiver to replace; otherwise they read as broken methods.
+ const builtins=result.methods.length?local.filter(item=>item.replaceReceiver && !context.receiver):local;
+ return [...builtins,...result.methods.filter(visibleMethod).map(label=>{
+  const call=methodInsert(state.language,result.receiverType,label);
+  return {label,display:call?label+'()':label,insert:call?call.insert:label,cursorOffset:call?call.cursorOffset:undefined,detail:(inferred?.uncertain?'Tentative type · ':'')+(documentationFor(label,result.receiverType)?.description||'method'),explore:{context,result,inferred,language:state.language}};
+ })];
 }
 function renderParents(context){
  const path=$('#parent-path'),map=$('#code-map-path');path.replaceChildren();map.replaceChildren();if(!context){map.textContent='Select a value or type a method chain.';return}
@@ -239,6 +271,10 @@ function queueInference(value,caret){
  clearTimeout(inferTimer);const language=state.language;
  inferTimer=setTimeout(async()=>{
   if(language!==state.language)return;
+  // An explicit selection owns the explorer; do not let a pending edit update
+  // cancel the inspection that selection just started.
+  const range=editor?.getSelectionRange();
+  if(range && range.start!==range.end)return;
   const inferred=inferCurrent(value,caret,language);
   if(!inferred){
    const line=value.slice(0,caret).split('\n').at(-1);
@@ -246,7 +282,7 @@ function queueInference(value,caret){
    return;
   }
   const id=++selectionId;
-  const result=await requestMethods({receiver:'',chain:[],staticType:inferred.type});
+  const result=await requestMethodsSoon({receiver:'',chain:[],staticType:inferred.type},inferred);
   if(id!==selectionId || language!==state.language || !result.methods.length)return;
   selectedIsInferred=true;selectedReceiver=inferred.label;selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||inferred.type;
   renderParents(selectionContext(inferred.known||''));
@@ -263,11 +299,13 @@ async function inspectSelection(value,parent=null,overrideType=null){
  $('#selected-panel').hidden=false;$('#reference-list').hidden=true;$('#selected-expression').textContent=selectedReceiver;
  if(!context){$('#selected-message').textContent='Select a single variable, string, array, or supported method chain to inspect it.';$('#selected-methods').replaceChildren();$('#selected-detail').hidden=true;return}
  explorationKey='';renderParents(context);
- $('#selected-message').textContent=ready?'Finding methods…':'Runtime is starting; try selecting the value again.';
+ $('#selected-message').textContent='Finding methods…';
  $('#selected-methods').replaceChildren();$('#selected-detail').hidden=true;$('#search').value='';
- if(!ready && state.language!=='ruby')return;
  const source=editor.getValue(), caret=editor.getCaret(), lineEnd=source.indexOf('\n',caret);
  let inferred=inferContext(source,lineEnd<0?source.length:lineEnd,state.language,context.receiver,context.chain);
+ // Local catalogues are instant; show them while a runtime worker warms up.
+ const quick=inferred?.type && ['javascript','ruby','python'].includes(state.language)?memberMethods(state.language,inferred.type):[];
+ if(quick.length){selectedItems=quick;selectedType=inferred.type;$('#selected-message').textContent=`Inferred · ${inferred.type} · ${quick.length} available methods.`;renderSelectedMethods()}
  if(overrideType)inferred={...inferred,type:overrideType,uncertain:true};
  // A C++ string literal is an array, not a std::string. In a std::string
  // initializer show the destination's methods and make that context explicit.
@@ -277,7 +315,7 @@ async function inspectSelection(value,parent=null,overrideType=null){
   const line=source.slice(lineStart,lineEnd<0?source.length:lineEnd);
   if(/\b(?:std::)?string\s+\w+\s*=\s*["']/.test(line)){inferred={type:'CppString'};initializer=true}
  }
- const result=await requestMethods({...context,staticType:inferred?.type});
+ const result=await requestMethodsSoon({...context,staticType:inferred?.type},inferred);
  if(id!==selectionId)return;
  selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||'';
  $('#selected-message').textContent=selectedItems.length ? `${inferred?.uncertain?'Tentative type · ':inferred?'Inferred · ':''}${selectedType ? selectedType+' · ' : ''}${selectedItems.length} ${['rust','cpp'].includes(state.language)?'suggested':'available'} methods. Select one to learn more.` : 'Could not determine methods. Run the assignment first, or select a supported value.';
@@ -368,10 +406,10 @@ function ensureWorker(){
    return;
   }
   if(message.type==='ready'){clearTimeout(timer);booting=false;ready=true;status('READY');$('#execution-note').textContent=state.language==='ruby'?'Ruby runs in your browser. State lasts until reset or reload.':state.language==='python'?'Python runs in your browser. State lasts until reset or reload.':'JavaScript runs in your browser. Use var or globalThis for names you want to reuse.';if(pending)execute();else queueInference(editor.getValue(),editor.getCaret());return}
-  if(message.type==='result'){clearTimeout(timer);pending=false;$('#run').disabled=false;const code=submittedCode;if(code===editor.getValue())showRunValues(message.result);delete message.result.observations;delete message.result.observationsLimited;appendEntry(code,message.result);state.history.push({language:state.language,code,result:message.result});state.history=state.history.slice(-50);save();if(message.result.ok)inspect(message.result);status(message.result.ok?'READY':'ERROR');if(selectedItems!==null){if(selectedIsInferred)queueInference(editor.getValue(),editor.getCaret());else inspectSelection(selectedReceiver)}return}
-  if(message.type==='failure'){stop();status('ERROR');$('#execution-note').textContent='Runtime error: '+message.error+' Use Reset session to retry.'}
+  if(message.type==='result'){clearTimeout(timer);pending=false;$('#run').disabled=false;const code=submittedCode;if(code===editor.getValue())showRunValues(message.result);delete message.result.observations;delete message.result.observationsLimited;appendEntry(code,message.result);state.history.push({language:state.language,code,result:message.result});state.history=state.history.slice(-50);save();if(message.result.ok)inspect(message.result);status(message.result.ok?'READY':'ERROR');if(playgroundStage?.isRunning())playgroundStage.settle(message.result.ok?'done':'fail',message.result.ok?'Program finished':'Execution failed');if(selectedItems!==null){if(selectedIsInferred)queueInference(editor.getValue(),editor.getCaret());else inspectSelection(selectedReceiver)}return}
+  if(message.type==='failure'){stop();status('ERROR');$('#execution-note').textContent='Runtime error: '+message.error+' Use Reset session to retry.';if(playgroundStage?.isRunning())playgroundStage.fail('Runtime error');}
  };
- worker.onerror=()=>{stop();status('ERROR');$('#execution-note').textContent='Could not load the runtime. Check your network connection and retry.'};
+ worker.onerror=()=>{stop();status('ERROR');$('#execution-note').textContent='Could not load the runtime. Check your network connection and retry.';if(playgroundStage?.isRunning())playgroundStage.fail('Could not load the runtime');};
  timer=setTimeout(()=>{stop();status('TIMEOUT');$('#execution-note').textContent='Runtime startup timed out. Reset the session to try again.'},60000);
  if(state.language==='ruby')worker.postMessage({type:'init'});
 }
@@ -406,8 +444,8 @@ async function runCompiled(code){
   const result=await compileProgram(language,code,controller.signal);
   if(rustAbort!==controller)return;
   if(code===editor.getValue())showRunValues(result);
-  appendEntry(code,result);state.history.push({language,code,result});state.history=state.history.slice(-50);save();status(result.ok?'READY':'ERROR');
- }catch(error){if(rustAbort===controller){status('ERROR');$('#execution-note').textContent=controller.signal.aborted?'Compiler request timed out.':error.message}}
+  appendEntry(code,result);state.history.push({language,code,result});state.history=state.history.slice(-50);save();status(result.ok?'READY':'ERROR');if(playgroundStage?.isRunning())playgroundStage.settle(result.ok?'done':'fail',result.ok?'Program finished':'Execution failed');
+ }catch(error){if(rustAbort===controller){status('ERROR');$('#execution-note').textContent=controller.signal.aborted?'Compiler request timed out.':error.message;if(playgroundStage?.isRunning())playgroundStage.fail(controller.signal.aborted?'Compiler timed out':'Execution failed')}}
  finally{clearTimeout(deadline);if(rustAbort===controller){rustAbort=null;$('#run').disabled=false}}
 }
 let previewController;
@@ -494,13 +532,13 @@ function queueLivePreview(){
 }
 try { const saved=localStorage.getItem('codefield.playground.autorun'); $('#live-preview-toggle').checked=saved===null?['ruby','python','javascript'].includes(state.language):saved==='1' && ['ruby','python','javascript'].includes(state.language); } catch {}
 $('#live-preview-toggle').onchange=()=>{try{localStorage.setItem('codefield.playground.autorun',$('#live-preview-toggle').checked?'1':'0')}catch{} queueLivePreview();};
-function execute(){if($('#run').disabled)return;followOutput=true;latestButton.hidden=true;if(!ready){pending=true;ensureWorker();return}pending=false;$('#run').disabled=true;status('RUNNING');const code=editor.getValue();submittedCode=code;if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(state.language)){runCompiled(code);return}worker.postMessage({type:'run',code,observe:state.language==='ruby'});timer=setTimeout(()=>{stop();status('TIMEOUT');$('#execution-note').textContent='Execution stopped after 10 seconds. The session was reset.'},10000)}
-function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,playground:true,value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onSelection:inspectSelection,onSetValue:()=>{problemControl?.onEdit();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:true,onChange:(value,info)=>{problemControl?.onEdit();state.code[state.language]=value;save();sendFloatingState();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · run sends code to Rust Playground':language==='elixir'?'Elixir · execution unavailable':data.filename+' · run sends code to Compiler Explorer';sendFloatingState();$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result);showReference();save();ensureWorker();queueLivePreview()}
+function execute(){if($('#run').disabled)return;followOutput=true;latestButton.hidden=true;if(!ready){pending=true;ensureWorker();return}pending=false;$('#run').disabled=true;status('RUNNING');playgroundStage?.begin();const code=editor.getValue();submittedCode=code;if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(state.language)){runCompiled(code);return}worker.postMessage({type:'run',code,observe:state.language==='ruby'});timer=setTimeout(()=>{stop();status('TIMEOUT');$('#execution-note').textContent='Execution stopped after 10 seconds. The session was reset.';if(playgroundStage?.isRunning())playgroundStage.fail('Execution timed out');},10000)}
+function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();playgroundStage?.reset();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,surface:'playground',playground:true,value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onSelection:inspectSelection,onSetValue:()=>{problemControl?.onEdit();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:autoIndentEnabled(),formatOnEnter:formatOnEnterEnabled(),onChange:(value,info)=>{problemControl?.onEdit();state.code[state.language]=value;save();sendFloatingState();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · run sends code to Rust Playground':language==='elixir'?'Elixir · execution unavailable':data.filename+' · run sends code to Compiler Explorer';sendFloatingState();$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result);showReference();save();ensureWorker();queueLivePreview()}
 $('#language').onchange=e=>selectLanguage(e.target.value);$('#search').oninput=showReference;$('#method-search').oninput=renderMethods;
 $('#selected-clear').onclick=()=>{selectionId++;selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#search').value='';showReference()};
 $('#starter').onclick=()=>{const text=activeProblem?.language===state.language?activeProblem.starter:content[state.language].exercise.starter;editor.setValue(text);state.code[state.language]=text;save();editor.focus()};
 $('#hint').onclick=()=>{const el=$('#hint-text');el.hidden=!el.hidden;$('#hint').textContent=el.hidden?'Show hint':'Hide hint'};
-$('#reset').onclick=()=>{if(editor.getValue()!==content[state.language].starter)captureVersion('Before reset');stop();editor.setValue(content[state.language].starter);state.code[state.language]=content[state.language].starter;save();$('#inspection').hidden=true;$('#execution-note').textContent='Session reset. Starting a fresh runtime…';ensureWorker()};
+$('#reset').onclick=()=>{if(editor.getValue()!==content[state.language].starter)captureVersion('Before reset');stop();playgroundStage?.reset();editor.setValue(content[state.language].starter);state.code[state.language]=content[state.language].starter;save();$('#inspection').hidden=true;$('#execution-note').textContent='Session reset. Starting a fresh runtime…';ensureWorker()};
 $('#clear').onclick=()=>{$('#output').replaceChildren();state.history=state.history.filter(h=>h.language!==state.language);save()};
 $('#notes').value=state.notes||'';$('#notes').oninput=e=>{state.notes=e.target.value;save()};
 $('#find-toggle').onclick=()=>{ $('#find-bar').hidden=false; $('#find-input').focus(); };
@@ -508,7 +546,16 @@ $('#find-close').onclick=()=>{ $('#find-bar').hidden=true; $('#find-message').te
 function find(backwards=false){const term=$('#find-input').value;$('#find-message').textContent=term ? (editor.find(term,backwards)?'Match selected':'No matches') : '';}
 $('#find-next').onclick=()=>find(); $('#find-prev').onclick=()=>find(true);
 $('#find-input').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find(e.shiftKey)}else if(e.key==='Escape')$('#find-close').click()};
+const autoIndentToggle=$('#auto-indent');
+function autoIndentPreference(){try{return localStorage.getItem('codefield.autoindent')!=='0'}catch{return true}}
+function autoIndentEnabled(){return autoIndentToggle?autoIndentToggle.checked:autoIndentPreference()}
+if(autoIndentToggle){autoIndentToggle.checked=autoIndentPreference();autoIndentToggle.onchange=()=>{try{localStorage.setItem('codefield.autoindent',autoIndentToggle.checked?'1':'0')}catch{};editor?.setAutoIndent(autoIndentToggle.checked);editor?.focus()}}
+const formatOnEnterToggle=$('#format-on-enter');
+function formatOnEnterPreference(){try{return localStorage.getItem('codefield.formatonenter')!=='0'}catch{return true}}
+function formatOnEnterEnabled(){return formatOnEnterToggle?formatOnEnterToggle.checked:formatOnEnterPreference()}
+if(formatOnEnterToggle){formatOnEnterToggle.checked=formatOnEnterPreference();formatOnEnterToggle.onchange=()=>{try{localStorage.setItem('codefield.formatonenter',formatOnEnterToggle.checked?'1':'0')}catch{};editor?.setFormatOnEnter(formatOnEnterToggle.checked);editor?.focus()}}
 $('#indent').onclick=()=>editor.insert('  ');
+$('#format-code').onclick=()=>{editor?.format();editor?.focus()};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(editor.getValue());$('#copy').textContent='Copied';setTimeout(()=>$('#copy').textContent='Copy',1800)}catch{$('#copy').textContent='Copy unavailable';setTimeout(()=>$('#copy').textContent='Copy',2200)}};
 $('#download').onclick=()=>{const blob=new Blob([editor.getValue()],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=content[state.language].filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 // Problems are local drafts. Checking compares printed output from the last run;
@@ -538,6 +585,7 @@ initAI({
 refreshProblems();
 $('#run').onclick=execute;document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();execute()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&document.activeElement.closest('.code-editor')){e.preventDefault();$('#find-toggle').click()}});
 selectLanguage(state.language);
+playgroundStage=mountPlaygroundStage();
 problemControl=initPlaygroundProblem({editor:()=>editor,language:()=>state.language,changeLanguage:selectLanguage,backup:captureVersion});
 initStudio({language:()=>state.language,code:()=>editor.getValue(),selection:()=>editor.getSelection(),insert:code=>editor.insert(code),open:(language,code)=>{if(language!==state.language)selectLanguage(language);editor.setValue(code);state.code[state.language]=code;save();editor.focus();}});
 
