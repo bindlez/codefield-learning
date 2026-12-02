@@ -25,8 +25,9 @@ details summary{cursor:pointer;color:var(--cf-b5ddcf,#b5ddcf)}
 }
 
 .voice-workspace{max-width:1700px}
-.voice-workspace header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
-.voice-workspace header h1{font-size:1.35rem}
+.voice-heading{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+.voice-heading h1{font-size:1.5rem;letter-spacing:-.03em}
+.voice-heading p{margin:.25em 0 .8em;color:var(--cf-a9bac7,#a9bac7)}
 .voice-actions{background:var(--cf-16242a,#16242a);border:1px solid var(--cf-344c4d,#344c4d);border-radius:12px;padding:10px;margin-bottom:8px}
 #status{margin:6px 0 12px}
 .voice-grid{gap:10px}

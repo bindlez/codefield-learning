@@ -1,5 +1,5 @@
 // This self-contained function runs in the problem tab through chrome.scripting.
-export function nativeEditor(slug, operation, language, replacement, expectedValue) {
+export async function nativeEditor(slug, operation, language, replacement, expectedValue) {
   if (location.origin !== 'https://leetcode.com' || location.pathname.split('/')[2] !== slug)
     return {error:'The active problem changed.'};
   const api = window.monaco?.editor;
@@ -10,7 +10,7 @@ export function nativeEditor(slug, operation, language, replacement, expectedVal
   if (candidates.length !== 1) return {error:'LeetCode’s native editor is unavailable. Paste your existing solution into Codefield, or use Copy code to take it back.'};
   const model = candidates[0], current = ids[model.getLanguageId()];
   if (operation === 'read') return {language:current,code:model.getValue()};
-  if (operation !== 'write' || current !== language) return {error:'Select the same language in the LeetCode editor first.'};
+  if (!['write', 'submit'].includes(operation) || current !== language) return {error:'Select the same language in the LeetCode editor first.'};
   const view=editors.find(e=>e.getModel()===model);
   const readOnly=api.EditorOption?.readOnly;
   if (view && readOnly!==undefined && view.getOption(readOnly)) return {error:'The LeetCode editor is read-only.'};
@@ -18,5 +18,15 @@ export function nativeEditor(slug, operation, language, replacement, expectedVal
   model.pushStackElement();
   model.pushEditOperations([], [{range:model.getFullModelRange(),text:replacement}], () => null);
   model.pushStackElement();
-  return {language:current,code:model.getValue()};
+  if (operation === 'write') return {language:current,code:model.getValue()};
+
+  // Let the LeetCode editor publish the model change before its own Submit
+  // button reads the code. This uses LeetCode's authenticated page session;
+  // Codefield never handles the account, cookies or CSRF token.
+  await new Promise(resolve => setTimeout(resolve, 350));
+  const submit = document.querySelector('button[data-cy="submit-code-btn"]') ||
+    [...document.querySelectorAll('button')].find(button => /^submit$/i.test(button.textContent.trim()));
+  if (!submit || submit.disabled) return {error:'LeetCode’s Submit button is unavailable. Use its Submit button in the page.'};
+  submit.click();
+  return {submitted:true,language:current,code:model.getValue()};
 }

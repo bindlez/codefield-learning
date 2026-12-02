@@ -4,6 +4,7 @@ const bodies={
   'values-types':'string item="tea"; int price=120, count=3; Console.WriteLine($"{item} x {count} = {price*count}");',
   'functions-scope':'string Describe(string name,int count) => $"{count} tickets for {name}"; Console.WriteLine(Describe("Ada",2));',
   'arrays-loops':'int[] prices={3,5,7,11}; int total=0; foreach(int price in prices) total+=price; Console.WriteLine(total);',
+  'problem-contract':'int[] readings={4,-2,7,0,5}; int count=0; foreach(int reading in readings) if(reading>=3) count++; Console.WriteLine(count);',
   'objects-maps':'string[] words={"go","stop","go","go","wait"}; var counts=new Dictionary<string,int>(); foreach(var word in words) counts[word]=counts.GetValueOrDefault(word)+1; Console.WriteLine($"go={counts["go"]}\\ndistinct={counts.Count}");',
   'strings-regex':'string reference="AB-42-x9"; foreach(char c in reference) if(c>=\'0\' && c<=\'9\') Console.Write(c); Console.WriteLine();',
   'hash-maps':'string[] ids={"k3","p1","k3","z9","p1"}; var seen=new HashSet<string>(); string repeat="none"; foreach(var id in ids) {if(!seen.Add(id)){repeat=id; break;}} Console.WriteLine(repeat);',

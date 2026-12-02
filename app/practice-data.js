@@ -1,7 +1,9 @@
 import {filterCatalog, seedDetail} from './catalog.js';
 import {problems} from './problems.js';
 import {defineProblem} from './problem-sdk.js';
-import {originalProblems} from './original-problems.js';
+import { originalProblems } from './original-problems.js';
+import { bundledProblems } from './content/index.js';
+
 
 let index;
 export async function catalogIndex() {
@@ -18,8 +20,9 @@ export async function practiceData(route, parameters, signal) {
   const query = new URLSearchParams(parameters);
   if (route !== 'problems') {
     const slug = (query.get('slug') || query.get('q') || '').trim();
-    const original=originalProblems.find(p=>p.id===slug);
-    if(original){const detail=seedDetail(original);return {...detail,id:original.id,slug:original.id,source:'authored'};}
+    const fromOriginal = originalProblems.find(p=>p.id===slug);
+    const authored = fromOriginal || bundledProblems.find(p=>p.id===slug);
+    if(authored){const detail=seedDetail(authored);return {...detail,id:authored.id,slug:authored.id,source:fromOriginal?'authored':'sdk'};}
     try { const stored = JSON.parse(localStorage.getItem('codefield.authored.problems.v1') || '[]'); const found = stored.find(p => p.id === slug); if (found) { const problem = defineProblem(found); const detail = seedDetail(problem); return {...detail, id:problem.id, slug:problem.id, source:'authored', content:'<p>'+problem.statement.replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/\n/g,'<br>')+'</p>'}; } } catch {}
   }
   try {

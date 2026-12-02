@@ -11,27 +11,25 @@ const path = location.pathname.split('/').pop() || 'index.html';
 
 const GROUPS = [
   ['Playground', './index.html', ['index.html']],
-  ['Learn', './learn-v2.html', ['learn-v2.html', 'learn.html', 'first-problem.html', 'beginner.html', 'learning-paths.html']],
-  ['Problems', './problem-trails.html?browse=1', ['problem-trails.html', 'practice.html', 'problems-v2.html']],
-  ['Explore', './visualization.html', ['visualization.html', 'skill-explorer.html', 'algorithm.html', 'documentation-lab.html']],
+  ['Learn', './learn.html', ['learn.html', 'learn-v2.html', 'first-problem.html', 'beginner.html']],
+  ['Practice', './problems-v2.html', ['problems-v2.html', 'practice.html']],
+  ['Programs', './problem-trails.html', ['problem-trails.html', 'learning-paths.html', 'skill-explorer.html']],
   ['Board', './script-board.html', ['script-board.html']],
   ['Voice', './voice.html', ['voice.html']]
 ];
 
+// Only unique destinations live here. Group links above already cover the
+// canonical Playground, Learn, Practice, Programs, Board, and Voice routes.
 const DESTINATIONS = [
+  ['Files', './projects.html'],
+  ['Algorithm Studio', './algorithm.html'],
+  ['Visual Studio', './visualization.html'],
+  ['Ruby Trail', './ruby-trail.html'],
   ['Original challenges', './original-track.html'],
   ['Problem Maker', './problem-maker.html'],
-  ['Programs', './problem-trails.html'],
-  ['Skill paths', './learning-paths.html'],
-  ['Beginner', './beginner.html'],
-  ['Lessons', './learn.html'],
-  ['Documentation lab', './documentation-lab.html'],
-  ['Skills explorer', './skill-explorer.html'],
-  ['Algorithm Studio', './algorithm.html'],
-  ['Projects', './projects.html'],
-  ['Script Board', './script-board.html'],
-  ['Multiplayer', './practice.html#battle'],
-  ['Classic practice', './practice.html']
+  ['Content Pack Maker', './content-pack-maker.html'],
+  ['Phase One demo', './demo.html'],
+  ['Offline playground', './offline.html']
 ];
 
 function link(name, href, current) {
@@ -56,7 +54,11 @@ function buildNav() {
   more.append(summary);
   const menu = document.createElement('div');
   for (const [name, href] of DESTINATIONS) {
-    menu.append(link(name, href, false));
+    const page = href.split('?')[0].replace('./', '');
+    menu.append(link(name, href, page === path));
+  }
+  if (DESTINATIONS.some(([, href]) => href.replace('./', '') === path)) {
+    summary.classList.add('is-current');
   }
   more.append(menu);
   nav.append(more);
@@ -70,31 +72,33 @@ function ensureBrand(header) {
   if (!brand) {
     brand = document.createElement('a');
     brand.href = './index.html';
-    brand.textContent = 'codefield';
     header.prepend(brand);
   }
   brand.classList.add('brand');
-  if (!brand.querySelector('.brand-icon')) {
-    const icon = document.createElement('span');
+  brand.setAttribute('aria-label', 'Codefield home');
+  let icon = brand.querySelector('.brand-icon');
+  if (!icon) {
+    icon = document.createElement('span');
     icon.className = 'brand-icon';
+    icon.setAttribute('aria-hidden', 'true');
     icon.textContent = '⌘';
-    brand.prepend(icon);
-    for (const child of brand.childNodes) {
-      if (child.nodeType === 3) child.textContent = child.textContent.replace(/^[\s⌘]+/, ' ');
-    }
   }
+  icon.textContent = '⌘';
+  // One wordmark everywhere: no page-specific badges, casing, or stray links.
+  brand.replaceChildren(icon, document.createTextNode(' codefield'));
 }
 
 function mount() {
   document.documentElement.dataset.boardUi = 'on';
+  document.documentElement.dataset.page = path;
   let header = document.querySelector('body > header');
   if (!header) {
     header = document.createElement('header');
-    header.className = 'top board-top';
     const looseNav = document.querySelector('main > nav');
     document.body.prepend(header);
     if (looseNav) header.append(looseNav);
   }
+  header.classList.add('top', 'unified-header');
   ensureBrand(header);
 
   const previous = header.querySelector('nav');
@@ -104,6 +108,19 @@ function mount() {
   const nav = buildNav();
   if (previous) previous.replaceWith(nav);
   else header.append(nav);
+
+  // Direct actions belong on the right, in one visual group, no matter which
+  // page template supplied them.
+  let actions = header.querySelector(':scope > .top-right, :scope > .studio-top-actions, :scope > .unified-actions');
+  if (coach) {
+    if (!actions) {
+      actions = document.createElement('div');
+      actions.className = 'unified-actions';
+      header.append(actions);
+    }
+    actions.append(coach);
+  }
+  if (actions) actions.classList.add('unified-actions');
 
   // A loose page link already covered by the grouped nav is redundant in the
   // unified header; keep branded and action links as they are.
@@ -125,6 +142,15 @@ function mount() {
   });
 
   mountAppAttributes(header);
+  const attributes = header.querySelector('.attr-toggle');
+  if (attributes) {
+    if (!actions) {
+      actions = document.createElement('div');
+      actions.className = 'unified-actions';
+      header.append(actions);
+    }
+    actions.prepend(attributes);
+  }
 }
 
 if (document.readyState === 'loading') {

@@ -5,6 +5,7 @@ import {paths as originalPaths} from './learning-paths-data.js';
 const paths=[...originalPaths,...extraPaths];
 import {languages,languageOptions} from './languages.js';
 import {catalogIndex} from './practice-data.js';
+import {mountStudyBoard} from './learning-board.js';
 
 const $=selector=>document.querySelector(selector);
 const params=new URLSearchParams(location.search);
@@ -17,7 +18,7 @@ languageOptions(language,Object.hasOwn(languages,params.get('language'))?params.
 const node=(tag,text,className)=>{const element=document.createElement(tag);if(text!==undefined)element.textContent=text;if(className)element.className=className;return element;};
 const link=(text,href,className)=>{const a=node('a',text,className);a.href=href;return a;};
 function completed(slug){return !!store.attempts?.[slug]?.passed || (store.solutions||[]).some(row=>row.slug===slug && (row.verified || row.passed));}
-function problemLink(slug){return './practice.html?'+new URLSearchParams({p:slug,language:language.value,mode:'problem',path:selected.id});}
+function problemLink(slug){return './problems-v2.html?'+new URLSearchParams({p:slug,language:language.value,mode:'problem',path:selected.id});}
 function renderList(){
   const filter=$('#path-filter').value.toLowerCase().trim(),list=$('#path-list');list.replaceChildren();
   for(const path of paths.filter(item=>(item.title+' '+item.intro).toLowerCase().includes(filter))){
@@ -47,6 +48,23 @@ function render(){
   const text=node('div');text.append(node('strong',completedCount+' / '+all.length+' problems'),node('small','Examples passed on this device'));
   const milestone=node('p',completedCount===all.length?'✦ Path complete':completedCount>=6?'✦ Advanced explorer':completedCount>=3?'✦ First stage milestone':completedCount?'✦ First problem milestone':'Your first solved problem starts this path.','path-milestone');
   text.append(milestone);dashboard.append(ring,text);heading.append(dashboard);content.append(heading);
+  const studyHost=node('div',undefined,'path-study-board');
+  content.append(studyHost);
+  const nextProblem=catalog.find(problem=>problem.slug===next);
+  mountStudyBoard(studyHost,{
+    key:'path:'+selected.id,
+    surface:'path',
+    context:{
+      title:selected.title,
+      kind:'Skill path',
+      track:selected.stages.length+' stages · '+all.length+' problems',
+      language:languages[language.value]||language.value,
+      objective:selected.intro,
+      stage:selected.stages[0]?.[0]||'',
+      actionHref:next?problemLink(next):'./problems-v2.html',
+      actionLabel:next?'Open '+(nextProblem?.title||next.replaceAll('-',' ')):'Browse practice'
+    }
+  });
   selected.stages.forEach((stage,index)=>{
     const [title,guide,...slugs]=stage,section=node('section',undefined,'path-stage');
     const top=node('div',undefined,'stage-heading');

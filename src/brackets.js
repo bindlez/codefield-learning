@@ -67,3 +67,20 @@ export function wordOccurrences(source, caret = source.length, language = 'ruby'
   }
   return ranges;
 }
+
+/**
+ * Select the word under the caret, or move the selection to the next exact
+ * occurrence of the selected text. This mirrors the first step of VS Code's
+ * Ctrl+D flow without pretending a textarea can hold multiple cursors.
+ */
+export function nextOccurrence(source, start = 0, end = start) {
+  if (start !== end) {
+    const query = source.slice(start, end);
+    if (!query) return null;
+    let found = source.indexOf(query, end);
+    if (found < 0) found = source.indexOf(query, 0);
+    return found < 0 ? null : {start: found, end: found + query.length};
+  }
+  const word = wordAt(source, start);
+  return word ? {start: word.start, end: word.end} : null;
+}

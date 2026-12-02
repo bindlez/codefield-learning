@@ -9,10 +9,23 @@ import {runProgram} from './languages.js';
 import {textOf} from './sanitize.js';
 import {variants} from './variants.js';
 import {problemStarter} from './problem-starter.js';
+import {loadLibrary,saveLibrary,saveProblemDraft,findProblemFolder,childFile,extensionFor} from './workspace-library.js';
 
 const key='codefield.practice.v1';
 function draftKey(slug,language,variant=false){return slug+(language==='javascript'?'':':'+language)+(variant?':harder':'');}
 function readStore(){try{return JSON.parse(localStorage.getItem(key) || '{}');}catch{return {};}}
+function workspaceProblem(problem,variant){return {slug:problem.slug,title:problem.title,number:problem.number ?? problem.questionFrontendId ?? null,difficulty:problem.difficulty || '',variant:Boolean(variant)};}
+function libraryDraft(problem,language,variant){
+  try{
+    const library=loadLibrary();
+    const folder=findProblemFolder(library,problem.slug,variant);
+    if(!folder)return null;
+    return childFile(library,folder.id,'draft.'+extensionFor(language))?.code ?? null;
+  }catch{return null;}
+}
+function mirrorDraft(problem,language,variant,code){
+  try{const library=loadLibrary();saveProblemDraft(library,workspaceProblem(problem,variant),language,code);saveLibrary(library);}catch{}
+}
 
 export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
   let active=null, runner=null, controller=null, revision=0, checkTimer=null;
@@ -66,7 +79,12 @@ export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
   trace.querySelector('[data-next]').onclick=()=>{stepIndex=Math.min(steps.length-1,stepIndex+1);showStep();};
   function saveDraft(){
     if(!active || language()!==active.language)return false;
-    try{const store=readStore();store.drafts??={};store.drafts[draftKey(active.problem.slug,active.language,active.variant)]=editor().getValue();localStorage.setItem(key,JSON.stringify(store));return true;}
+    try{
+      const code=editor().getValue();
+      const store=readStore();store.drafts??={};store.drafts[draftKey(active.problem.slug,active.language,active.variant)]=code;localStorage.setItem(key,JSON.stringify(store));
+      mirrorDraft(active.problem,active.language,active.variant,code);
+      return true;
+    }
     catch{output.textContent='Could not save this draft. Copy it before leaving.';return false;}
   }
   function close(){
@@ -84,14 +102,14 @@ export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
       const plan=testsFromProblem(problem), store=readStore();
       variant=variant && !!variants[problem.slug];
       if(variant)plan.tests=variants[problem.slug].tests.map(test=>({...test,known:true}));
-      const draft=store.drafts?.[draftKey(problem.slug,lang,variant)];
+      const draft=store.drafts?.[draftKey(problem.slug,lang,variant)] ?? libraryDraft(problem,lang,variant);
       const code=draft ?? problemStarter(problem,plan,lang);
       backup('Before opening '+problem.title);
       active=null;
       if(language()!==lang)changeLanguage(lang);
       editor().setValue(code);active={problem,plan,language:lang,variant};
       title.textContent=problem.title+(variant?' · '+variants[problem.slug].title:'');statement.textContent=variant?variants[problem.slug].description:textOf(problem.content || '').slice(0,1800);
-      link.href='./practice.html?mode=problem&p='+encodeURIComponent(problem.slug)+'&language='+encodeURIComponent(lang)+(variant?'&variant=harder':'');
+      link.href='./problems-v2.html?mode=problem&p='+encodeURIComponent(problem.slug)+'&language='+encodeURIComponent(lang)+(variant?'&variant=harder':'');
       bar.querySelector('[data-check]').textContent=isRemote(lang)?'Check examples remotely':'Check examples';
       bar.querySelector('[data-remote]').hidden=!isRemote(lang)||remoteConsent.has(lang);
       output.textContent=!plan.tests.length?'Open the problem in practice to load supported examples.':isRemote(lang)&&!remoteConsent.has(lang)?'Enable remote auto-check to send your code to the compiler as you pause.':'Checking published examples after you pause…';

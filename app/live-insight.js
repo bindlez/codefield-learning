@@ -1,0 +1,145 @@
+// Compact, scene-language summary for the right-hand auto-run panel.
+// The scene model stays the only source of truth for iteration, condition and
+// value details; this module only turns one selected step into readable DOM.
+
+import {buildSceneModel, eventLabel} from './execution-scene-model.js';
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function clear(host) {
+  if (!host) return;
+  host.hidden = true;
+  host.replaceChildren();
+  delete host.dataset.event;
+}
+
+export function liveInsightIndex(steps, source = '') {
+  const list = Array.isArray(steps) ? steps.filter(step => step && typeof step === 'object') : [];
+  let fallback = 0;
+  for (let index = list.length - 1; index >= 0; index -= 1) {
+    if (list[index].event === 'end') continue;
+    if (!fallback) fallback = index;
+    const model = buildSceneModel({source, steps: list, index});
+    if (model.iteration || model.condition || model.recentCondition) return index;
+  }
+  return fallback;
+}
+
+function cellsFor(value) {
+  if (value?.kind === 'array' && Array.isArray(value.cells)) return value.cells;
+  if (value?.kind === 'string' && Array.isArray(value.characters)) return value.characters;
+  return [];
+}
+
+function caption(text) {
+  return element('span', 'live-caption', text);
+}
+
+function addValues(host, model) {
+  const hiddenNames = model.iteration ? new Set([model.iteration.parent.name, model.iteration.item.name]) : new Set();
+  const values = model.variables
+    .filter(value => !value.missing && !hiddenNames.has(value.name))
+    .slice(0, 4);
+  if (!values.length) return;
+  const card = element('section', 'live-values');
+  card.append(caption('VALUES'));
+  for (const value of values) {
+    const row = element('div', `live-value${value.changed ? ' is-changed' : ''}`);
+    row.append(element('code', 'live-value-name', value.name));
+    row.append(element('span', 'live-value-text', value.changed && value.previous ? value.previous + ' → ' : '= '));
+    row.append(element('code', 'live-value-display', value.display));
+    card.append(row);
+  }
+  host.append(card);
+}
+
+export function renderLiveInsight(host, {source = '', trace = null} = {}) {
+  if (!host) return null;
+  const steps = Array.isArray(trace?.steps) ? trace.steps : [];
+  if (!steps.length) {
+    clear(host);
+    return null;
+  }
+  const index = liveInsightIndex(steps, source);
+  const model = buildSceneModel({source, steps, index});
+  if (model.empty) {
+    clear(host);
+    return null;
+  }
+
+  const focus = model.condition ? 'condition' : model.iteration ? 'iteration' : model.recentCondition ? 'condition' : model.event;
+  host.hidden = false;
+  host.dataset.event = focus;
+  host.replaceChildren();
+
+  const head = element('div', 'live-insight-head');
+  const pill = element('span', 'live-event-pill', eventLabel(focus).toUpperCase());
+  pill.dataset.event = focus;
+  head.append(pill, element('span', 'live-step', 'STEP ' + (model.index + 1) + ' / ' + model.total));
+  host.append(head);
+
+  const line = element('div', 'live-line');
+  line.append(element('span', 'live-line-number', 'LINE ' + model.activeLine));
+  const activeSource = model.code.lines.find(item => item.active)?.text?.trim();
+  if (activeSource) line.append(element('code', 'live-source-snippet', activeSource));
+  host.append(line);
+
+  const iteration = model.iteration;
+  if (iteration) {
+    const card = element('section', 'live-iteration');
+    const top = element('div', 'live-iteration-top');
+    top.append(caption('ITERATING'));
+    top.append(element('code', 'live-name', iteration.parent.name));
+    top.append(element('span', 'live-count', iteration.parent.display));
+    card.append(top);
+
+    const cells = cellsFor(iteration.parent).slice(0, 12);
+    if (cells.length) {
+      const strip = element('div', 'live-cells');
+      const active = new Set(iteration.activeIndexes || []);
+      cells.forEach((cell, index) => {
+        const item = element('span', 'live-cell' + (active.has(index) ? ' is-active' : ''), cell);
+        strip.append(item);
+      });
+      if (cellsFor(iteration.parent).length > cells.length) strip.append(element('span', 'live-more', '…'));
+      card.append(strip);
+    }
+
+    const current = element('div', 'live-iteration-current');
+    current.append(caption('CURRENT'));
+    current.append(element('code', 'live-name', iteration.item.name));
+    current.append(element('code', 'live-value-display', iteration.item.display));
+    card.append(current);
+
+    if (iteration.expression) {
+      const body = element('div', 'live-expression');
+      body.append(caption('BODY'));
+      body.append(element('code', 'live-expression-code', iteration.expression));
+      card.append(body);
+    }
+    host.append(card);
+  }
+
+  const condition = model.condition || model.recentCondition;
+  if (condition) {
+    const card = element('section', 'live-condition');
+    card.dataset.truth = String(condition.truth);
+    const label = model.condition ? 'CONDITION' : 'LAST CONDITION';
+    card.append(caption(label));
+    card.append(element('code', 'live-condition-text', condition.text));
+    card.append(element('strong', 'live-truth', condition.truth ? 'TRUE' : 'FALSE'));
+    host.append(card);
+  }
+
+  addValues(host, model);
+  return model;
+}
+
+export function clearLiveInsight(host) {
+  clear(host);
+}

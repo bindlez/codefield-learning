@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Content Pack Maker · Codefield</title>
+<link rel="stylesheet" href="problem-trails.css">
+<link rel="stylesheet" href="content-pack-maker.css">
+<link rel="stylesheet" href="./unified-nav.css">
+<link rel="stylesheet" href="./board-ui.css">
+<link rel="stylesheet" href="./ui-system.css">
+<script type="module" src="./unified-nav.js"></script>
+</head><body>
+<header><a class="brand" href="index.html">⌘ codefield</a><nav><a href="problem-maker.html">Problem Maker</a><a href="problem-trails.html?browse=1">Problems</a><a href="problem-trails.html">Programs</a></nav></header>
+<main class="pack-main">
+  <p class="label">CONTENT SDK</p>
+  <h1>Content Pack Maker</h1>
+  <p class="pack-lead">Import a complete SDK pack as JSON, validate every tutorial and path reference, then preview the lessons before sharing or downloading a normalized pack.</p>
+  <div class="pack-layout">
+    <section class="panel pack-editor" aria-labelledby="pack-editor-title">
+      <h2 id="pack-editor-title">Pack source</h2>
+      <div class="pack-actions">
+        <label class="upload">Import JSON <input id="pack-file" type="file" accept=".json,application/json"></label>
+        <button id="load-starter" type="button">Load starter pack</button>
+        <button id="validate" class="action" type="button">Validate pack</button>
+        <button id="download" type="button" disabled>Download normalized</button>
+      </div>
+      <label class="pack-source-label">Content pack JSON<textarea id="pack-source" spellcheck="false" rows="26" placeholder="Paste a content pack here, or import a .json file."></textarea></label>
+      <p id="pack-status" class="pack-status" role="status" aria-live="polite">Paste a pack or load the starter example to begin.</p>
+      <details class="pack-help"><summary>Pack rules and format</summary>
+        <p>A pack needs an <code>id</code>, a <code>title</code>, at least one path, and unique ids across problems, tutorials, and paths. Normalized packs include <code>format: "codefield-content-pack"</code> and <code>version: 1</code>; raw authoring objects from the SDK guide are accepted too.</p>
+        <p>Every path must point to tutorials and problems in the same pack. Every tutorial belongs to exactly one path. Invalid references, quiz answers, and checkpoint shapes are reported without replacing your draft.</p>
+      </details>
+    </section>
+    <section class="panel pack-preview-panel" aria-labelledby="pack-preview-title">
+      <div class="pack-preview-head"><h2 id="pack-preview-title">Pack preview</h2><span id="pack-stats" class="pack-stats"></span></div>
+      <div id="pack-preview" class="pack-preview"><p class="pack-empty">A validated pack will show its paths, tutorials, checkpoints, quizzes, and problems here.</p></div>
+    </section>
+  </div>
+</main>
+<script type="module" src="content-pack-maker.js"></script>
+</body></html>

@@ -1,7 +1,157 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Algorithm Studio · Codefield</title><link rel="stylesheet" href="../src/editor.css"><link rel="stylesheet" href="studio-workspaces.css"><link rel="stylesheet" href="./shell.css"><script defer src="./workspace-palette.js"></script><link rel="stylesheet" href="./unified-nav.css"><script type="module" src="./unified-nav.js"></script><link rel="stylesheet" href="./board-ui.css">
-</head><body><main><nav><a href="index.html">Playground</a><a href="learn.html">Learn</a><a href="practice.html">Problems</a><a href="projects.html">Projects</a><a href="skill-explorer.html">Skills explorer</a><button type="button" id="coach-toggle" class="coach-toggle">AI coach</button></nav><h1>Algorithm Studio</h1><p>Design a function over an integer array, or paste an existing implementation to translate it down to base code and back out to any supported language.</p><section><h2>Pseudocode</h2><div id="pseudo"></div><p id="diagnostic" role="status"></p><details class="code-import" id="code-import"><summary>Translate existing code to base</summary><p class="code-import-note">Paste a supported implementation. It is converted locally to base pseudocode, then every selected language is regenerated from that base. No model call is made.</p><div class="code-import-controls"><label for="import-language">Source language</label><select id="import-language"></select></div><div id="import-code"></div><div class="code-import-actions"><button type="button" id="convert-base">Convert to base code</button><button type="button" id="clear-import">Clear source</button></div><p id="import-status" role="status">Paste an implementation to begin. The converter supports one function with one or two parameters, loops, if/else, returns and map lookup patterns over an integer array.</p></details><details><summary>Grammar &amp; examples</summary><pre>FUNCTION name(nums)
-SET name = expression
-FOR EACH value IN nums
-IF condition / ELSE IF condition / ELSE
-RETURN expression
-END IF / END FOR / END FUNCTION</pre><label>Describe an idea <input id="idea" placeholder="Sum the positive numbers"></label><button id="interpret">Suggest structure</button><pre id="suggestion"></pre><button id="approve" hidden>Use suggestion</button></details></section><div class="studio-columns" id="outputs"></div></main><script type="module" src="algorithm.js"></script><script type="module" src="./section-coach.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Algorithm Studio: write a plan once, read it in multiple languages, and round-trip real code through a canonical pseudocode plan.">
+  <title>Algorithm Studio · Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../src/editor.css">
+  <link rel="stylesheet" href="./shell.css">
+  <link rel="stylesheet" href="./unified-nav.css">
+  <link rel="stylesheet" href="./board-ui.css">
+  <link rel="stylesheet" href="./ui-system.css">
+  <link rel="stylesheet" href="./algorithm-studio.css">
+</head>
+<body class="algorithm-page">
+<header class="top algo-top">
+  <a class="brand" href="./index.html"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
+  <nav>
+    <a href="./index.html">Playground</a>
+    <a href="./learn.html">Learn</a>
+    <a href="./problems-v2.html">Practice</a>
+    <a href="./projects.html">Files</a>
+    <a href="./skill-explorer.html">Skills explorer</a>
+  </nav>
+  <div class="top-right">
+    <span class="algo-save" id="save-state">Saved to this browser</span>
+    <button type="button" id="coach-toggle" class="coach-toggle"><span class="dot" aria-hidden="true"></span> AI coach</button>
+  </div>
+</header>
+
+<main class="algo-main">
+  <section class="algo-hero" aria-labelledby="algo-title">
+    <div class="algo-hero-copy">
+      <p class="algo-eyebrow">ALGORITHM STUDIO <span>/</span> TRANSLATION LAB</p>
+      <h1 id="algo-title">One plan. <em>Every language.</em></h1>
+      <p class="algo-lede">Write the algorithm once in structured pseudocode. Read it back from real code. Move between eight languages through one inspectable plan — no model call, no guessed translation.</p>
+      <a class="algo-jump" href="#translate">Try the round-trip bench <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="algo-hero-stats" aria-label="Studio facts">
+      <div><strong>08</strong><span>target languages</span></div>
+      <div><strong id="pane-count">02</strong><span>code panes</span></div>
+      <div><strong>1:1</strong><span>plan-linked lines</span></div>
+    </div>
+  </section>
+
+  <section class="algo-workbench" aria-label="Canonical plan and dual code view">
+    <aside class="algo-panel algo-plan" aria-labelledby="plan-title">
+      <header class="algo-panel-head">
+        <div>
+          <p class="algo-eyebrow">01 <span>/</span> CANONICAL PLAN</p>
+          <h2 id="plan-title">Write the idea once.</h2>
+        </div>
+        <span class="algo-state" id="plan-state" data-state="valid">READY</span>
+      </header>
+      <div id="pseudo" class="algo-plan-editor"></div>
+      <p class="algo-diagnostic" id="diagnostic" role="status">Parsing the plan…</p>
+      <div class="algo-plan-meta">
+        <span id="plan-counts">—</span>
+        <span class="algo-source-of-truth">SOURCE OF TRUTH</span>
+      </div>
+
+      <section class="algo-example-block" aria-labelledby="example-title">
+        <div class="algo-subhead"><span id="example-title">START FROM A PLAN</span><span>05</span></div>
+        <div class="algo-example-list" id="example-list"></div>
+        <p class="algo-example-note" id="example-note">Pick a shape to see the same idea in two languages.</p>
+      </section>
+
+      <details class="algo-idea">
+        <summary>Describe a plan in words</summary>
+        <p>This local matcher recognizes the example plans above. It does not invent an algorithm from arbitrary prose.</p>
+        <div class="algo-idea-row">
+          <label class="sr-only" for="idea">Describe an algorithm</label>
+          <input id="idea" placeholder="Sum the positive numbers">
+          <button type="button" id="interpret" class="algo-button ghost">Suggest</button>
+        </div>
+        <pre id="suggestion" class="algo-suggestion"></pre>
+        <button type="button" id="approve" class="algo-button primary" hidden>Use this plan</button>
+      </details>
+    </aside>
+
+    <section class="algo-code" aria-labelledby="code-title">
+      <header class="algo-code-bar">
+        <div>
+          <p class="algo-eyebrow">02 <span>/</span> DUAL CODING</p>
+          <h2 id="code-title">Read it in more than one language.</h2>
+        </div>
+        <div class="algo-add-controls">
+          <label class="algo-add-label" for="add-language">Add</label>
+          <select id="add-language" aria-label="Language to add"></select>
+          <button type="button" id="add-pane" class="algo-button ghost">+ Add pane</button>
+        </div>
+      </header>
+
+      <div id="outputs" class="algo-code-grid" aria-live="polite"></div>
+
+      <div id="algorithm-run" class="algo-run-slot" aria-label="Run the generated JavaScript"></div>
+    </section>
+  </section>
+
+  <section class="algo-translate" id="translate" aria-labelledby="translate-title">
+    <header class="algo-section-head">
+      <div>
+        <p class="algo-eyebrow">03 <span>/</span> ROUND-TRIP TRANSLATION</p>
+        <h2 id="translate-title">Start from code. Return to the plan.</h2>
+        <p>Paste a supported implementation. The deterministic parser reads it back into the canonical plan, then regenerates the target you choose.</p>
+      </div>
+      <div class="algo-flow-chips" aria-hidden="true">
+        <span>SOURCE</span><i>→</i><span>PLAN</span><i>→</i><span>TARGET</span>
+      </div>
+    </header>
+
+    <div class="algo-translate-grid">
+      <article class="algo-translate-card">
+        <header class="algo-card-head">
+          <span>01 <b>/</b> SOURCE</span>
+          <label for="import-language">Language <select id="import-language"></select></label>
+        </header>
+        <div id="import-code" class="algo-import-editor"></div>
+        <div class="algo-card-actions">
+          <button type="button" id="convert-base" class="algo-button primary">Read code as plan <span aria-hidden="true">→</span></button>
+          <button type="button" id="clear-import" class="algo-button ghost">Clear</button>
+        </div>
+        <p class="algo-status-line" id="import-status" role="status">Paste an implementation to begin.</p>
+      </article>
+
+      <article class="algo-translate-card algo-target-card">
+        <header class="algo-card-head">
+          <span>02 <b>/</b> TARGET</span>
+          <label for="translate-target">Output <select id="translate-target"></select></label>
+        </header>
+        <div class="algo-target-meta">
+          <span id="translation-roundtrip">Waiting for a source</span>
+          <span class="algo-local-chip">LOCAL · DETERMINISTIC</span>
+        </div>
+        <pre class="algo-code-preview" id="translation-output" aria-live="polite">The target implementation will appear here.</pre>
+        <div class="algo-card-actions">
+          <button type="button" id="use-translation" class="algo-button primary" hidden>Use this plan</button>
+          <button type="button" id="copy-translation" class="algo-button ghost" disabled>Copy target</button>
+          <button type="button" id="open-translation" class="algo-button ghost" hidden>Open in dual view</button>
+        </div>
+        <p class="algo-status-line" id="translation-status" role="status">Read a source to see the canonical plan and a regenerated target.</p>
+      </article>
+    </div>
+
+    <details class="algo-base-details" open>
+      <summary>Canonical plan from the source <span id="base-count">—</span></summary>
+      <pre id="translation-base">The canonical plan will appear here after a source is read.</pre>
+    </details>
+  </section>
+</main>
+
+<script type="module" src="./algorithm.js"></script>
+<script type="module" src="./section-coach.js"></script>
+</body>
+</html>

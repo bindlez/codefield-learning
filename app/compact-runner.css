@@ -1,0 +1,262 @@
+/* The playground's left rail is an execution map first, with the old text
+   output kept one click away. The canvas renderer already has a compact mode. */
+.compact-runner-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: auto !important;
+  max-height: none !important;
+  align-self: start;
+  overflow: hidden !important;
+  padding: 0;
+}
+
+.compact-runner-panel .compact-runner {
+  display: flex;
+  flex: none;
+  height: clamp(430px, 50dvh, 540px);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 70% -10%, rgba(139, 255, 218, .08), transparent 42%),
+    #0b151b;
+  color: #e9fff7;
+}
+
+.compact-runner-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 9px;
+  border-bottom: 1px solid rgba(139, 255, 218, .12);
+}
+
+.compact-runner-title {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 7px;
+}
+
+.compact-runner-title > span:first-child {
+  flex-basis: 100%;
+  color: #8bffda;
+  font: 750 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .16em;
+}
+
+.compact-runner-title strong {
+  overflow: hidden;
+  color: #effff9;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact-runner-title .run-stage-chip {
+  padding: 2px 5px;
+  border: 1px solid #40665a;
+  border-radius: 4px;
+  color: #bfe9d8;
+  background: #14261f;
+  font: 600 9px/1.2 ui-monospace, monospace;
+}
+
+.compact-runner-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.compact-runner-actions .text-button {
+  padding: 5px 6px;
+  font-size: 11px;
+}
+
+.compact-runner-state {
+  padding: 3px 5px;
+  border: 1px solid #35594d;
+  border-radius: 4px;
+  color: #9ec8b8;
+  background: #10211d;
+  font: 700 7.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .08em;
+}
+
+.compact-runner-state[data-state="running"] {
+  border-color: #d6b76c;
+  color: #ffe1a2;
+  background: #2c2517;
+}
+
+.compact-runner-state[data-state="pass"] {
+  border-color: #8bffda;
+  color: #b8ffe8;
+  background: #12382c;
+}
+
+.compact-runner-state[data-state="fail"] {
+  border-color: #ff8f9e;
+  color: #ffd0d6;
+  background: #3a1a22;
+}
+
+.compact-runner-run {
+  min-height: 30px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.compact-runner-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 6px 10px 0;
+  border-bottom: 1px solid rgba(139, 255, 218, .1);
+}
+
+.compact-runner-tabs button {
+  appearance: none;
+  padding: 6px 9px 7px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 5px 5px 0 0;
+  color: #9fbeb5;
+  background: transparent;
+  font: 650 10px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.compact-runner-tabs button:hover { color: #e9fff7; background: rgba(139, 255, 218, .06); }
+.compact-runner-tabs button[aria-selected="true"] {
+  border-bottom-color: #8bffda;
+  color: #effff9;
+  background: rgba(139, 255, 218, .07);
+}
+
+.compact-runner-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.compact-runner-pane[hidden] { display: none !important; }
+
+.compact-runner-scene {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.runner-scene {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #071118;
+  box-shadow: none;
+}
+
+.runner-scene .xscene-head { display: none; }
+
+.runner-scene .xscene-stage {
+  flex: 1;
+  height: auto;
+  min-height: 230px;
+}
+
+.runner-scene .xscene-empty {
+  gap: 5px;
+  padding: 14px;
+}
+
+.runner-scene .xscene-empty-mark { width: 24px; height: 24px; font-size: 11px; }
+.runner-scene .xscene-empty strong { font-size: 11px; }
+.runner-scene .xscene-empty p { max-width: 210px; font-size: 9.5px; line-height: 1.45; }
+.runner-scene .xscene-trace { margin-top: 2px; padding: 6px 9px; font-size: 9.5px; }
+.runner-scene .xscene-corner { display: none; }
+
+.runner-scene .xscene-foot {
+  display: grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items: center;
+  gap: 5px 8px;
+  padding: 7px 9px;
+}
+
+.runner-scene .xscene-transport { grid-column: 1; grid-row: 1; }
+.runner-scene .xscene-meta { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; gap: 5px; font-size: 7px; }
+.runner-scene .xscene-line { display: none; }
+.runner-scene .xscene-range { grid-column: 1/-1; grid-row: 2; width: 100%; flex: none; }
+
+.compact-runner-output {
+  padding: 8px 10px 0;
+}
+
+.compact-runner-output-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 5px;
+  color: #9fbeb5;
+  font: 700 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .1em;
+}
+
+.compact-runner-output-head .text-button { padding: 4px 5px; font-size: 10px; }
+
+.compact-runner-output .output {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  padding: 8px 4px 8px 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  line-height: 1.5;
+  scrollbar-gutter: stable;
+}
+
+.compact-runner-output .output-foot {
+  flex: none;
+  margin: 0;
+  padding: 7px 0 9px;
+  border-top: 1px solid rgba(139, 255, 218, .1);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.compact-runner-output .history-entry { margin-bottom: 9px; }
+.compact-runner-output .history-code { font-size: 10px; }
+.compact-runner-output .history-result { font-size: 11px; }
+
+@media (max-width: 1099px) {
+  .compact-runner-panel { height: auto !important; }
+  .compact-runner-panel .compact-runner { height: 390px; }
+}
+
+@media (max-width: 620px) {
+  .compact-runner-panel { height: auto !important; min-height: 0; }
+  .compact-runner-panel .compact-runner { height: 390px; }
+  .compact-runner-head { align-items: flex-start; flex-direction: column; }
+  .compact-runner-actions { width: 100%; justify-content: flex-start; }
+  .compact-runner-run { margin-left: auto; }
+}

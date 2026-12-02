@@ -32,7 +32,7 @@ async function shared(name) {
     await shared(target);
   }
 }
-for(const name of ['app/execution-explorer.js','app/execution-scene.js','app/execution-scene.css','app/python-record.py','app/python-replay.js','app/workspace-palette.js','app/workspace-editor.js','app/languages.js','app/problems.js','app/judge.js','app/multilang-judge.js','app/trace.js','app/problem-starter.js','src/javascript-trace.js','src/trace-normalize.js','src/trace-contract.js','src/trace-format.js','src/trace-diff.js','src/trace-story.js','src/trace-view.js','src/vendor/acorn-LICENSE','src/editor.css','app/vendor/prism/LICENSE.md'])await shared(name);
+for(const name of ['app/execution-explorer.js','app/execution-scene.js','app/execution-scene.css','app/iteration-card.js','app/python-record.py','app/python-replay.js','app/workspace-palette.js','app/workspace-editor.js','app/languages.js','app/problems.js','app/judge.js','app/multilang-judge.js','app/trace.js','app/problem-starter.js','src/javascript-trace.js','src/trace-normalize.js','src/trace-contract.js','src/trace-format.js','src/trace-diff.js','src/trace-story.js','src/trace-view.js','src/vendor/acorn-LICENSE','src/editor.css','app/vendor/prism/LICENSE.md'])await shared(name);
 const npm=path.join(root,'node_modules');
 await copy(path.join(root,'pyodide-LICENSE.txt'),'vendor/pyodide-LICENSE.txt');
 for(const name of ['pyodide.js','pyodide.asm.js','pyodide.asm.wasm','python_stdlib.zip','pyodide-lock.json'])

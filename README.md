@@ -10,11 +10,19 @@ An interactive coding workspace for learning, experimenting, and practicing prob
 
 **[Product specification and delivery plan](docs/product-spec-and-plan.md)**
 
+### Phase One demo
+
+`app/demo.html` is a recordable, 1:45 walkthrough of the editor's first phase. It mounts the real editor, runner, trace adapter, and execution scene; the lesson beat uses the same contract lesson as the app. Open `http://127.0.0.1:8765/app/demo.html?autoplay=1` to run it end to end, or add `&record=1` to hide the presenter controls for capture. The shot-by-shot script, narration, and recording checklist live in [docs/demo-video-1m45.md](docs/demo-video-1m45.md).
+
+### Algorithm Studio
+
+`app/algorithm.html` is the plan-first coding lab. Write a canonical pseudocode plan, compare linked JavaScript and Python panes, add up to four languages, then translate real code back into the same plan and out to another language. The translator is deterministic browser code—there is no model call and no invented output. Five worked examples cover filtering, indexed lookup, counting, threshold predicates, and if/else branches; every generated line points back to its plan row. See the [Algorithm Studio guide](docs/algorithm-studio.md) for the supported grammar and translation flow.
+
 ### Start here
 
 1. Download the extension archive from the latest GitHub release and extract it.
 2. Open Edge or Chrome extensions, enable developer mode, and choose **Load unpacked**. Select the extracted folder.
-3. Open a LeetCode problem and select **Codefield**. Your draft saves automatically in this browser; **Save** keeps a named copy and **Files** opens your saved work.
+3. Open a LeetCode problem and select **Codefield**. Your draft saves automatically in this browser; **Save** files the solution under its problem and language, and **Files** opens the shared folder and version history.
 
 The extension runs published examples automatically where supported. A green example result helps you check your work; submit on LeetCode for its official verdict and hidden tests.
 
@@ -29,9 +37,8 @@ On Windows, double-click `Start Codefield.cmd`. To enable the website's **Start 
 Run `node server.js` with Node.js 22 or newer, then open http://127.0.0.1:8765/. No dependency installation or build is required. Run the checks with `node --test tests/*.test.js`.
 
 - **Playground** includes the existing editor, saved work, language comparisons, generated practice sets and five interactive code challenges. Open **AI studio** to start a challenge, answer it, request a hint or reveal a walkthrough. **Pop out** opens a compact editor that runs after you pause and shares edits with the playground. On Windows, the local server attempts to make it borderless and always on top. Drag the LIVE RESULT label to move it and press Escape to close it. Browser and window-system support can vary.
-- **Beginner** provides a 14-step path from first code through introductory practice problems. It uses saved lesson checkpoints and verified practice results to show progress.
-- **Learn** has 16 JavaScript-authored lessons across four tracks. Checkpoints and the notebook offer eight language editors and keep drafts separately. Lesson examples and reference solutions are written in JavaScript.
-- **Practice** searches the live LeetCode problem catalog by title, difficulty and topic. Open a problem by number, slug or URL. The local server imports public statements and starters on demand and caches successful requests. Supported scalar and array function examples can also run in Ruby, Python, JavaScript, Rust, C++, C#, Java and Crystal. Unsupported signatures require custom test calls. Use **Open on LeetCode** for official submissions, hidden tests and account-gated material.
+- **Learn** is the single learning surface: 17 universal lessons across four tracks plus 54 source-grounded path tutorials — **Ruby** (19), **Rails** (11), **Rust** (12), and **Go** (12). The Ruby checkpoints run in the Ruby worker; Rails examples are honestly marked read-only, and each Rails lesson still has a small runnable Ruby checkpoint. Every path links into matching practice problems. The retired Beginner, Learn 2.0, and First problem routes redirect here.
+- **Practice** is the canonical problem workspace at `problems-v2.html`; `practice.html` redirects there with its query string intact. It searches the live LeetCode problem catalog by title, difficulty and topic. Open a problem by number, slug or URL. The local server imports public statements and starters on demand and caches successful requests. Supported scalar and array function examples can also run in Ruby, Python, JavaScript, Rust, C++, C#, Java and Crystal. Unsupported signatures require custom test calls. Use **Open on LeetCode** for official submissions, hidden tests and account-gated material.
 - **AI coach** shares one model connection across all three modes. With Ollama running, a loaded chat model is selected automatically. **Detect local model** checks Ollama, Strata, LM Studio and llama.cpp. For a second PC or custom server, select the provider and enter its address under **Connection**. Hosted OpenAI-compatible servers and Gemini can also be selected. Model preferences persist in this browser; provider keys entered in the UI are scoped to the tab session.
 - **Static hosting** includes the bundled catalog index, ten built-in practice problems, lessons and playground. Other indexed problems open on LeetCode. Local-server mode adds live imports and proxied local AI. Static AI requests require the provider to allow the browser origin. The existing Pages bridge is available in `app/local-bridge.mjs`.
 - Refresh the bundled public catalog metadata with `node server/refresh-catalog.js`. This updates titles, difficulty, tags and links. Ruby fetches its WebAssembly runtime on first use.
@@ -43,6 +50,8 @@ Only run code you trust. Browser workers are not security sandboxes; code can us
 Select a method to open its official documentation and browse adjacent methods. Ruby and Rust reference pages can be opened inside the workspace; other links open the provider's site. Links are best-effort, especially for inherited or dynamically defined methods. The official sources supply the documentation and may change or be unavailable.
 
 The practice lab saves locally created problems in browser storage and compares the last run's printed output with an expected output. It is a basic output check, not an isolated test suite or full online judge. Tutor and translation requests use the shared model connection. Review generated code before running it.
+
+Learning content is deliberately narrow and referenced. Ruby follows the official Ruby documentation and methods reference, Rails follows the Rails Guides, Rust follows *The Rust Programming Language*, and Go follows *A Tour of Go* and *Effective Go*. Tutorials use a predict → run → explain → apply loop, worked examples that fade into independent checkpoints, and retrieval questions; they do not copy the source tutorials. The [Content SDK guide](docs/content-sdk.md) documents the authoring format.
 
 The learning studio includes named local files and snippets, independent comparison editors, an embedded reference browser, simple task progress, and a lexical code breakdown. Local browser data is best-effort and may be cleared. The breakdown is approximate, not a semantic parser. Some documentation sites block embedding and must be opened separately. Rust and C++ comparison runs send code to external execution services after the user clicks Run.
 
@@ -82,7 +91,15 @@ Ruby's lightweight inference also follows string arrays produced by `split`, num
 
 ## Ruby Trail
 
-Open **Ruby Trail** from the playground to explore Ruby lessons, a prediction review, and a guided tour of the official documentation. Progress and notebook entries stay in this browser. See the [Ruby Trail guide](docs/ruby-trail-guide.md) and [development journal](docs/ruby-trail-journal.md) for usage and current limits.
+Open **Ruby Trail** from the playground to explore Ruby lessons, a prediction review, and a guided tour of the official documentation. Progress and notebook entries stay in this browser. See the [Ruby Trail guide](docs/ruby-trail-guide.md) and [development journal](docs/ruby-trail-journal.md) for usage and current limits. The longer SDK-authored Ruby, Rails, Rust, and Go paths live in **Learn**.
+
+## Content SDK
+
+Add a problem, a tutorial, or a whole learning path with one declarative pack. Validation catches missing ids, broken path references, bad quiz answers, and malformed checkpoints before anything reaches the UI. Problems use the existing judge; tutorials render in Learn; paths become tracks with practice links.
+
+- Read the [Content SDK guide](docs/content-sdk.md) for the schema, a complete example, and an AI authoring prompt.
+- Run `npm run validate:content` to check every shipped pack.
+- Run `node tools/validate-content.js path/to/pack.js` to check one new pack before adding it to `app/content/index.js`.
 
 **Editor insights:** The shared editor's panel includes code overview, inferred bindings, chains, recorded trace navigation, a self-reported skills checklist, find/replace, line navigation, and appearance settings. In the LeetCode extension, select a live variable to browse available methods. Trace markers navigate recorded steps; they do not pause execution. Coverage varies by language and inference never evaluates source merely to show a suggestion.
 In **Explore your code → Appearance**, choose a preset or adjust the syntax, text, background, gutter, caret, and selection colors. Edits apply immediately and the active palette is remembered locally. Enter a name and choose **Save** to keep a snapshot. Select a saved theme and choose **Load** to restore it. **Export current** downloads a JSON theme file. **Import** previews that file in another browser or in the extension, where you can save it under a new name. Browser data clearing removes local themes, so export any favorites you want to keep.

@@ -1,5 +1,5 @@
 // Structured integer-array algorithms. Each instruction retains its source row.
-export const sample='FUNCTION total(nums)\nSET sum = 0\nFOR EACH number IN nums\n  IF number > 0\n    SET sum = sum + number\n  END IF\nEND FOR\nRETURN sum\nEND FUNCTION';
+export const sample='FUNCTION total(nums)\n  SET sum = 0\n  FOR EACH number IN nums\n    IF number > 0\n      SET sum = sum + number\n    END IF\n  END FOR\n  RETURN sum\nEND FUNCTION';
 const id='[A-Za-z_][A-Za-z_0-9]*';
 const rules=[
   ['map',new RegExp('^CREATE (?:an? )?empty map called ('+id+')$','i')],

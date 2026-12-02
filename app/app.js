@@ -18,6 +18,7 @@ import { tokenizeRuby } from '../src/languages/ruby.js';
 import { tokenizeJavaScript } from '../src/languages/javascript.js';
 import { selectionContext } from '../src/completion.js';
 import { inferContext, inferCurrent, inferVariables } from '../src/inference.js';
+import { mountMethodDock } from './method-dock.js';
 import { tokenizeRust } from '../src/languages/rust.js';
 import { tokenizePython } from '../src/languages/python.js';
 import { tokenizeCpp } from '../src/languages/cpp.js';
@@ -29,6 +30,8 @@ import { rustProgram } from './rust-snippet.js';
 import { initStudio } from './studio.js';
 import { initAI } from './ai-studio.js';
 import { mountPlaygroundStage } from './run-stage-adapters.js';
+import { recordExecution } from './record-trace.js';
+import { clearLiveInsight, renderLiveInsight } from './live-insight.js';
 const $ = selector => document.querySelector(selector);
 const storageKey = 'codefield.workspace.v2';
 let state = {language:'ruby',code:{},history:[],notes:''};
@@ -45,56 +48,29 @@ if(new URLSearchParams(location.search).get('from')==='blocks'){
   }
  }catch{}
 }
-let editor, worker, timer, ready=false, pending=false, booting=false, currentMethods=[], submittedCode="", completionId=0, playgroundStage=null;
+let editor, worker, timer, ready=false, pending=false, booting=false, currentMethods=[], submittedCode="", completionId=0, playgroundStage=null, playgroundTraceVersion=0, methodDock=null;
 let selectionId=0, selectedItems=null, selectedReceiver='', selectedType='', selectedOwners={}, selectedIsInferred=false;
 let inferTimer, rustAbort;
 let activeProblem=null, editingProblemId=null, problemControl;
-let previewTimer, previewWorker, previewTimeout, explorationKey='';
+let previewTimer, previewWorker, previewTimeout, explorationKey='', liveTraceToken=0;
 const learningPanel=document.createElement('section');
 learningPanel.className='panel learning-panel';
 learningPanel.setAttribute('aria-label','Method learning details');
 learningPanel.innerHTML='<div class="learning-head"><p class="eyebrow">METHOD EXPLORER</p><h2>Learn as you type</h2><p>Highlight a suggestion or select code to explore it.</p></div><div id="parent-path" class="parent-path" aria-label="Expression parents"></div><div id="learning-detail"></div>';
 $('#reference .reference').after(learningPanel);
-$('#learning-detail').append($('#selected-detail'));
-const referenceColumns = $('#reference');
-const divider = document.createElement('div');
-divider.className = 'reference-divider';
-divider.title = 'Drag to resize the reference panels';
-divider.tabIndex = 0;
-divider.setAttribute('role','separator');
-divider.setAttribute('aria-label','Resize reference panels');
-divider.setAttribute('aria-orientation','vertical');
-divider.setAttribute('aria-valuemin','25');
-divider.setAttribute('aria-valuemax','75');
-function setReferenceSplit(value, remember = true) {
-  const split = Math.max(25, Math.min(75, Math.round(value)));
-  referenceColumns.style.setProperty('--reference-size', split + '%');
-  divider.setAttribute('aria-valuenow', String(split));
-  if (remember) { try { localStorage.setItem('codefield.reference.split', String(split)); } catch {} }
-}
-let savedSplit = 50;
-try { savedSplit = Number(localStorage.getItem('codefield.reference.split')) || 50; } catch {}
-setReferenceSplit(savedSplit, false);
-referenceColumns.querySelector('.reference').after(divider);
-divider.addEventListener('pointerdown', event => {
-  if (event.button !== 0) return;
-  divider.setPointerCapture(event.pointerId);
-  event.preventDefault();
-});
-divider.addEventListener('pointermove', event => {
-  if (!divider.hasPointerCapture(event.pointerId)) return;
-  const rect = referenceColumns.getBoundingClientRect();
-  if (rect.width) setReferenceSplit((event.clientX - rect.left) * 100 / rect.width);
-});
-divider.addEventListener('keydown', event => {
-  if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
-  event.preventDefault();
-  const current = Number(divider.getAttribute('aria-valuenow'));
-  setReferenceSplit(event.key === 'Home' ? 25 : event.key === 'End' ? 75 : current + (event.key === 'ArrowRight' ? 5 : -5));
-});
+const learningDetail=learningPanel.querySelector('#learning-detail');
+const selectedPanel=$('#selected-panel');
+const selectedFilter=document.createElement('label');
+selectedFilter.className='selected-filter';
+selectedFilter.innerHTML='<span>Filter methods</span><input id="selected-search" type="search" placeholder="Filter these methods…" autocomplete="off" spellcheck="false">';
+selectedPanel.querySelector('.selected-caption')?.replaceChildren(document.createTextNode('SELECTED VALUE'));
+$('#selected-clear').textContent='Clear';
+selectedPanel.insertBefore(selectedFilter,$('#selected-methods'));
+learningPanel.insertBefore(selectedPanel,learningDetail);
+selectedFilter.querySelector('#selected-search').addEventListener('input',()=>renderSelectedMethods());
 const previewPanel=document.createElement('section');
 previewPanel.className='panel live-preview';
-previewPanel.innerHTML='<div class="panel-bar"><div><span class="section-label">LIVE RESULT</span><p>Fresh run after you pause</p></div><label class="preview-toggle"><input id="live-preview-toggle" type="checkbox"> Auto-run</label></div><pre id="live-preview-output" role="status">Enable auto-run to preview your code as you type.</pre><p class="live-note">Use p age on its own line to inspect a value. Simple Go probes preview locally. Compiled auto-runs use online services.</p>';
+previewPanel.innerHTML='<div class="panel-bar"><div><span class="section-label">LIVE RESULT</span><p id="live-preview-status">Fresh run after you pause</p></div><label class="preview-toggle"><input id="live-preview-toggle" type="checkbox"> Auto-run</label></div><div class="live-preview-body"><div id="live-preview-insight" class="live-insight" hidden></div><div class="live-output-wrap"><span class="live-output-label">OUTPUT</span><pre id="live-preview-output" role="status">Enable auto-run to preview your code as you type.</pre></div></div><p class="live-note">Use p age on its own line to inspect a value. Simple Go probes preview locally. Compiled auto-runs use online services.</p>';
 $('.output-panel').before(previewPanel);
 const codeMap=document.createElement('section');codeMap.className='panel code-map';codeMap.setAttribute('aria-label','Code map');
 codeMap.innerHTML='<div class="code-map-head"><div><span class="section-label">CODE MAP</span><p>Click a variable to explore methods or use ↗ to select its assignment. Types are inferred.</p></div><span class="code-map-badge">LIVE</span></div><div class="code-map-body"><div><span class="selected-caption">VARIABLES</span><div id="code-map-vars" class="code-map-chips"></div></div><div><span class="selected-caption">EXPRESSION PATH</span><div id="code-map-path" class="code-map-chips"></div></div></div>';
@@ -263,7 +239,7 @@ function previewCompletion(item){
  clearTimeout(inferTimer);const {context,result,inferred}=item.explore;const key=JSON.stringify([state.language,context.receiver,context.chain,result.receiverType]);
  selectionId++;selectedIsInferred=false;selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||inferred?.type||'';
  selectedReceiver=context.receiver+context.chain.map(step=>step.startsWith('[')?step:'.'+step).join('');
- if(key!==explorationKey){explorationKey=key;$('#selected-panel').hidden=false;$('#reference-list').hidden=true;$('#selected-expression').textContent=selectedReceiver;$('#selected-message').textContent=`${inferred?.uncertain?'Tentative · ':''}${selectedType} · ${selectedItems.length} methods`;$('#search').value='';renderSelectedMethods();renderParents(context)}
+ if(key!==explorationKey){explorationKey=key;$('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;$('#selected-message').textContent=`${inferred?.uncertain?'Tentative · ':''}${selectedType} · ${selectedItems.length} methods`;$('#search').value='';$('#selected-search').value='';renderSelectedMethods();renderParents(context)}
  showMethodDetail(item.label,documentationFor(item.label,selectedType),false);
 }
 function visibleMethod(name){return $('#show-operators').checked || (/^[A-Za-z]/.test(name) && !name.startsWith('__'))}
@@ -286,8 +262,8 @@ function queueInference(value,caret){
   if(id!==selectionId || language!==state.language || !result.methods.length)return;
   selectedIsInferred=true;selectedReceiver=inferred.label;selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||inferred.type;
   renderParents(selectionContext(inferred.known||''));
-  $('#selected-panel').hidden=false;$('#reference-list').hidden=true;$('#selected-expression').textContent=selectedReceiver;
-  $('#selected-detail').hidden=true;$('#search').value='';
+  $('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;
+  $('#selected-detail').hidden=true;$('#search').value='';$('#selected-search').value='';
   $('#selected-message').textContent=`${inferred.uncertain?'Tentative type':'Inferred'}: ${selectedType} · ${selectedItems.length} ${['rust','cpp'].includes(language)?'suggested':'available'} methods. ${inferred.uncertain?'Some earlier code could not be verified.':''}`;
   renderSelectedMethods();
  },220);
@@ -296,11 +272,11 @@ async function inspectSelection(value,parent=null,overrideType=null){
  clearTimeout(inferTimer);
  const context=parent || selectionContext(value), id=++selectionId;
  selectedIsInferred=false;selectedReceiver=parent ? parent.receiver + parent.chain.map(step=>step.startsWith('[')?step:'.'+step).join('') : value.trim();selectedItems=[];selectedType='';
- $('#selected-panel').hidden=false;$('#reference-list').hidden=true;$('#selected-expression').textContent=selectedReceiver;
+ $('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;
  if(!context){$('#selected-message').textContent='Select a single variable, string, array, or supported method chain to inspect it.';$('#selected-methods').replaceChildren();$('#selected-detail').hidden=true;return}
  explorationKey='';renderParents(context);
  $('#selected-message').textContent='Finding methods…';
- $('#selected-methods').replaceChildren();$('#selected-detail').hidden=true;$('#search').value='';
+ $('#selected-methods').replaceChildren();$('#selected-detail').hidden=true;$('#search').value='';$('#selected-search').value='';
  const source=editor.getValue(), caret=editor.getCaret(), lineEnd=source.indexOf('\n',caret);
  let inferred=inferContext(source,lineEnd<0?source.length:lineEnd,state.language,context.receiver,context.chain);
  // Local catalogues are instant; show them while a runtime worker warms up.
@@ -324,13 +300,17 @@ async function inspectSelection(value,parent=null,overrideType=null){
  if(parent && selectedItems.includes(value))showMethodDetail(value,documentationFor(value,selectedType));
 }
 function renderSelectedMethods(){
- const list=$('#selected-methods');list.replaceChildren();const query=$('#search').value.trim().toLowerCase();
+ const list=$('#selected-methods');list.replaceChildren();const query=$('#selected-search').value.trim().toLowerCase();
  const matches=(selectedItems||[]).filter(name=>name.toLowerCase().includes(query) && (visibleMethod(name)||!!query)).sort((a,b)=>Number(!/^[A-Za-z]/.test(a))-Number(!/^[A-Za-z]/.test(b))||a.localeCompare(b));
  if(!matches.length){const p=document.createElement('p');p.className='selected-empty';p.textContent=query?'No matching methods.':'No methods to show yet.';list.append(p);return}
  for(const name of matches){const button=document.createElement('button');button.type='button';button.className='selected-method';button.dataset.method=name;button.textContent=name;const doc=documentationFor(name,selectedType);if(doc){const desc=document.createElement('small');desc.textContent=doc.description;button.append(desc)}button.onclick=()=>showMethodDetail(name,doc);button.onfocus=()=>showMethodDetail(name,doc,false);button.onkeydown=event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const buttons=[...list.querySelectorAll('button')],i=buttons.indexOf(button),next=buttons[(i+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length];next.focus()}};list.append(button)}
 }
 function showMethodDetail(name,doc,scroll=true){
  const detail=$('#selected-detail');detail.replaceChildren();detail.hidden=false;
+ // Quick-reference entries open here too; make sure the compact selected-value
+ // block is visible even when no editor selection has happened yet.
+ $('#selected-panel').hidden=false;
+ if(!$('#selected-expression').textContent.trim()){$('#selected-expression').textContent=selectedType?`${selectedType}#${name}`:name;$('#selected-message').textContent='Quick reference';}
  const preview=document.createElement('pre');preview.className='method-value-preview';
  const previewParts=(selectedReceiver || '').split('.');
  preview.textContent=previewText(methodPreview({source:editor.getValue(),caret:editor.getCaret(),language:state.language,receiver:previewParts[0],chain:previewParts.slice(1),method:name}));detail.append(preview);
@@ -360,6 +340,7 @@ function showMethodDetail(name,doc,scroll=true){
  }
  const methods=(selectedItems||[]).filter(visibleMethod).sort((a,b)=>a.localeCompare(b));const index=methods.indexOf(name);
  if(index>=0){const navigation=document.createElement('div');navigation.className='doc-nav';for(const [label,next] of [['← Previous',methods[index-1]],['Next →',methods[index+1]]]){const button=document.createElement('button');button.className='text-button';button.type='button';button.textContent=label;button.disabled=!next;button.onclick=()=>showMethodDetail(next,documentationFor(next,selectedType));navigation.append(button)}detail.append(navigation)}
+ if(scroll && methodDock)methodDock.show('methods',{scroll:true});
  if(scroll && matchMedia('(max-width: 760px)').matches)detail.scrollIntoView({block:'nearest'});
 }
 function status(text){$('#output-status').textContent='/ '+text}
@@ -382,7 +363,6 @@ function appendEntry(code,result){
 function inspect(result){currentMethods=result.methods||[];$('#inspection').hidden=false;$('#inspect-type').textContent=result.type;$('#inspect-value').textContent=result.value;renderMethods();}
 function renderMethods(){const query=$('#method-search').value.toLowerCase();const methods=currentMethods.filter(m=>m.toLowerCase().includes(query));const list=$('#methods');list.replaceChildren();for(const name of methods){const button=document.createElement('button');button.type='button';button.className='method-pill';button.textContent=name;button.onclick=()=>inspectSelection(name);list.append(button)}if(!methods.length)list.textContent='No matching methods.'}
 function showReference(){
- if(selectedItems!==null){renderSelectedMethods();return}
  const query=$('#search').value.trim().toLowerCase(),list=$('#reference-list');list.replaceChildren();
  const docs=content[state.language].docs.filter(item=>`${item.name} ${item.description}`.toLowerCase().includes(query));
  if(!docs.length){const p=document.createElement('p');p.className='empty';p.textContent='No matches. Try another search.';list.append(p);return}
@@ -406,7 +386,7 @@ function ensureWorker(){
    return;
   }
   if(message.type==='ready'){clearTimeout(timer);booting=false;ready=true;status('READY');$('#execution-note').textContent=state.language==='ruby'?'Ruby runs in your browser. State lasts until reset or reload.':state.language==='python'?'Python runs in your browser. State lasts until reset or reload.':'JavaScript runs in your browser. Use var or globalThis for names you want to reuse.';if(pending)execute();else queueInference(editor.getValue(),editor.getCaret());return}
-  if(message.type==='result'){clearTimeout(timer);pending=false;$('#run').disabled=false;const code=submittedCode;if(code===editor.getValue())showRunValues(message.result);delete message.result.observations;delete message.result.observationsLimited;appendEntry(code,message.result);state.history.push({language:state.language,code,result:message.result});state.history=state.history.slice(-50);save();if(message.result.ok)inspect(message.result);status(message.result.ok?'READY':'ERROR');if(playgroundStage?.isRunning())playgroundStage.settle(message.result.ok?'done':'fail',message.result.ok?'Program finished':'Execution failed');if(selectedItems!==null){if(selectedIsInferred)queueInference(editor.getValue(),editor.getCaret());else inspectSelection(selectedReceiver)}return}
+  if(message.type==='result'){clearTimeout(timer);pending=false;$('#run').disabled=false;const code=submittedCode;if(code===editor.getValue())showRunValues(message.result);delete message.result.observations;delete message.result.observationsLimited;appendEntry(code,message.result);state.history.push({language:state.language,code,result:message.result});state.history=state.history.slice(-50);save();if(message.result.ok)inspect(message.result);status(message.result.ok?'READY':'ERROR');if(playgroundStage?.isRunning())playgroundStage.settle(message.result.ok?'done':'fail',message.result.ok?'Program finished':'Execution failed');mapPlaygroundRun(code,state.language);if(selectedItems!==null){if(selectedIsInferred)queueInference(editor.getValue(),editor.getCaret());else inspectSelection(selectedReceiver)}return}
   if(message.type==='failure'){stop();status('ERROR');$('#execution-note').textContent='Runtime error: '+message.error+' Use Reset session to retry.';if(playgroundStage?.isRunning())playgroundStage.fail('Runtime error');}
  };
  worker.onerror=()=>{stop();status('ERROR');$('#execution-note').textContent='Could not load the runtime. Check your network connection and retry.';if(playgroundStage?.isRunning())playgroundStage.fail('Could not load the runtime');};
@@ -444,13 +424,13 @@ async function runCompiled(code){
   const result=await compileProgram(language,code,controller.signal);
   if(rustAbort!==controller)return;
   if(code===editor.getValue())showRunValues(result);
-  appendEntry(code,result);state.history.push({language,code,result});state.history=state.history.slice(-50);save();status(result.ok?'READY':'ERROR');if(playgroundStage?.isRunning())playgroundStage.settle(result.ok?'done':'fail',result.ok?'Program finished':'Execution failed');
+  appendEntry(code,result);state.history.push({language,code,result});state.history=state.history.slice(-50);save();status(result.ok?'READY':'ERROR');if(playgroundStage?.isRunning())playgroundStage.settle(result.ok?'done':'fail',result.ok?'Program finished':'Execution failed');playgroundStage?.clearAtlas?.('Run atlas supports Ruby and JavaScript runs.');
  }catch(error){if(rustAbort===controller){status('ERROR');$('#execution-note').textContent=controller.signal.aborted?'Compiler request timed out.':error.message;if(playgroundStage?.isRunning())playgroundStage.fail(controller.signal.aborted?'Compiler timed out':'Execution failed')}}
  finally{clearTimeout(deadline);if(rustAbort===controller){rustAbort=null;$('#run').disabled=false}}
 }
 let previewController;
 const recentPreviews=new Map();
-function stopLivePreview(){previewController?.abort();previewController=null;clearTimeout(previewTimer);clearTimeout(previewTimeout);if(previewWorker)previewWorker.terminate();previewWorker=null}
+function stopLivePreview(){liveTraceToken++;previewController?.abort();previewController=null;clearTimeout(previewTimer);clearTimeout(previewTimeout);if(previewWorker)previewWorker.terminate();previewWorker=null}
 function showRunValues(result) {
  if (!editor.valueHistory || !Array.isArray(result.observations)) return;
  editor.valueHistory.show(result.observations, result.observationsLimited);
@@ -460,13 +440,35 @@ function showRunValues(result) {
  }
  editor.setObservedValues([...latest.values()], 'Last observed');
 }
+const LIVE_TRACE_SOURCE = /\b(?:each|map|flat_map|select|filter|times|upto|downto|while|until|for|if|unless|elsif|case|forEach|reduce|inject)\b/;
+function showLiveTrace(trace, source) {
+  renderLiveInsight($('#live-preview-insight'), {source, trace});
+  const status = $('#live-preview-status');
+  if (status && trace?.steps?.length) status.textContent = $('#live-preview-toggle')?.checked ? 'Fresh trace after you pause' : 'Run trace';
+}
+function traceLivePreview(code, language) {
+  if (!['ruby', 'javascript'].includes(language) || !LIVE_TRACE_SOURCE.test(code)) return;
+  const token = liveTraceToken;
+  const status = $('#live-preview-status');
+  if (status) status.textContent = 'Mapping this run…';
+  recordExecution(editor, language).then(recorded => {
+    if (token !== liveTraceToken || !editor || editor.getValue() !== code || state.language !== language) return;
+    showLiveTrace(recorded.trace, code);
+    if (status) status.textContent = 'Fresh trace after you pause';
+  }).catch(() => {
+    if (token === liveTraceToken && status) status.textContent = 'Live trace unavailable';
+  });
+}
 function queueLivePreview(){
  stopLivePreview();const output=$('#live-preview-output');
+ clearLiveInsight($('#live-preview-insight'));
+ const previewStatus=$('#live-preview-status');
+ if(previewStatus)previewStatus.textContent='Fresh run after you pause';
  editor.valueHistory?.pending($('#live-preview-toggle').checked);
  delete output.dataset.verification;
  output.removeAttribute('aria-label');
  const hint=probePreview(editor.getValue());
- if(!$('#live-preview-toggle').checked){output.textContent=hint || 'Enable auto-run to preview your code as you type.';return}
+ if(!$('#live-preview-toggle').checked){if(previewStatus)previewStatus.textContent='Auto-run is off';output.textContent=hint || 'Enable auto-run to preview your code as you type.';return}
  if(['rust','c','cpp','csharp','java','crystal','go','elixir','python'].includes(state.language)){
   const language=state.language,code=editor.getValue();
   const estimate=estimateProgram(language,code);
@@ -523,7 +525,7 @@ function queueLivePreview(){
   previewTimeout=setTimeout(expire,60000);
   w.onmessage=event=>{if(previewWorker!==w)return;const message=event.data;
    if(message.type==='ready'){clearTimeout(previewTimeout);previewTimeout=setTimeout(expire,5000);w.postMessage({type:'run',code,observe:language==='ruby'});return}
-   if(message.type==='result'){clearTimeout(previewTimeout);const r=message.result;output.textContent=[r.output,r.stderr,r.ok?'⇒ '+r.value:r.error].filter(Boolean).join('\n');showRunValues(r);w.terminate();previewWorker=null}
+   if(message.type==='result'){clearTimeout(previewTimeout);const r=message.result;output.textContent=[r.output,r.stderr,r.ok?'⇒ '+r.value:r.error].filter(Boolean).join('\n');showRunValues(r);traceLivePreview(code,language);w.terminate();previewWorker=null}
    if(message.type==='failure'){clearTimeout(previewTimeout);output.textContent='Preview error: '+message.error;editor.valueHistory?.clear('Run unavailable');w.terminate();previewWorker=null}
   };
   w.onerror=()=>{if(previewWorker===w){stopLivePreview();output.textContent='Could not load the preview runtime.';editor.valueHistory?.clear('Run unavailable')}};
@@ -533,9 +535,9 @@ function queueLivePreview(){
 try { const saved=localStorage.getItem('codefield.playground.autorun'); $('#live-preview-toggle').checked=saved===null?['ruby','python','javascript'].includes(state.language):saved==='1' && ['ruby','python','javascript'].includes(state.language); } catch {}
 $('#live-preview-toggle').onchange=()=>{try{localStorage.setItem('codefield.playground.autorun',$('#live-preview-toggle').checked?'1':'0')}catch{} queueLivePreview();};
 function execute(){if($('#run').disabled)return;followOutput=true;latestButton.hidden=true;if(!ready){pending=true;ensureWorker();return}pending=false;$('#run').disabled=true;status('RUNNING');playgroundStage?.begin();const code=editor.getValue();submittedCode=code;if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(state.language)){runCompiled(code);return}worker.postMessage({type:'run',code,observe:state.language==='ruby'});timer=setTimeout(()=>{stop();status('TIMEOUT');$('#execution-note').textContent='Execution stopped after 10 seconds. The session was reset.';if(playgroundStage?.isRunning())playgroundStage.fail('Execution timed out');},10000)}
-function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();playgroundStage?.reset();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,surface:'playground',playground:true,value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onSelection:inspectSelection,onSetValue:()=>{problemControl?.onEdit();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:autoIndentEnabled(),formatOnEnter:formatOnEnterEnabled(),onChange:(value,info)=>{problemControl?.onEdit();state.code[state.language]=value;save();sendFloatingState();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · run sends code to Rust Playground':language==='elixir'?'Elixir · execution unavailable':data.filename+' · run sends code to Compiler Explorer';sendFloatingState();$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result);showReference();save();ensureWorker();queueLivePreview()}
+function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();playgroundStage?.reset();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,surface:'playground',playground:true,value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onSelection:inspectSelection,onSetValue:()=>{problemControl?.onEdit();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:autoIndentEnabled(),formatOnEnter:formatOnEnterEnabled(),onChange:(value,info)=>{problemControl?.onEdit();state.code[state.language]=value;save();sendFloatingState();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});playgroundStage?.attach?.();refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · run sends code to Rust Playground':language==='elixir'?'Elixir · execution unavailable':data.filename+' · run sends code to Compiler Explorer';sendFloatingState();$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#selected-search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result);showReference();save();ensureWorker();queueLivePreview()}
 $('#language').onchange=e=>selectLanguage(e.target.value);$('#search').oninput=showReference;$('#method-search').oninput=renderMethods;
-$('#selected-clear').onclick=()=>{selectionId++;selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#search').value='';showReference()};
+$('#selected-clear').onclick=()=>{selectionId++;selectedItems=null;selectedReceiver='';selectedType='';$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-expression').textContent='';$('#selected-message').textContent='';$('#search').value='';$('#selected-search').value='';showReference()};
 $('#starter').onclick=()=>{const text=activeProblem?.language===state.language?activeProblem.starter:content[state.language].exercise.starter;editor.setValue(text);state.code[state.language]=text;save();editor.focus()};
 $('#hint').onclick=()=>{const el=$('#hint-text');el.hidden=!el.hidden;$('#hint').textContent=el.hidden?'Show hint':'Hide hint'};
 $('#reset').onclick=()=>{if(editor.getValue()!==content[state.language].starter)captureVersion('Before reset');stop();playgroundStage?.reset();editor.setValue(content[state.language].starter);state.code[state.language]=content[state.language].starter;save();$('#inspection').hidden=true;$('#execution-note').textContent='Session reset. Starting a fresh runtime…';ensureWorker()};
@@ -584,8 +586,40 @@ initAI({
 });
 refreshProblems();
 $('#run').onclick=execute;document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();execute()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&document.activeElement.closest('.code-editor')){e.preventDefault();$('#find-toggle').click()}});
+function showMethods(){
+  const selected=editor?.getSelection?.()?.trim();
+  let name=/^[A-Za-z_$][\w$]*$/.test(selected||'')?selected:'';
+  if(!name){
+    const values=editor?.model?.observation?.values;
+    name=Array.isArray(values)?values.at(-1)?.name||'':'';
+  }
+  methodDock?.show('methods',{scroll:true});
+  if(name)editor.exploreValue?.(name);
+  setTimeout(()=>$('#selected-search')?.focus({preventScroll:true}),0);
+}
+
+async function mapPlaygroundRun(code,language){
+  if(!['ruby','javascript'].includes(language))return;
+  const token=++playgroundTraceVersion;
+  playgroundStage?.traceStarted?.();
+  try{
+    const recorded=await recordExecution(editor,language);
+    if(token!==playgroundTraceVersion || !editor || editor.getValue()!==code || state.language!==language)return;
+    const steps=recorded.trace?.steps||[];
+    let index=steps.length-1;
+    while(index>0 && steps[index]?.event==='end')index--;
+    editor.setTrace(recorded.trace);
+    editor.setTraceSteps(steps,Math.max(0,index),next=>editor.selectTraceStep?.(next));
+    showLiveTrace(recorded.trace, code);
+    playgroundStage?.traceSettled?.('Run mapped');
+  }catch(error){
+    if(token===playgroundTraceVersion)playgroundStage?.traceFailed?.(error?.message||'Could not map this run.');
+  }
+}
+
 selectLanguage(state.language);
-playgroundStage=mountPlaygroundStage();
+playgroundStage=mountPlaygroundStage({getEditor:()=>editor,onRun:execute,onMethods:showMethods,onFullScene:()=>editor?.openScene?.()});
+methodDock=mountMethodDock({host:document.querySelector('.compact-runner-panel'),methods:learningPanel,inspector:$('#inspection')});
 problemControl=initPlaygroundProblem({editor:()=>editor,language:()=>state.language,changeLanguage:selectLanguage,backup:captureVersion});
 initStudio({language:()=>state.language,code:()=>editor.getValue(),selection:()=>editor.getSelection(),insert:code=>editor.insert(code),open:(language,code)=>{if(language!==state.language)selectLanguage(language);editor.setValue(code);state.code[state.language]=code;save();editor.focus();}});
 

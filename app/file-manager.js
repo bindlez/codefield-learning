@@ -1,139 +1,253 @@
-const storageKey = 'codefield.editor.files.v1';
+import {
+  createFile,
+  deleteEntry,
+  entriesFor,
+  ensureFolder,
+  extensionFor,
+  loadLibrary,
+  pathFor,
+  saveLibrary,
+  writeFile,
+  findEntry,
+  languageName,
+  languageFromFileName,
+  hasExtension
+} from './workspace-library.js';
 
-function readFiles() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-    return Array.isArray(saved) ? saved.filter(item => item && typeof item.code === 'string') : [];
-  } catch {
-    return [];
-  }
-}
+export {findSavedFile, saveNamedFile} from './workspace-library.js';
 
-function readLegacyFiles() {
-  try {
-    const studio = JSON.parse(localStorage.getItem('codefield.studio.v1') || '{}');
-    return ['files', 'snippets'].flatMap(key => (Array.isArray(studio[key]) ? studio[key] : [])
-      .filter(item => item && typeof item.name === 'string' && typeof item.code === 'string')
-      .map(item => ({...item, kind:key === 'files' ? 'file' : 'snippet', legacy:true})));
-  } catch {
-    return [];
-  }
-}
+// The compact dialog is a quick-open view over the same folder tree used by the
+// Files workspace. It deliberately defaults to the current language so opening
+// a Python file cannot silently replace a JavaScript editor.
 
-export function findSavedFile(name, language) {
-  const normalized = name.trim().toLocaleLowerCase();
-  return [...readFiles(), ...readLegacyFiles()].find(item =>
-    item.kind !== 'snippet' && item.language === language && item.name?.trim().toLocaleLowerCase() === normalized
-  );
-}
-
-export function saveNamedFile(name, language, code) {
-  const files = readFiles();
-  files.unshift({id:crypto.randomUUID(), name, language, kind:'file', code, updatedAt:Date.now()});
-  localStorage.setItem(storageKey, JSON.stringify(files));
-}
-
-export function mountFileManager(host, language, getEditor) {
+export function mountFileManager(host, language, getEditor, options = {}) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'file-manager-trigger';
   button.textContent = 'Files';
-  button.title = 'Save and open files and snippets';
+  button.title = 'Open the shared file and problem library';
   const dialog = document.createElement('dialog');
   dialog.className = 'file-manager';
-  dialog.setAttribute('aria-label', 'Files and snippets');
+  dialog.setAttribute('aria-label', 'Files and problem solutions');
   dialog.innerHTML = `
-    <header><div><strong>Files & snippets</strong><small>Saved in this browser</small></div><button type="button" data-close aria-label="Close">✕</button></header>
-    <div class="file-manager-save"><input data-name maxlength="100" placeholder="Name your work" aria-label="Name your work">
-      <button type="button" data-save>Save file</button><button type="button" data-snippet>Save selection</button>
-      <label class="file-manager-import">Import<input type="file" data-import></label></div>
-    <input type="search" data-search placeholder="Search this language" aria-label="Search saved work">
-    <p data-status role="status"></p><div data-list class="file-manager-list"></div>`;
+    <header><div><strong>Files & problems</strong><small>One local library · folders, languages, versions</small></div><button type="button" data-close aria-label="Close">✕</button></header>
+    <div class="file-manager-save">
+      <input data-name maxlength="120" placeholder="File name" aria-label="File name">
+      <select data-folder aria-label="Save in folder"></select>
+      <button type="button" data-save>Save file</button>
+      <button type="button" data-snippet>Save selection</button>
+      <label class="file-manager-import">Import<input type="file" data-import multiple></label>
+    </div>
+    <div class="file-manager-filter">
+      <input type="search" data-search placeholder="Search files, problems, or languages" aria-label="Search saved work">
+      <select data-scope aria-label="Show files">
+        <option value="language">This language</option>
+        <option value="problems">Problems · all languages</option>
+        <option value="all">All files</option>
+      </select>
+    </div>
+    <p data-status role="status"></p>
+    <div data-list class="file-manager-list"></div>
+    <footer class="file-manager-footer"><a data-workspace href="./projects.html">Open full Files workspace ↗</a><span>Saved in this browser</span></footer>`;
   host.before(button, dialog);
   const list = dialog.querySelector('[data-list]');
   const nameInput = dialog.querySelector('[data-name]');
+  const folderSelect = dialog.querySelector('[data-folder]');
   const status = dialog.querySelector('[data-status]');
   const search = dialog.querySelector('[data-search]');
-  const persist = files => {
-    try { localStorage.setItem(storageKey, JSON.stringify(files)); return true; }
-    catch { status.textContent = 'Could not save. Browser storage may be full or unavailable.'; return false; }
-  };
+  const scope = dialog.querySelector('[data-scope]');
+  const workspaceLink = dialog.querySelector('[data-workspace]');
+  if (location.protocol === 'chrome-extension:') workspaceLink.hidden = true;
+
+  let library = loadLibrary();
+
+  function setStatus(text, state = '') {
+    status.textContent = text;
+    if (state) status.dataset.state = state;
+    else delete status.dataset.state;
+  }
+
+  function persist() {
+    if (saveLibrary(library)) return true;
+    setStatus('Could not save. Browser storage may be full or unavailable.', 'error');
+    return false;
+  }
+
+  function refreshLibrary() {
+    library = loadLibrary();
+    const saved = ensureFolder(library, 'Saved', 'root');
+    saveLibrary(library);
+    const selected = folderSelect.value;
+    folderSelect.replaceChildren();
+    const folders = library.entries
+      .filter(entry => entry.type === 'folder')
+      .sort((a, b) => pathFor(library, a.id).localeCompare(pathFor(library, b.id), undefined, {numeric: true}));
+    for (const folder of folders) {
+      const option = new Option(pathFor(library, folder.id), folder.id);
+      folderSelect.add(option);
+    }
+    folderSelect.value = folders.some(folder => folder.id === selected) ? selected : saved.id;
+  }
+
+  function openEntry(entry) {
+    const editor = getEditor();
+    if (!editor) return;
+    if (entry.language && entry.language !== language) {
+      setStatus(`That is a ${languageName(entry.language)} file. Open the full Files workspace to switch languages without mixing code.`, 'error');
+      const copy = navigator.clipboard?.writeText?.(entry.code || '');
+      copy?.then?.(() => setStatus(`Copied ${languageName(entry.language)} code. Open the full Files workspace to edit it in the right language.`)).catch?.(() => {});
+      return;
+    }
+    if (entry.kind === 'snippet') {
+      editor.insert(entry.code || '');
+    } else {
+      if (editor.getValue() !== entry.code && editor.getValue().trim() && !confirm(`Replace the current editor contents with “${entry.name}”?`)) return;
+      editor.selectRange(0, editor.getValue().length);
+      editor.insert(entry.code || '');
+    }
+    dialog.close();
+    editor.focus();
+    setStatus(`Opened ${pathFor(library, entry.id)}`, 'success');
+  }
+
   function render() {
     list.replaceChildren();
     const query = search.value.trim().toLowerCase();
-    const files = [...readFiles(), ...readLegacyFiles()].filter(item => item.language === language && typeof item.name === 'string' && item.name.toLowerCase().includes(query));
+    const show = scope.value;
+    const files = library.entries
+      .filter(entry => entry.type === 'file')
+      .filter(entry => show !== 'language' || entry.language === language)
+      .filter(entry => show !== 'problems' || Boolean(entry.problem))
+      .filter(entry => {
+        if (!query) return true;
+        return [entry.name, entry.language, entry.problem?.title, pathFor(library, entry.id)]
+          .filter(Boolean).join(' ').toLowerCase().includes(query);
+      })
+      .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
     if (!files.length) {
       const empty = document.createElement('p');
-      empty.textContent = 'No saved work for this language yet.';
+      empty.className = 'file-manager-empty';
+      empty.textContent = show === 'problems' ? 'No problem files yet. Save a solution from Practice or LeetCode.' : 'No matching files in this language yet.';
       list.append(empty);
       return;
     }
-    for (const item of files) {
+    for (const entry of files) {
       const row = document.createElement('div');
       row.className = 'file-manager-row';
       const label = document.createElement('span');
       const title = document.createElement('strong');
-      title.textContent = item.name;
+      title.textContent = entry.name;
       const meta = document.createElement('small');
-      meta.textContent = (item.kind === 'snippet' ? 'Snippet' : 'File') + (item.legacy ? ' · Studio' : '');
+      const path = pathFor(library, entry.id);
+      meta.textContent = `${path} · ${languageName(entry.language)}${entry.problem ? ' · ' + entry.problem.title : ''}`;
+      meta.title = meta.textContent;
       label.append(title, meta);
+      const badge = document.createElement('i');
+      badge.className = 'file-manager-badge';
+      badge.textContent = (entry.language || 'text').slice(0, 2);
       const open = document.createElement('button');
       open.type = 'button';
-      open.textContent = item.kind === 'snippet' ? 'Insert' : 'Open';
-      open.onclick = () => {
-        const editor = getEditor();
-        if (item.kind === 'snippet') editor.insert(item.code);
-        else {
-          if (editor.getValue() !== item.code && editor.getValue().trim() && !confirm('Replace the current editor contents with “'+item.name+'”?')) return;
-          editor.selectRange(0, editor.getValue().length);
-          editor.insert(item.code);
-        }
-        dialog.close();
-        editor.focus();
-      };
+      open.textContent = entry.kind === 'snippet' ? 'Insert' : entry.language !== language ? 'Copy' : 'Open';
+      open.onclick = () => openEntry(entry);
       const remove = document.createElement('button');
       remove.type = 'button';
+      remove.className = 'file-manager-delete';
       remove.textContent = '✕';
-      remove.setAttribute('aria-label', 'Delete '+item.name);
+      remove.setAttribute('aria-label', 'Delete ' + entry.name);
       remove.onclick = () => {
-        if (!confirm('Delete “'+item.name+'” from saved work?')) return;
-        if (persist(readFiles().filter(file => file.id !== item.id))) render();
+        if (!confirm(`Delete “${entry.name}” from the local library?`)) return;
+        deleteEntry(library, entry.id);
+        if (persist()) { setStatus('Deleted.', 'success'); render(); }
       };
-      row.append(label, open);
-      if (!item.legacy) row.append(remove);
+      row.append(badge, label, open, remove);
       list.append(row);
     }
   }
+
   function save(kind) {
     const name = nameInput.value.trim();
+    if (!name) { setStatus('Enter a file name.', 'error'); nameInput.focus(); return; }
     const editor = getEditor();
+    if (!editor) return;
     const code = kind === 'snippet' ? editor.getSelection() : editor.getValue();
-    if (!name) { status.textContent = 'Enter a name.'; nameInput.focus(); return; }
-    if (kind === 'snippet' && !code) { status.textContent = 'Select code in the editor first.'; return; }
-    const files = readFiles();
-    files.unshift({id:crypto.randomUUID(), name, language, kind, code, updatedAt:Date.now()});
-    if (persist(files)) { nameInput.value = ''; status.textContent = 'Saved.'; render(); }
+    if (kind === 'snippet' && !code) { setStatus('Select code in the editor first.', 'error'); return; }
+    const parentId = folderSelect.value || ensureFolder(library, 'Saved', 'root').id;
+    const parent = findEntry(library, parentId);
+    if (!parent || parent.type !== 'folder') { setStatus('Choose a valid folder.', 'error'); return; }
+    const clean = name.includes('.') ? name : name + '.' + extensionFor(language);
+    const fileLanguage = hasExtension(clean) ? languageFromFileName(clean) : language;
+    const existing = library.entries.find(entry =>
+      entry.type === 'file' &&
+      entry.parentId === parentId &&
+      entry.name.toLowerCase() === clean.toLowerCase()
+    );
+    if (existing) {
+      if (!confirm(`A file named “${existing.name}” is already in this folder. Update it and keep a version?`)) return;
+      writeFile(library, existing.id, code, {version: true, label: 'Quick save'});
+      existing.language = fileLanguage;
+      existing.kind = kind;
+      if (persist()) { nameInput.value = ''; setStatus('Updated ' + pathFor(library, existing.id), 'success'); render(); }
+      return;
+    }
+    const file = createFile(library, {
+      name: clean,
+      parentId,
+      language: fileLanguage,
+      code,
+      kind
+    });
+    if (persist()) {
+      nameInput.value = '';
+      setStatus('Saved ' + pathFor(library, file.id), 'success');
+      render();
+    }
   }
-  button.onclick = () => { status.textContent = ''; search.value = ''; render(); dialog.showModal(); };
+
+  button.onclick = () => {
+    refreshLibrary();
+    status.textContent = '';
+    search.value = '';
+    scope.value = 'language';
+    render();
+    dialog.showModal();
+  };
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   dialog.querySelector('[data-save]').onclick = () => save('file');
   dialog.querySelector('[data-snippet]').onclick = () => save('snippet');
   search.oninput = render;
+  scope.onchange = render;
   dialog.querySelector('[data-import]').onchange = async event => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    try {
-      const code = await file.text();
-      const editor = getEditor();
-      if (editor.getValue().trim() && !confirm('Replace the current editor contents with “'+file.name+'”?')) return;
-      editor.selectRange(0, editor.getValue().length);
-      editor.insert(code);
-      nameInput.value = file.name;
-      status.textContent = 'Imported into the editor. Save it to keep it here.';
-      dialog.close();
-      editor.focus();
-    } catch { status.textContent = 'Could not read this file.'; }
-    finally { event.target.value = ''; }
+    const files = [...(event.target.files || [])];
+    if (!files.length) return;
+    const editor = getEditor();
+    const parentId = folderSelect.value || ensureFolder(library, 'Saved', 'root').id;
+    let opened = false;
+    for (const file of files) {
+      try {
+        const code = await file.text();
+        if (!opened && editor.getValue().trim() && !confirm(`Replace the current editor contents with “${file.name}”?`)) continue;
+        if (!opened) {
+          editor.selectRange(0, editor.getValue().length);
+          editor.insert(code);
+          opened = true;
+        }
+        const name = file.name || 'imported.txt';
+        createFile(library, {
+          name,
+          parentId,
+          language: languageFromFileName(name),
+          code,
+          kind: 'file'
+        });
+      } catch {
+        setStatus('Could not read ' + file.name + '.', 'error');
+      }
+    }
+    if (persist()) {
+      setStatus(`Imported ${files.length} file${files.length === 1 ? '' : 's'} into the library.`, 'success');
+      render();
+    }
+    event.target.value = '';
   };
   return () => { button.remove(); dialog.remove(); };
 }

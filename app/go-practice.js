@@ -21,7 +21,7 @@ func codefieldObserve(label string, value any) {
 }
 export function goScript(source,plan,trace=false){
   const type=t=>t?.endsWith('[]')?'[]'+type(t.slice(0,-2)):({integer:'int',double:'float64',boolean:'bool',string:'string'}[t]||'');
-  if(!/^[A-Za-z_]\w*$/.test(plan?.functionName||'')||!plan.tests?.length||plan.params.some(p=>!type(p.type)||type(p.type).endsWith('[]')))return null;
+  if(!/^[A-Za-z_]\w*$/.test(plan?.functionName||'')||!plan.tests?.length||plan.params.some(p=>!type(p.type))||!type(plan.returns?.type))return null;
   if(/\b(?:package|import)\b/.test(source))return null;
   const cases=plan.tests.map(test=>{
     if(test.args.length!==plan.params.length)throw Error('Example argument count does not match the signature.');

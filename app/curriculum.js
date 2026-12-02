@@ -9,7 +9,7 @@ const tracks = [
     id: 'core',
     title: 'Programming fundamentals',
     blurb: 'Values, functions, collections, and text.',
-    lessonIds: ['values-types', 'functions-scope', 'arrays-loops', 'objects-maps', 'strings-regex']
+    lessonIds: ['values-types', 'functions-scope', 'arrays-loops', 'problem-contract', 'objects-maps', 'strings-regex']
   },
   {
     id: 'patterns',
@@ -66,6 +66,12 @@ const lessons = [
 const lessons = 2;
 console.log('Hello, ' + name);
 console.log('Lessons done: ' + lessons);`
+      },
+      {
+        type: 'callout',
+        tone: 'note',
+        title: 'A method you can reuse',
+        html: '<p><strong>Predict, run, explain, apply.</strong> Before you run an example, say what you expect. Run it. Explain the result in one sentence. Then change one value and predict again. This is deliberate practice, not rereading: producing an answer before seeing one is what makes it stick.</p><p>The habit follows the four phases in George Pólya’s <em>How to Solve It</em> — understand, plan, carry out, look back — and the worked-example and retrieval-practice research summarised by Sweller, Cooper, and Roediger. The code and explanations here are original; each language path cites its official reference, and the JavaScript examples follow the <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide">MDN JavaScript Guide</a>.</p>'
       },
       {
         type: 'quiz',
@@ -389,6 +395,76 @@ for (let i = 0; i < prices.length; i++) {
   total = total + prices[i];
 }
 console.log(total);`
+    },
+    next: 'problem-contract'
+  },
+  {
+    id: 'problem-contract',
+    track: 'core',
+    title: 'Write the contract before the code',
+    summary: 'Turn a vague prompt into inputs, outputs, rules, and edge cases — then let the examples drive the loop.',
+    level: 'beginner',
+    minutes: 14,
+    language: 'javascript',
+    objectives: [
+      'Restate a problem as input, output, rules, and edges.',
+      'Work one small example by hand before writing a loop.',
+      'Choose a test case that exposes an off-by-one or equality mistake.'
+    ],
+    sections: [
+      {
+        type: 'prose',
+        html: '<p>A problem statement is a contract, not a hint. Before writing code, write four short lines: <strong>input</strong> (what arrives), <strong>output</strong> (what must be returned or printed), <strong>rules</strong> (how the output is computed), and <strong>edges</strong> (empty, equal, negative, repeated). If you cannot fill a line, you are not ready to code yet.</p><p>Take this prompt: <em>Count how many readings are at least a threshold.</em> Input: a list of numbers and one number. Output: a count. Rule: include values equal to the threshold. Edges: an empty list, and a list where every value is below the threshold.</p>'
+      },
+      {
+        type: 'code',
+        caption: 'Three readings meet the threshold. Prints: 3',
+        code: `const readings = [4, -2, 7, 0, 5];
+const threshold = 3;
+let count = 0;
+for (const reading of readings) {
+  if (reading >= threshold) count = count + 1;
+}
+console.log(count);`
+      },
+      {
+        type: 'prose',
+        html: '<p>Work one small case by hand before trusting the loop. With <code>[4, -2, 3]</code> and threshold <code>3</code>, the values become <code>include</code>, <code>skip</code>, <code>include</code>: two is the expected count. The loop is just that table written in code.</p><p>The equality test matters. <code>&gt;</code> would return 1 for this example, while <code>&gt;=</code> returns 2. The contract says “at least”, so the boundary belongs inside.</p>'
+      },
+      {
+        type: 'callout',
+        tone: 'note',
+        title: 'Let the examples choose the test',
+        html: '<p>After the normal case works, test the empty list, a value exactly on the boundary, and a list with no matches. Each case should make one assumption fail if the assumption is wrong. That is more useful than running the same happy path five times.</p>'
+      },
+      {
+        type: 'quiz',
+        question: 'Which input best tests whether the code uses > instead of >=?',
+        options: ['An empty list', 'A value exactly equal to the threshold', 'A list of only negative numbers', 'A list with one value'],
+        answer: 1,
+        explain: 'The two operators disagree only when a value is exactly equal to the threshold. A boundary case makes that difference visible.'
+      }
+    ],
+    checkpoint: {
+      prompt: 'Count the readings that are at least 3, then print the count.',
+      starter: `const readings = [4, -2, 7, 0, 5];
+const threshold = 3;
+let count = 0;
+// Use a loop, then print count.
+`,
+      expect: { kind: 'output', value: '3' },
+      hints: [
+        'The contract includes values equal to the threshold, so use >=.',
+        'Visit every reading with for (const reading of readings).',
+        'Increment count only when the condition is true, then print count once.'
+      ],
+      solution: `const readings = [4, -2, 7, 0, 5];
+const threshold = 3;
+let count = 0;
+for (const reading of readings) {
+  if (reading >= threshold) count = count + 1;
+}
+console.log(count);`
     },
     next: 'objects-maps'
   },

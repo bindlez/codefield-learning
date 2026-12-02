@@ -5,6 +5,7 @@ const bodies={
   'values-types':'string item="tea"; int price=120, count=3; cout << item << " x " << count << " = " << price*count << "\\n";',
   'functions-scope':'auto describe=[](string name,int count){ return to_string(count)+" tickets for "+name; }; cout << describe("Ada",2) << "\\n";',
   'arrays-loops':'vector<int> prices{3,5,7,11}; int total=0; for(int price:prices) total+=price; cout << total << "\\n";',
+  'problem-contract':'vector<int> readings{4,-2,7,0,5}; int count=0; for(int reading:readings) if(reading>=3) ++count; cout << count << "\\n";',
   'objects-maps':'vector<string> words{"go","stop","go","go","wait"}; map<string,int> counts; for(const auto& word:words) ++counts[word]; cout << "go=" << counts["go"] << "\\ndistinct=" << counts.size() << "\\n";',
   'strings-regex':'string ref="AB-42-x9"; for(char c:ref) if(c>=\'0\' && c<=\'9\') cout << c; cout << "\\n";',
   'hash-maps':'vector<string> ids{"k3","p1","k3","z9","p1"}; set<string> seen; string repeat="none"; for(const auto& id:ids){ if(seen.count(id)){repeat=id; break;} seen.insert(id); } cout << repeat << "\\n";',

@@ -1,0 +1,306 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+
+/* Codefield shared UI system.
+   Loaded last so the whole app shares one header, one accent, one focus ring,
+   and one set of control defaults without rewriting each workspace stylesheet. */
+
+:root {
+  color-scheme: dark;
+  --ui-header-height: 64px;
+  --ui-content-width: 1320px;
+  --ui-focus: var(--cf-a8ecd3, #a8ecd3);
+  --ui-ink: var(--cf-0c1017, #0c1017);
+  --ui-panel: var(--cf-151c25, #151c25);
+  --ui-line: var(--cf-303b44, #303b44);
+  --ui-text: var(--cf-f0f4f3, #f0f4f3);
+  --ui-muted: var(--cf-b0bec4, #b0bec4);
+  --violet: var(--cf-a8ecd3, #a8ecd3);
+  --mint: var(--cf-a8ecd3, #a8ecd3);
+}
+
+html {
+  background: var(--ui-ink);
+  scrollbar-color: var(--cf-39445a, #39445a) transparent;
+}
+
+body {
+  font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+html:not([data-page="script-board.html"]) body {
+  background-color: var(--ui-ink);
+  color: var(--ui-text);
+}
+
+body > header.unified-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: var(--ui-header-height);
+  height: auto;
+  padding: 8px 20px;
+  flex-wrap: nowrap;
+  background: var(--cf-0c1017f2, rgba(12, 16, 23, .95));
+  border-bottom: 1px solid var(--ui-line);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+
+body > header.unified-header .brand {
+  order: 0;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -.45px;
+  text-decoration: none;
+}
+
+body > header.unified-header .brand .brand-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--ui-focus);
+  color: var(--cf-12251f, #12251f);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+body > header.unified-header > .unified-nav {
+  order: 1;
+  margin-right: auto;
+}
+
+body > header.unified-header > .top-right,
+body > header.unified-header > .studio-top-actions,
+body > header.unified-header > .unified-actions {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex: none;
+}
+
+body > header.unified-header > .coach-toggle {
+  order: 3;
+  flex: none;
+}
+
+body > header.unified-header > .board-back {
+  order: 4;
+  flex: none;
+}
+
+body > header.unified-header > label {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--ui-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+body > header.unified-header .local:not([role="status"]) {
+  display: none;
+}
+
+body > header.unified-header > .local[role="status"] {
+  order: 2;
+  margin-left: auto;
+}
+
+/* The launcher controls are useful only when the app is opened from disk.
+   The More menu carries the offline route for everyone else. */
+body > header.unified-header > .offline-link {
+  display: none;
+}
+
+/* Keep the editor text-size control; the offline and launcher duplicates live
+   in the More menu or are unnecessary once the app is already served. */
+body > header.unified-header > .offline-link[aria-label] {
+  display: inline-flex;
+  order: 3;
+  align-items: center;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+body > header.unified-header .coach-toggle {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid var(--cf-3a5e4f, #3a5e4f);
+  border-radius: 8px;
+  background: var(--cf-1d3029, #1d3029);
+  color: var(--cf-d8ede5, #d8ede5);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+body > header.unified-header .coach-toggle:hover {
+  background: var(--cf-2a453b, #2a453b);
+  border-color: var(--cf-567d6d, #567d6d);
+}
+
+.unified-nav {
+  display: flex !important;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex-wrap: nowrap !important;
+  overflow: visible !important;
+}
+
+body > header.unified-header .unified-nav > a,
+body > header.unified-header .unified-more > summary {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: var(--cf-c1cece, #c1cece);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+body > header.unified-header .unified-nav > a:hover,
+body > header.unified-header .unified-more > summary:hover {
+  background: var(--cf-25353a, #25353a);
+  color: var(--ui-text);
+}
+
+body > header.unified-header .unified-nav > a[aria-current="page"],
+body > header.unified-header .unified-more > summary.is-current {
+  background: var(--ui-focus);
+  color: var(--cf-10251d, #10251d);
+  box-shadow: none;
+}
+
+body > header.unified-header .unified-more > div {
+  top: calc(100% + 6px);
+  z-index: 1000;
+  min-width: 200px;
+  border-color: var(--cf-455861, #455861);
+  border-radius: 9px;
+  background: var(--cf-18242b, #18242b);
+}
+
+body > header.unified-header .unified-more a {
+  color: var(--cf-e7f3ef, #e7f3ef);
+}
+
+body > header.unified-header .unified-more a[aria-current="page"] {
+  background: var(--cf-263d36, #263d36);
+  color: var(--cf-bff5e1, #bff5e1);
+}
+
+body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+body :is(.eyebrow, .label) {
+  color: var(--ui-focus);
+  font-weight: 750;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+body :is(h1, h2, h3) {
+  color: var(--ui-text);
+}
+
+body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  accent-color: var(--ui-focus);
+}
+
+body :is(.run, .start-primary, .primary-action, button.action) {
+  background: var(--ui-focus);
+  color: var(--cf-10241c, #10241c);
+  border-color: transparent;
+  font-weight: 700;
+}
+
+body :is(.path-button.primary, .path-choice[aria-current="true"]) {
+  background: var(--cf-203c33, #203c33);
+  border-color: var(--cf-3a695b, #3a695b);
+}
+
+@media (max-width: 900px) {
+  body > header.unified-header {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  body > header.unified-header > .unified-nav {
+    order: 10;
+    width: 100%;
+    margin-right: 0;
+    padding-bottom: 2px;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+  }
+
+  body > header.unified-header > .unified-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  body > header.unified-header .unified-more > div {
+    position: fixed;
+    top: calc(var(--ui-header-height) + 34px);
+    right: 12px;
+  }
+}
+
+@media (max-width: 620px) {
+  body > header.unified-header {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  body > header.unified-header .brand {
+    font-size: 16px;
+  }
+
+  body > header.unified-header .coach-toggle {
+    min-height: 38px;
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+
+  body > header.unified-header > .offline-link[aria-label] {
+    display: none;
+  }
+
+  body > header.unified-header .unified-nav > a,
+  body > header.unified-header .unified-more > summary {
+    padding: 7px 9px;
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

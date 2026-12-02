@@ -38,6 +38,35 @@ function codeTail(line, language) {
 }
 
 /** Indentation for the line created by pressing Enter at `cursor`. */
+const closerWords = new Set(['end', 'fi', 'done', 'esac', '}']);
+const keywordClosers = new Set(['end', 'fi', 'done', 'esac']);
+const keywordLanguages = new Set(['ruby', 'crystal', 'elixir', 'bash', 'shell']);
+const braceLanguages = new Set(['javascript', 'ruby', 'crystal', 'elixir', 'rust', 'c', 'cpp', 'csharp', 'java', 'go']);
+
+/**
+ * Return the edit that moves a closing keyword back one indentation level.
+ * This runs when the closer is typed, so the line itself aligns immediately;
+ * nextLineIndent still handles the following line.
+ */
+export function closerLineEdit(value, cursor, language = '') {
+  const lineStart = value.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
+  const lineEnd = value.indexOf('\n', cursor);
+  const line = value.slice(lineStart, lineEnd < 0 ? value.length : lineEnd);
+  const match = /^([ \t]+)(end|fi|done|esac|\})([ \t]*(?:#.*)?)$/.exec(line);
+  if (!match || !closerWords.has(match[2])) return null;
+  const closer = match[2];
+  if (keywordClosers.has(closer) ? !keywordLanguages.has(language) : !braceLanguages.has(language)) return null;
+  const base = match[1];
+  const next = dedent(base, indentUnit(value));
+  if (next === base) return null;
+  return {
+    from: lineStart,
+    to: lineStart + base.length,
+    text: next,
+    caret: cursor - (base.length - next.length)
+  };
+}
+
 export function nextLineIndent(value, cursor, language = '') {
   const lineStart = value.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
   const beforeCursor = value.slice(lineStart, cursor);

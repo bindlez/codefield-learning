@@ -1,0 +1,200 @@
+/* Method explorer dock: sits under the compact atlas so the left rail does
+   real work instead of ending in empty space. The default tab is deliberately
+   lighter than the old full-width inspector. */
+.method-dock {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  height: clamp(300px, 42dvh, 450px);
+  border-top: 1px solid rgba(139, 255, 218, .14);
+  background: #0b141a;
+  color: #dfeee8;
+}
+
+.method-dock-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-bottom: 1px solid rgba(139, 255, 218, .1);
+  background: rgba(15, 29, 33, .92);
+}
+
+.method-dock-tabs {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+
+.method-dock-tab {
+  position: relative;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #9eb7ae;
+  font: 650 11px/1.2 system-ui, sans-serif;
+}
+
+.method-dock-tab:hover { color: #effff8; }
+.method-dock-tab[aria-selected="true"] {
+  border-color: #3f695a;
+  background: #17352c;
+  color: #d9fff2;
+}
+.method-dock-tab.has-result::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #8bffda;
+}
+
+.method-dock-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.method-dock-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.method-dock-pane[hidden] { display: none !important; }
+
+.method-dock-empty {
+  margin: 0;
+  padding: 18px 12px;
+  color: #8fa9a1;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* The existing learner panel is reused, not reimplemented. */
+.method-dock .learning-panel {
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.method-dock .learning-head { padding: 9px 10px 2px; }
+.method-dock .learning-head .eyebrow { margin: 0 0 3px; font-size: 8px; letter-spacing: .12em; }
+.method-dock .learning-head h2 { margin: 0 0 3px; font-size: 15px; letter-spacing: -.2px; }
+.method-dock .learning-head p:not(.eyebrow) { margin: 0; font-size: 11px; line-height: 1.4; }
+.method-dock .parent-path { padding: 4px 10px 3px; gap: 4px; }
+.method-dock .parent-label { font-size: 8px; }
+.method-dock .parent-path button { padding: 3px 5px; font-size: 10px; }
+
+/* The selected-value block now lives here, with its own small filter. */
+.method-dock .selected-panel { border-top: 1px solid rgba(139, 255, 218, .1); }
+.method-dock .selected-heading { padding: 7px 10px 4px; align-items: center; }
+.method-dock .selected-caption { font-size: 8px; margin-bottom: 2px; }
+.method-dock .selected-heading strong { font-size: 11.5px; line-height: 1.3; }
+.method-dock .selected-heading button { font-size: 10px; }
+.method-dock .selected-message { padding: 0 10px 2px; font-size: 10.5px; }
+.method-dock .selected-methods { max-height: none; overflow: visible; }
+.method-dock .selected-method { padding: 6px 10px; border-left: 2px solid transparent; font-size: 11px; line-height: 1.35; }
+.method-dock .selected-method:hover { background: #13231f; }
+.method-dock .selected-method.is-active { border-left-color: #8bffda; background: #122a23; }
+.method-dock .selected-method small { margin-top: 2px; font-size: 10px; }
+.method-dock .selected-empty { padding: 6px 10px 10px; font-size: 11px; }
+.method-dock .selected-filter { display: grid; gap: 3px; padding: 5px 10px 4px; }
+.method-dock .selected-filter span { color: #8ea99f; font-size: 9px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.method-dock .selected-filter input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid #355247;
+  border-radius: 5px;
+  background: #0d1b1a;
+  color: #e5fff5;
+  font-size: 11px;
+}
+
+.method-dock .learning-detail { padding: 0 0 6px; }
+.method-dock .learning-card { margin: 6px 0; padding: 8px; border-radius: 6px; }
+.method-dock .learning-card strong { font-size: 11px; }
+.method-dock .learning-card pre { margin: 5px 0 0; padding: 7px; font-size: 10.5px; line-height: 1.45; }
+.method-dock .selected-detail {
+  margin: 5px 10px 8px;
+  padding: 8px;
+  border: 1px solid #2b433a;
+  border-radius: 7px;
+  background: #0e1b18;
+}
+.method-dock .selected-detail p { margin: 5px 0; font-size: 11px; line-height: 1.45; }
+.method-dock .selected-detail strong { font-size: 11px; }
+.method-dock .selected-detail a { padding: 4px 0; font-size: 10.5px; }
+.method-dock .selected-detail .method-value-preview { max-height: 110px; padding: 6px 7px; font-size: 10px; line-height: 1.45; }
+.method-dock .selected-detail .doc-nav { margin-top: 6px; padding-top: 4px; }
+.method-dock .selected-detail .doc-nav button { font-size: 10px; }
+.method-dock .selected-detail .text-button { font-size: 10px; }
+.method-dock .doc-frame { height: 210px; }
+
+/* The deep inspector keeps all its old controls, just in a smaller viewport. */
+.method-dock .inspector {
+  height: auto;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.method-dock .inspector .reference-head { padding: 9px 10px 12px; }
+.method-dock .inspector .eyebrow { margin: 0 0 3px; font-size: 8px; letter-spacing: .12em; }
+.method-dock .inspector h2 { margin: 0 0 7px; font-size: 15px; }
+.method-dock .inspector pre {
+  max-height: 120px;
+  margin: 0 0 7px;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 6px;
+  background: #0c1918;
+  color: #bfe9d8;
+  font: 10.5px/1.5 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.method-dock .inspector .search-label { margin: 6px 0 4px; font-size: 9px; }
+.method-dock .inspector #method-search { width: 100%; padding: 6px 8px; font-size: 11px; }
+.method-dock .inspector .method-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: none;
+  margin: 7px 0 0;
+  overflow: visible;
+}
+.method-dock .inspector .method-pill {
+  padding: 4px 6px;
+  border: 1px solid #355247;
+  border-radius: 4px;
+  background: #13231f;
+  color: #c8ecdf;
+  font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.method-dock .inspector .method-pill:hover { border-color: #579b82; background: #1b3a30; color: #effff8; }
+
+@media (max-width: 1099px) {
+  .method-dock { height: clamp(300px, 38dvh, 400px); }
+}
+@media (max-width: 620px) {
+  .method-dock { height: 320px; }
+  .method-dock .inspector pre { max-height: 90px; }
+}

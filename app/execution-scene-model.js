@@ -125,6 +125,7 @@ export function sceneValue(variable = {}) {
     type: type || 'Value',
     display,
     changed: Boolean(variable.changed),
+    previous: typeof variable.previous === 'string' ? variable.previous : '',
     missing: Boolean(variable.missing),
     truncated: Boolean(variable.truncated)
   };
@@ -172,6 +173,269 @@ function variablesOf(step) {
   return list.filter(variable => variable && typeof variable.name === 'string');
 }
 
+function conditionTruth(value) {
+  if (typeof value === 'boolean') return value;
+  if (value && typeof value === 'object' && typeof value.display === 'string') return conditionTruth(value.display);
+  if (typeof value === 'string') return !/^(?:false|0|nil|null|none|undefined)$/i.test(value.trim());
+  if (typeof value === 'number') return value !== 0;
+  return Boolean(value);
+}
+
+function conditionText(source, line) {
+  const raw = String(source ?? '').replace(/\r\n?/g, '\n').split('\n')[Math.max(0, (Number(line) || 1) - 1)] || '';
+  const text = raw.trim().replace(/\s+/g, ' ');
+  if (!text) return 'Condition on line ' + line;
+  const keyword = text.match(/^(if|elsif|unless|while|until)\b\s*/i);
+  if (!keyword) return text;
+  let expression = text.slice(keyword[0].length);
+  if (expression.startsWith('(')) {
+    let depth = 0;
+    let end = -1;
+    for (let index = 0; index < expression.length; index += 1) {
+      if (expression[index] === '(') depth += 1;
+      else if (expression[index] === ')') {
+        depth -= 1;
+        if (depth === 0) { end = index + 1; break; }
+      }
+    }
+    if (end > 0) expression = expression.slice(0, end);
+  } else {
+    expression = expression.replace(/\s+(?:then\b|\{).*$/, '').replace(/:\s*$/, '');
+  }
+  expression = expression.trim();
+  return expression ? keyword[1].toLowerCase() + ' ' + expression : text;
+}
+
+/**
+ * Locate the loop that owns the active line. The descriptor is deliberately
+ * syntactic: it only names variables that already appear in the canonical
+ * snapshot, and it never evaluates the collection expression.
+ */
+export function loopDescriptor(source = '', line = 1) {
+  const lines = String(source ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const active = Math.max(1, Math.min(lines.length || 1, Number(line) || 1));
+  const first = Math.max(1, active - 10);
+  for (let cursor = Math.min(active, lines.length); cursor >= first; cursor -= 1) {
+    const text = lines[cursor - 1] || '';
+
+    const python = text.match(/^\s*for\s+([A-Za-z_$][\w$]*)\s+in\s+(.+?)\s*:/);
+    if (python) {
+      return {
+        line: cursor,
+        parentName: (python[2].match(/[A-Za-z_$][\w$]*/) || [])[0] || '',
+        itemNames: [python[1]],
+        index: false
+      };
+    }
+
+    const forOf = text.match(/\bfor\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s+of\s+([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)/);
+    if (forOf) {
+      return {
+        line: cursor,
+        parentName: (forOf[2].match(/[A-Za-z_$][\w$]*/) || [])[0] || '',
+        itemNames: [forOf[1]],
+        index: false
+      };
+    }
+
+    const indexed = text.match(/\bfor\s*\(\s*(?:let|var|const)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;]+;\s*[^;]*?([A-Za-z_$][\w$]*)\s*\.\s*length\b/);
+    if (indexed) {
+      return {
+        line: cursor,
+        parentName: indexed[2],
+        itemNames: [indexed[1]],
+        index: true
+      };
+    }
+
+    const rubyFor = text.match(/\bfor\s+([A-Za-z_$][\w$]*)\s+in\s+([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)/);
+    if (rubyFor) {
+      return {
+        line: cursor,
+        parentName: (rubyFor[2].match(/[A-Za-z_$][\w$]*/) || [])[0] || '',
+        itemNames: [rubyFor[1]],
+        index: false
+      };
+    }
+
+    const method = text.match(/([A-Za-z_$][\w$]*)(?:\s*\.\s*[A-Za-z_$][\w$]*[!?]?(?:\s*\([^)]*\))?)*\s*\.\s*(each(?:_with_index|_pair|_char|_entry)?|map|flat_map|select|filter|times|upto|downto|step|forEach)\b/);
+    if (!method) continue;
+    const name = method[2];
+    const params = text.match(/(?:\bdo|\{)\s*\|([^|]+)\|/);
+    let itemNames = params
+      ? params[1].split(',').map(part => (part.trim().match(/^[A-Za-z_$][\w$]*/) || [])[0]).filter(Boolean)
+      : [];
+    if (!itemNames.length) {
+      const callback = text.match(new RegExp('\\.\\s*' + name + '\\s*\\(\\s*(?:\\(\\s*)?([A-Za-z_$][\\w$]*)'));
+      if (callback) itemNames = [callback[1]];
+    }
+    return {
+      line: cursor,
+      parentName: method[1],
+      itemNames,
+      index: false
+    };
+  }
+  return null;
+}
+
+/**
+ * Describe the expression executed on the loop's active line. This is a
+ * presentation-only slice of the source: print wrappers are removed so the
+ * scene can show `num * 1000` instead of `p num * 1000`.
+ */
+export function iterationExpression(source = '', line = 1) {
+  const lines = String(source ?? '').replace(/\r\n?/g, '\n').split('\n');
+  let text = String(lines[Math.max(0, (Number(line) || 1) - 1)] || '').trim();
+  if (!text || /^(?:#|end\b|else\b|elsif\b|when\b|rescue\b)/.test(text)) return '';
+
+  // One-line blocks still carry a useful body expression.
+  const block = text.match(/(?:\bdo\b|\{)\s*\|[^|]*\|\s*([\s\S]*?)(?:\s+end\b|\s*\})\s*$/);
+  if (block) text = block[1];
+
+  const consoleCall = text.match(/^console\.(?:log|info|debug|warn|error)\s*\(([\s\S]*)\)\s*;?$/);
+  if (consoleCall) text = consoleCall[1];
+  else {
+    const printCall = text.match(/^(?:p|pp|puts|print|printf|warn)\b\s*(?:\(([\s\S]*)\)|([\s\S]*))$/);
+    if (printCall) text = printCall[1] ?? printCall[2] ?? '';
+  }
+
+  text = text.trim().replace(/;\s*$/, '').replace(/\s+/g, ' ');
+  return text.length > 140 ? text.slice(0, 137) + '…' : text;
+}
+
+function inferredCondition(steps, index, source) {
+  const step = steps[index];
+  if (!step || step.event !== 'line') return null;
+  const lines = String(source ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const text = lines[step.line - 1] || '';
+  const match = text.match(/^\s*(if|elsif|unless|while|until)\b(.*)$/i);
+  if (!match) return null;
+  if (/\bthen\b\s*\S/.test(match[2]) || (match[1].toLowerCase() !== 'elsif' && /:\s*\S/.test(match[2]))) return null;
+  let next = null;
+  for (let cursor = index + 1; cursor < steps.length; cursor += 1) {
+    if (steps[cursor].line !== step.line) { next = steps[cursor]; break; }
+  }
+  if (!next) return null;
+  const keyword = match[1].toLowerCase();
+  const indent = (text.match(/^\s*/) || [''])[0].length;
+  let elseLine = 0;
+  let endLine = lines.length + 1;
+  for (let cursor = step.line; cursor < lines.length; cursor += 1) {
+    const candidate = lines[cursor] || '';
+    if (!candidate.trim()) continue;
+    const candidateIndent = (candidate.match(/^\s*/) || [''])[0].length;
+    if (candidateIndent < indent) break;
+    if (candidateIndent !== indent) continue;
+    const trimmed = candidate.trim();
+    if (/^end\b/.test(trimmed)) { endLine = cursor + 1; break; }
+    if (/^(?:else|elsif)\b/.test(trimmed)) {
+      if (!elseLine) elseLine = cursor + 1;
+      if (trimmed.startsWith('elsif')) break;
+    }
+  }
+  const beforeEnd = next.line < endLine;
+  const inElse = elseLine > 0 && next.line >= elseLine && next.line < endLine;
+  const inThen = next.line > step.line && next.line < (elseLine || endLine);
+  const branchRan = beforeEnd && !inElse ? inThen : false;
+  const truth = keyword === 'unless' || keyword === 'until' ? !branchRan : branchRan;
+  return {truth, text: conditionText(source, step.line)};
+}
+
+function unquoteToken(value) {
+  const text = String(value ?? '').trim();
+  if (text.length >= 2 && ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))) {
+    return text.slice(1, -1);
+  }
+  return text;
+}
+
+function parentCells(value) {
+  if (value?.kind === 'array' && Array.isArray(value.cells)) return value.cells;
+  if (value?.kind === 'string' && Array.isArray(value.characters)) return value.characters;
+  return null;
+}
+
+function itemToken(item) {
+  if (!item || item.missing) return '';
+  if (item.kind === 'array' && Array.isArray(item.cells) && item.cells.length) {
+    return unquoteToken(item.cells[0]);
+  }
+  return unquoteToken(item.display);
+}
+
+function activeCellIndexes(parent, item) {
+  const cells = parentCells(parent);
+  const token = itemToken(item);
+  if (!cells || !token) return [];
+  if (parent.kind === 'string') {
+    const wanted = [...token];
+    if (!wanted.length) return [];
+    const indexes = [];
+    for (let index = 0; index <= cells.length - wanted.length; index += 1) {
+      if (wanted.every((character, offset) => cells[index + offset] === character)) {
+        for (let offset = 0; offset < wanted.length; offset += 1) indexes.push(index + offset);
+      }
+    }
+    return indexes;
+  }
+  return cells.reduce((indexes, cell, index) => {
+    if (unquoteToken(cell) === token) indexes.push(index);
+    return indexes;
+  }, []);
+}
+
+/**
+ * Turn one repeated line into the parent iteration block the scene draws under
+ * the source. The parent is an observed array or string; the item is another
+ * observed value on the same line. No collection is evaluated or invented.
+ */
+export function iterationContext(values = [], options = {}) {
+  const list = Array.isArray(values) ? values.filter(value => value && !value.missing) : [];
+  if (!list.length) return null;
+  if (!options.repeated && options.event !== 'iteration') return null;
+  const descriptor = loopDescriptor(options.source, options.line);
+  const collections = list.filter(value => parentCells(value)?.length);
+  if (!collections.length) return null;
+  const describedParent = descriptor?.parentName
+    ? collections.find(value => value.name === descriptor.parentName)
+    : null;
+  const itemOrder = new Map((descriptor?.itemNames || []).map((name, index) => [name, index]));
+  const candidates = [];
+
+  for (const parent of collections) {
+    for (const item of list) {
+      if (item.name === parent.name) continue;
+      const indexes = activeCellIndexes(parent, item);
+      if (!indexes.length) continue;
+      let score = parent === describedParent ? 100 : 0;
+      if (itemOrder.has(item.name)) score += 60 - itemOrder.get(item.name) * 10;
+      if (item.changed) score += 6;
+      if (item.kind === 'array' && item.cells?.length > 1) score += 2;
+      candidates.push({parent, item, indexes, score});
+    }
+  }
+
+  if (!candidates.length && descriptor?.index && describedParent) {
+    const item = list.find(value => itemOrder.has(value.name) && value.kind === 'number');
+    const at = item ? Math.floor(item.number) : -1;
+    if (item && at >= 0 && at < parentCells(describedParent).length) {
+      candidates.push({parent: describedParent, item, indexes: [at], score: 110});
+    }
+  }
+
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => b.score - a.score || a.indexes[0] - b.indexes[0]);
+  const best = candidates[0];
+  return {
+    line: Number(options.line) || 1,
+    parent: best.parent,
+    item: best.item,
+    activeIndexes: [...new Set(best.indexes)].sort((a, b) => a - b),
+    expression: iterationExpression(options.source, options.line)
+  };
+}
+
 /**
  * Merge one step's values with the previous step so changed, new, and
  * disappearing bindings are all visible in the scene.
@@ -186,7 +450,7 @@ export function sceneVariables(step, previous = null) {
   const values = current.map(variable => {
     const display = textOf(variable.display ?? variable.value);
     const changed = before.has(variable.name) && (before.get(variable.name) !== display || changedNames.has(variable.name));
-    return sceneValue({...variable, changed});
+    return sceneValue({...variable, changed, previous: changed ? before.get(variable.name) : ''});
   });
 
   for (const [name, display] of before) {
@@ -225,6 +489,11 @@ function resultText(step) {
   return textOf(step.result);
 }
 
+function outputText(step) {
+  const text = String(step?.outputDelta ?? '').trim();
+  return text ? text.replace(/\s+/g, ' ').slice(0, 160) : '';
+}
+
 function stepLine(step, fallback) {
   const line = Number(step?.line);
   return Number.isInteger(line) && line > 0 ? line : fallback;
@@ -256,6 +525,9 @@ export function buildSceneModel({source = '', steps = [], index = 0} = {}) {
       source: String(source ?? ''),
       code: window,
       variables: [],
+      iteration: null,
+      condition: null,
+      recentCondition: null,
       changed: 0,
       result: '',
       story: 'Run the code to wake the scene.',
@@ -276,6 +548,37 @@ export function buildSceneModel({source = '', steps = [], index = 0} = {}) {
   for (const item of list) {
     const line = Number(item.line);
     if (Number.isInteger(line) && line > 0) counts.set(line, (counts.get(line) || 0) + 1);
+  }
+  const iteration = iterationContext(variables, {
+    source: text,
+    line: activeLine,
+    event: step.event,
+    repeated: (counts.get(activeLine) || 0) > 1
+  });
+  const condition = step.event === 'condition'
+    ? { truth: conditionTruth(step.result), text: conditionText(text, activeLine) }
+    : inferredCondition(list, at, text);
+  let recentCondition = null;
+  if (!condition) {
+    for (let cursor = at - 1; cursor >= Math.max(0, at - 8); cursor -= 1) {
+      const candidate = list[cursor];
+      if (candidate.event === 'iteration') break;
+      const inferred = candidate.event === 'condition'
+        ? {truth: conditionTruth(candidate.result), text: conditionText(text, stepLine(candidate, activeLine))}
+        : inferredCondition(list, cursor, text);
+      if (!inferred) continue;
+      const conditionLine = stepLine(candidate, activeLine);
+      const sourceLines = text.split('\n');
+      const conditionIndent = ((sourceLines[conditionLine - 1] || '').match(/^\s*/) || [''])[0].length;
+      const activeIndent = ((sourceLines[activeLine - 1] || '').match(/^\s*/) || [''])[0].length;
+      if (activeLine !== conditionLine && activeIndent <= conditionIndent) break;
+      recentCondition = {
+        truth: inferred.truth,
+        text: inferred.text,
+        line: conditionLine
+      };
+      break;
+    }
   }
   code.lines = code.lines.map(line => ({...line, visits: counts.get(line.number) || 0}));
 
@@ -304,10 +607,13 @@ export function buildSceneModel({source = '', steps = [], index = 0} = {}) {
     source: text,
     code,
     variables,
+    iteration,
+    condition,
+    recentCondition,
     changed,
     result: resultText(step),
     story,
-    output: String(step.outputDelta || ''),
+    output: outputText(step),
     trail,
     stats: {
       steps: list.length,
@@ -328,7 +634,22 @@ export function sceneSummary(model) {
     .slice(0, 4)
     .map(value => value.name + ' ' + value.display)
     .join(', ');
+  const iteration = model.iteration
+    ? ` Iterating ${model.iteration.parent.name}; current ${model.iteration.item.name} ${model.iteration.item.display}.`
+      + (model.iteration.expression ? ` Body ${model.iteration.expression}.` : '')
+    : '';
+  const condition = model.condition
+    ? ` Condition ${model.condition.text} was ${model.condition.truth ? 'true' : 'false'}.`
+    : '';
+  const recentCondition = !model.condition && model.recentCondition
+    ? ` Last condition ${model.recentCondition.text} was ${model.recentCondition.truth ? 'true' : 'false'}.`
+    : '';
+  const output = model.output ? ` Printed ${model.output}.` : '';
   return `Step ${model.index + 1} of ${model.total}, ${model.eventLabel.toLowerCase()} on line ${model.activeLine}.`
     + (values ? ' ' + values + '.' : '')
+    + iteration
+    + condition
+    + recentCondition
+    + output
     + (model.changed ? ' ' + model.changed + ' changed.' : '');
 }

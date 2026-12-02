@@ -251,7 +251,7 @@ function pythonEvents(source) {
       if (!top || top.kind !== 'if' || indent !== top.headerIndent) {
         events.push({type: 'error', line, message: 'ELIF must follow an IF at the same indentation.'});
       } else {
-        events.push({type: 'elseif', text: text.replace(/^elif\s*/i, '').replace(/:\s*$/, ''), line});
+        events.push({type: 'header', kind: 'elseif', text: text.replace(/^elif\s*/i, '').replace(/:\s*$/, ''), line});
       }
       continue;
     }
@@ -260,7 +260,7 @@ function pythonEvents(source) {
       if (!top || top.kind !== 'if' || indent !== top.headerIndent) {
         events.push({type: 'error', line, message: 'ELSE must follow an IF at the same indentation.'});
       } else {
-        events.push({type: 'else', line});
+        events.push({type: 'header', kind: 'else', line});
       }
       continue;
     }
@@ -304,11 +304,11 @@ function rubyEvents(source, language) {
       continue;
     }
     if (/^elsif\b/i.test(text)) {
-      events.push({type: 'elseif', text: text.replace(/^elsif\s*/i, ''), line});
+      events.push({type: 'header', kind: 'elseif', text: text.replace(/^elsif\s*/i, ''), line});
       continue;
     }
     if (/^else\b/i.test(text)) {
-      events.push({type: 'else', line});
+      events.push({type: 'header', kind: 'else', line});
       continue;
     }
     if (/^def\b/i.test(text)) {

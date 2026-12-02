@@ -1,8 +1,15 @@
 import {compiledStarter} from './compiled-starter.js';
 
-const snippetKeys={javascript:'javascript',ruby:'ruby',python:'python3',rust:'rust',c:'c',cpp:'cpp',csharp:'csharp',java:'java',crystal:'crystal',go:'golang',elixir:'elixir'};
+const snippetKeys={
+  javascript:['javascript'], ruby:['ruby'], python:['python','python3'], rust:['rust'],
+  c:['c'], cpp:['cpp'], csharp:['csharp'], java:['java'], crystal:['crystal'],
+  go:['go','golang'], elixir:['elixir']
+};
 export function problemStarter(problem,plan,language){
-  const existing=(language==='javascript' && problem.starter) || problem.snippets?.[snippetKeys[language]];
+  const keys=snippetKeys[language] || [language];
+  const hasSnippetMap=Object.keys(problem.snippets || {}).length>0;
+  const existing=keys.map(key=>problem.snippets?.[key]).find(Boolean)
+    || (!hasSnippetMap && language==='javascript' ? problem.starter : '');
   if(existing)return existing;
   if(!plan?.functionName || !/^[A-Za-z_]\w*$/.test(plan.functionName))return '';
   const params=(plan.params || []).map(p=>p.name);

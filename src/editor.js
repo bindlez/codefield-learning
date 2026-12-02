@@ -1,9 +1,9 @@
-import { nextLineIndent, indentUnit } from './indent.js';
+import { nextLineIndent, closerLineEdit, indentUnit } from './indent.js';
 import { completionContext } from './completion.js';
 import { functionSuggestions } from './function-calls.js';
-import { matchingBrackets, wordOccurrences } from './brackets.js';
+import { matchingBrackets, nextOccurrence, wordOccurrences } from './brackets.js';
 import { formatRange } from './format.js';
-import { duplicateLines, indentLines, outdentLines } from './editing.js';
+import { duplicateLines, indentLines, insertLineBelow, outdentLines } from './editing.js';
 
 const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
 const closing = /[)\]}"']/;
@@ -263,7 +263,17 @@ export function createEditor(target, options = {}) {
       render();
     });
   };
-  const onInput = () => { tabEscape = false; render(); options.onChange?.(input.value, { caret: input.selectionStart }); requestCompletion(); };
+  const onInput = () => {
+    tabEscape = false;
+    if (autoIndent && input.selectionStart === input.selectionEnd) {
+      const closer = closerLineEdit(input.value, input.selectionStart, language);
+      if (closer) {
+        input.setRangeText(closer.text, closer.from, closer.to, 'end');
+        input.setSelectionRange(closer.caret, closer.caret);
+      }
+    }
+    render(); options.onChange?.(input.value, { caret: input.selectionStart }); requestCompletion();
+  };
   const onScroll = () => { gutter.scrollTop = input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCurrentLine(); positionCompletion(); };
   const notifySelection = (value, start) => {
     const before = input.value.slice(0, start);
@@ -292,6 +302,19 @@ export function createEditor(target, options = {}) {
     input.focus();
     input.setSelectionRange(result.at, result.at);
     insertText(result.insertion);
+    input.setSelectionRange(result.selectionStart, result.selectionEnd);
+  };
+  const selectNextOccurrence = () => {
+    const result = nextOccurrence(input.value, input.selectionStart, input.selectionEnd);
+    if (!result) return;
+    input.focus();
+    input.setSelectionRange(result.start, result.end);
+    scheduleHints();
+  };
+  const insertLineBelowSelection = () => {
+    const result = insertLineBelow(input.value, input.selectionStart);
+    if (!result.changed) return;
+    replaceRange(result.from, result.to, result.text);
     input.setSelectionRange(result.selectionStart, result.selectionEnd);
   };
   const indentSelection = () => {
@@ -345,7 +368,7 @@ export function createEditor(target, options = {}) {
     if (event.key === 'Escape') { allowTabOut(); return; }
     const command = event.ctrlKey || event.metaKey;
     if (command && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'd') {
-      event.preventDefault(); duplicateSelection(); return;
+      event.preventDefault(); selectNextOccurrence(); return;
     }
     if (command && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') {
       event.preventDefault(); formatSelection(); return;
@@ -369,6 +392,9 @@ export function createEditor(target, options = {}) {
       event.preventDefault();
       if (event.shiftKey) outdentSelection(); else indentSelection();
       return;
+    }
+    if (event.key === 'Enter' && event.shiftKey && !command && !event.altKey) {
+      event.preventDefault(); insertLineBelowSelection(); return;
     }
     if (event.key !== 'Enter' || command || event.altKey || event.shiftKey) return;
     let caret = input.selectionStart;
@@ -429,6 +455,8 @@ export function createEditor(target, options = {}) {
     },
     insert(text) { input.focus(); insertText(String(text)); },
     duplicateLine: duplicateSelection,
+    selectNextOccurrence,
+    insertLineBelow: insertLineBelowSelection,
     indentSelection,
     outdentSelection,
     format: formatSelection,

@@ -239,11 +239,13 @@ textarea { color: var(--text); }
 }
 .track-group h3 em { margin-left: auto; font-style: normal; font-family: var(--mono); font-size: 9.5px; color: var(--cf-5f6d82,#5f6d82); }
 .lesson-link {
-  display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 9px;
+  display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 8px 9px;
   border: 0; border-radius: 8px; background: transparent; color: var(--cf-aab7c9,#aab7c9); text-align: left; font-size: 12.5px;
 }
 .lesson-link:hover { background: var(--cf-1b2331,#1b2331); color: var(--cf-eef2f9,#eef2f9); }
-.lesson-link > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lesson-link > span:nth-child(2) { min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.3; }
+.lesson-link .lesson-dot { margin-top: 5px; }
+.lesson-link small { padding-top: 1px; }
 .lesson-link[aria-current="true"] { background: var(--cf-26203a,#26203a); color: var(--cf-e6ddff,#e6ddff); }
 .lesson-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; border: 1px solid var(--cf-4a5568,#4a5568); }
 .lesson-dot.done { background: var(--mint); border-color: var(--mint); box-shadow: 0 0 7px var(--cf-7fd8b055,#7fd8b055); }
@@ -365,7 +367,7 @@ textarea { color: var(--text); }
 .problem-item:hover { background: var(--cf-1a2331,#1a2331); }
 .problem-item[aria-current="true"] { background: var(--cf-272139,#272139); }
 .problem-item .num { grid-row: span 2; font: 10.5px var(--mono); color: var(--cf-66748a,#66748a); padding-top: 2px; }
-.problem-item strong { font-size: 12.5px; font-weight: 550; color: var(--cf-cdd8e6,#cdd8e6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.problem-item strong { font-size: 12.5px; font-weight: 550; color: var(--cf-cdd8e6,#cdd8e6); overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.3; }
 .problem-item[aria-current="true"] strong { color: var(--cf-e8e0ff,#e8e0ff); }
 .problem-item .meta { display: flex; gap: 6px; align-items: center; font-size: 9.5px; color: var(--cf-71809a,#71809a); }
 .problem-item .dot { width: 5px; height: 5px; border-radius: 50%; }
@@ -455,7 +457,7 @@ textarea { color: var(--text); }
   .coach-toggle { padding: 7px 10px; font-size: 12px; }
 }
 @media (max-width: 760px) {
-  .learn-shell { grid-template-columns: 1fr; padding-top: 18px; }
+  .learn-shell { grid-template-columns: minmax(0, 1fr); padding-top: 18px; }
   .track-panel { position: static; max-height: none; }
   .track-scroll { max-height: 300px; }
 }

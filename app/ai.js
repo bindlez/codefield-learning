@@ -84,7 +84,7 @@ const escapeHtml = text => String(text).replace(/[&<>"]/g, character => ({ '&': 
 
 export function initCoach({ context = () => ({}), insert = null } = {}) {
   if (document.querySelector('#coach')) return null;
-  const pageMode = location.pathname.endsWith('learn.html') ? 'lesson' : location.pathname.endsWith('practice.html') ? 'practice' : 'playground';
+  const pageMode = location.pathname.endsWith('learn.html') ? 'lesson' : location.pathname.endsWith('problems-v2.html') ? 'practice' : 'playground';
   const chatKey = `codefield.ai.chat.v1.${pageMode}`;
   const settings = readSettings();
   settings.messages = readChat(chatKey);
@@ -717,7 +717,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     session.lang=document.documentElement.lang || 'en-US';
     session.onresult=event=>{
       const spoken=event.results[0][0].transcript.trim();
-      const routes={playground:'index.html',learn:'learn.html',practice:'practice.html',problems:'practice.html?mode=problem',projects:'projects.html',visualization:'visualization.html',voice:'voice.html',beginner:'beginner.html','python course':'learn.html?course=python','rust course':'learn.html?course=rust','go course':'learn.html?course=go'};
+      const routes={playground:'index.html',learn:'learn.html',practice:'problems-v2.html',problems:'problems-v2.html?mode=problem',projects:'projects.html',visualization:'visualization.html',voice:'voice.html',beginner:'learn.html','python course':'learn.html?course=python','rust course':'learn.html?course=rust','go course':'learn.html?course=go'};
       const command=/^(?:open|go to|show me) (?:the )?(.+?)[.!?]?$/i.exec(spoken);
       const destination=command?.[1].toLowerCase();
       if(Object.hasOwn(routes,destination)){location.assign(routes[destination]);return;}

@@ -56,7 +56,7 @@ The interface gives the editor the largest stable area. Code, current values, pr
 - Saved files and snippets use one browser-local library with language, filename, timestamp, rename, duplicate, import/export, and deletion recovery behavior.
 - Optional auto-indentation is a user preference, available per editor and remembered across sessions. Enter keeps the current indentation, increases it after an opening block, and decreases it before a closing block when that language's rules are unambiguous. Manual indentation remains available when auto-indentation is off.
 - Lightweight, opt-in formatting rules are language-specific and preserve the user's code when a rule is uncertain. Examples include Ruby `key.include? word` → `key.include?(word)`, Go `for i := range len word` → `for i := range len(word)`, Python `len word` → `len(word)`, and Rust `value.to string` → `value.to_string()` when the typed pattern and expression boundary are unambiguous. The editor may offer the normalized form before applying it. Formatting never silently rewrites a larger expression.
-- Add editor shortcuts for duplicate line/selection (`Ctrl+D`), matching-parenthesis navigation/highlight, and related delimiter matching for `()`, `[]`, and `{}`. Shortcuts must respect OS/browser conventions, work with selections, and be discoverable in the editor's shortcut help.
+- Add editor shortcuts for selecting the next occurrence (`Ctrl+D`), inserting a line below (`Shift+Enter`), matching-parenthesis navigation/highlight, and related delimiter matching for `()`, `[]`, and `{}`. Shortcuts must respect OS/browser conventions, work with selections, and be discoverable in the editor's shortcut help.
 - Enter between matching delimiters creates an indented line and a correctly aligned closing delimiter where the selected language uses brace blocks. Backspace beside an editor-inserted empty pair removes both delimiters. These assists are optional and must not interfere with IME composition or mobile keyboard input.
 
 ### Completion and method exploration
@@ -142,7 +142,7 @@ A release candidate is ready for user testing when:
 4. Runtime tests confirm actual output, values, and pass/fail status for each runtime advertised as runnable.
 5. C and Rust examples compile against their language adapters. Negative compile cases return readable errors.
 6. Phone and desktop checks cover navigation, editor focus, completion selection, value panel, output scroll position, file save/open, voice controls, and no overlap/horizontal overflow.
-7. Keyboard/editor checks cover Ctrl+D duplicate behavior, matching delimiter navigation/highlight, optional auto-indent on/off, Enter between delimiters, smart Backspace, format rules, and preservation of selection/caret. Repeat touch and IME tests where applicable.
+7. Keyboard/editor checks cover Ctrl+D next-occurrence selection, Shift+Enter line insertion, matching delimiter navigation/highlight, optional auto-indent on/off, Enter between delimiters, smart Backspace, format rules, and preservation of selection/caret. Repeat touch and IME tests where applicable.
 8. No UI test reports a hidden/pushed panel when output grows, a stale result shown as current, or an unmarked estimate presented as actual.
 9. Extension artifacts are rebuilt after shared editor changes and their version matches the tested source.
 10. Documentation and the release notes state tested coverage, known limits, setup and rollback.

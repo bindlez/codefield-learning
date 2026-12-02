@@ -4,6 +4,7 @@ const lessons = {
   'values-types': 'String item = "tea";\nint price = 120, count = 3;\nSystem.out.printf("%s x %d = %d%n", item, count, price * count);',
   'functions-scope': 'System.out.println(describe("Ada", 2));',
   'arrays-loops': 'int total = 0;\nfor (int price : new int[]{3,5,7,11}) total += price;\nSystem.out.println(total);',
+  'problem-contract': 'int count = 0;\nfor (int reading : new int[]{4,-2,7,0,5}) if (reading >= 3) count++;\nSystem.out.println(count);',
   'objects-maps': 'var counts = new HashMap<String,Integer>();\nfor (String word : List.of("go","stop","go","go","wait")) counts.merge(word, 1, Integer::sum);\nSystem.out.printf("go=%d%ndistinct=%d%n", counts.get("go"), counts.size());',
   'strings-regex': 'String ref = "AB-42-x9";\nSystem.out.println(ref.replaceAll("[^0-9]", ""));',
   'hash-maps': 'var seen = new HashSet<String>();\nfor (String id : List.of("k3","p1","k3","z9","p1")) {\n    if (!seen.add(id)) { System.out.println(id); break; }\n}',

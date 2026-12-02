@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duplicateLines, indentLines, outdentLines } from '../src/editing.js';
-import { nextLineIndent, indentUnit } from '../src/indent.js';
+import { duplicateLines, indentLines, insertLineBelow, outdentLines } from '../src/editing.js';
+import { nextLineIndent, closerLineEdit, indentUnit } from '../src/indent.js';
 import { formatLine, formatRange, formatSource } from '../src/format.js';
-import { matchingBrackets, wordAt, wordOccurrences } from '../src/brackets.js';
+import { matchingBrackets, nextOccurrence, wordAt, wordOccurrences } from '../src/brackets.js';
 import { sharedCompletion, memberMethods, methodInsert } from '../app/shared-completion.js';
 import { rustMethods } from '../app/rust-methods.js';
 import { csharpMethods } from '../app/csharp-methods.js';
@@ -13,7 +13,7 @@ import { crystalMethods } from '../app/crystal-methods.js';
 const apply = (source, result) => source.slice(0, result.from) + result.text + source.slice(result.to);
 const complete = (language, source, receiver, prefix = '') => sharedCompletion(language, source, source.length, { receiver, chain: [], prefix });
 
-test('Ctrl+D duplicates the current line and selects the copy', () => {
+test('duplicateLines duplicates the current line and selects the copy', () => {
   const duplicated = duplicateLines('a\nb\nc', 2, 3);
   assert.equal('a\nb\nc'.slice(0, duplicated.at) + duplicated.insertion + 'a\nb\nc'.slice(duplicated.at), 'a\nb\nb\nc');
   assert.equal(duplicated.selectionStart, 4);
@@ -22,6 +22,21 @@ test('Ctrl+D duplicates the current line and selects the copy', () => {
   assert.equal('a\nb'.slice(0, last.at) + last.insertion + 'a\nb'.slice(last.at), 'a\nb\nb');
   const empty = duplicateLines('', 0, 0);
   assert.equal(empty.insertion, '\n');
+});
+
+test('nextOccurrence selects the word and then its next match', () => {
+  assert.deepEqual(nextOccurrence('count = count + count', 0), {start: 0, end: 5});
+  assert.deepEqual(nextOccurrence('count = count + count', 0, 5), {start: 8, end: 13});
+  assert.deepEqual(nextOccurrence('count = count + count', 8, 13), {start: 16, end: 21});
+  assert.deepEqual(nextOccurrence('count = count', 8, 13), {start: 0, end: 5});
+  assert.equal(nextOccurrence('   ', 1), null);
+});
+
+test('insertLineBelow keeps the current line and its indentation', () => {
+  const edit = insertLineBelow('  value = 1\nnext', 5);
+  assert.equal(apply('  value = 1\nnext', edit), '  value = 1\n  \nnext');
+  assert.deepEqual([edit.selectionStart, edit.selectionEnd], [14, 14]);
+  assert.equal(apply('last', insertLineBelow('last', 2)), 'last\n');
 });
 
 test('indent and outdent selected lines without losing the selection text', () => {
@@ -33,6 +48,26 @@ test('indent and outdent selected lines without losing the selection text', () =
   assert.equal(outdentLines('a', 0, 1).changed, false);
   assert.equal(indentUnit('if (x) {\n    body\n}'), '    ');
   assert.equal(indentUnit('if (x) {\n\tbody\n}'), '\t');
+});
+
+test('typing a closing keyword moves its own line back', () => {
+  const ruby = 'def greet\n  puts "hi"\n  end';
+  const rubyEdit = closerLineEdit(ruby, ruby.length, 'ruby');
+  assert.equal(rubyEdit.from, ruby.lastIndexOf('\n') + 1);
+  assert.equal(rubyEdit.text, '');
+  assert.equal(ruby.slice(0, rubyEdit.from) + rubyEdit.text + ruby.slice(rubyEdit.to), 'def greet\n  puts "hi"\nend');
+
+  const brace = 'if (ready) {\n  work();\n  }';
+  const braceEdit = closerLineEdit(brace, brace.length, 'javascript');
+  assert.equal(braceEdit.text, '');
+  assert.equal(brace.slice(0, braceEdit.from) + braceEdit.text + brace.slice(braceEdit.to), 'if (ready) {\n  work();\n}');
+
+  const commented = '  end # stop';
+  assert.equal(closerLineEdit(commented, commented.length, 'ruby').text, '');
+  assert.equal(closerLineEdit('  end', 5, 'javascript'), null);
+  assert.equal(closerLineEdit('end', 3, 'ruby'), null);
+  assert.equal(closerLineEdit('  ending', 8, 'ruby'), null);
+  assert.equal(closerLineEdit('\tend', 4, 'ruby').text, '');
 });
 
 test('Enter indents after openers and dedents after closers', () => {

@@ -233,6 +233,24 @@ test('practice structured logs adapt to the canonical trace', () => {
   validateTrace(trace);
 });
 
+test('interpreted branch lines become condition steps with observed truth', () => {
+  const source = 'x = 6\nif x.odd?\n  puts "odd"\nend';
+  const taken = traceFromPracticeLogs([
+    '[line 1] {"x":"6"}',
+    '[line 2] {"x":"6"}',
+    '[line 3] {"x":"6"}',
+    '[line 4] {"x":"6"}'
+  ], 'ruby', source);
+  assert.equal(taken.steps.find(step => step.event === 'condition')?.result, true);
+
+  const skipped = traceFromPracticeLogs([
+    '[line 1] {"x":"6"}',
+    '[line 2] {"x":"6"}',
+    '[line 4] {"x":"6"}'
+  ], 'ruby', source);
+  assert.equal(skipped.steps.find(step => step.event === 'condition')?.result, false);
+});
+
 test('trace view selects, filters, pins, and detects stale source', () => {
   const source = 'one\ntwo\nthree';
   const trace = buildTrace({

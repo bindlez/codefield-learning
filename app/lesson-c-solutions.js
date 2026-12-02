@@ -4,6 +4,7 @@ const bodies = {
   "values-types": "const char *item = \"tea\";\nint price = 120, count = 3;\nprintf(\"%s x %d = %d\\n\", item, count, price * count);",
   "functions-scope": "describe(\"Ada\", 2);",
   "arrays-loops": "int prices[] = {3, 5, 7, 11};\nint total = 0;\nfor (size_t i = 0; i < sizeof prices / sizeof prices[0]; ++i) total += prices[i];\nprintf(\"%d\\n\", total);",
+  "problem-contract": "int readings[] = {4, -2, 7, 0, 5};\nint count = 0;\nfor (size_t i = 0; i < sizeof readings / sizeof readings[0]; ++i) if (readings[i] >= 3) ++count;\nprintf(\"%d\\n\", count);",
   "objects-maps": "const char *words[] = {\"go\", \"stop\", \"go\", \"go\", \"wait\"};\nint distinct = 0, go = 0;\nfor (int i = 0; i < 5; ++i) {\n    int j = 0;\n    while (j < i && strcmp(words[i], words[j]) != 0) ++j;\n    distinct += j == i;\n    go += strcmp(words[i], \"go\") == 0;\n}\nprintf(\"go=%d\\ndistinct=%d\\n\", go, distinct);",
   "strings-regex": "const char *text = \"AB-42-x9\";\nfor (; *text; ++text) if (*text >= '0' && *text <= '9') putchar(*text);\nputchar('\\n');",
   "hash-maps": "const char *ids[] = {\"k3\",\"p1\",\"k3\",\"z9\",\"p1\"};\nfor (int i = 0; i < 5; ++i) {\n    for (int j = 0; j < i; ++j) {\n        if (strcmp(ids[i], ids[j]) == 0) { puts(ids[i]); return 0; }\n    }\n}",

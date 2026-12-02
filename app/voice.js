@@ -26,7 +26,7 @@ let problem=null, plan=null, previewTimer, previewController, previewRunner, pre
 const problemBox=document.createElement('section');
 problemBox.className='voice-problem';
 problemBox.hidden=true;
-problemBox.innerHTML='<h2 id="voice-problem-title"></h2><p id="voice-problem-statement"></p><p id="voice-example"></p><a id="voice-return" href="./practice.html">Open problem workspace</a>';
+problemBox.innerHTML='<h2 id="voice-problem-title"></h2><p id="voice-problem-statement"></p><p id="voice-example"></p><a id="voice-return" href="./problems-v2.html">Open problem workspace</a>';
 document.querySelector('.voice-grid aside').prepend(problemBox);
 const practiceKey='codefield.practice.v1';
 function problemDraftKey() { return language.value==='javascript'?problem.slug:problem.slug+':'+language.value; }
@@ -50,7 +50,7 @@ async function loadProblem(slug) {
     $('#voice-problem-statement').textContent=textOf(problem.content || '').slice(0,6000);
     const example=problem.examples?.[0];
     $('#voice-example').textContent=example?'Example: '+example.input+' → '+example.output:'No published example available.';
-    $('#voice-return').href='./practice.html?mode=problem&p='+encodeURIComponent(problem.slug);
+    $('#voice-return').href='./problems-v2.html?mode=problem&p='+encodeURIComponent(problem.slug);
     problemBox.hidden=false;
     const url=new URL(location.href);url.searchParams.set('problem',problem.slug);url.searchParams.set('language',language.value);history.replaceState(null,'',url);
     mount();updateKeyboardMode();status.textContent='Problem loaded. Say read problem or start coding.';

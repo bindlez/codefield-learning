@@ -290,6 +290,109 @@ function valueTone(value) {
   return 'slate';
 }
 
+function drawIterationCell(context, text, x, y, width, height, color, active, pulse = 0) {
+  roundedRect(context, x, y, width, height, 3.5);
+  context.fillStyle = alpha(color, active ? .24 + pulse * .12 : .09);
+  context.fill();
+  context.strokeStyle = alpha(color, active ? .92 : .2);
+  context.lineWidth = active ? 1.4 : 1;
+  if (active) {
+    context.shadowColor = color;
+    context.shadowBlur = 9 + pulse * 6;
+  }
+  context.stroke();
+  context.shadowBlur = 0;
+  context.font = '700 ' + Math.max(7, Math.min(9, height - 5)) + 'px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = active ? COLORS.ink : alpha(COLORS.ink, .82);
+  context.textAlign = 'center';
+  context.fillText(fitText(context, text === ' ' ? '·' : text, Math.max(3, width - 3)), x + width / 2, y + height / 2 + 2.6);
+  context.textAlign = 'left';
+}
+
+function drawIterationBlock(context, iteration, box, time, output = '') {
+  const parent = iteration.parent;
+  const item = iteration.item;
+  const parentColor = parent.kind === 'string' ? COLORS.violet : COLORS.blue;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+  const active = new Set(iteration.activeIndexes || []);
+  const parentText = parent.kind === 'array' ? parent.cells || [] : parent.kind === 'string' ? parent.characters || [] : [];
+  const itemCells = item.kind === 'array' ? item.cells : item.kind === 'string' ? item.characters : null;
+  const compact = box.h < 100;
+  const subHeight = compact ? Math.max(32, Math.floor(box.h * 0.4)) : Math.min(48, Math.max(36, box.h * 0.34));
+  const subY = box.y + box.h - subHeight - (compact ? 6 : 8);
+  const headerY = box.y + (compact ? 11 : 13);
+  const nameY = box.y + (compact ? 24 : 28);
+  const parentTop = box.y + (compact ? 30 : 34);
+  const subLabelY = subY + (compact ? 10 : 12);
+  const subCellTop = subY + (compact ? 17 : 19);
+
+  context.save();
+  roundedRect(context, box.x, box.y, box.w, box.h, 9);
+  context.fillStyle = 'rgba(8, 24, 28, .93)';
+  context.fill();
+  context.strokeStyle = alpha(COLORS.mint, .32);
+  context.lineWidth = 1.15;
+  context.stroke();
+
+  context.font = '750 7.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(COLORS.mint, .72);
+  context.fillText('ITERATION', box.x + 10, headerY);
+  context.textAlign = 'right';
+  context.fillStyle = alpha(output ? COLORS.blue : parentColor, output ? .9 : .76);
+  context.fillText(fitText(context, output ? 'OUT ' + output : parent.type, box.w - 70), box.x + box.w - 10, headerY);
+  context.textAlign = 'left';
+
+  const nameWidth = Math.max(24, box.w - 74);
+  context.font = '700 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = COLORS.ink;
+  const name = fitText(context, parent.name, nameWidth * 0.46);
+  context.fillText(name, box.x + 10, nameY);
+  const nameRight = box.x + 10 + context.measureText(name).width + 7;
+  context.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(COLORS.ink, .62);
+  context.fillText(fitText(context, parent.display, box.x + box.w - 12 - nameRight), nameRight, nameY);
+
+  if (parentText.length) {
+    const gap = 3;
+    const height = Math.max(12, Math.min(compact ? 14 : 20, subY - parentTop - (compact ? 4 : 8)));
+    const width = Math.max(7, Math.min(22, (box.w - 20 - (parentText.length - 1) * gap) / parentText.length));
+    parentText.forEach((cell, index) => {
+      drawIterationCell(context, cell, box.x + 10 + index * (width + gap), parentTop, width, height, parentColor, active.has(index), pulse);
+    });
+  }
+
+  roundedRect(context, box.x + 8, subY, box.w - 16, subHeight, 6);
+  context.fillStyle = 'rgba(28, 24, 13, .4)';
+  context.fill();
+  context.strokeStyle = alpha(COLORS.gold, .26);
+  context.lineWidth = 1;
+  context.stroke();
+
+  context.font = '700 7.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(COLORS.gold, .8);
+  context.fillText(fitText(context, '↳ CURRENT · ' + item.name, box.w * .48), box.x + 15, subLabelY);
+  context.textAlign = 'right';
+  context.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(COLORS.ink, .66);
+  const body = iteration.expression ? 'BODY ' + iteration.expression : valueTransition(item);
+  context.fillText(fitText(context, body, box.w * .46), box.x + box.w - 15, subLabelY);
+  context.textAlign = 'left';
+
+  const cellTop = subCellTop;
+  const cellHeight = Math.max(10, Math.min(17, subHeight - 24));
+  if (itemCells?.length) {
+    const gap = 3;
+    const width = Math.max(7, Math.min(20, (box.w - 40 - (itemCells.length - 1) * gap) / itemCells.length));
+    itemCells.forEach((cell, index) => {
+      drawIterationCell(context, cell, box.x + 15 + index * (width + gap), cellTop, width, cellHeight, COLORS.gold, index === 0, 0);
+    });
+  } else if (item.display) {
+    const width = Math.min(76, Math.max(20, context.measureText(item.display).width + 14));
+    drawIterationCell(context, item.display, box.x + 15, cellTop, width, cellHeight, COLORS.gold, true, 0);
+  }
+  context.restore();
+}
+
 function drawValueCard(context, value, box, time) {
   const tone = valueTone(value);
   const color = TONE_COLORS[tone];
@@ -321,7 +424,7 @@ function drawValueCard(context, value, box, time) {
 
   context.font = '500 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   context.fillStyle = value.missing ? alpha(COLORS.coral, .58) : alpha(COLORS.ink, .83);
-  context.fillText(fitText(context, value.display, box.w - 18), box.x + 9, contentTop + 31);
+  context.fillText(fitText(context, valueTransition(value), box.w - 18), box.x + 9, contentTop + 31);
 
   const visualTop = contentTop + 39;
   const innerWidth = box.w - 18;
@@ -387,6 +490,63 @@ function drawValueCard(context, value, box, time) {
     context.arc(box.x + box.w - 9, box.y + box.h - 8, 2.2 + pulse, 0, TAU);
     context.fill();
   }
+  context.restore();
+}
+
+function valueTransition(value) {
+  const display = String(value?.display ?? '');
+  if (!value?.changed || !value.previous || value.previous === display) return display;
+  return value.previous + ' → ' + display;
+}
+
+function drawCondition(context, condition, box, time, label = 'CONDITION') {
+  const color = condition.truth ? COLORS.mint : COLORS.coral;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+  context.save();
+  roundedRect(context, box.x, box.y, box.w, box.h, 7);
+  context.fillStyle = alpha(color, condition.truth ? .13 : .1);
+  context.fill();
+  context.strokeStyle = alpha(color, condition.truth ? .5 + pulse * .12 : .42);
+  context.lineWidth = 1.1;
+  context.stroke();
+
+  context.font = '750 7px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(color, .92);
+  context.fillText(label, box.x + 9, box.y + 10);
+  context.font = '600 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(COLORS.ink, .86);
+  context.fillText(fitText(context, condition.text, box.w - 65), box.x + 9, box.y + 22);
+
+  const badgeWidth = 42;
+  const badgeX = box.x + box.w - badgeWidth - 7;
+  roundedRect(context, badgeX, box.y + 7, badgeWidth, 16, 8);
+  context.fillStyle = alpha(color, condition.truth ? .22 : .16);
+  context.fill();
+  context.strokeStyle = alpha(color, .5);
+  context.lineWidth = 1;
+  context.stroke();
+  context.font = '750 7px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = color;
+  context.textAlign = 'center';
+  context.fillText(condition.truth ? 'TRUE' : 'FALSE', badgeX + badgeWidth / 2, box.y + 17);
+  context.textAlign = 'left';
+  context.restore();
+}
+
+function drawOutput(context, text, box) {
+  context.save();
+  roundedRect(context, box.x, box.y, box.w, box.h, 6);
+  context.fillStyle = alpha(COLORS.blue, .09);
+  context.fill();
+  context.strokeStyle = alpha(COLORS.blue, .32);
+  context.lineWidth = 1;
+  context.stroke();
+  context.font = '750 7px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(COLORS.blue, .9);
+  context.fillText('OUTPUT', box.x + 9, box.y + box.h / 2 + 2.5);
+  context.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(COLORS.ink, .88);
+  context.fillText(fitText(context, text, box.w - 52), box.x + 46, box.y + box.h / 2 + 3);
   context.restore();
 }
 
@@ -466,14 +626,29 @@ function drawScene(context, model, width, height, time, padding, full = false) {
   const valuesX = codeWidth ? padding + codeWidth + 14 : padding;
   const valuesWidth = width - valuesX - padding;
   const eventHeight = 30;
-  const cardsTop = paneTop + eventHeight + 8;
-  const cardsHeight = paneHeight - eventHeight - 8;
+  const condition = model.condition || model.recentCondition;
+  const conditionHeight = condition ? 30 : 0;
+  const conditionGap = condition ? 6 : 0;
+  const iteration = model.iteration;
+  const output = model.output;
+  const outputHeight = output && !iteration ? 25 : 0;
+  const outputGap = outputHeight ? 6 : 0;
+  const contentTop = paneTop + eventHeight + 8 + conditionHeight + conditionGap + outputHeight + outputGap;
+  const contentHeight = paneHeight - eventHeight - 8 - conditionHeight - conditionGap - outputHeight - outputGap;
+  const iterationHeight = iteration
+    ? Math.min(full ? 138 : 118, Math.max(88, contentHeight * (model.variables.length <= 2 ? .62 : .5)))
+    : 0;
+  const iterationGap = iteration ? 8 : 0;
+  const cardsTop = contentTop + (iteration ? iterationHeight + iterationGap : 0);
+  const cardsHeight = contentHeight - (iteration ? iterationHeight + iterationGap : 0);
   const desiredColumns = valuesWidth >= (full ? 330 : 420) ? 2 : 1;
-  const columns = Math.min(desiredColumns, Math.max(1, model.variables.length));
+  const hiddenNames = iteration ? new Set([iteration.parent.name, iteration.item.name]) : null;
+  const cardValues = hiddenNames ? model.variables.filter(value => !hiddenNames.has(value.name)) : model.variables;
+  const columns = Math.min(desiredColumns, Math.max(1, cardValues.length || 1));
   const gap = 7;
-  const rowCapacity = Math.max(1, Math.floor((cardsHeight + gap) / 65));
-  const maxCards = Math.min(full ? 8 : compact ? 4 : 6, rowCapacity * columns);
-  const shown = model.variables.slice(0, maxCards);
+  const rowCapacity = Math.max(0, Math.floor((cardsHeight + gap) / 65));
+  const maxCards = Math.max(0, Math.min(full ? 8 : compact ? 4 : 6, rowCapacity * columns));
+  const shown = cardValues.slice(0, maxCards);
   const rows = Math.max(1, Math.ceil(shown.length / columns));
   const cardHeight = Math.min(full ? 140 : 82, Math.max(58, (cardsHeight - gap * (rows - 1)) / rows));
   const columnWidth = (valuesWidth - gap * (columns - 1)) / columns;
@@ -493,6 +668,8 @@ function drawScene(context, model, width, height, time, padding, full = false) {
   const coreX = valuesX + valuesWidth * 0.58;
   const coreY = paneTop + paneHeight * 0.48;
   drawOrbit(context, coreX, coreY, Math.min(valuesWidth, paneHeight) * 0.44, time, TONE_COLORS[model.tone] || COLORS.mint);
+  const blockWidth = iteration ? (full ? Math.min(valuesWidth, 680) : valuesWidth) : 0;
+  const blockX = valuesX + Math.max(0, (valuesWidth - blockWidth) / 2);
 
   if (codeWidth) {
     drawCodePane(context, model, {x: padding, y: paneTop, w: codeWidth, h: paneHeight}, time);
@@ -503,12 +680,16 @@ function drawScene(context, model, width, height, time, padding, full = false) {
       activeRow -= from;
     }
     const activeY = paneTop + 31 + Math.max(0, activeRow) * 16 + 7;
-    for (const card of cards) {
+    const targets = iteration
+      ? [{x: blockX, y: contentTop + iterationHeight / 2, changed: true}]
+      : [];
+    targets.push(...cards.map(card => ({x: card.x, y: card.y + card.h / 2, changed: card.value.changed})));
+    for (const target of targets) {
       context.save();
       context.beginPath();
       context.moveTo(padding + codeWidth, activeY);
-      context.bezierCurveTo(padding + codeWidth + 24, activeY, card.x - 18, card.y + card.h / 2, card.x, card.y + card.h / 2);
-      context.strokeStyle = alpha(TONE_COLORS[model.tone] || COLORS.mint, card.value.changed ? .2 : .065);
+      context.bezierCurveTo(padding + codeWidth + 24, activeY, target.x - 18, target.y, target.x, target.y);
+      context.strokeStyle = alpha(TONE_COLORS[model.tone] || COLORS.mint, target.changed ? .2 : .065);
       context.lineWidth = 1;
       context.setLineDash([2, 9]);
       context.lineDashOffset = -time * 18;
@@ -537,13 +718,23 @@ function drawScene(context, model, width, height, time, padding, full = false) {
   if (valuesWidth > 260) {
     context.fillStyle = alpha(model.changed ? COLORS.mint : COLORS.muted, model.changed ? .8 : .58);
     context.textAlign = 'right';
-    const more = model.variables.length > shown.length ? '+' + (model.variables.length - shown.length) + ' MORE' : '';
+    const more = cardValues.length > shown.length ? '+' + (cardValues.length - shown.length) + ' MORE' : '';
     const detail = [model.changed ? model.changed + ' CHANGED' : '', more].filter(Boolean).join(' · ');
     if (detail) context.fillText(detail, valuesX + valuesWidth - 10, paneTop + 18);
     context.textAlign = 'left';
   }
 
-  if (!shown.length) {
+  if (condition) {
+    drawCondition(context, condition, {x: valuesX, y: paneTop + eventHeight + 5, w: valuesWidth, h: conditionHeight}, time, model.condition ? 'CONDITION' : 'LAST CONDITION');
+  }
+  if (output && !iteration) {
+    const outputY = paneTop + eventHeight + 5 + (condition ? conditionHeight + conditionGap : 0);
+    drawOutput(context, output, {x: valuesX, y: outputY, w: valuesWidth, h: outputHeight});
+  }
+
+  if (iteration) {
+    drawIterationBlock(context, iteration, {x: blockX, y: contentTop, w: blockWidth, h: iterationHeight}, time, output);
+  } else if (!shown.length) {
     context.save();
     context.textAlign = 'center';
     context.font = '500 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
@@ -771,12 +962,13 @@ export function mountExecutionScene(host, options = {}) {
     rebuild();
   }
 
-  function setTrace(trace) {
+  function setTrace(trace, {autoplay = false} = {}) {
     if (!trace || !Array.isArray(trace.steps) || !trace.steps.length) {
       clear('Run the code to wake the scene.');
       return;
     }
     setSteps(trace.steps, trace.source || source, null);
+    if (autoplay) play({restart: true});
   }
 
   function clear(message = 'Run the code to wake the scene.', nextSource = source) {
@@ -814,14 +1006,10 @@ export function mountExecutionScene(host, options = {}) {
     }
   }
 
-  function togglePlay() {
+  function play({restart = false} = {}) {
     if (!steps.length) return;
-    if (playing) {
-      stopPlayback();
-      syncUI();
-      return;
-    }
-    if (index >= steps.length - 1) setIndex(0, true);
+    if (playing) return;
+    if (restart || index >= steps.length - 1) setIndex(0, true);
     playing = true;
     syncUI();
     clearInterval(playbackTimer);
@@ -833,6 +1021,15 @@ export function mountExecutionScene(host, options = {}) {
       }
       setIndex(index + 1);
     }, 760);
+  }
+
+  function togglePlay() {
+    if (playing) {
+      stopPlayback();
+      syncUI();
+      return;
+    }
+    play();
   }
 
   function stopPlayback() {
@@ -948,6 +1145,7 @@ export function mountExecutionScene(host, options = {}) {
     collapse,
     setSteps,
     setTrace,
+    play,
     setIndex,
     syncIndex,
     setPending,

@@ -23,6 +23,24 @@ export function duplicateLines(source, start = 0, end = start) {
   };
 }
 
+/** Insert a new line below the caret's line, keeping its indentation. */
+export function insertLineBelow(source, start = 0) {
+  const from = lineStartAt(source, start);
+  const to = lineEndAt(source, start);
+  const line = source.slice(from, to);
+  const indent = (line.match(/^[\t ]*/) || [''])[0];
+  const insertion = '\n' + indent;
+  const at = to;
+  return {
+    changed: true,
+    from: at,
+    to: at,
+    text: insertion,
+    selectionStart: at + insertion.length,
+    selectionEnd: at + insertion.length
+  };
+}
+
 /** Prefix the selected lines with one indentation unit. */
 export function indentLines(source, start, end = start, unit = '  ') {
   if (start === end) return { changed: false };

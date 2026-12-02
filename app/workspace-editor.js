@@ -257,7 +257,7 @@ export function createEditor(target,options) {
   }
   const insights=has('insights')?mountInsights(host,language,()=>editor,observation):null;
   if(has('workspace') && !options.playground) host.before(tools);
-  const removeFiles = has('workspace') ? mountFileManager(host, language, () => editor) : () => {};
+  const removeFiles = has('workspace') && options.fileManager !== false ? mountFileManager(host, language, () => editor) : () => {};
   if (options.playground && previewLayout) {
     const toolbar = host.parentElement.querySelector('.editor-tools');
     const files = host.parentElement.querySelector('.file-manager-trigger');
@@ -308,6 +308,7 @@ export function createEditor(target,options) {
             const recorded=await recordExecution(editor,language);
             editor.setTrace(recorded.trace);
             editor.setTraceSteps(recorded.trace.steps,0,next=>editor.selectTraceStep?.(next));
+            scene?.play({restart: true});
           }catch(error){
             scene?.clear(error?.message || 'Could not record this run.', editor.getValue());
           }
@@ -405,6 +406,7 @@ export function createEditor(target,options) {
   editor.model=session;
   editor.plan=plan;
   editor.openAtlas=atlas?.open;
+  editor.openScene=scene?.open;
   editor.destroy=()=>{atlasOff?.();atlas?.destroy();sceneOff?.();scene?.destroy();sceneLaunch?.remove();removeViewSwitch();removeMobile?.();typeActions?.destroy();insights?.destroy();selectionRevision++;detailRevision++;removeValueExplorer();explorerDock?.remove();removeFiles();host.removeEventListener('input',updateExpression);host.removeEventListener('keyup',updateExpression);host.removeEventListener('click',updateExpression);expressionCard?.remove();tools.remove();model?.destroy();session.destroy();destroy();previewLayout?.remove();};
   return editor;
 }

@@ -5,6 +5,7 @@ const bodies = {
   'values-types': 'item, price, count := "tea", 120, 3\nfmt.Printf("%s x %d = %d\\n", item, count, price * count)',
   'functions-scope': 'describe := func(name string, count int) string {\n  return fmt.Sprintf("%d tickets for %s", count, name)\n}\nfmt.Println(describe("Ada", 2))',
   'arrays-loops': 'total := 0\nfor _, price := range []int{3, 5, 7, 11} {\n  total += price\n}\nfmt.Println(total)',
+  'problem-contract': 'count := 0\nfor _, reading := range []int{4, -2, 7, 0, 5} {\n  if reading >= 3 {\n    count++\n  }\n}\nfmt.Println(count)',
   'objects-maps': 'counts := map[string]int{}\nfor _, word := range []string{"go","stop","go","go","wait"} {\n  counts[word]++\n}\nfmt.Printf("go=%d\\ndistinct=%d\\n", counts["go"], len(counts))',
   'strings-regex': 'for _, digit := range "AB-42-x9" {\n  if digit >= \'0\' && digit <= \'9\' { fmt.Printf("%c", digit) }\n}\nfmt.Println()',
   'hash-maps': 'seen := map[string]bool{}\nfor _, id := range []string{"k3","p1","k3","z9","p1"} {\n  if seen[id] { fmt.Println(id); break }\n  seen[id] = true\n}',

@@ -1,6 +1,6 @@
 # Next pass
 
-Implemented since this list was written: the shared method picker is no longer Ruby-only; deterministic voice statement templates cover eight languages; the method explorer now previews a bounded set of pure literal transformations. See `method-previews.md` and `voice-coding.md` for exact coverage. These changes do not complete the language adapters, tracing, execution isolation, or physical-device validation below.
+Implemented since this list was written: the shared method picker is no longer Ruby-only; deterministic voice statement templates cover eight languages; the method explorer now previews a bounded set of pure literal transformations; and Algorithm Studio now provides plan-first dual coding plus deterministic code → plan → code translation across eight languages for its narrow grammar. See `method-previews.md`, `voice-coding.md`, and `algorithm-studio.md` for exact coverage. These changes do not complete the language adapters, tracing, execution isolation, or physical-device validation below.
 
 The workspace and LeetCode extension now share Ruby and Python adapters for linked lists and binary trees, and the workspace uses the extension's JavaScript statement, condition and return tracing. Voice file commands use the shared Files collection, and voice templates include Go and Elixir. Signed-in LeetCode editor transfer and physical phone/microphone testing still need verification.
 

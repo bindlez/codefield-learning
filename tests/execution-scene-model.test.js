@@ -4,10 +4,16 @@ import {
   arrayCells,
   buildSceneModel,
   codeWindow,
+  iterationContext,
+  iterationExpression,
+  loopDescriptor,
   sceneSummary,
   sceneValue,
   sceneVariables
 } from '../app/execution-scene-model.js';
+import {traceFromPracticeLogs} from '../app/practice-trace.js';
+import {liveInsightIndex} from '../app/live-insight.js';
+import {iterationForStep, latestIteration} from '../app/iteration-card.js';
 
 test('arrayCells reads flat arrays without evaluating source', () => {
   assert.deepEqual(arrayCells('[1, 2, 3]'), ['1', '2', '3']);
@@ -54,6 +60,14 @@ test('sceneVariables marks changes and keeps one-step missing bindings', () => {
   assert.equal(byName.get('gone').missing, true);
 });
 
+test('sceneVariables keeps the previous value for a transformed binding', () => {
+  const previous = { variables: [{name: 'x', type: 'Integer', display: '5'}] };
+  const values = sceneVariables({variables: [{name: 'x', type: 'Integer', display: '6'}]}, previous);
+  assert.equal(values[0].changed, true);
+  assert.equal(values[0].previous, '5');
+  assert.equal(values[0].display, '6');
+});
+
 test('codeWindow keeps a bounded active window at both ends', () => {
   const source = Array.from({length: 20}, (_, index) => 'line ' + (index + 1)).join('\n');
   const first = codeWindow(source, 1, 3);
@@ -98,8 +112,211 @@ test('buildSceneModel carries variables, changes, visits, and trail', () => {
   assert.equal(final.eventLabel, 'Return');
 });
 
+test('loopDescriptor names the observed parent and block item without evaluating source', () => {
+  const ruby = loopDescriptor('word = "hello"\nword.chars.tally.each do |x|\n  p x\nend', 3);
+  assert.equal(ruby.parentName, 'word');
+  assert.deepEqual(ruby.itemNames, ['x']);
+  assert.equal(ruby.index, false);
+
+  const javascript = loopDescriptor('for (const n of nums) {\n  total += n;\n}', 2);
+  assert.equal(javascript.parentName, 'nums');
+  assert.deepEqual(javascript.itemNames, ['n']);
+
+  const indexed = loopDescriptor('for (let i = 0; i < nums.length; i++) {\n  total += nums[i];\n}', 2);
+  assert.equal(indexed.parentName, 'nums');
+  assert.deepEqual(indexed.itemNames, ['i']);
+  assert.equal(indexed.index, true);
+});
+
+test('iterationContext pairs a parent string with the current block value', () => {
+  const source = 'word = "hello"\nword.chars.tally.each do |x|\n  p x\nend';
+  const values = [
+    sceneValue({name: 'x', type: 'Array', display: '["h", 1]', changed: true}),
+    sceneValue({name: 'word', type: 'String', display: '"hello"'})
+  ];
+  const first = iterationContext(values, {source, line: 3, repeated: true});
+  assert.equal(first.parent.name, 'word');
+  assert.equal(first.item.name, 'x');
+  assert.deepEqual(first.activeIndexes, [0]);
+  assert.deepEqual(first.item.cells, ['h', '1']);
+
+  const repeated = iterationContext([
+    sceneValue({name: 'x', type: 'Array', display: '["l", 2]', changed: true}),
+    sceneValue({name: 'word', type: 'String', display: '"hello"'})
+  ], {source, line: 3, repeated: true});
+  assert.deepEqual(repeated.activeIndexes, [2, 3]);
+  assert.equal(iterationContext(values, {source, line: 3, repeated: false}), null);
+});
+
+test('iterationContext pairs an array with a scalar loop value', () => {
+  const source = 'for (const n of nums) {\n  total += n;\n}';
+  const values = [
+    sceneValue({name: 'nums', type: 'Array', display: '[2, 7, 11]'}),
+    sceneValue({name: 'n', type: 'Integer', display: '7', changed: true}),
+    sceneValue({name: 'total', type: 'Integer', display: '7', changed: true})
+  ];
+  const iteration = iterationContext(values, {source, line: 2, repeated: true});
+  assert.equal(iteration.parent.name, 'nums');
+  assert.equal(iteration.item.name, 'n');
+  assert.deepEqual(iteration.activeIndexes, [1]);
+});
+
+test('iterationExpression exposes the body expression without the print wrapper', () => {
+  const source = 'nums.each do |num|\n  p num * 1000\nend';
+  assert.equal(iterationExpression(source, 2), 'num * 1000');
+  assert.equal(iterationExpression('console.log(num * 1000);', 1), 'num * 1000');
+  assert.equal(iterationExpression('p x', 1), 'x');
+  assert.equal(iterationExpression('nums.map { |num| num * 1000 }', 1), 'num * 1000');
+  assert.equal(iterationExpression('nums.each do |num| p num * 1000 end', 1), 'num * 1000');
+  assert.equal(iterationExpression('nums.each do |num|', 1), 'nums.each do |num|');
+  assert.equal(iterationExpression('end', 1), '');
+});
+
+test('iterationContext carries the active body expression', () => {
+  const source = 'nums = [1, 2, 3]\nnums.each do |num|\n  p num * 1000\nend';
+  const values = [
+    sceneValue({name: 'nums', type: 'Array', display: '[1, 2, 3]'}),
+    sceneValue({name: 'num', type: 'Integer', display: '2', changed: true})
+  ];
+  const iteration = iterationContext(values, {source, line: 3, repeated: true});
+  assert.equal(iteration.expression, 'num * 1000');
+});
+
+test('buildSceneModel infers a Ruby branch condition from the next executed line', () => {
+  const source = 'x = 6\nif x.odd?\n  puts "odd"\nend';
+  const steps = [
+    {line: 1, event: 'line', variables: [{name: 'x', type: 'Integer', display: '6'}]},
+    {line: 2, event: 'line', variables: [{name: 'x', type: 'Integer', display: '6'}]},
+    {line: 4, event: 'line', variables: [{name: 'x', type: 'Integer', display: '6'}]}
+  ];
+  const model = buildSceneModel({source, steps, index: 1});
+  assert.deepEqual(model.condition, {truth: false, text: 'if x.odd?'});
+});
+
+test('buildSceneModel distinguishes an if body from its else body', () => {
+  const source = 'x = 6\nif x.odd?\n  p "odd"\nelse\n  p "even"\nend';
+  const steps = [
+    {line: 1, event: 'line', variables: [{name: 'x', type: 'Integer', display: '6'}]},
+    {line: 2, event: 'line', variables: [{name: 'x', type: 'Integer', display: '6'}]},
+    {line: 5, event: 'line', variables: [{name: 'x', type: 'Integer', display: '6'}]}
+  ];
+  const model = buildSceneModel({source, steps, index: 1});
+  assert.deepEqual(model.condition, {truth: false, text: 'if x.odd?'});
+});
+
+test('buildSceneModel infers a taken if branch as true', () => {
+  const source = 'x = 7\nif x.odd?\n  p "odd"\nend';
+  const steps = [
+    {line: 1, event: 'line', variables: [{name: 'x', type: 'Integer', display: '7'}]},
+    {line: 2, event: 'line', variables: [{name: 'x', type: 'Integer', display: '7'}]},
+    {line: 3, event: 'line', variables: [{name: 'x', type: 'Integer', display: '7'}]}
+  ];
+  const model = buildSceneModel({source, steps, index: 1});
+  assert.deepEqual(model.condition, {truth: true, text: 'if x.odd?'});
+});
+
+test('buildSceneModel carries an iteration and describes it', () => {
+  const source = 'word = "hello"\nword.chars.tally.each do |x|\n  p x\nend';
+  const steps = [
+    {line: 2, event: 'line', variables: [{name: 'word', type: 'String', display: '"hello"'}]},
+    {line: 3, event: 'line', variables: [{name: 'x', type: 'Array', display: '["h", 1]'}, {name: 'word', type: 'String', display: '"hello"'}]},
+    {line: 3, event: 'line', variables: [{name: 'x', type: 'Array', display: '["e", 1]'}, {name: 'word', type: 'String', display: '"hello"'}]}
+  ];
+  const model = buildSceneModel({source, steps, index: 1});
+  assert.equal(model.iteration.parent.name, 'word');
+  assert.deepEqual(model.iteration.activeIndexes, [0]);
+  assert.equal(model.iteration.item.name, 'x');
+  assert.match(sceneSummary(model), /Iterating word; current x \["h", 1\]\./);
+
+  assert.equal(buildSceneModel({source, steps, index: 0}).iteration, null);
+});
+
+test('latestIteration feeds the card panels from Practice line logs', () => {
+  const source = 'nums = [1, 2, 3]\nnums.each do |num|\n  p num * 1000\nend';
+  const logs = [
+    '[line 1] {"nums":"[1, 2, 3]"}',
+    '[line 2] {"nums":"[1, 2, 3]"}',
+    '[line 3] {"nums":"[1, 2, 3]","num":"1"}',
+    '[line 3] {"nums":"[1, 2, 3]","num":"2"}',
+    '[line 3] {"nums":"[1, 2, 3]","num":"3"}'
+  ];
+  const trace = traceFromPracticeLogs(logs, 'ruby', source);
+  const iteration = latestIteration(source, trace.steps);
+  assert.equal(iteration.parent.name, 'nums');
+  assert.equal(iteration.item.name, 'num');
+  assert.equal(iteration.item.display, '3');
+  assert.deepEqual(iteration.activeIndexes, [2]);
+  assert.equal(iteration.expression, 'num * 1000');
+  assert.equal(iterationForStep(source, trace.steps, 0), null);
+});
+
+test('iterationForStep keeps the body expression on a Ruby loop-end observation', () => {
+  const source = 'nums = [1, 2, 3]\nnums.each do |num|\n  p num * 1000\nend';
+  const steps = [
+    {line: 1, event: 'line', variables: [{name: 'nums', type: 'Array', display: '[1, 2, 3]'}]},
+    {line: 2, event: 'line', variables: [{name: 'nums', type: 'Array', display: '[1, 2, 3]'}]},
+    {line: 3, event: 'line', variables: [{name: 'nums', type: 'Array', display: '[1, 2, 3]'}, {name: 'num', type: 'Integer', display: '1'}]},
+    {line: 4, event: 'line', variables: [{name: 'nums', type: 'Array', display: '[1, 2, 3]'}, {name: 'num', type: 'Integer', display: '1'}]},
+    {line: 3, event: 'line', variables: [{name: 'nums', type: 'Array', display: '[1, 2, 3]'}, {name: 'num', type: 'Integer', display: '2'}]},
+    {line: 4, event: 'line', variables: [{name: 'nums', type: 'Array', display: '[1, 2, 3]'}, {name: 'num', type: 'Integer', display: '2'}]}
+  ];
+  const iteration = iterationForStep(source, steps, steps.length - 1);
+  assert.equal(iteration.parent.name, 'nums');
+  assert.equal(iteration.item.name, 'num');
+  assert.equal(iteration.expression, 'num * 1000');
+});
+
+test('buildSceneModel carries a condition result and its source expression', () => {
+  const source = 'x = 6\nif x.odd?\n  puts "odd"\nend';
+  const steps = [
+    {line: 1, event: 'assignment', variables: [{name: 'x', type: 'Integer', display: '6'}]},
+    {line: 2, event: 'condition', variables: [{name: 'x', type: 'Integer', display: '6'}], result: false}
+  ];
+  const model = buildSceneModel({source, steps, index: 1});
+  assert.deepEqual(model.condition, {truth: false, text: 'if x.odd?'});
+  assert.match(sceneSummary(model), /Condition if x.odd\? was false\./);
+  assert.equal(buildSceneModel({source, steps, index: 0}).condition, null);
+});
+
+test('buildSceneModel keeps the last condition visible inside its branch', () => {
+  const source = 'x = 6\nif x.odd?\n  puts "odd"\nend';
+  const steps = [
+    {line: 2, event: 'condition', variables: [{name: 'x', type: 'Integer', display: '6'}], result: true},
+    {line: 3, event: 'line', variables: [{name: 'x', type: 'Integer', display: '6'}]}
+  ];
+  const model = buildSceneModel({source, steps, index: 1});
+  assert.equal(model.condition, null);
+  assert.deepEqual(model.recentCondition, {truth: true, text: 'if x.odd?', line: 2});
+  assert.match(sceneSummary(model), /Last condition if x.odd\? was true\./);
+});
+
+test('buildSceneModel exposes the output produced by the active step', () => {
+  const trace = traceFromPracticeLogs([
+    '[line 2] {"x":"6"}',
+    '6000'
+  ], 'ruby', 'x = 6\np x * 1000');
+  const model = buildSceneModel({source: 'x = 6\np x * 1000', steps: trace.steps, index: 1});
+  assert.equal(model.output, '6000');
+  assert.match(sceneSummary(model), /Printed 6000\./);
+});
+
 test('buildSceneModel clamps an out-of-range index', () => {
   const steps = [{line: 1, event: 'line', variables: []}, {line: 2, event: 'line', variables: []}];
   assert.equal(buildSceneModel({steps, index: 99}).index, 1);
   assert.equal(buildSceneModel({steps, index: -5}).index, 0);
+});
+
+test('liveInsightIndex prefers the latest iteration or condition step', () => {
+  const source = 'nums = [1, 2, 3]\nnums.each do |num|\n  p num * 1000\nend';
+  const iteration = [
+    {line: 3, event: 'line', variables: [{name: 'nums', type: 'Array', display: '[1, 2, 3]'}, {name: 'num', type: 'Integer', display: '1'}]},
+    {line: 3, event: 'line', variables: [{name: 'nums', type: 'Array', display: '[1, 2, 3]'}, {name: 'num', type: 'Integer', display: '2'}]},
+    {line: 4, event: 'end', variables: []}
+  ];
+  assert.equal(liveInsightIndex(iteration, source), 1);
+  const condition = [
+    {line: 2, event: 'condition', variables: [{name: 'x', type: 'Integer', display: '6'}], result: false},
+    {line: 3, event: 'line', variables: [{name: 'x', type: 'Integer', display: '6'}]}
+  ];
+  assert.equal(liveInsightIndex(condition, 'x = 6\nif x.odd?\n  p "odd"\nend'), 1);
 });

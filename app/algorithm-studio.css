@@ -1,0 +1,1061 @@
+/* Algorithm Studio
+   A plan-first workspace: canonical pseudocode, two linked code panes, and a
+   round-trip translation bench. The editor itself comes from src/editor.css;
+   this file owns only the studio's layout and states. */
+
+body.algorithm-page [hidden] {
+  display: none !important;
+}
+
+html:has(body.algorithm-page),
+body.algorithm-page {
+  overflow-x: hidden;
+  --algo-bg: #0b1117;
+  --algo-panel: #111b22;
+  --algo-panel-2: #0e171e;
+  --algo-line: #273843;
+  --algo-line-soft: #1d2b35;
+  --algo-ink: #ecf5f1;
+  --algo-muted: #9cafb2;
+  --algo-faint: #657b80;
+  --algo-mint: #9fe9d1;
+  --algo-mint-deep: #173d35;
+  --algo-violet: #c9b8ff;
+  --algo-amber: #f0c987;
+  --algo-rose: #ffb4bf;
+  --algo-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 92% -8%, rgba(201, 184, 255, .09), transparent 38%),
+    radial-gradient(ellipse at 2% 12%, rgba(159, 233, 209, .07), transparent 32%),
+    var(--algo-bg);
+  color: var(--algo-ink);
+}
+
+.algorithm-page .algo-top {
+  gap: 18px;
+}
+
+.algorithm-page .algo-save {
+  color: var(--algo-faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.algorithm-page .algo-save::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--algo-mint);
+  box-shadow: 0 0 8px var(--algo-mint);
+  vertical-align: 1px;
+}
+
+.algorithm-page .algo-main {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 30px 28px 74px;
+}
+
+/* ── Hero ────────────────────────────────────────────────────────────── */
+
+.algo-hero {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 34px;
+  padding: 4px 2px 26px;
+}
+
+.algo-hero-copy {
+  max-width: 860px;
+}
+
+.algo-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(159, 233, 209, .3);
+  color: var(--algo-mint);
+  font: 650 10px/1.2 var(--algo-mono);
+  letter-spacing: .02em;
+  text-decoration: none;
+}
+
+.algo-jump span {
+  transition: transform .16s ease;
+}
+
+.algo-jump:hover span {
+  transform: translateY(2px);
+}
+
+.algo-eyebrow {
+  margin: 0 0 8px;
+  color: var(--algo-mint);
+  font: 750 9px/1.2 var(--algo-mono);
+  letter-spacing: .17em;
+  text-transform: uppercase;
+}
+
+.algo-eyebrow span {
+  color: #48615f;
+}
+
+.algo-hero h1 {
+  margin: 0 0 13px;
+  color: var(--algo-ink);
+  font-size: clamp(38px, 4.2vw, 62px);
+  font-weight: 600;
+  letter-spacing: -.06em;
+  line-height: .98;
+}
+
+.algo-hero h1 em {
+  color: var(--algo-mint);
+  font-style: normal;
+}
+
+.algo-lede {
+  max-width: 680px;
+  margin: 0;
+  color: var(--algo-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.algo-hero-stats {
+  display: flex;
+  flex: none;
+  gap: 22px;
+  padding-bottom: 5px;
+}
+
+.algo-hero-stats div {
+  display: grid;
+  gap: 3px;
+  min-width: 78px;
+  padding-left: 13px;
+  border-left: 1px solid var(--algo-line);
+}
+
+.algo-hero-stats strong {
+  color: var(--algo-mint);
+  font: 600 20px/1 var(--algo-mono);
+  letter-spacing: -.04em;
+}
+
+.algo-hero-stats span {
+  color: var(--algo-faint);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+/* ── Workbench ───────────────────────────────────────────────────────── */
+
+.algo-workbench {
+  display: grid;
+  grid-template-columns: minmax(360px, .78fr) minmax(0, 1.55fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.algo-panel,
+.algo-code,
+.algo-translate {
+  min-width: 0;
+  border: 1px solid var(--algo-line);
+  border-radius: 15px;
+  background: rgba(14, 24, 31, .9);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .18), inset 0 1px rgba(255, 255, 255, .025);
+}
+
+.algo-panel-head,
+.algo-code-bar,
+.algo-section-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.algo-panel-head {
+  align-items: center;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--algo-line-soft);
+}
+
+.algo-panel-head h2,
+.algo-code-bar h2,
+.algo-section-head h2 {
+  margin: 0;
+  color: var(--algo-ink);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.03em;
+}
+
+.algo-panel-head .algo-eyebrow,
+.algo-code-bar .algo-eyebrow,
+.algo-section-head .algo-eyebrow {
+  margin-bottom: 5px;
+}
+
+.algo-state {
+  flex: none;
+  padding: 5px 7px;
+  border: 1px solid rgba(159, 233, 209, .32);
+  border-radius: 5px;
+  color: var(--algo-mint);
+  background: rgba(159, 233, 209, .08);
+  font: 700 8px/1 var(--algo-mono);
+  letter-spacing: .12em;
+}
+
+.algo-state[data-state="error"] {
+  border-color: rgba(255, 180, 191, .4);
+  color: var(--algo-rose);
+  background: rgba(255, 180, 191, .07);
+}
+
+/* Plan */
+
+.algo-plan {
+  overflow: hidden;
+}
+
+.algo-plan-editor .code-editor {
+  height: 390px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #081217 !important;
+  outline: 0 !important;
+  resize: none;
+}
+
+.algo-plan-editor .code-input,
+.algo-plan-editor .code-highlight {
+  padding: 18px 16px 18px 4.6rem !important;
+  font-size: 12.5px !important;
+  line-height: 1.78 !important;
+}
+
+.algo-plan-editor .code-gutter {
+  width: 3.4rem !important;
+  padding: 18px .55rem 18px 0 !important;
+  border-right: 1px solid rgba(159, 233, 209, .07) !important;
+  background: #071115 !important;
+  color: #45615e !important;
+  font-size: 12.5px !important;
+  line-height: 1.78 !important;
+}
+
+.algo-plan-editor .code-editor .code-completions {
+  display: none;
+}
+
+.algo-plan-editor .code-token-keyword { color: var(--algo-violet); }
+.algo-plan-editor .code-token-string { color: var(--algo-mint); }
+.algo-plan-editor .code-token-number,
+.algo-plan-editor .code-token-symbol { color: #f6d39a; }
+.algo-plan-editor .code-token-comment { color: #54746e; }
+
+.algo-diagnostic {
+  min-height: 32px;
+  margin: 0;
+  padding: 10px 18px;
+  border-top: 1px solid var(--algo-line-soft);
+  color: var(--algo-muted);
+  font: 500 10px/1.5 var(--algo-mono);
+  white-space: pre-wrap;
+}
+
+.algo-diagnostic[data-state="error"] {
+  color: var(--algo-rose);
+  background: rgba(255, 180, 191, .04);
+}
+
+.algo-plan-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 18px 13px;
+  color: var(--algo-faint);
+  font: 500 9px/1.4 var(--algo-mono);
+}
+
+.algo-source-of-truth {
+  color: #4e6864;
+  letter-spacing: .1em;
+}
+
+.algo-example-block {
+  padding: 14px 18px 16px;
+  border-top: 1px solid var(--algo-line-soft);
+}
+
+.algo-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+  color: var(--algo-mint);
+  font: 750 8px/1.2 var(--algo-mono);
+  letter-spacing: .14em;
+}
+
+.algo-subhead span:last-child {
+  color: #4e6864;
+}
+
+.algo-example-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.algo-example {
+  display: grid;
+  gap: 3px;
+  min-height: 56px;
+  padding: 8px 9px;
+  border: 1px solid var(--algo-line-soft);
+  border-radius: 7px;
+  background: rgba(8, 18, 23, .55);
+  color: var(--algo-muted);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s, background .16s, color .16s;
+}
+
+.algo-example:hover {
+  border-color: #3b5c56;
+  background: rgba(159, 233, 209, .05);
+  color: var(--algo-ink);
+}
+
+.algo-example[aria-pressed="true"] {
+  border-color: rgba(159, 233, 209, .45);
+  background: rgba(159, 233, 209, .08);
+  color: var(--algo-mint);
+}
+
+.algo-example strong {
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.algo-example span {
+  color: var(--algo-faint);
+  font: 500 8px/1.3 var(--algo-mono);
+}
+
+.algo-example-note {
+  min-height: 28px;
+  margin: 10px 0 0;
+  color: var(--algo-faint);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.algo-idea {
+  padding: 13px 18px 16px;
+  border-top: 1px solid var(--algo-line-soft);
+}
+
+.algo-idea summary {
+  color: var(--algo-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.algo-idea summary:hover {
+  color: var(--algo-ink);
+}
+
+.algo-idea > p {
+  margin: 9px 0;
+  color: var(--algo-faint);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.algo-idea-row {
+  display: flex;
+  gap: 6px;
+}
+
+.algo-idea-row input {
+  min-width: 0;
+  flex: 1;
+  height: 32px;
+  padding: 6px 8px;
+  border: 1px solid var(--algo-line);
+  border-radius: 6px;
+  background: #0a161b;
+  color: var(--algo-ink);
+  font-size: 11px;
+}
+
+.algo-suggestion {
+  max-height: 150px;
+  margin: 8px 0 0;
+  padding: 9px;
+  overflow: auto;
+  border: 1px solid var(--algo-line-soft);
+  border-radius: 6px;
+  background: #091317;
+  color: var(--algo-muted);
+  font: 10px/1.55 var(--algo-mono);
+  white-space: pre-wrap;
+}
+
+.algo-suggestion:empty {
+  display: none;
+}
+
+/* Code area */
+
+.algo-code {
+  overflow: hidden;
+}
+
+.algo-code-bar {
+  align-items: center;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--algo-line-soft);
+}
+
+.algo-add-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.algo-add-label,
+.algo-add-controls select {
+  color: var(--algo-faint);
+  font: 500 9px/1.2 var(--algo-mono);
+}
+
+.algo-add-controls select {
+  max-width: 132px;
+  height: 31px;
+  padding: 5px 6px;
+  border: 1px solid var(--algo-line);
+  border-radius: 6px;
+  background: #0b171c;
+  color: var(--algo-muted);
+  font: 11px/1.2 system-ui, sans-serif;
+}
+
+.algo-code-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px;
+}
+
+.algo-code-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--algo-line);
+  border-radius: 10px;
+  background: #0a1419;
+}
+
+.algo-code-pane.is-edited {
+  border-color: rgba(240, 201, 135, .4);
+}
+
+.algo-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 41px;
+  padding: 6px 8px 6px 11px;
+  border-bottom: 1px solid var(--algo-line-soft);
+  background: rgba(16, 30, 36, .75);
+}
+
+.algo-code-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.algo-code-index {
+  color: #4e6864;
+  font: 600 8px/1 var(--algo-mono);
+}
+
+.algo-code-title select {
+  max-width: 126px;
+  padding: 3px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--algo-ink);
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.algo-code-title select:focus-visible {
+  outline: 1px solid var(--algo-mint);
+  outline-offset: 2px;
+}
+
+.algo-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.algo-pane-state {
+  padding: 3px 5px;
+  border: 1px solid rgba(159, 233, 209, .25);
+  border-radius: 4px;
+  color: var(--algo-mint);
+  font: 700 7px/1.2 var(--algo-mono);
+  letter-spacing: .1em;
+}
+
+.algo-pane-state[data-state="edited"] {
+  border-color: rgba(240, 201, 135, .35);
+  color: var(--algo-amber);
+}
+
+.algo-pane-state[data-state="blocked"] {
+  border-color: rgba(255, 180, 191, .35);
+  color: var(--algo-rose);
+}
+
+.algo-mini {
+  min-height: 27px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--algo-faint);
+  font: 600 9px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.algo-mini:hover {
+  border-color: var(--algo-line);
+  background: rgba(255, 255, 255, .04);
+  color: var(--algo-ink);
+}
+
+.algo-mini:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.algo-code-editor .code-editor {
+  height: 348px !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #081217 !important;
+  outline: 0 !important;
+  resize: none;
+}
+
+.algo-code-editor .code-input,
+.algo-code-editor .code-highlight {
+  padding: 14px 12px 14px 4.2rem !important;
+  font-size: 11.5px !important;
+  line-height: 1.72 !important;
+}
+
+.algo-code-editor .code-gutter {
+  width: 3rem !important;
+  padding: 14px .5rem 14px 0 !important;
+  border-right: 1px solid rgba(159, 233, 209, .06) !important;
+  background: #071115 !important;
+  color: #45615e !important;
+  font-size: 11.5px !important;
+  line-height: 1.72 !important;
+}
+
+.algo-code-editor .code-completions {
+  display: none;
+}
+
+.algo-code-editor .code-token-keyword { color: var(--algo-violet); }
+.algo-code-editor .code-token-string { color: var(--algo-mint); }
+.algo-code-editor .code-token-number,
+.algo-code-editor .code-token-symbol { color: #f6d39a; }
+.algo-code-editor .code-token-comment { color: #54746e; }
+
+.algo-code-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 8px 4px 11px;
+  border-top: 1px solid var(--algo-line-soft);
+  color: var(--algo-faint);
+  font: 500 8.5px/1.3 var(--algo-mono);
+}
+
+.algo-code-foot button {
+  border: 0;
+  background: transparent;
+  color: #789a92;
+  font: 600 8px/1.3 var(--algo-mono);
+  cursor: pointer;
+}
+
+.algo-code-foot button:hover {
+  color: var(--algo-mint);
+}
+
+.algo-code-empty {
+  display: grid;
+  place-items: center;
+  min-height: 348px;
+  padding: 20px;
+  color: var(--algo-faint);
+  font: 10px/1.5 var(--algo-mono);
+  text-align: center;
+}
+
+.algo-run-slot {
+  border-top: 1px solid var(--algo-line-soft);
+  background: rgba(8, 16, 21, .55);
+}
+
+.algo-run-slot:empty {
+  display: none;
+}
+
+.algo-run-slot .run-stage {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* ── Translation bench ───────────────────────────────────────────────── */
+
+.algo-translate {
+  margin-top: 18px;
+  overflow: hidden;
+}
+
+.algo-section-head {
+  align-items: end;
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--algo-line-soft);
+}
+
+.algo-section-head p:not(.algo-eyebrow) {
+  max-width: 700px;
+  margin: 6px 0 0;
+  color: var(--algo-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.algo-flow-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--algo-faint);
+  font: 650 7px/1 var(--algo-mono);
+  letter-spacing: .1em;
+}
+
+.algo-flow-chips span {
+  padding: 5px 7px;
+  border: 1px solid var(--algo-line);
+  border-radius: 4px;
+  background: rgba(159, 233, 209, .04);
+}
+
+.algo-flow-chips i {
+  color: var(--algo-mint);
+  font-style: normal;
+}
+
+.algo-translate-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+  gap: 1px;
+  background: var(--algo-line-soft);
+}
+
+.algo-translate-card {
+  min-width: 0;
+  padding: 14px;
+  background: var(--algo-panel-2);
+}
+
+.algo-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--algo-mint);
+  font: 750 8px/1.2 var(--algo-mono);
+  letter-spacing: .14em;
+}
+
+.algo-card-head b {
+  color: #4e6864;
+  font-weight: 400;
+}
+
+.algo-card-head label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--algo-faint);
+  font: 500 8px/1.2 var(--algo-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.algo-card-head select {
+  max-width: 128px;
+  height: 28px;
+  padding: 3px 5px;
+  border: 1px solid var(--algo-line);
+  border-radius: 5px;
+  background: #0b171c;
+  color: var(--algo-muted);
+  font: 10.5px/1.2 system-ui, sans-serif;
+}
+
+.algo-import-editor .code-editor {
+  height: 278px !important;
+  border: 1px solid var(--algo-line) !important;
+  border-radius: 7px !important;
+  background: #081217 !important;
+  outline: 0 !important;
+  resize: none;
+}
+
+.algo-import-editor .code-input,
+.algo-import-editor .code-highlight {
+  padding: 14px 12px 14px 4rem !important;
+  font-size: 11.5px !important;
+  line-height: 1.7 !important;
+}
+
+.algo-import-editor .code-gutter {
+  width: 2.8rem !important;
+  padding: 14px .45rem 14px 0 !important;
+  border-right: 1px solid rgba(159, 233, 209, .06) !important;
+  background: #071115 !important;
+  color: #45615e !important;
+  font-size: 11.5px !important;
+  line-height: 1.7 !important;
+}
+
+.algo-import-editor .code-editor .code-completions {
+  display: none;
+}
+
+.algo-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.algo-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 31px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background .16s, border-color .16s, color .16s, opacity .16s;
+}
+
+.algo-button.primary {
+  background: var(--algo-mint);
+  color: #0a2620;
+}
+
+.algo-button.primary:hover {
+  background: #b8ffe9;
+}
+
+.algo-button.ghost {
+  border-color: var(--algo-line);
+  background: rgba(8, 18, 23, .5);
+  color: var(--algo-muted);
+}
+
+.algo-button.ghost:hover {
+  border-color: #3b5c56;
+  color: var(--algo-ink);
+}
+
+.algo-button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.algo-target-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--algo-muted);
+  font: 500 9px/1.3 var(--algo-mono);
+}
+
+.algo-local-chip {
+  color: #58756e;
+  font-size: 7px;
+  letter-spacing: .08em;
+}
+
+.algo-code-preview,
+.algo-base-details pre {
+  margin: 0;
+  overflow: auto;
+  border: 1px solid var(--algo-line);
+  border-radius: 7px;
+  background: #081217;
+  color: #c5ded7;
+  font: 11px/1.65 var(--algo-mono);
+  white-space: pre;
+  tab-size: 2;
+}
+
+.algo-code-preview {
+  min-height: 278px;
+  max-height: 390px;
+  padding: 14px;
+}
+
+.algo-status-line {
+  min-height: 30px;
+  margin: 9px 0 0;
+  color: var(--algo-faint);
+  font-size: 10px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.algo-status-line[data-state="error"] {
+  color: var(--algo-rose);
+}
+
+.algo-status-line[data-state="success"] {
+  color: var(--algo-mint);
+}
+
+.algo-base-details {
+  border-top: 1px solid var(--algo-line-soft);
+  background: rgba(8, 16, 21, .48);
+}
+
+.algo-base-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 20px;
+  color: var(--algo-muted);
+  font: 650 9px/1.3 var(--algo-mono);
+  letter-spacing: .06em;
+  cursor: pointer;
+}
+
+.algo-base-details summary:hover {
+  color: var(--algo-ink);
+}
+
+.algo-base-details summary span {
+  color: #4e6864;
+  letter-spacing: 0;
+}
+
+.algo-base-details pre {
+  max-height: 230px;
+  margin: 0 20px 16px;
+  padding: 12px;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────── */
+
+@media (max-width: 1180px) {
+  .algo-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .algo-plan {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr);
+    align-items: start;
+  }
+
+  .algo-plan .algo-panel-head {
+    grid-column: 1 / -1;
+  }
+
+  .algo-plan-editor,
+  .algo-diagnostic,
+  .algo-plan-meta {
+    grid-column: 1;
+  }
+
+  .algo-example-block {
+    grid-column: 2;
+    grid-row: 2 / span 3;
+    border-top: 0;
+    border-left: 1px solid var(--algo-line-soft);
+  }
+
+  .algo-idea {
+    grid-column: 2;
+    border-left: 1px solid var(--algo-line-soft);
+  }
+
+  .algo-plan-editor .code-editor {
+    height: 340px !important;
+  }
+}
+
+@media (max-width: 820px) {
+  .algorithm-page .algo-main {
+    padding: 22px 16px 58px;
+  }
+
+  .algo-hero {
+    align-items: start;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .algo-hero-stats {
+    width: 100%;
+    gap: 0;
+  }
+
+  .algo-hero-stats div {
+    flex: 1;
+  }
+
+  .algo-code-grid,
+  .algo-translate-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .algo-code-bar,
+  .algo-section-head {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .algo-add-controls {
+    width: 100%;
+  }
+
+  .algo-add-controls select {
+    flex: 1;
+    max-width: none;
+  }
+
+  .algo-flow-chips {
+    display: none;
+  }
+
+  .algo-plan {
+    display: block;
+  }
+
+  .algo-example-block,
+  .algo-idea {
+    border-left: 0;
+  }
+
+  .algo-code-editor .code-editor {
+    height: 300px !important;
+  }
+
+  .algo-code-preview {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 560px) {
+  .algo-hero h1 {
+    font-size: 38px;
+  }
+
+  .algo-hero-stats strong {
+    font-size: 17px;
+  }
+
+  .algo-hero-stats span {
+    font-size: 9px;
+  }
+
+  .algo-plan-head,
+  .algo-panel-head,
+  .algo-code-bar,
+  .algo-section-head {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .algo-example-block,
+  .algo-idea {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .algo-example-list {
+    grid-template-columns: 1fr;
+  }
+
+  .algo-code-grid {
+    padding: 7px;
+  }
+
+  .algo-translate-card {
+    padding: 11px;
+  }
+
+  .algo-base-details summary {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .algo-base-details pre {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+}

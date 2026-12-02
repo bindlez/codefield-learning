@@ -9,8 +9,9 @@ import {completionContext} from './src/completion.js';
 import {completeWithRuntime} from './app/shared-completion.js';
 import {inferContext} from './src/inference.js';
 import {loadQuestion} from './question-bridge.js';
-import {saveNamedFile} from './app/file-manager.js';
+import {loadLibrary,saveLibrary,saveProblemCode,saveProblemDraft,findProblemFolder,childFile,extensionFor} from './app/workspace-library.js';
 import {mountExecutionScene} from './app/execution-scene.js';
+import {iterationCard, iterationForStep, latestIteration} from './app/iteration-card.js';
 
 const $=id=>document.getElementById(id);
 const execute=sandboxRunner($('runner'));
@@ -28,6 +29,25 @@ let lastSnapshot=null,traceSource='',traceExample='',allExamplesTimer;
 const enabledRemote=new Set();
 const draftKey=()=>['codefield',context.slug,language].join('.');
 const read=key=>localStorage.getItem(key);
+const workspaceProblem=()=>({slug:context?.slug,title:problem?.title || context?.slug,number:problem?.number ?? problem?.questionFrontendId ?? problem?.frontendId ?? null,difficulty:problem?.difficulty || ''});
+function libraryProblemCode(lang){
+  try{
+    const library=loadLibrary();
+    const folder=findProblemFolder(library,context?.slug,false);
+    if(!folder)return null;
+    return childFile(library,folder.id,'draft.'+extensionFor(lang))?.code ?? null;
+  }catch{return null;}
+}
+function mirrorDraft(source,lang=language,meta=workspaceProblem()){
+  if(!meta?.slug || !source)return;
+  try{const library=loadLibrary();saveProblemDraft(library,meta,lang,source);saveLibrary(library);}catch{}
+}
+let libraryDraftTimer;
+function queueMirrorDraft(source){
+  const lang=language,meta=workspaceProblem();
+  clearTimeout(libraryDraftTimer);
+  libraryDraftTimer=setTimeout(()=>mirrorDraft(source,lang,meta),500);
+}
 function save(key,value) {
   try {localStorage.setItem(key,value);} catch {notice('Browser storage is full. Save a copy with Download.');}
 }
@@ -95,7 +115,9 @@ function renderVariables(item,index) {
   const previousVars=steps[index-1]?.snapshot?.vars || steps[index-1]?.variables || [];
   const previous=new Map(previousVars.map(value=>[value.name,value.display ?? value.value]));
   const currentVars=(item.snapshot?.vars || item.variables || []).map(value=>({...value,value:value.display ?? value.value}));
+  const iteration=iterationForStep(traceSource,steps,index) || (index>=steps.length-2?latestIteration(traceSource,steps):null);
   const variables=$('variables');variables.replaceChildren();
+  if(iteration){const block=iterationCard(iteration);if(block)variables.append(block);}
   observedBindings={};
   for(const value of currentVars) {
     if(typeof value.name!=='string')continue;
@@ -118,7 +140,7 @@ function renderVariables(item,index) {
     }
     variables.append(card);
   }
-  if(!variables.childElementCount){const message=document.createElement('p');message.textContent=item.detail || 'No local variables observed at this step.';variables.append(message);}
+  if(!variables.querySelector('.variable') && !iteration){const message=document.createElement('p');message.textContent=item.detail || 'No local variables observed at this step.';variables.append(message);}
   const eventLabel=item.event==='return'?'Return':item.event==='exit'?'Method exit':item.event==='line'?'Before line '+item.line:item.event;
   $('values-caption').textContent=eventLabel+' · '+(index+1)+' / '+steps.length;
   lastSnapshot={variables:currentVars,source:traceSource,example:traceExample,label:exampleLabel()+' · step '+(index+1)};
@@ -218,12 +240,12 @@ function mount(value) {
     onCompletionHighlight:()=>refreshMethods(),onChange:changed,onSetValue:changed});
   document.querySelector('.semantic-panel summary').textContent='Code Map';
   editor.setObservedValues(exampleInputs(),exampleLabel()+' · inputs');
-  function changed(source) {save(draftKey(),source);schedule();refreshMethods();}
+  function changed(source) {save(draftKey(),source);queueMirrorDraft(source);schedule();refreshMethods();}
   schedule();
 }
 function switchLanguage(id,nativeCode) {
   language=id;$('language').value=id;save('codefield.language.'+context.slug,id);
-  mount(read(draftKey()) ?? nativeCode ?? problemStarter(problem,plan,id));
+  mount(read(draftKey()) ?? libraryProblemCode(id) ?? nativeCode ?? problemStarter(problem,plan,id));
 }
 function fillExample() {
   lastSnapshot=null;
@@ -392,8 +414,13 @@ $('next').onclick=()=>{stopPlayback();drawStep(Number($('step').value));};
 $('step').oninput=()=>{stopPlayback();drawStep(Number($('step').value)-1);};
 $('line').onclick=()=>drawStep(Number($('step').value)-1,true);
 $('save-file').onclick=()=>{
-  try{const timestamp=new Date().toLocaleString();saveNamedFile((problem?.title || context.slug)+' · '+languages[language]+' · '+timestamp,language,editor.getValue());notice('Saved a copy. Open Files to find it.');}
-  catch{notice('Could not save. Browser storage may be unavailable or full.');}
+  if(!context || !editor)return;
+  try{
+    const library=loadLibrary();
+    const saved=saveProblemCode(library,workspaceProblem(),language,editor.getValue(),{kind:'solution',label:'LeetCode save',createVersion:true});
+    saveLibrary(library);
+    notice('Saved to Files: '+(saved.file.problem?.title || problem?.title || context.slug)+' · '+languages[language]+'.');
+  }catch{notice('Could not save. Browser storage may be unavailable or full.');}
 };
 $('open-files').onclick=()=>document.querySelector('section[aria-label="Solution"] .file-manager-trigger')?.click();
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(editor.getValue());notice('Copied. Paste into LeetCode when ready.');}catch{editor.selectRange(0,editor.getValue().length);notice('Code selected. Press Ctrl+C or ⌘C.');}};
@@ -422,4 +449,19 @@ async function transfer(op) {
   }catch(error){if(version===routeVersion)notice(error.message);}
 }
 $('pull').onclick=()=>transfer('pull');$('push').onclick=()=>transfer('push');
+$('submit').onclick=async()=>{
+  if(!context||!editor)return;
+  if(!confirm('Submit this solution to LeetCode now? This creates a real submission on your signed-in LeetCode account.'))return;
+  const version=routeVersion,activeEditor=editor,code=editor.getValue();
+  try{
+    const original=await native();
+    if(version!==routeVersion || editor!==activeEditor)return;
+    if(original.error)throw Error(original.error);
+    if(original.language!==language)throw Error('Select '+languages[language]+' on LeetCode first.');
+    const result=await native('submit',code,original.code);
+    if(version!==routeVersion || editor!==activeEditor)return;
+    if(result.error)throw Error(result.error);
+    notice('Submission sent. Watch LeetCode’s result panel for the verdict.');
+  }catch(error){if(version===routeVersion)notice(error.message);}
+};
 syncTab().catch(error=>notice(error.message));

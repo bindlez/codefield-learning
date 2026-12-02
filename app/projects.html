@@ -1,2 +1,118 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Projects · Codefield</title><link rel="stylesheet" href="../src/editor.css"><link rel="stylesheet" href="studio-workspaces.css"><link rel="stylesheet" href="./shell.css"><script defer src="./workspace-palette.js"></script><link rel="stylesheet" href="./unified-nav.css"><script type="module" src="./unified-nav.js"></script><link rel="stylesheet" href="./board-ui.css">
-</head><body><main><nav><a href="index.html">Playground</a><a href="algorithm.html">Algorithm Studio</a><a href="learn.html">Learn</a><a href="voice.html">Voice workspace</a><button type="button" id="coach-toggle" class="coach-toggle">AI coach</button></nav><h1>Projects</h1><p>Your files stay in this browser. Use folder paths to group them.</p><p class="project-board-link"><a href="./script-board.html">Open the Script Board →</a> Attach scripts to a live scene and turn their values.</p><div class="actions"><label>Open file <select id="files"></select></label><input id="filename" aria-label="New file path" placeholder="lib/example.rb"><button id="add">New file</button><label>Import <input type="file" id="import" multiple></label><button id="export">Export project</button></div><p id="status" role="status"></p><div id="editor"></div></main><script type="module" src="projects.js"></script><script type="module" src="./section-coach.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Codefield Files: a local folder-based editor for code files, snippets and LeetCode problem solutions across languages.">
+  <title>Files · Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../src/editor.css">
+  <link rel="stylesheet" href="./shell.css">
+  <link rel="stylesheet" href="./unified-nav.css">
+  <link rel="stylesheet" href="./board-ui.css">
+  <link rel="stylesheet" href="./ui-system.css">
+  <link rel="stylesheet" href="./file-workspace.css">
+  <script type="module" src="./unified-nav.js"></script>
+</head>
+<body class="files-page">
+<header class="top files-top">
+  <a class="brand" href="./index.html"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
+  <nav>
+    <a href="./index.html">Playground</a>
+    <a href="./algorithm.html">Algorithm Studio</a>
+    <a href="./learn.html">Learn</a>
+    <a href="./projects.html" aria-current="page">Files</a>
+  </nav>
+  <div class="top-right">
+    <span class="files-save" id="save-state">Saved locally</span>
+    <button type="button" id="coach-toggle" class="coach-toggle"><span class="dot" aria-hidden="true"></span> AI coach</button>
+  </div>
+</header>
+
+<main class="files-main">
+  <section class="files-hero" aria-labelledby="files-title">
+    <div class="files-hero-copy">
+      <p class="files-eyebrow">LOCAL WORKSPACE <span>/</span> FILES &amp; PROBLEMS</p>
+      <h1 id="files-title">Your files. <em>Every problem.</em></h1>
+      <p class="files-lede">A real folder tree for everything you write. LeetCode work gets its own problem folder, one file per language, and a version trail—so two-sum in Python can never overwrite two-sum in JavaScript.</p>
+    </div>
+    <div class="files-stats" aria-label="Library summary">
+      <div><strong id="stat-files">00</strong><span>files</span></div>
+      <div><strong id="stat-problems">00</strong><span>problem folders</span></div>
+      <div><strong id="stat-languages">00</strong><span>languages</span></div>
+    </div>
+  </section>
+
+  <section class="files-workbench" aria-label="File workspace">
+    <aside class="files-explorer" aria-labelledby="explorer-title">
+      <header class="files-explorer-head">
+        <div><p class="files-eyebrow">01 <span>/</span> EXPLORER</p><h2 id="explorer-title">Library</h2></div>
+        <div class="files-create-actions">
+          <button type="button" id="new-file" class="files-icon-button" title="New file" aria-label="New file">＋</button>
+          <button type="button" id="new-folder" class="files-icon-button" title="New folder" aria-label="New folder">▱+</button>
+        </div>
+      </header>
+      <button type="button" id="new-problem" class="files-new-problem">＋ New problem folder</button>
+      <div class="files-filter">
+        <label class="sr-only" for="file-search">Search files</label>
+        <input id="file-search" type="search" placeholder="Search files and problems" autocomplete="off">
+        <label class="sr-only" for="file-scope">Filter library</label>
+        <select id="file-scope">
+          <option value="all">All files</option>
+          <option value="problems">Problems only</option>
+          <option value="files">My files only</option>
+        </select>
+      </div>
+      <div id="file-tree" class="file-tree" role="tree" aria-label="File tree"></div>
+      <footer class="files-explorer-foot">
+        <span id="library-count">0 files</span>
+        <div>
+          <button type="button" id="file-import" class="files-link-button">Import</button>
+          <button type="button" id="file-export" class="files-link-button">Export</button>
+        </div>
+      </footer>
+      <input id="file-import-input" type="file" multiple hidden>
+    </aside>
+
+    <section class="files-editor-area" aria-label="Editor">
+      <div id="file-tabs" class="file-tabs" role="tablist" aria-label="Open files"></div>
+      <header class="files-editor-head">
+        <div class="files-breadcrumb" id="file-breadcrumb" aria-label="Current file path"><span>No file open</span></div>
+        <div class="files-file-actions">
+          <button type="button" id="file-save-version" class="files-button primary" disabled>Save version</button>
+          <button type="button" id="file-rename" class="files-button" disabled>Rename</button>
+          <button type="button" id="file-move" class="files-button" disabled>Move</button>
+          <button type="button" id="file-duplicate" class="files-button" disabled>Duplicate</button>
+          <button type="button" id="file-delete" class="files-button danger" disabled>Delete</button>
+        </div>
+      </header>
+      <div class="files-current-meta" id="file-meta" hidden>
+        <span class="files-language" id="file-language">text</span>
+        <span id="file-kind">file</span>
+        <span id="file-problem"></span>
+      </div>
+      <div id="file-editor" class="files-editor-host" hidden></div>
+      <div id="file-empty" class="files-empty">
+        <p class="files-eyebrow">START HERE</p>
+        <h2>Make the library yours.</h2>
+        <p>Create a file, make a folder, or add a LeetCode problem folder. Existing Projects, saved files, practice solutions, and extension drafts are imported automatically.</p>
+        <div><button type="button" id="empty-new-file" class="files-button primary">New file</button><button type="button" id="empty-new-problem" class="files-button">New problem</button></div>
+      </div>
+      <details class="file-history" id="file-history" hidden>
+        <summary>Version history <span id="version-count">0 versions</span></summary>
+        <div id="file-versions" class="file-versions"></div>
+      </details>
+      <footer class="files-statusbar">
+        <span id="file-status" role="status">Select a file to begin.</span>
+        <span>Ctrl/Cmd + S saves a version</span>
+      </footer>
+    </section>
+  </section>
+</main>
+
+<dialog id="file-dialog" class="file-dialog" aria-labelledby="file-dialog-title"></dialog>
+<script type="module" src="./projects.js"></script>
+<script type="module" src="./section-coach.js"></script>
+</body>
+</html>

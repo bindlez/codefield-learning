@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Codefield Phase One: a 1 minute 45 second live walkthrough of the editor, execution trace, and learning loop.">
+  <title>Phase One demo · Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../src/editor.css">
+  <link rel="stylesheet" href="./demo.css">
+</head>
+<body>
+<a class="skip-link" href="#demo-stage">Skip to the demo</a>
+
+<header class="demo-top">
+  <a class="demo-brand" href="./index.html" aria-label="Codefield home">
+    <span class="demo-brand-mark" aria-hidden="true">⌘</span>
+    <span>codefield</span>
+  </a>
+  <p class="demo-top-label"><i aria-hidden="true"></i> PHASE ONE <span>/</span> LIVE DEMO</p>
+  <div class="demo-top-actions">
+    <span class="demo-time" id="demo-time">00:00 <em>/ 01:45</em></span>
+    <button class="demo-quiet" id="demo-cues-toggle" type="button">Cues</button>
+    <button class="demo-quiet" id="demo-reset" type="button">Reset</button>
+  </div>
+  <div class="demo-progress" aria-hidden="true">
+    <span id="demo-progress"></span>
+    <i data-tick="0"></i><i data-tick="1"></i><i data-tick="2"></i><i data-tick="3"></i><i data-tick="4"></i>
+  </div>
+</header>
+
+<main class="demo-stage" id="demo-stage">
+  <section class="demo-scene demo-scene--open is-active" data-scene="open" aria-labelledby="open-title">
+    <div class="open-grid">
+      <div class="open-copy">
+        <p class="demo-kicker"><span class="demo-chip">PHASE 01</span> THE EDITOR, WITH THE LIGHTS ON</p>
+        <h1 id="open-title">See your<br>code <em>think.</em></h1>
+        <p class="demo-lede">A live coding surface for the first fifteen minutes. Write a loop, run it, and watch the values move instead of disappearing into a console.</p>
+        <div class="open-actions interactive-only">
+          <button class="demo-button demo-button--primary" id="demo-begin" type="button">Begin the walkthrough <span aria-hidden="true">→</span></button>
+          <a class="demo-button demo-button--ghost" href="./index.html">Open playground</a>
+        </div>
+        <div class="open-meta" aria-label="Demo ingredients">
+          <div><strong>01</strong><span>Live editor</span></div>
+          <div><strong>02</strong><span>Execution trace</span></div>
+          <div><strong>03</strong><span>Learning loop</span></div>
+        </div>
+      </div>
+
+      <div class="open-visual" aria-label="Signal scan visualization">
+        <div class="visual-card">
+          <div class="visual-top">
+            <span>LIVE SCAN <b>/ 7 READINGS</b></span>
+            <span class="visual-badge">3 PEAKS</span>
+          </div>
+          <svg class="signal-chart" viewBox="0 0 560 360" role="img" aria-label="A seven point signal with peaks at six, nine, and eight">
+            <defs>
+              <linearGradient id="chartWash" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#a9f7d7" stop-opacity=".12"/>
+                <stop offset="1" stop-color="#a9f7d7" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="chartLine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#a9f7d7" stop-opacity=".6"/>
+                <stop offset=".55" stop-color="#d9fff1"/>
+                <stop offset="1" stop-color="#c1b3ff" stop-opacity=".9"/>
+              </linearGradient>
+              <filter id="chartGlow" x="-100%" y="-100%" width="300%" height="300%">
+                <feGaussianBlur stdDeviation="5" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <g class="chart-grid" aria-hidden="true">
+              <line x1="46" y1="70" x2="520" y2="70"/>
+              <line x1="46" y1="140" x2="520" y2="140"/>
+              <line x1="46" y1="210" x2="520" y2="210"/>
+              <line x1="46" y1="280" x2="520" y2="280"/>
+              <line x1="60" y1="36" x2="60" y2="288"/>
+              <line x1="133" y1="36" x2="133" y2="288"/>
+              <line x1="206" y1="36" x2="206" y2="288"/>
+              <line x1="280" y1="36" x2="280" y2="288"/>
+              <line x1="353" y1="36" x2="353" y2="288"/>
+              <line x1="426" y1="36" x2="426" y2="288"/>
+              <line x1="500" y1="36" x2="500" y2="288"/>
+            </g>
+            <g class="chart-bars" aria-hidden="true">
+              <rect x="43" y="233" width="34" height="47"/>
+              <rect x="116" y="140" width="34" height="140" class="is-peak"/>
+              <rect x="189" y="210" width="34" height="70"/>
+              <rect x="263" y="70" width="34" height="210" class="is-peak"/>
+              <rect x="336" y="187" width="34" height="93"/>
+              <rect x="409" y="93" width="34" height="187" class="is-peak"/>
+              <rect x="483" y="257" width="34" height="23"/>
+            </g>
+            <path class="chart-area" d="M60 233 L133 140 L206 210 L280 70 L353 187 L426 93 L500 257 L500 280 L60 280 Z"/>
+            <path class="chart-line" d="M60 233 L133 140 L206 210 L280 70 L353 187 L426 93 L500 257"/>
+            <g class="chart-points" aria-hidden="true">
+              <circle cx="60" cy="233" r="4"/>
+              <circle cx="133" cy="140" r="7" class="is-peak"/>
+              <circle cx="206" cy="210" r="4"/>
+              <circle cx="280" cy="70" r="7" class="is-peak"/>
+              <circle cx="353" cy="187" r="4"/>
+              <circle cx="426" cy="93" r="7" class="is-peak"/>
+              <circle cx="500" cy="257" r="4"/>
+            </g>
+            <g class="chart-labels" aria-hidden="true">
+              <text x="133" y="119" text-anchor="middle">6</text>
+              <text x="280" y="49" text-anchor="middle">9</text>
+              <text x="426" y="72" text-anchor="middle">8</text>
+              <text x="60" y="306" text-anchor="middle">2</text>
+              <text x="206" y="306" text-anchor="middle">3</text>
+              <text x="353" y="306" text-anchor="middle">4</text>
+              <text x="500" y="306" text-anchor="middle">1</text>
+            </g>
+          </svg>
+          <div class="visual-foot">
+            <code>center &gt; left &amp;&amp; center &gt; right</code>
+            <span>CONDITION <b>/ TRUE</b></span>
+          </div>
+        </div>
+        <p class="visual-note"><span aria-hidden="true">✦</span> The picture is the run, not a decoration.</p>
+      </div>
+    </div>
+    <p class="scene-hint interactive-only">Use <kbd>→</kbd> or begin the walkthrough. Every number on screen comes from a real local run.</p>
+  </section>
+
+  <section class="demo-scene demo-scene--write" data-scene="write" aria-labelledby="write-title" hidden>
+    <div class="scene-heading">
+      <div>
+        <p class="demo-kicker">02 <span>/</span> WRITE</p>
+        <h2 id="write-title">Start with a loop you can see.</h2>
+        <p>Seven readings, one pass, three local peaks. The code stays small on purpose; the interesting part is what happens while it runs.</p>
+      </div>
+      <div class="scene-figure" aria-label="Program facts">
+        <span>7 readings</span><span>1 pass</span><span>3 peaks</span>
+      </div>
+    </div>
+
+    <div class="write-grid">
+      <figure class="editor-card">
+        <div class="editor-card-head">
+          <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <strong>peak-scan.js</strong>
+          <span class="editor-language">JavaScript</span>
+        </div>
+        <div id="demo-editor" class="demo-editor" aria-label="Demo code editor"></div>
+        <figcaption class="editor-card-foot">
+          <span>One pass. Two comparisons per value.</span>
+          <span><kbd>Ctrl</kbd> <kbd>↵</kbd> run</span>
+        </figcaption>
+      </figure>
+
+      <aside class="run-card" aria-label="Program output">
+        <div class="run-head">
+          <span>OUTPUT <b>/ STDOUT</b></span>
+          <span class="run-status" id="run-status" data-state="ready">READY</span>
+        </div>
+        <pre class="run-output" id="demo-output" aria-live="polite"><span class="run-placeholder">Press Run to wake the loop.</span></pre>
+        <div class="run-stats">
+          <div><span>READINGS</span><strong>7</strong></div>
+          <div><span>PEAKS</span><strong id="demo-peaks">—</strong></div>
+          <div><span>FRAMES</span><strong id="demo-frames">—</strong></div>
+        </div>
+        <button class="demo-button demo-button--primary demo-run-button" id="demo-run" type="button">
+          Run the loop <span class="button-icon" aria-hidden="true">▶</span>
+        </button>
+        <button class="demo-button demo-button--ghost demo-trace-button" id="demo-trace" type="button" disabled>
+          See the execution <span aria-hidden="true">→</span>
+        </button>
+        <p class="run-note" id="run-note">The result is a fact. The execution scene is the explanation.</p>
+      </aside>
+    </div>
+
+    <div class="scene-actions interactive-only">
+      <button class="demo-button demo-button--ghost" data-prev type="button">← Back</button>
+      <button class="demo-button demo-button--ghost" data-next type="button">Next scene <span aria-hidden="true">→</span></button>
+    </div>
+  </section>
+
+  <section class="demo-scene demo-scene--see" data-scene="see" aria-labelledby="see-title" hidden>
+    <div class="scene-heading scene-heading--compact">
+      <div>
+        <p class="demo-kicker">03 <span>/</span> SEE</p>
+        <h2 id="see-title">The run, made visible.</h2>
+        <p>Every frame is a real observation: the line, the current window, the condition, and the list growing underneath it.</p>
+      </div>
+      <div class="trace-badges" aria-label="Trace facts">
+        <span><b id="trace-frame-count">39</b> frames</span>
+        <span><b>3</b> peaks</span>
+        <span><b>1</b> condition</span>
+      </div>
+    </div>
+
+    <div class="trace-layout">
+      <div class="trace-card" id="demo-trace-host" aria-label="Live execution scene"></div>
+      <aside class="trace-notes">
+        <p class="demo-kicker">WHAT TO NOTICE</p>
+        <ol>
+          <li><strong>The window moves.</strong><span>Left, center, and right are three adjacent readings. The loop advances one index at a time.</span></li>
+          <li><strong>The condition decides.</strong><span>Both comparisons have to be true. Equality is not enough.</span></li>
+          <li><strong>The result grows.</strong><span>Peaks is not replaced; it accumulates. That difference is visible in the scene.</span></li>
+        </ol>
+        <p class="trace-source">The scene reads the same canonical trace as the editor, not a hand-drawn animation.</p>
+      </aside>
+    </div>
+
+    <div class="scene-actions interactive-only">
+      <button class="demo-button demo-button--ghost" data-prev type="button">← Back</button>
+      <button class="demo-button demo-button--ghost" data-next type="button">Next scene <span aria-hidden="true">→</span></button>
+    </div>
+  </section>
+
+  <section class="demo-scene demo-scene--learn" data-scene="learn" aria-labelledby="learn-title" hidden>
+    <div class="scene-heading scene-heading--compact">
+      <div>
+        <p class="demo-kicker">04 <span>/</span> LEARN</p>
+        <h2 id="learn-title">The edge is part of the problem.</h2>
+        <p>A peak is not a big number. It is a value that is bigger than both of its neighbours. The lesson is the contract that makes that sentence testable.</p>
+      </div>
+      <a class="demo-text-link" href="./learn.html?lesson=problem-contract&amp;language=javascript">Open the full lesson <span aria-hidden="true">↗</span></a>
+    </div>
+
+    <div class="lesson-grid">
+      <div class="contract-board">
+        <div class="contract-head"><span>THE CONTRACT</span><span>BEFORE THE CODE</span></div>
+        <div class="contract-grid">
+          <article><span class="contract-number">01</span><strong>Input</strong><p>A list of numbers, read left to right.</p></article>
+          <article><span class="contract-number">02</span><strong>Output</strong><p>Every value that is a strict local maximum.</p></article>
+          <article><span class="contract-number">03</span><strong>Rule</strong><code>center &gt; left &amp;&amp; center &gt; right</code></article>
+          <article class="contract-edge"><span class="contract-number">04</span><strong>Edges</strong><p>The ends cannot qualify. A plateau is not a peak.</p></article>
+        </div>
+        <div class="contract-foot"><span>The contract is the test.</span><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Comparison_Operators" target="_blank" rel="noopener noreferrer">MDN comparison operators ↗</a></div>
+      </div>
+
+      <aside class="boundary-card" aria-labelledby="boundary-title">
+        <div class="boundary-head"><span>EDGE CASE</span><span>QUESTION 01</span></div>
+        <h3 id="boundary-title">What should the scan return?</h3>
+        <code class="boundary-sample">[2, 6, 6, 2]</code>
+        <p class="boundary-hint">The middle two values are equal. Is that a peak?</p>
+        <div class="boundary-options" role="group" aria-label="Choose the output">
+          <button type="button" data-answer="0">[6]</button>
+          <button type="button" data-answer="1">[6, 6]</button>
+          <button type="button" data-answer="2">[]</button>
+        </div>
+        <p class="boundary-feedback" id="boundary-feedback" role="status">Choose an output.</p>
+        <div class="boundary-rule">
+          <span>STRICT RULE</span>
+          <code>center &gt; left &amp;&amp; center &gt; right</code>
+        </div>
+      </aside>
+    </div>
+
+    <div class="scene-actions interactive-only">
+      <button class="demo-button demo-button--ghost" data-prev type="button">← Back</button>
+      <button class="demo-button demo-button--ghost" data-next type="button">Next scene <span aria-hidden="true">→</span></button>
+    </div>
+  </section>
+
+  <section class="demo-scene demo-scene--close" data-scene="close" aria-labelledby="close-title" hidden>
+    <div class="close-mark" aria-hidden="true">⌘</div>
+    <div class="close-grid">
+      <div class="close-copy">
+        <p class="demo-kicker">05 <span>/</span> CLOSE</p>
+        <h2 id="close-title">Write. Run. <em>See.</em></h2>
+        <p class="demo-lede">The editor is not a text box with a Run button. It is the place where the program explains itself.</p>
+        <div class="close-actions interactive-only">
+          <a class="demo-button demo-button--primary" href="./index.html">Open the playground <span aria-hidden="true">→</span></a>
+          <button class="demo-button demo-button--ghost" id="demo-replay" type="button">Replay the demo</button>
+        </div>
+      </div>
+      <div class="close-points">
+        <article><span>01</span><div><strong>Write</strong><p>A focused editor with syntax, completion, and a real runtime.</p></div></article>
+        <article><span>02</span><div><strong>Run</strong><p>JavaScript, Ruby, and Python execute in the browser.</p></div></article>
+        <article><span>03</span><div><strong>See</strong><p>Values become frames you can play, pause, and inspect.</p></div></article>
+      </div>
+    </div>
+    <footer class="close-foot">
+      <span>CODE<span>FIELD</span></span>
+      <span>PHASE ONE <i></i> THE FIRST FIFTEEN MINUTES</span>
+      <span>2026</span>
+    </footer>
+  </section>
+</main>
+
+<aside class="demo-cues" id="demo-cues" hidden aria-label="Presenter cues">
+  <div class="cue-head"><span>DIRECTOR'S CUE</span><span id="cue-scene">01 / 05</span></div>
+  <p class="cue-copy" id="cue-copy"></p>
+  <p class="cue-narration" id="cue-narration"></p>
+  <p class="cue-meta"><span id="cue-runtime">0:10</span><span>Narration is timed for 1:45.</span></p>
+</aside>
+
+<nav class="demo-controls" aria-label="Demo scene controls">
+  <button class="demo-round" id="demo-prev" type="button" aria-label="Previous scene">←</button>
+  <button class="demo-play" id="demo-play" type="button">▶ Play demo</button>
+  <button class="demo-round" id="demo-next" type="button" aria-label="Next scene">→</button>
+  <span class="demo-key-hint"><kbd>←</kbd><kbd>→</kbd> move <span>·</span> <kbd>Space</kbd> play</span>
+</nav>
+
+<script type="module" src="./demo.js"></script>
+</body>
+</html>

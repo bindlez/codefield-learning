@@ -4,6 +4,7 @@ const bodies={
   'values-types':'let item="tea"; let price=120; let count=3; println!("{} x {} = {}",item,count,price*count);',
   'functions-scope':'fn describe(name: &str,count: i32)->String { format!("{} tickets for {}",count,name) } println!("{}",describe("Ada",2));',
   'arrays-loops':'let prices=[3,5,7,11]; let mut total=0; for price in prices {total+=price;} println!("{}",total);',
+  'problem-contract':'let readings=[4,-2,7,0,5]; let mut count=0; for reading in readings {if reading>=3 {count+=1;}} println!("{}",count);',
   'objects-maps':'use std::collections::HashMap; let words=["go","stop","go","go","wait"]; let mut counts=HashMap::new(); for word in words {*counts.entry(word).or_insert(0)+=1;} println!("go={}\\ndistinct={}",counts["go"],counts.len());',
   'strings-regex':'let reference="AB-42-x9"; let digits:String=reference.chars().filter(|c| c.is_ascii_digit()).collect(); println!("{}",digits);',
   'hash-maps':'use std::collections::HashSet; let ids=["k3","p1","k3","z9","p1"]; let mut seen=HashSet::new(); let mut repeat="none"; for id in ids {if !seen.insert(id){repeat=id;break;}} println!("{}",repeat);',

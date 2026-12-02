@@ -1,3 +1,5 @@
+import {iterationCard} from './iteration-card.js';
+
 export function createValueHistoryPanel() {
   const panel = document.createElement('section');
   panel.className = 'value-history-panel';
@@ -23,7 +25,7 @@ export function createValueHistoryPanel() {
     }
   }
 
-  function show(entries, limited) {
+  function show(entries, limited, iteration = null) {
     const rows = new Map();
     for (const entry of entries) {
       let row = rows.get(entry.name);
@@ -41,8 +43,9 @@ export function createValueHistoryPanel() {
       value.title = entry.line ? 'Observed at line ' + entry.line : 'At end of run';
       row.append(value);
     }
-    list.replaceChildren(...rows.values());
-    status.textContent = limited ? 'Trace limit reached' : entries.length ? 'In order of change' : 'No values observed';
+    const block = iteration ? iterationCard(iteration) : null;
+    list.replaceChildren(...(block ? [block] : []), ...rows.values());
+    status.textContent = limited ? 'Trace limit reached' : rows.size ? 'In order of change' : iteration ? 'Current iteration' : 'No values observed';
   }
   return {panel, show, clear, pending};
 }
