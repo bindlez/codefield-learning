@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createEditJournal} from '../src/edit-journal.js';
+test('typing after a command is kept as its own checkpoint',()=>{
+  const journal=createEditJournal();
+  journal.record('const a = 1;','const a = 2;');
+  // The editor records the typing that followed the AI edit separately.
+  journal.record('const a = 2;','const a = 2;\nconsole.log(a);');
+  assert.equal(journal.undo('const a = 2;\nconsole.log(a);'),'const a = 2;');
+  assert.equal(journal.undo('const a = 2;'),'const a = 1;');
+  assert.equal(journal.redo('const a = 1;'),'const a = 2;');
+});
 test('command checkpoints undo and redo a whole-file AI edit',()=>{
  const journal=createEditJournal();journal.record('before','after');
  assert.equal(journal.undo('after'),'before');assert.equal(journal.redo('before'),'after');

@@ -854,14 +854,6 @@ body.practice-page.practice-problem-open {
 }
 body.practice-page.practice-problem-open .practice-shell { flex: 1; min-height: 0; overflow: hidden; }
 body.practice-page .problem-main { min-width: 0; min-height: 0; }
-body.practice-page .space-drawer[open] .statement.space-drawer-panel { display: flex !important; }
-body.practice-page .space-drawer--left.sig-brief-drawer-panel[open] {
-  inset: 56px auto 0 0 !important;
-  width: min(500px, 54vw) !important;
-  max-width: 54vw !important;
-  border-right: 1px solid rgba(255, 255, 255, .1);
-  box-shadow: 30px 0 90px #000b;
-}
 body.practice-page .problem-head {
   flex: none;
   padding: 6px 4px 7px !important;
@@ -876,8 +868,14 @@ body.practice-page .problem-grid {
   flex: 1;
   min-height: 0;
   gap: 10px !important;
-  grid-template-columns: minmax(290px, 560px) minmax(0, 1fr) !important;
+  /* The statement is a first-class column: wide enough for the example
+     visualiser, never hidden behind a drawer. */
+  grid-template-columns: minmax(340px, min(40%, 560px)) minmax(0, 1fr) !important;
 }
+body.practice-page.sig-brief-collapsed .problem-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+body.practice-page .statement[hidden] { display: none !important; }
 body.practice-page .statement,
 body.practice-page .workbench {
   min-width: 0;
@@ -1093,17 +1091,8 @@ body.practice-page .result-row { padding: 6px 0 !important; }
   body.practice-page.practice-problem-open .problem-grid:not([hidden]) { width: 100%; }
 }
 
-/* Laptop and small-tablet widths put the statement in a Brief drawer. The
-   workbench then owns the whole canvas instead of three cramped columns. */
+/* The statement toggle only collapses the column; it is never a drawer. */
 body.practice-page .sig-brief-toggle { flex: none; }
-body.practice-page.sig-brief-drawer .problem-grid:not([hidden]) {
-  display: flex !important;
-  flex-direction: column !important;
-  min-height: 0;
-}
-body.practice-page.sig-brief-drawer .workbench { flex: 1 1 auto; width: 100%; height: auto !important; min-height: 0; }
-body.practice-page.sig-brief-drawer .practice-display { min-height: 320px; }
-body.practice-page.sig-brief-drawer #battle { display: none !important; }
 @media (min-width: 761px) and (max-width: 1239px) {
   body.practice-page .workbench-actions,
   body.practice-page .practice-quick,

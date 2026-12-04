@@ -1,8 +1,9 @@
 import { activeEditor } from '../src/editor.js';
+import { spokenApi } from './voice-core-bridge.js';
 
 const sheet = document.createElement('link');
 sheet.rel = 'stylesheet';
-sheet.href = new URL('./core-foundation.css?v=20261204-1', import.meta.url).href;
+sheet.href = new URL('./core-foundation.css?v=20261204-28', import.meta.url).href;
 document.head.append(sheet);
 
 // A small, stable command surface for the forthcoming voice client. All edits
@@ -27,7 +28,7 @@ export function executeCoreCommand(command, payload = {}) {
   document.dispatchEvent(new CustomEvent('codefield:command-complete', {detail: {command}}));
   return { ok: true };
 }
-window.codefieldCore = Object.freeze({version: 1, execute: executeCoreCommand});
+window.codefieldCore = Object.freeze({version: 1, execute: executeCoreCommand, spoken: spokenApi});
 
 const prompts = [
   ['Explain selection', 'Explain the selected code, or the current code if nothing is selected. Follow its actual values and transformations. Distinguish observed results from your reasoning.'],

@@ -44,6 +44,7 @@ export function createEditor(target, options = {}) {
   input.value = options.value ?? '';
   const commandJournal=createEditJournal();
   let restoringCommand=false;
+  let typingCheckpoint=null;
   let display;
   if (options.tokenize) {
     root.classList.add('code-editor--highlighted');
@@ -310,7 +311,14 @@ export function createEditor(target, options = {}) {
       render();
     });
   };
-  const onInput = () => {
+  const onInput = (event) => {
+    // Typing after a command keeps the command in the journal: the first Ctrl+Z
+    // then steps back over the typing and the next one undoes the AI edit,
+    // instead of the browser silently discarding the whole edit.
+    if(!restoringCommand && typingCheckpoint!==null){
+      commandJournal.record(typingCheckpoint,input.value);
+      typingCheckpoint=null;
+    }
     if(!restoringCommand)commandJournal.clearRedo();
     tabEscape = false;
     if (autoIndent && input.selectionStart === input.selectionEnd) {
@@ -416,6 +424,7 @@ export function createEditor(target, options = {}) {
   const onKeyDown = event => {
     if((event.ctrlKey || event.metaKey) && !event.altKey && (event.key.toLowerCase()==='z' || event.key.toLowerCase()==='y')) {
       const redo=event.key.toLowerCase()==='y' || event.shiftKey;
+      flushTyping();
       if(restoreCommand(redo)){event.preventDefault();return;}
     }
     if (event.isComposing) return;
@@ -555,7 +564,15 @@ export function createEditor(target, options = {}) {
       if (index < 0) return false;
       input.focus(); input.setSelectionRange(index, index + text.length); scheduleHints(); return true;
     },
-    insert(text) { const before=input.value;input.focus();insertText(String(text));commandJournal.record(before,input.value); },
+    insert(text) { const before=input.value;input.focus();insertText(String(text));commandJournal.record(before,input.value);typingCheckpoint=null; },
+    // Whole-file edit used by reviewed AI changes: one undoable command, and no
+    // typing checkpoint, so the user's next Ctrl+Z does not silently reverse it.
+    replaceAll(text, { start = 0, end = input.value.length } = {}) {
+      const before=input.value;
+      input.focus();input.setRangeText(String(text),start,end,'end');
+      render();options.onChange?.(input.value,{caret:input.selectionStart});
+      commandJournal.record(before,input.value);typingCheckpoint=null;
+    },
     duplicateLine: duplicateSelection,
     selectNextOccurrence,
     insertLineBelow: insertLineBelowSelection,
@@ -589,11 +606,16 @@ export function createEditor(target, options = {}) {
   editors.set(root, api);
   input.addEventListener('focus', () => { focusedEditor = root; });
   return api;
+  function flushTyping() {
+    if(typingCheckpoint===null)return;
+    if(input.value!==typingCheckpoint)commandJournal.record(typingCheckpoint,input.value);
+    typingCheckpoint=null;
+  }
   function restoreCommand(redo) {
     const restored=redo?commandJournal.redo(input.value):commandJournal.undo(input.value);
     if(restored===null)return false;
     restoringCommand=true;
-    try{input.value=restored;input.setSelectionRange(restored.length,restored.length);input.dispatchEvent(new Event('input',{bubbles:true}));}finally{restoringCommand=false;}
+    try{input.value=restored;input.setSelectionRange(restored.length,restored.length);input.dispatchEvent(new Event('input',{bubbles:true}));typingCheckpoint=restored;}finally{restoringCommand=false;}
     return true;
   }
 }

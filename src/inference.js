@@ -118,12 +118,76 @@ function baseType(expr,vars,language){
  if(language==='ruby'||language==='python'){const number=text.match(/^-?\d+(?:\.\d+)?\b/);if(number)return {type:number[0].includes('.')?'Float':'Integer',length:number[0].length}}
  const array=text.match(/^\[[^\[\]\n]*\]/);
  if(array){const parts=array[0].slice(1,-1).trim();const allStrings=parts && /^(?:\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*,?\s*)+$/.test(parts);return {type:'Array',element:allStrings?'String':null,length:array[0].length}}
+ const boolean=text.match(/^(?:true|false|True|False|nil|None|null|undefined)\b/);
+ if(boolean)return {type:'Boolean',length:boolean[0].length};
  const name=text.match(/^[A-Za-z_]\w*/);if(name && vars.has(name[0]))return {type:vars.get(name[0]),element:vars.elements?.get(name[0])||null,tentative:vars.tentative?.has(name[0])||false,length:name[0].length};
- return null;
+ // Only when nothing simpler matched: arithmetic across chosen operands
+ // (`40 + 2`, `first + second`) still deserves a type in the Code Map.
+  return null;
+}
+// `total = price * count` is ordinary code, so the Code Map should not drop it.
+// Arithmetic is inferred from its operands and stays conservative: division is a
+// float in Ruby and Python, string repetition keeps a string, and anything
+// mixed or unrecognised is left unknown rather than guessed.
+const NUMERIC_TYPES=new Set(['Integer','Float','Number','int','double','float','long','short','size_t','i32','i64','u32','u64','f32','f64','int32','int64','float32','float64','decimal','Int32','Int64','Float64','double','Decimal']);
+function numericTypeFor(language,decimal){
+ return ({ruby:decimal?'Float':'Integer',python:decimal?'Float':'Integer',javascript:'Number',rust:decimal?'f64':'i32',crystal:decimal?'Float64':'Int32',go:decimal?'float64':'int',java:decimal?(/^(?:double|Double|float|Float)$/.test('')?'double':'double'):'int',csharp:decimal?'double':'int',cpp:decimal?'double':'int',c:decimal?'double':'int'})[language] || (decimal?'Float':'Integer');
+}
+function binaryExpression(text,vars,language){
+ if(!/[+\-*/%]/.test(text))return null;
+ // Only the operands, so a trailing call or comment cannot be mistaken for one.
+ const head=text.split(/[;,]/)[0].trim();
+ let depth=0,quote='',escaped=false,operators=[];
+ for(let i=0;i<head.length;i++){
+  const char=head[i];
+  if(quote){if(escaped)escaped=false;else if(char==='\\')escaped=true;else if(char===quote)quote='';continue}
+  if(char==='"'||char==="'"||char==='`'){quote=char;continue}
+  if(char==='('||char==='['||char==='{'){depth++;continue}
+  if(char===')'||char===']'||char==='}'){depth--;continue}
+  if(depth!==0)continue;
+  // Longest operators first so `**` is never read as `*`.
+  const matched=/^(?:\*\*|\+\+|--|\/\/|<<|>>|[-+*/%&|^])/.exec(head.slice(i));
+  if(!matched)continue;
+  if(matched[0]==='-'&&(i===0||/[\s(\[,=+\-*/%<>!&|?:]/.test(head[i-1])))continue;
+  operators.push({operator:matched[0],index:i});
+ }
+ if(!operators.length)return null;
+ // Every operator must produce a type, so `"a" - 1` stays unknown while
+ // `word.size + 1` and `a + b` resolve. The `known` prefix stays conservative
+ // so a partially recognised expression is never presented as complete.
+ let current=inferExpression(head.slice(0,operators[0].index).trim(),vars,language);
+ if(!current)return null;
+ for(let i=0;i<operators.length;i+=1){
+  const {operator}=operators[i];
+  const end=i+1<operators.length?operators[i+1].index:head.length;
+  const right=inferExpression(head.slice(operators[i].index+operator.length,end).trim(),vars,language);
+  if(!right)return null;
+  current=combine(current,right,operator,language);
+  if(!current)return null;
+ }
+ return current;
+}
+function combine(l,r,operator,language){
+ const text_=l.type==='String'||r.type==='String';
+ if(text_){
+  if(operator==='+')return l.type==='String'&&r.type==='String'?{type:l.type,known:l.known,uncertain:true,unknown:false}:null;
+  if(operator==='*'){
+   const target=l.type==='String'?l:r, count=l.type==='String'?r:l;
+   if(target.type!=='String'||!NUMERIC_TYPES.has(count.type))return null;
+   return {type:target.type,known:l.type==='String'?l.known:r.known,uncertain:true,unknown:false};
+  }
+  return null;
+ }
+ if(!NUMERIC_TYPES.has(l.type)||!NUMERIC_TYPES.has(r.type))return null;
+ // A float on either side keeps the result a float; integer division only
+ // becomes a float where the language does that.
+ const floatOperand=/float|double|Float|Double|f32|f64|decimal|Decimal|Float64|float64/.test(l.type)||/float|double|Float|Double|f32|f64|decimal|Decimal|Float64|float64/.test(r.type);
+ const floatDivision=operator==='/'&&['ruby','python','javascript','crystal','go'].includes(language)&&!['Integer','Int32','int','i32','long'].includes(l.type) ? true : operator==='/'&&['ruby','python','javascript','crystal','go'].includes(language);
+ return {type:numericTypeFor(language,floatOperand||floatDivision),known:l.known,uncertain:true,unknown:false};
 }
 export function inferExpression(expression,vars=new Map(),language='ruby'){
- const text=expression.trim(),base=baseType(text,vars,language);if(!base)return null;
- let type=base.type, element=base.element||null, consumed=base.length, uncertain=!!base.tentative, unknown=false;
+ const text=expression.trim(),base=baseType(text,vars,language);if(!base)return binaryExpression(text,vars,language);
+ let type=base.type, element=base.element||null, consumed=base.length, uncertain=!!base.tentative, unknown=false, trailingOperator=false;
  const rest=text.slice(consumed);
  const step=/^\.([A-Za-z_]\w*[!?]?)(?:::<?\s*[^()\n]*>)?(?:\((?:[^()"'\n]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\))?/;
  let cursor=0;
@@ -131,7 +195,14 @@ export function inferExpression(expression,vars=new Map(),language='ruby'){
   const tail=rest.slice(cursor);if(/^\s*(?:;|#|$)/.test(tail))break;
   const index=tail.match(/^\[-?\d+\]/);
   if(index){cursor+=index[0].length;if(type==='Array'&&element){type=element;element=null;uncertain=true;consumed=base.length+cursor;continue}uncertain=true;unknown=true;break}
-  const match=tail.match(step);if(!match){uncertain=true;unknown=true;break}
+  const match=tail.match(step);
+  if(!match){
+   // `"a".size` is a complete value; `"a" - 1` is not. An operator after the
+   // value means the expression continues, so report it as incomplete instead
+   // of presenting the left-hand side as the result.
+   if(/^\s*(?:[-+*/%&|^]|<<|>>|\*\*)/.test(tail)){uncertain=true;unknown=true;trailingOperator=true}
+   break;
+  }
   if(type==='Array' && element && (match[1]==='first'||match[1]==='last') && (!match[0].includes('(')||/\(\s*\)$/.test(match[0]))){
    type=element;element=null;uncertain=true;cursor+=match[0].length;consumed=base.length+cursor;continue;
   }
@@ -145,7 +216,10 @@ export function inferExpression(expression,vars=new Map(),language='ruby'){
   else if(next!=='Array')element=null;
   type=next;consumed=base.length+cursor;
  }
- return {type,element,known:text.slice(0,consumed),uncertain,unknown};
+ // `"a" - 1` stops at `"a"` but is not a complete value, so it must be marked
+ // unknown. A complete value (`"a"`, `arr.size`) is returned as it always was.
+ if(trailingOperator){const arithmetic=binaryExpression(text,vars,language);if(arithmetic)return arithmetic}
+ return {type,element,known:text.slice(0,consumed),uncertain,unknown:unknown||trailingOperator};
 }
 export function inferVariables(source,caret=source.length,language='ruby',bindings={}){
  const vars=new Map(Object.entries(bindings));

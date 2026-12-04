@@ -28,7 +28,9 @@ export function resolveVoiceSelection(code, caret, command) {
   }
   const tokens = [...source.matchAll(/[A-Za-z_$][\w$]*|\d+/g)];
   if(command.type==='select-word'){
-    const token=command.direction==='next'?tokens.find(item=>item.index>=end):command.direction==='previous'?tokens.findLast(item=>item.index+item[0].length<=end):tokens.find(item=>item.index<=end && end<=item.index+item[0].length);
+    // "Next" from inside a word means that word, not the one after it; the
+    // grammar should never skip the word the caret is already in.
+    const token=command.direction==='next'?tokens.find(item=>item.index+item[0].length>end):command.direction==='previous'?tokens.findLast(item=>item.index+item[0].length<=end):tokens.find(item=>item.index<=end && end<=item.index+item[0].length);
     return token?{start:token.index,end:token.index+token[0].length}:null;
   }
   if (command.type === 'highlight-back') {

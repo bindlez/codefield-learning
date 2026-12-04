@@ -3,7 +3,7 @@ import {lazyCoach} from './lazy-coach.js';
 import {BRAIN_EVENT,brainActions,publishBrainState,proposalSource,changeSummary,applyReviewedProposal} from './brain-model.js';
 
 const style=document.createElement('link'); style.rel='stylesheet';
-style.href=new URL('./brain.css?v=20261204-1',import.meta.url).href; document.head.append(style);
+style.href=new URL('./brain.css?v=20261204-3',import.meta.url).href; document.head.append(style);
 let evidence=null;
 const mode=()=>location.pathname.includes('learn')?'lesson':location.pathname.includes('problem')||location.pathname.includes('practice')?'practice':'playground';
 function pageContext() {
@@ -60,6 +60,87 @@ function openBrain() {
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();goal.focus();
 }
 
+// The help card is an offer, not an interruption. A failed run gets NUDGE_DELAY
+// of quiet so the learner can read the message and think; writing in the editor
+// cancels the offer entirely. Nothing is inserted inside a result panel — the
+// card is placed after the surface it explains, in normal flow, so it can never
+// cover the error it is about.
+const NUDGE_DELAY = 12000;
+let nudgeTimer = 0;
+let nudgeState = null;
+const liveNudges = () => document.querySelectorAll('.brain-nudge[data-brain-live]');
+function cancelNudge() {
+  clearTimeout(nudgeTimer);
+  nudgeTimer = 0;
+  nudgeState = null;
+}
+function clearNudges() {
+  cancelNudge();
+  for (const card of liveNudges()) card.remove();
+}
+function nudgeHost(state) {
+  const host = state.host;
+  if (!(host instanceof HTMLElement) || !host.isConnected) return null;
+  // Insert after the panel, not into it: appending inside the results list (or
+  // the output panel) pushed the failing row out of view the moment it appeared.
+  const parent = host.parentElement;
+  return parent && parent.isConnected ? { host, parent } : null;
+}
+function renderNudge(state) {
+  const target = nudgeHost(state);
+  if (!target) return;
+  const { host, parent } = target;
+  for (const old of parent.querySelectorAll(':scope > .brain-nudge')) old.remove();
+  const card = document.createElement('section');
+  card.className = 'brain-nudge';
+  card.setAttribute('aria-label', 'Brain next step');
+  card.dataset.brainLive = '1';
+  card.dataset.brainKind = state.kind;
+  card.brainCode = state.code;
+  const title = document.createElement('strong');
+  title.textContent = state.kind === 'error' ? '✦ Ready for a hand with that error?'
+    : state.kind === 'mismatch' ? '✦ Compare expected and actual when you want a second pair of eyes'
+      : state.kind === 'applied' ? '✦ Change applied. Check it next.'
+        : '✦ Start with a small plan';
+  const copy = document.createElement('p');
+  copy.textContent = state.kind === 'error' || state.kind === 'mismatch'
+    ? 'Take your time with the message. When you want it, the Brain can walk through this exact result with you.'
+    : 'Choose the next useful step with your Brain.';
+  const actions = document.createElement('div');
+  if (state.kind === 'applied') actions.append(button('Run this change', () => { const run = [...document.querySelectorAll('#run,#test-run,[data-core-run]')].find(node => node.getClientRects().length && !node.disabled); if (run) run.click(); else copy.textContent = 'Use the Run action in your workspace when it is ready.'; }));
+  if (typeof state.undo === 'function') {
+    const undo = button('Undo AI change', () => { try { state.undo(); undo.disabled = true; title.textContent = '✦ AI change undone'; copy.textContent = 'Your previous code is restored. Run it whenever you’re ready.'; } catch (error) { copy.textContent = error.message; undo.disabled = true; } });
+    actions.append(undo);
+  }
+  for (const action of brainActions(mode(), state.kind).slice(0, 3)) {
+    const item = button(action.label, async () => { item.disabled = true; try { await askAction(action, '', state); } catch (e) { copy.textContent = e.message; } finally { item.disabled = false; } });
+    actions.append(item);
+  }
+  const dismiss = button('Not now', () => card.remove(), 'brain-dismiss');
+  card.append(title, copy, actions, dismiss);
+  host.after(card);
+}
+function offerNudge(state) {
+  cancelNudge();
+  for (const old of liveNudges()) old.remove();
+  if (!nudgeHost(state)) return;
+  // A failure waits for a full read; a plan offer after opening a problem or
+  // applying a change is a confirmation, so it comes sooner.
+  const delay = state.kind === 'error' || state.kind === 'mismatch' ? NUDGE_DELAY
+    : state.kind === 'applied' ? 900 : 20000;
+  nudgeState = state;
+  nudgeTimer = setTimeout(() => {
+    nudgeTimer = 0;
+    if (nudgeState === state) renderNudge(state);
+  }, delay);
+}
+// Typing is the learner working it out. Silence the pending offer instead of
+// interrupting a thought that is already in progress.
+document.addEventListener('input', event => {
+  if (!nudgeTimer) return;
+  if (event.target?.closest?.('.code-editor, textarea, input, [contenteditable]')) cancelNudge();
+}, true);
+
 document.addEventListener(BRAIN_EVENT,event=>{
   const state=event.detail;
   if(!state || !['error','mismatch','success','applied','start'].includes(state.kind))return;
@@ -67,26 +148,9 @@ document.addEventListener(BRAIN_EVENT,event=>{
   if(['success','error','mismatch'].includes(state.kind))for(const card of document.querySelectorAll('.brain-nudge[data-brain-kind="applied"]')){
     if(card.brainCode===state.code)card.querySelector('p').textContent=state.kind==='success'?'The latest run completed. Inspect the output and check edge cases.':'The latest check still reports a problem. Inspect the result or ask the Brain for the next step.';
   }
-  const host=state.host;
-  if(!(host instanceof HTMLElement))return;
-  for(const old of host.querySelectorAll(':scope > .brain-nudge'))old.remove();
-  const card=document.createElement('section');card.className='brain-nudge';card.setAttribute('aria-label','Brain next step');
-  card.dataset.brainKind=state.kind;card.brainCode=state.code;
-  const title=document.createElement('strong');
-  title.textContent=state.kind==='error'?'✦ Let’s work through this error':state.kind==='mismatch'?'✦ Let’s close the expected / actual gap':state.kind==='success'?'✦ It ran. Keep exploring.':state.kind==='applied'?'✦ Change applied. Check it next.':'✦ Start with a small plan';
-  const copy=document.createElement('p');copy.textContent=state.kind==='error'||state.kind==='mismatch'?'Get a focused explanation grounded in this result.':'Choose the next useful step with your Brain.';
-  const actions=document.createElement('div');
-  if(state.kind==='applied')actions.append(button('Run this change',()=>{const run=[...document.querySelectorAll('#run,#test-run,[data-core-run]')].find(node=>node.getClientRects().length&&!node.disabled);if(run)run.click();else copy.textContent='Use the Run action in your workspace when it is ready.';}));
-  if(typeof state.undo==='function') {
-    const undo=button('Undo AI change',()=>{try{state.undo();undo.disabled=true;title.textContent='✦ AI change undone';copy.textContent='Your previous code is restored. Run it whenever you’re ready.';}catch(error){copy.textContent=error.message;undo.disabled=true;}});
-    actions.append(undo);
-  }
-  for(const action of brainActions(mode(),state.kind).slice(0,3)){
-    const item=button(action.label,async()=>{item.disabled=true;try{await askAction(action,'',state);}catch(e){copy.textContent=e.message;}finally{item.disabled=false;}});
-    actions.append(item);
-  }
-  const dismiss=button('Dismiss',()=>card.remove(),'brain-dismiss');
-  card.append(title,copy,actions,dismiss);host.append(card);
+  // Success needs no help card; it just cleared the old one.
+  if(state.kind==='success'){clearNudges();return;}
+  offerNudge(state);
 });
 
 // Review uses the real editor API. A source change or editor switch invalidates
@@ -96,6 +160,10 @@ export function reviewBrainChange(suggestion) {
   if(!target)throw Error('Open an editor before reviewing a code change.');
   const source=target.getValue(),range=target.getSelectionRange();
   const dialog=document.createElement('dialog');dialog.className='brain-dialog brain-review';
+  // The panel holds a live textarea. A native modal dialog makes everything
+  // outside inert, which kills the editor's focus (and its caret) before the
+  // change is applied, so review is an open, aria-hidden dialog instead.
+  dialog.setAttribute('aria-modal','false');
   dialog.setAttribute('aria-labelledby','brain-review-title');
   const header=document.createElement('header'),title=document.createElement('h2');title.id='brain-review-title';title.textContent='Review the proposed code';
   header.append(title,button('Close · Esc',()=>dialog.close()));
@@ -106,6 +174,7 @@ export function reviewBrainChange(suggestion) {
   label.append(scope);
   const summary=document.createElement('p'),columns=document.createElement('div');columns.className='brain-review-columns';
   const current=document.createElement('pre'),proposed=document.createElement('pre');current.setAttribute('aria-label','Current file');proposed.setAttribute('aria-label','Proposed file');current.textContent=source;
+  proposed.id='brain-review-preview';scope.id='brain-review-scope';
   columns.append(current,proposed);
   let next='';const paint=()=>{if(!scope.value){proposed.textContent=suggestion;summary.textContent='Choose whether to insert this snippet or replace the file.';return;}next=proposalSource(source,range,suggestion,scope.value);proposed.textContent=next;const diff=changeSummary(source,next);summary.textContent=`${diff.removed} lines replaced · ${diff.added} proposed lines. Review the full file before applying.`;};
   paint();
@@ -117,10 +186,15 @@ export function reviewBrainChange(suggestion) {
     dialog.close();
     publishBrainState({kind:'applied',code:next,title:'A reviewed AI suggestion was applied. Run it to verify behavior.',host:document.querySelector('.core-tools') || document.querySelector('#editor')?.parentElement,undo:()=>applyReviewedProposal(target,activeEditor(),next,source)});
   },'brain-primary');
+  apply.id='brain-review-apply';
   apply.disabled=!scope.value;scope.onchange=()=>{paint();apply.disabled=!scope.value;};
   const warning=document.createElement('small');warning.textContent='AI suggestions can be wrong. This applies code only; use Run or Run examples to check it. Undo restores your previous edit.';
   dialog.append(header,label,summary,columns,status,apply,warning);document.body.append(dialog);
-  dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();scope.focus();
+  const closeReview=()=>{dialog.close();dialog.remove();};
+  dialog.querySelector('header button').onclick=closeReview;
+  dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();closeReview();}},true);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.show();scope.focus();
 }
 
 function mount() {

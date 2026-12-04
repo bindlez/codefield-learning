@@ -96,6 +96,16 @@ async function serveStatic(req, res, pathname) {
 }
 
 const server = createServer(async (req, res) => {
+  // Browsers request the site icon even when a page does not link one. Answer
+  // it from the app icon instead of logging a 404 for every visit.
+  if (req.url === '/favicon.ico' || req.url === '/favicon.svg') {
+    try {
+      const icon = await readFile(join(root, 'app', 'favicon.svg'));
+      res.writeHead(200, {'Content-Type':'image/svg+xml','Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'});
+      res.end(req.method === 'HEAD' ? undefined : icon);
+    } catch { res.writeHead(404).end(); }
+    return;
+  }
   let url;
   try {
     url = new URL(req.url, 'http://localhost');

@@ -2,7 +2,13 @@
 // same public API, so notebook prompts, tutor buttons and keyboard shortcuts
 // still work; the first request pays the module cost.
 export function lazyCoach(options = {}) {
-  if (window.codefieldCoach?.configure) { window.codefieldCoach.configure(options); return window.codefieldCoach; }
+  // Several pages mount the coach from more than one module (brain, section
+  // coach, learn, practice). The public facade exposes configure(), and an
+  // initializing facade exposes ready(), so both routes reuse the one panel
+  // instead of mounting a second #coach.
+  const existing = window.codefieldCoach;
+  if (existing && (typeof existing.configure === 'function' || typeof existing.ready === 'function')) return existing;
+  if (options.fallback && document.querySelector('#coach')) return window.codefieldCoach;
   let configuration=options;
   let real = null;
   let loading = null;

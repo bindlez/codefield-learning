@@ -4,7 +4,7 @@
 // from every official-reference link. Nothing here changes a page's content;
 // it only makes the same workspace readable at every size.
 
-const STYLESHEET = new URL('./signature.css?v=20261204-65', import.meta.url);
+const STYLESHEET = new URL('./signature.css?v=20261204-67', import.meta.url);
 const LYRA_STYLESHEET = new URL('./lyra.css?v=20261204-7', import.meta.url);
 const PAGE = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '') || 'index';
 document.documentElement.dataset.sigPage = PAGE;
@@ -233,76 +233,50 @@ function addPracticeCompare() {
 }
 
 let practiceBrief = null;
-let practiceBriefLoading = false;
 
-function briefInRange() {
-  // The editor and results rail own the desktop canvas; the statement stays
-  // one click away in the Brief drawer at every size where they sit side by
-  // side. Giving the statement a permanent column starves the code surface.
-  return window.matchMedia('(min-width: 761px)').matches;
+/* One visibility owner per band. Above 1050px the column toggle owns the
+   statement (default expanded, remembered in localStorage). Below 1050px the
+   Study/Code switch owns it, so the toggle is hidden and the statement is
+   never left collapsed behind an inactive pane. */
+function applyPracticeBriefState() {
+  if (!practiceBrief) return;
+  const { toggle, statement } = practiceBrief;
+  // The split band (761–1049) keeps the statement column, so the toggle is
+  // available there too; only the single-pane phone band hands it to the tabs.
+  const wide = window.matchMedia('(min-width: 761px)').matches;
+  let stored = false;
+  try { stored = localStorage.getItem('codefield.brief-collapsed') === '1'; } catch { /* storage can be unavailable */ }
+  const collapsed = wide && stored;
+  statement.hidden = collapsed;
+  toggle.hidden = !wide;
+  toggle.setAttribute('aria-pressed', String(!collapsed));
+  toggle.title = collapsed ? 'Show the problem statement' : 'Hide the problem statement';
+  document.body.classList.toggle('sig-brief-collapsed', collapsed);
 }
 
-function setPracticeBrief(active) {
-  if (!practiceBrief) return;
-  const { drawer, toggle, statement } = practiceBrief;
-  if (active) {
-    const body = drawer.element.querySelector('.space-drawer-body');
-    if (body && statement.parentElement !== body) body.append(statement);
-    toggle.hidden = false;
-    document.body.classList.add('sig-brief-drawer');
-    return;
-  }
-  if (drawer.isOpen()) drawer.close({ restoreFocus: false });
-  const grid = document.querySelector('.problem-grid');
-  const main = grid?.querySelector(':scope > .problem-main');
-  if (grid && statement.parentElement !== grid) grid.insertBefore(statement, main || grid.firstChild);
-  toggle.hidden = true;
-  document.body.classList.remove('sig-brief-drawer');
+function setPracticeBrief(collapsed) {
+  try { localStorage.setItem('codefield.brief-collapsed', collapsed ? '1' : '0'); } catch { /* storage can be unavailable */ }
+  applyPracticeBriefState();
 }
 
 function addPracticeBrief() {
   if (!document.body.classList.contains('practice-page')) return;
-  if (practiceBrief && (!practiceBrief.toggle.isConnected || !practiceBrief.statement.isConnected)) {
-    practiceBrief.drawer.destroy();
-    practiceBrief.toggle.remove();
-    practiceBrief = null;
-    document.body.classList.remove('sig-brief-drawer');
-  }
-  const active = briefInRange();
-  if (practiceBrief) {
-    setPracticeBrief(active);
-    return;
-  }
-  if (!active || practiceBriefLoading) return;
   const head = document.querySelector('.problem-head');
   const grid = document.querySelector('.problem-grid');
   const statement = grid?.querySelector(':scope > .statement');
-  if (!head || !statement || head.querySelector('.sig-brief-toggle')) return;
-  const toggle = button('sig-brief-toggle pill-button', '▤ Brief', () => {}, 'Open the problem statement');
+  if (!head || !statement) return;
+  if (practiceBrief && practiceBrief.toggle.isConnected && practiceBrief.statement === statement) {
+    applyPracticeBriefState();
+    return;
+  }
+  practiceBrief?.toggle.remove();
+  const toggle = button('sig-brief-toggle pill-button', '▤ Problem', () => {
+    setPracticeBrief(!practiceBrief.statement.hidden);
+  }, 'Show or hide the problem statement');
+  toggle.dataset.sigBrief = 'toggle';
   head.insertBefore(toggle, head.querySelector('#problems-toggle') || head.querySelector('.spacer'));
-  practiceBriefLoading = true;
-  import('./panel-drawer.js').then(({mountPanelDrawer}) => {
-    if (!document.body.classList.contains('practice-page')) {
-      toggle.remove();
-      return;
-    }
-    const drawer = mountPanelDrawer({
-      panel: statement,
-      trigger: toggle,
-      title: 'Problem brief',
-      eyebrow: 'PRACTICE · READ',
-      side: 'left',
-      modal: false,
-      initialFocus: '.statement-tabs button[aria-selected="true"]'
-    });
-    if (!drawer) {
-      toggle.remove();
-      return;
-    }
-    practiceBrief = { drawer, toggle, statement };
-    drawer.element.classList.add('sig-brief-drawer-panel');
-    setPracticeBrief(briefInRange());
-  }).catch(() => toggle.remove()).finally(() => { practiceBriefLoading = false; });
+  practiceBrief = { toggle, statement };
+  applyPracticeBriefState();
 }
 
 function addLearnDocs() {

@@ -33,6 +33,7 @@ import { renderNextMoveCard } from './error-guidance.js';
 import {mountPracticeStage} from './run-stage-adapters.js';
 import {mountPanelDrawer} from './panel-drawer.js';
 import { sanitizeHtml, textOf } from './sanitize.js';
+import { mountProblemVisual } from './problem-visual.js';
 import { lazyCoach } from './lazy-coach.js';
 import { initLibrary } from './library.js';
 import { curriculum } from './curriculum.js';
@@ -849,6 +850,7 @@ async function openProblem(slug, preloaded = null) {
   $('#briefing-meta').replaceChildren();
   $('#briefing-task-text').textContent = '';
   $('#briefing-example').hidden = true;
+  $('#briefing-example').replaceChildren();
   $('#briefing-steps').replaceChildren();
   $('#briefing-pitfalls').replaceChildren();
   $('#briefing-walk').replaceChildren();
@@ -925,7 +927,9 @@ for (const button of document.querySelectorAll('[data-practice-tab]')) {
 setPracticeTab('study');
 
 function showStage(stage, focus = false) {
-  const learning = stage === 'learn';
+  // A Start tap can land before the problem request resolves. Without this the
+  // briefing closes onto a code stage that has nothing to show.
+  const learning = stage === 'learn' || !state.problem;
   if (state.problem) rememberProblem(stage);
   $('#briefing').hidden = !learning;
   $('#problem-grid').hidden = learning;
@@ -934,7 +938,9 @@ function showStage(stage, focus = false) {
     // On a phone the statement should be visible when a problem first opens.
     // Once the reader chooses Code, keep that choice while moving between
     // problems instead of snapping back to Study on every open.
-    const narrow = window.matchMedia('(max-width: 980px)').matches;
+    // The Study/Code switch owns the statement up to the same 1050px breakpoint
+    // the layout band uses; a narrower test left 981–1049 opening on Code.
+    const narrow = window.matchMedia('(max-width: 1049px)').matches;
     setPracticeTab(narrow && !practiceTabPinned ? 'study' : 'code', focus);
   }
   $('#briefing-back').hidden = learning;
@@ -944,7 +950,7 @@ function showStage(stage, focus = false) {
   else queueTrace();
   if (focus && learning) $('#briefing').scrollIntoView({block:'start',behavior:'smooth'});
   if (focus && !learning) {
-    $('#problem-grid').scrollIntoView({block:'start',behavior:'smooth'});
+    window.scrollTo({top: 0, behavior: 'smooth'});
     setTimeout(() => editor?.focus(), 120);
   }
 }
@@ -977,8 +983,12 @@ function renderBriefing(problem) {
   const first = (problem.examples || [])[0];
   if (first) {
     example.hidden = false;
-    example.innerHTML = `<p><b>First example</b></p><p><b>Input:</b> ${escapeHtml(first.input)}</p><p><b>Output:</b> ${escapeHtml(first.output)}</p>`;
-  } else example.hidden = true;
+    example.classList.add('briefing-example--visual');
+    mountProblemVisual(example, problem, { limit: 1, compact: true });
+  } else {
+    example.hidden = true;
+    example.replaceChildren();
+  }
 
   for (const step of briefing.steps || []) {
     const item = document.createElement('li');
@@ -1249,16 +1259,12 @@ function setTab(tab) {
     const article = document.createElement('div');
     article.innerHTML = sanitizeHtml(problem.content || '<p>No statement was provided.</p>');
     body.append(article);
-    if (!problem.content || problem.source === 'seed') {
-      const examples = document.createElement('div');
-      for (const [index, example] of (problem.examples || []).entries()) {
-        const card = document.createElement('div');
-        card.className = 'example-card';
-        card.innerHTML = `<p><b>Example ${index + 1}</b></p><p><b>Input:</b> ${escapeHtml(example.input)}</p><p><b>Output:</b> ${escapeHtml(example.output)}</p>${example.note ? `<p><b>Note:</b> ${escapeHtml(example.note)}</p>` : ''}`;
-        examples.append(card);
-      }
-      body.append(examples);
-    }
+    const visual = document.createElement('div');
+    visual.className = 'statement-visual';
+    body.append(visual);
+    // Every published example becomes a data view: the same care the code
+    // surface gets, applied to the numbers the problem is actually about.
+    if (!mountProblemVisual(visual, problem)) visual.remove();
     return;
   }
   if (tab === 'hints') {
@@ -1654,7 +1660,11 @@ function renderLiveValues(results){
     const card=document.createElement('div');card.className='live-value-card';
     const heading=document.createElement('strong');heading.textContent='Example '+(index+1)+' · '+(row.passed===true?'✓ Passed':row.passed===false?'Needs work':'Self-check');
     const value=document.createElement('code');value.textContent='Returned '+(row.error || (JSON.stringify(row.actual) ?? 'No value'));
-    card.append(heading,value);
+    card.append(heading);
+    // Show what went in, not only what came out: the example is the problem.
+    const inputText=row.input===undefined||row.input===null?'':(typeof row.input==='string'?row.input:JSON.stringify(row.input));
+    if(inputText){const input=document.createElement('code');input.className='live-value-input';input.textContent='Input '+inputText;card.append(input)}
+    card.append(value);
     if(row.passed===false){const expected=document.createElement('code');expected.textContent='Expected '+JSON.stringify(row.expected);card.append(expected)}
     liveValuesBody.append(card);
   });

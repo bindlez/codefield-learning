@@ -10,6 +10,14 @@ test('voice selects adjacent complete lines without changing code',()=>{
   assert.equal(resolveVoiceSelection(code,0,parseVoiceCommand('select previous line')),null);
 });
 
+test('next word from inside a word selects that word, not the one after it',()=>{
+  const code='one two three';
+  assert.deepEqual(resolveVoiceSelection(code,5,parseVoiceCommand('select next word')),{start:4,end:7});
+  assert.deepEqual(resolveVoiceSelection(code,3,parseVoiceCommand('select next word')),{start:4,end:7});
+  assert.deepEqual(resolveVoiceSelection(code,7,parseVoiceCommand('select next word')),{start:8,end:13});
+  assert.equal(resolveVoiceSelection(code,13,parseVoiceCommand('select next word')),null);
+});
+
 test('voice selects current and adjacent words deterministically',()=>{
   const code='one two three';
   assert.deepEqual(resolveVoiceSelection(code,5,parseVoiceCommand('select current word')),{start:4,end:7});

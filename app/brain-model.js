@@ -47,5 +47,8 @@ export function proposalSource(source, range, suggestion, scope) {
 export function applyReviewedProposal(target, current, source, next) {
   if(target!==current || target.getValue()!==source)throw Error('Your editor changed since this preview. Close and review the suggestion again.');
   if(next===source)return false;
+  // The reviewed change is one journaled command, not typing: it must not become
+  // a typing checkpoint that the next Ctrl+Z reverses.
+  if(typeof target.replaceAll==='function'){target.replaceAll(next);return true;}
   target.selectRange(0,source.length);target.insert(next);return true;
 }

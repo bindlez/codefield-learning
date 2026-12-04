@@ -532,10 +532,11 @@ body { zoom: .88; }
   .practice-shell .problem-grid > * {min-width:0}
   .workspace .editor-area {grid-template-columns:minmax(220px,19%) minmax(0,1fr) minmax(210px,19%)}
 }
-/* The result rail needs a real column; below that it gets the full width. */
+/* The result rail needs a real column; below that it sits under the editor
+   and scrolls internally instead of eating half the canvas. */
 @media (max-width:1380px) {
   .practice-display {grid-template-columns:minmax(0,1fr)}
-  .practice-result-rail {width:100%;height:clamp(400px,50dvh,520px);min-height:0}
+  .practice-result-rail {width:100%;height:clamp(240px,30dvh,360px);min-height:0;overflow:auto}
 }
 @media (min-width:1381px) {
   .practice-display {grid-template-columns:minmax(0,1fr) minmax(280px,310px)}

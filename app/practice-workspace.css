@@ -13,10 +13,25 @@ body.practice-page .practice-shell {
 }
 body.practice-page .problem-main { width: 100%; }
 body.practice-page .problem-grid {
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
   align-items: stretch;
 }
-body.practice-page .statement { max-height: calc(100dvh / .88 - 220px); }
+body.practice-page .statement { max-height: calc(100dvh - 200px); }
+/* The statement can be collapsed only by explicit choice; the code then takes
+   the full width. Nothing hides it automatically. */
+body.practice-page.sig-brief-collapsed .problem-grid:not([hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+body.practice-page .sig-brief-toggle[aria-pressed="true"] {
+  border-color: #6fbfa4;
+  color: #d8f8e8;
+}
+#briefing-example.briefing-example--visual {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin-top: 4px;
+}
 body.practice-page .workbench { min-width: 0; }
 
 body.practice-page .space-drawer .problem-list-panel {
@@ -30,8 +45,8 @@ body.practice-page .space-drawer .problem-list-panel {
   body.practice-page.practice-problem-open {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh / .88);
-    min-height: calc(100dvh / .88);
+    height: 100dvh;
+    min-height: 100dvh;
     overflow: hidden;
   }
   body.practice-page.practice-problem-open .top { flex: none; }
@@ -58,7 +73,11 @@ body.practice-page .space-drawer .problem-list-panel {
     flex: 1;
     min-height: 0;
     display: grid;
+    grid-template-columns: minmax(320px, .82fr) minmax(440px, 1.18fr);
     gap: 10px;
+  }
+  body.practice-page.practice-problem-open.sig-brief-collapsed .problem-grid:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
   }
   body.practice-page.practice-problem-open .statement,
   body.practice-page.practice-problem-open .workbench {
@@ -90,7 +109,7 @@ body.practice-page .space-drawer .problem-list-panel {
 
 /* Phones get one focused pane at a time, not a six-screen stack. */
 @media (max-width: 760px) {
-  body.practice-page { --practice-canvas: calc(100dvh / .88); }
+  body.practice-page { --practice-canvas: 100dvh; }
   body.practice-page.practice-problem-open {
     display: flex;
     flex-direction: column;
@@ -476,4 +495,13 @@ body.practice-page .space-drawer .problem-list-panel {
   .path-start .run { width: 100%; }
   .my-path-row { grid-template-columns: 22px minmax(0, 1fr) auto; }
   .my-path-meta { display: none; }
+}
+
+/* Each run result shows the example that produced it, not only the answer. */
+body.practice-page .live-value-input {
+  display: block;
+  margin: 2px 0 3px;
+  font: 11.5px/1.45 var(--mono, ui-monospace, monospace);
+  color: #9ec3d2;
+  word-break: break-word;
 }

@@ -1,7 +1,7 @@
 /* Playground canvas: one editor-focused column, with the live reference in a
    drawer. The decorative local rail becomes a compact, labelled icon strip. */
 
-body.playground-page .shell { min-height: calc(100dvh / .88 - 66px); }
+body.playground-page .shell { min-height: calc(100dvh - 56px); }
 
 body.playground-page .workspace {
   width: 100%;
