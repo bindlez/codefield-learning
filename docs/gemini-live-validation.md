@@ -19,4 +19,6 @@ The moving `gemini-flash-latest` alias timed out during connection verification.
 
 Model availability and quota remain provider-controlled. These were bounded live tests, not a guarantee of every future model answer.
 
+The published GitHub Pages site deployed successfully and all 78 checked local route/asset targets were healthy. A separate direct-Gemini attempt from the published origin failed to fetch in this browser. The cause was not established; the same credential and model continued to generate correct replies from the local 8766 app. The network diagnostic now describes remote Gemini connectivity instead of incorrectly recommending a local model server. All 514 tests passed before this diagnostic adjustment; its additional focused regression test also passed.
+
 Implementation references: [Gemini generation API](https://aistudio.google.com/api-reference/generate-content) and [thinking settings](https://aistudio.google.com/docs/thinking).

@@ -66,6 +66,11 @@ test('Gemini quota errors are actionable and never echo the key',async t=>{
   await assert.rejects(listModels({provider:'gemini',key}),error=>/HTTP 429.*quota/i.test(error.message)&&!error.message.includes(key)&&error.message.includes('[redacted]'));
 });
 
+test('Gemini network failures describe the remote API connection',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>{throw new TypeError('Failed to fetch')});
+  await assert.rejects(listModels({provider:'gemini',key:'test-only'}),error=>/Could not reach Gemini/.test(error.message)&&!error.message.includes('local bridge'));
+});
+
 test('Gemini unavailable models and empty token-limited replies explain recovery',async t=>{
   t.mock.method(globalThis,'fetch',async()=>Response.json({error:{message:'Model retired'}},{status:404}));
   await assert.rejects(listModels({provider:'gemini',key:'test-only'}),/Choose another available model/);
