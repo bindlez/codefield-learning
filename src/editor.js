@@ -4,6 +4,7 @@ import { functionSuggestions } from './function-calls.js';
 import { matchingBrackets, nextOccurrence, wordOccurrences } from './brackets.js';
 import { formatRange } from './format.js';
 import { duplicateLines, indentLines, insertLineBelow, outdentLines } from './editing.js';
+import {createEditJournal} from './edit-journal.js';
 
 const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
 const closing = /[)\]}"']/;
@@ -41,6 +42,8 @@ export function createEditor(target, options = {}) {
   input.autocomplete = 'off';
   input.wrap = 'off';
   input.value = options.value ?? '';
+  const commandJournal=createEditJournal();
+  let restoringCommand=false;
   let display;
   if (options.tokenize) {
     root.classList.add('code-editor--highlighted');
@@ -308,6 +311,7 @@ export function createEditor(target, options = {}) {
     });
   };
   const onInput = () => {
+    if(!restoringCommand)commandJournal.clearRedo();
     tabEscape = false;
     if (autoIndent && input.selectionStart === input.selectionEnd) {
       const closer = closerLineEdit(input.value, input.selectionStart, language);
@@ -410,6 +414,10 @@ export function createEditor(target, options = {}) {
   // Opt in: preserve and extend indentation on Enter. Tab stays available for
   // keyboard navigation when the editor is not in an indenting mode.
   const onKeyDown = event => {
+    if((event.ctrlKey || event.metaKey) && !event.altKey && (event.key.toLowerCase()==='z' || event.key.toLowerCase()==='y')) {
+      const redo=event.key.toLowerCase()==='y' || event.shiftKey;
+      if(restoreCommand(redo)){event.preventDefault();return;}
+    }
     if (event.isComposing) return;
     if (completion && !completion.hidden) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -535,9 +543,9 @@ export function createEditor(target, options = {}) {
     },
     selectRange(start, end, {focus = true} = {}) { if (focus) input.focus(); input.setSelectionRange(start, end); },
     replaceRange(start, end, text) { replaceRange(start, end, text); },
-    undo() { input.focus(); document.execCommand('undo'); },
-    redo() { input.focus(); document.execCommand('redo'); },
-    setValue(value) { closeCompletion(); input.value = String(value); render(); options.onSetValue?.(input.value); },
+    undo() { input.focus(); if(!restoreCommand(false))document.execCommand('undo'); },
+    redo() { input.focus(); if(!restoreCommand(true))document.execCommand('redo'); },
+    setValue(value) { closeCompletion(); commandJournal.reset(); input.value = String(value); render(); options.onSetValue?.(input.value); },
     focus: () => input.focus(),
     find(text, backwards = false) {
       if (!text) return false;
@@ -547,7 +555,7 @@ export function createEditor(target, options = {}) {
       if (index < 0) return false;
       input.focus(); input.setSelectionRange(index, index + text.length); scheduleHints(); return true;
     },
-    insert(text) { input.focus(); insertText(String(text)); },
+    insert(text) { const before=input.value;input.focus();insertText(String(text));commandJournal.record(before,input.value); },
     duplicateLine: duplicateSelection,
     selectNextOccurrence,
     insertLineBelow: insertLineBelowSelection,
@@ -581,4 +589,11 @@ export function createEditor(target, options = {}) {
   editors.set(root, api);
   input.addEventListener('focus', () => { focusedEditor = root; });
   return api;
+  function restoreCommand(redo) {
+    const restored=redo?commandJournal.redo(input.value):commandJournal.undo(input.value);
+    if(restored===null)return false;
+    restoringCommand=true;
+    try{input.value=restored;input.setSelectionRange(restored.length,restored.length);input.dispatchEvent(new Event('input',{bubbles:true}));}finally{restoringCommand=false;}
+    return true;
+  }
 }

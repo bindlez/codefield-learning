@@ -1,5 +1,8 @@
 import {coachPanel} from './coach-panel.js';
 import {formatCoachContext} from './ai-context.js';
+import {reviewBrainChange} from './brain.js';
+import {activeEditor} from '../src/editor.js';
+import {brainRecovery} from './brain-model.js';
 import {browserProviders, chatResponse, discover, askConnected} from './connection.js';
 import { drills } from './ai-drills.js';
 import { renderMarkdown } from './markdown.js';
@@ -86,7 +89,8 @@ const escapeHtml = text => String(text).replace(/[&<>"]/g, character => ({ '&': 
 export function initCoach({ context = () => ({}), insert = null } = {}) {
   if (document.querySelector('#coach')) return null;
   const pageMode = location.pathname.endsWith('learn.html') ? 'lesson' : location.pathname.endsWith('problems-v2.html') ? 'practice' : 'playground';
-  const chatKey = `codefield.ai.chat.v1.${pageMode}`;
+  const routeId=(location.pathname.split('/').pop() || 'index.html').replace(/\.html$/,'');
+  const chatKey = `codefield.ai.chat.v1.${pageMode}${pageMode==='playground' && routeId!=='index'?'.'+routeId:''}`;
   const settings = readSettings();
   settings.messages = readChat(chatKey);
   let providers = [...fallbackProviders, ...browserProviders];
@@ -97,6 +101,7 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   let lastAssistant = null;
   let renderTimer = 0;
   let modelRequest = 0;
+  let stagedRequest = null;
 
   const aside = document.createElement('aside');
   aside.className = 'coach';
@@ -104,6 +109,7 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   aside.setAttribute('aria-label', 'AI coach');
   aside.setAttribute('aria-hidden', 'true');
   aside.innerHTML = coachPanel;
+  aside.querySelector('.coach-heading strong').textContent = 'Codefield Brain';
   document.body.append(aside);
   const backdrop = document.createElement('div');
   backdrop.className = 'coach-backdrop';
@@ -174,7 +180,7 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     status.textContent = text;
     status.dataset.tone = tone;
     if(toggle){
-      toggle.textContent=verified?'✓ AI tutor':'✦ Connect AI';
+      toggle.textContent=verified?'✓ Brain':'✦ Brain';
       toggle.title=text;
     }
   };
@@ -269,6 +275,11 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
         } catch {}
       };
       bar.append(copy);
+      if (pre.querySelector('code') && activeEditor()) {
+        const review=document.createElement('button');review.type='button';review.className='md-code-action';review.textContent='Review change';
+        review.onclick=()=>{try{reviewBrainChange(pre.querySelector('code').textContent)}catch(error){notify(error.message,true)}};
+        bar.append(review);
+      }
       if (insert) {
         const apply = document.createElement('button');
         apply.type = 'button';
@@ -307,6 +318,7 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
 Teaching policy: ${brief}
 Accuracy rules:
 - The workspace context may be partial. If something is missing, ask for it instead of inventing it.
+- The supplied workspace context describes the current task and takes precedence over code from earlier messages. For visual workspaces, use the provided controls and observed values; do not require source code when the task is a UI configuration change.
 - Never claim that code was run, that a test passed, or that a library exists unless the context shows it.
 - Prefer one clear idea at a time. Use short paragraphs, bullets only when they help, and fenced code blocks for code.
 - Keep answers under about 220 words unless the learner asks for depth.
@@ -319,12 +331,12 @@ Accuracy rules:
 ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}`;
   }
 
-  function buildContext() {
+  function buildContext(focusContext) {
     let current = {};
     try {
       current = context() || {};
     } catch {}
-    return formatCoachContext(current, includeCode.checked);
+    return formatCoachContext({...current,...focusContext,details:[current.details,focusContext?.details].filter(Boolean).join('\n')}, includeCode.checked);
   }
 
   function connection() {
@@ -334,12 +346,14 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       apiKey:keyInput.value.trim(), model:modelInput.value.trim(), think:$('#coach-think').checked};
   }
 
-  async function ask(text, label = '') {
-    if (streaming) return;
+  async function ask(text, label = '', focusContext = null) {
+    if (streaming) { open(); if(!input.value.trim())input.value=String(text || ''); notify('A response is running. Your next request is in the composer.'); return; }
     const question = String(text || '').trim();
     if (!question) return;
+    if (!focusContext && stagedRequest?.question===question)focusContext=stagedRequest.focusContext;
     const model = modelInput.value.trim();
-    if (!model) {
+    if (!model || (providerSelect.value==='gemini' && !keyInput.value.trim())) {
+      stagedRequest={question,focusContext};
       open();
       input.value = question;
       showView('setup');
@@ -347,6 +361,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       notify('Choose a model first. Start Ollama, Strata, or LM Studio, then choose Detect local model.', true);
       return;
     }
+    stagedRequest=null;
     showView('chat');
     settings.messages.push({ role: 'user', content: label ? `${label}: ${question}` : question });
     addMessage('user', label || question);
@@ -360,7 +375,8 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     send.disabled = true;
     stop.hidden = false;
     controller = new AbortController();
-    const requestRevision=modelRequest;
+    const requestedConnection=connection();
+    const connectionIsCurrent=()=>{const now=connection();return now.provider===requestedConnection.provider && now.model===requestedConnection.model && now.baseUrl===requestedConnection.baseUrl && now.apiKey===requestedConnection.apiKey;};
     let answer = '';
     const paint = () => {
       pending.body.dataset.raw = answer;
@@ -369,9 +385,9 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       log.scrollTop = log.scrollHeight;
     };
     try {
-      const response = await chatResponse({ ...connection(), signal:controller.signal, stream:true,
+      const response = await chatResponse({ ...requestedConnection, signal:controller.signal, stream:true,
           messages: [
-            { role: 'system', content: systemPrompt(buildContext()) },
+            { role: 'system', content: systemPrompt(buildContext(focusContext)) },
             ...settings.messages.slice(-12).filter(message => message.content).map(message => ({ role: message.role, content: message.content }))
           ]
       });
@@ -424,7 +440,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       pending.body.dataset.raw = answer;
       pending.body.innerHTML = renderMarkdown(answer);
       decorateCodeBlocks(pending.body);
-      if(requestRevision===modelRequest){verified=true;setStatus('✓ Verified · '+model,'ok');}
+      if(connectionIsCurrent()){verified=true;setStatus('✓ Verified · '+model,'ok');}
       lastAssistant.content = answer;
       persist();
       const finished = addMessage('assistant', answer);
@@ -432,13 +448,22 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       finished.article.dataset.final = '1';
     } catch (error) {
       const aborted = error.name === 'AbortError';
-      if(!aborted && requestRevision===modelRequest){verified=false;setStatus('Reply failed · check Connection.','warn');}
+      const recovery=brainRecovery(error.message);
+      if(!aborted && connectionIsCurrent()){verified=false;setStatus(recovery.title,'warn');}
       const message = aborted
         ? 'Stopped.'
         : /HTTP 40[13]/.test(error.message)
           ? 'The model server rejected the API key. Paste it in the API key field above, then send again.'
           : error.message;
       pending.body.innerHTML = `<div class="coach-error">${escapeHtml(message)}</div>`;
+      if(!aborted){
+        const actions=document.createElement('div');actions.className='coach-message-actions';
+        const retry=document.createElement('button');retry.type='button';retry.className='md-code-action';retry.textContent=recovery.action==='connection'?'Open connection settings':'Retry request';
+        retry.onclick=()=>{if(recovery.action==='connection')showView('setup');else ask(question,label,focusContext);};
+        const local=document.createElement('button');local.type='button';local.className='md-code-action';local.textContent='Keep going without AI';
+        local.onclick=()=>{let tip=pending.body.querySelector('.brain-local-tip');if(!tip){tip=document.createElement('p');tip.className='brain-local-tip';tip.textContent=recovery.tip;pending.body.append(tip);}};
+        actions.append(retry,local);pending.body.append(actions);
+      }
       if (lastAssistant) lastAssistant.content = message;
       persist();
     } finally {
@@ -555,6 +580,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     persist();
     showView('chat');
     if(aside.classList.contains('open'))input.focus();
+    if(stagedRequest && input.value.trim()===stagedRequest.question){const pending=stagedRequest;input.value='';await ask(pending.question,'',pending.focusContext);}
   }
 
   const stateFallback = () => providerSelect.value === 'strata' ? '47831' : 'the default port';
@@ -582,7 +608,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       triedLocal=true;
       providersReady.then(()=>{
         if(verified || !aside.classList.contains('open') || location.hash==='#gemini')return;
-        if(providerSelect.value==='gemini' && !keyInput.value.trim())detectLocal();
+        if(providerSelect.value==='gemini' && !keyInput.value.trim())setStatus('Connect Gemini to use your Brain.');
         else loadModels(true);
       });
     }

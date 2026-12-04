@@ -5,6 +5,7 @@ import {mountSolutionCompare} from './solution-compare.js';
 import {captureTestOutcome, RECALL_UPDATED_EVENT} from './recall-model.js';
 import {followOutput} from './follow-output.js';
 import {createCelebration,likelyLanguage} from './practice-celebration.js';
+import {publishBrainState} from './brain-model.js';
 import {battleRoom} from './battle-room.js';
 import {interpretedExample} from './interpreted-examples.js';
 import {runExamples, buildScript, describeExamplesTrace} from './multilang-judge.js';
@@ -1337,6 +1338,7 @@ function mountEditor() {
   if (actions) host.querySelector('.insights-panel')?.after(actions);
   document.querySelector('.practice-display').after(tools);
   $('#draft-status').textContent = store.drafts[problem.slug] ? 'Draft restored' : 'New draft';
+  publishBrainState({kind:'start',code:editor.getValue(),title:problem.title+' · prepare a solution',output:{statement:textOf(problem.content || '').slice(0,5000),examples:problem.examples || []},host:document.querySelector('.problem-head')});
 }
 
 function renderResults(report, results) {
@@ -1363,6 +1365,8 @@ function renderResults(report, results) {
   }
   const chip = document.createElement('span');
   const allKnownPass = results.length > 0 && results.every(row => row.passed === true);
+  state.lastReport = JSON.stringify({error:report.loadError || '',results});
+  publishBrainState({kind:report.loadError?'error':results.some(row=>row.passed===false)?'mismatch':allKnownPass?'success':'start',code:editor?.getValue() || '',output:{error:report.loadError || '',results},title:state.problem?.title || 'Practice examples',host:container});
   chip.className = `chip ${allKnownPass ? 'chip--easy' : 'chip--medium'}`;
   chip.textContent = report.loadError ? 'did not run'
     : known === 0 ? (results.length ? 'self-check' : 'no tests')

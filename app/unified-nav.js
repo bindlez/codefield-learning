@@ -7,6 +7,7 @@
 
 import './signature.js';
 import './core-foundation.js';
+import './brain.js';
 
 import {mountAppAttributes} from './app-attributes.js';
 import {openDisplaySettings, preloadDisplayStyles} from './display-setup.js';

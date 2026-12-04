@@ -1,4 +1,5 @@
 import {mountResultLinks} from './result-links.js';
+import {publishBrainState} from './brain-model.js';
 import {debugSource,probePreview} from '../src/debug-print.js';
 import {estimateProgram} from '../src/fast-estimate.js';
 import {previewVerdict} from '../src/preview-verdict.js';
@@ -705,6 +706,7 @@ function appendEntry(code,result){
     outputView.scrollTop = top;
     requestAnimationFrame(() => { if (followOutput) outputView.scrollTop = rubyError ? top : outputView.scrollHeight; });
   } else latestButton.hidden = false;
+  publishBrainState({kind:result.ok?'success':'error',code,language:state.language,output:result,title:result.ok?'Latest playground run completed':'Latest playground run failed',host:outputView});
 }
 function inspect(result){currentMethods=result.methods||[];$('#inspection').hidden=false;$('#inspect-type').textContent=result.type;$('#inspect-value').textContent=result.value;renderMethods();}
 function renderMethods(){const query=$('#method-search').value.toLowerCase();const methods=currentMethods.filter(m=>m.toLowerCase().includes(query));const list=$('#methods');list.replaceChildren();for(const name of methods){const button=document.createElement('button');button.type='button';button.className='method-pill';button.textContent=name;button.onclick=()=>inspectSelection(name);list.append(button)}if(!methods.length)list.textContent='No matching methods.'}

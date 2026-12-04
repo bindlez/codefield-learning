@@ -2,6 +2,8 @@
 // same public API, so notebook prompts, tutor buttons and keyboard shortcuts
 // still work; the first request pays the module cost.
 export function lazyCoach(options = {}) {
+  if (window.codefieldCoach?.configure) { window.codefieldCoach.configure(options); return window.codefieldCoach; }
+  let configuration=options;
   let real = null;
   let loading = null;
   const toggle = document.querySelector('#coach-toggle');
@@ -12,8 +14,9 @@ export function lazyCoach(options = {}) {
   };
   const load = () => {
     loading ??= import('./ai.js').then(({ initCoach }) => {
-      real = initCoach(options);
+      real = initCoach({...options,context:()=>configuration.context?.() || {}});
       detach();
+      window.codefieldCoach=api;
       return real;
     }).catch(error => { loading = null; throw error; });
     return loading;
@@ -37,6 +40,7 @@ export function lazyCoach(options = {}) {
   document.addEventListener('keydown', onShortcut, true);
 
   const api = {
+    configure: next => { if(!next.fallback)configuration=next; },
     open: () => load().then(coach => coach?.open()),
     close: () => real ? real.close() : load().then(coach => coach?.close()),
     isOpen: () => Boolean(real?.isOpen?.()),

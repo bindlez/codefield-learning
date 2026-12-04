@@ -8,6 +8,7 @@ import { createEditor } from './workspace-editor.js';
 import { tokenizeJavaScript } from '../src/languages/javascript.js';
 import { sanitizeHtml } from './sanitize.js';
 import { lazyCoach } from './lazy-coach.js';
+import {publishBrainState} from './brain-model.js';
 import { javascriptCompletion, guideFor } from './js-methods.js';
 import { inferContext } from '../src/inference.js';
 import { createMethodCard } from './method-card.js';
@@ -1035,7 +1036,7 @@ function checkpointNode(lesson) {
   // Mount after the card is inserted into the workbench, but without waiting
   // for a paint. This keeps the checkpoint ready even when Learn is opened in
   // a background tab, where requestAnimationFrame is paused.
-  queueMicrotask(mountCheckpoint);
+  queueMicrotask(()=>{mountCheckpoint();publishBrainState({kind:'start',code:checkpointEditor?.getValue() || '',title:lesson.title+' · checkpoint',output:{prompt:checkpoint.prompt,expected:checkpoint.expect},host:resultPanel});});
 
   let previousAttempt = null;
 
@@ -1108,9 +1109,11 @@ function checkpointNode(lesson) {
       });
       resultPanel.classList.add('has-replay');
       run.disabled = false;
+      publishBrainState({kind:'error',code,output:{error:errorText,output,expected:checkpoint.expect},title:lesson.title+' checkpoint',host:resultPanel});
       return;
     }
     const passed = comparison(checkpoint.expect || { kind: 'self' }, output);
+    publishBrainState({kind:passed===true?'success':'mismatch',code,output:{actual:output,expected:checkpoint.expect},title:lesson.title+' checkpoint',host:resultPanel});
     const wasComplete = Boolean(progress.completed[draftId(lesson.id)]);
     let milestone = '';
     if (passed === true) {
