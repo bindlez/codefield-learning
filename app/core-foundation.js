@@ -31,7 +31,7 @@ window.codefieldCore = Object.freeze({version: 1, execute: executeCoreCommand});
 
 const prompts = [
   ['Explain selection', 'Explain the selected code, or the current code if nothing is selected. Follow its actual values and transformations. Distinguish observed results from your reasoning.'],
-  ['Debug result', 'Use the current code and latest run or test result to diagnose the smallest likely issue. Quote the relevant line, explain why it fails, and propose a minimal fix. Do not claim you ran anything.'],
+  ['Debug result', 'Use the current code and latest run or test result to diagnose the smallest likely issue. Quote the relevant line, explain why it fails, and propose a minimal fix that preserves the failing input. Do not hide the bug by changing test data. If the edge-case behavior is undefined, explain the choice. Do not claim you ran anything.'],
   ['Edge cases', 'Give three concrete edge cases for the current code or problem, with inputs and expected outputs. Explain which assumption each case tests.'],
   ['Trace the idea', 'Walk through the current code with one small concrete input. Show each important intermediate value. Label this as a reasoned walkthrough, not an execution recording.'],
   ['Improve safely', 'Review this code for clarity and efficiency. Explain the tradeoff and show a minimal suggested change. Preserve its behavior and list checks needed before accepting it.'],

@@ -1,4 +1,12 @@
 const geminiBase = 'https://generativelanguage.googleapis.com/v1beta';
+// Prefer the fast, explicit model that was verified in this workspace, then
+// other stable text models. Moving aliases and previews remain selectable.
+export function rankGeminiModels(models) {
+  const score = id => id === 'gemini-3.5-flash-lite' ? 0
+    : /latest|preview|experimental|exp-/.test(id) ? 4
+    : /flash-lite/.test(id) ? 1 : /flash/.test(id) ? 2 : 3;
+  return [...new Set(models)].sort((a,b) => score(a)-score(b) || b.localeCompare(a,undefined,{numeric:true}));
+}
 export const providerBases = {
   openai: 'http://127.0.0.1:47831/v1',
   remote: '',
@@ -43,8 +51,20 @@ async function request(url, init) {
     if (signal.aborted) throw Error('Request timed out or was cancelled.');
     throw Error('Connection failed. Check that the server is running on this computer, allow local network access in the browser, or use the local bridge below.');
   }
-  if ([401,403].includes(response.status)) throw Error('Access denied. Check the API key and allowed browser origin.');
-  if (!response.ok) throw Error('Model server returned HTTP ' + response.status + '.');
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    let reason = String(detail.error?.message || '').slice(0, 800);
+    // Provider diagnostics may echo credentials. Never display their values.
+    for (const name of ['x-goog-api-key','Authorization']) {
+      const secret = init.headers?.[name];
+      if (secret) reason = reason.split(secret).join('[redacted]');
+    }
+    const hint = response.status === 429 ? 'Usage limit reached. Check the provider quota or retry later.'
+      : response.status === 404 ? 'This model is unavailable. Choose another available model.'
+      : [401,403].includes(response.status) ? 'Access denied. Check the API key and allowed browser origin.'
+      : 'The model service could not complete the request.';
+    throw Error(`HTTP ${response.status}: ${hint}${reason ? ' ' + reason : ''}`);
+  }
   return response.json();
 }
 
@@ -54,8 +74,7 @@ export async function listModels({provider, base, key, signal}) {
   const data = await request(root + path, {headers:auth(provider,key), signal});
   let ids;
   if (provider === 'gemini') {
-    ids = (data.models || []).filter(m => m.supportedGenerationMethods?.includes('generateContent') && /gemini/i.test(m.name) && !/image|audio|tts|robotics/i.test(m.name)).map(m => m.name.replace(/^models\//,''));
-    ids.sort((a,b) => Number(/flash/.test(b))-Number(/flash/.test(a)));
+    ids = rankGeminiModels((data.models || []).filter(m => m.supportedGenerationMethods?.includes('generateContent') && /gemini/i.test(m.name) && !/image|audio|tts|robotics|transcribe|computer-use|banana/i.test(m.name)).map(m => m.name.replace(/^models\//,'')));
   } else if (provider === 'ollama') {
     ids = (data.models || []).map(m => m.name);
   } else {
@@ -74,14 +93,21 @@ export async function askModel(options) {
   if (provider === 'gemini') {
     body = {
       systemInstruction:{parts:messages.filter(m => m.role === 'system').map(m => ({text:m.content}))},
-      contents:messages.filter(m => m.role !== 'system').map(m => ({role:m.role === 'assistant' ? 'model' : 'user', parts:[{text:m.content}]}))
+      contents:messages.filter(m => m.role !== 'system').map(m => ({role:m.role === 'assistant' ? 'model' : 'user', parts:[{text:m.content}]})),
+      generationConfig:{maxOutputTokens:Number.isInteger(options.maxOutputTokens) ? Math.max(64,Math.min(8192,options.maxOutputTokens)) : 4096}
     };
+    if (/^gemini-(?:3\.5-flash-lite|3\.1-flash-lite|3\.6-flash|3-flash-preview)$/.test(model)) {
+      body.generationConfig.thinkingConfig = {thinkingLevel:options.think ? 'high' : 'minimal'};
+    }
   }
   const data = await request(aiEndpoint(base,provider,model), {
     method:'POST', signal, headers:{...auth(provider,key), 'Content-Type':'application/json'}, body:JSON.stringify(body)
   });
   const answer = provider === 'gemini' ? data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text).join('') :
     provider === 'ollama' ? data.message?.content : data.choices?.[0]?.message?.content;
-  if (typeof answer !== 'string' || !answer.trim()) throw Error('The model returned no text.');
+  if (typeof answer !== 'string' || !answer.trim()) {
+    const reason = data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason;
+    throw Error(reason === 'MAX_TOKENS' ? 'The model reached its output limit before producing an answer. Try a shorter question.' : reason ? `The model returned no text (${reason}). Try rephrasing the request.` : 'The model returned no text.');
+  }
   return answer.trim();
 }

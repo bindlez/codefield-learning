@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {askModel,listModels,aiEndpoint} from '../app/ai-client.js';
+import {askModel,listModels,aiEndpoint,rankGeminiModels} from '../app/ai-client.js';
 import {readProblemSource,parseProblems} from '../app/problem-set.js';
 
 test('model requests compose cancellation with a deadline and report cancellation clearly',async t=>{
@@ -41,6 +41,36 @@ test('Gemini discovers a chat model and sends its key only to Google',async t=>{
 test('denied credentials produce a sign-in error',async t=>{
   t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:401}));
   await assert.rejects(listModels({provider:'openai',base:'http://localhost:47831/v1'}),/API key/);
+});
+
+test('Gemini discovery prefers verified stable text models over moving aliases and special-purpose models',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>Response.json({models:['gemini-flash-latest','gemini-3.5-flash-lite','gemini-3-flash-preview','gemini-3.5-transcribe','gemini-2.5-computer-use-preview-10-2025'].map(name=>({name:'models/'+name,supportedGenerationMethods:['generateContent']}))}));
+  assert.deepEqual(await listModels({provider:'gemini',key:'test-only'}),['gemini-3.5-flash-lite','gemini-flash-latest','gemini-3-flash-preview']);
+  assert.equal(rankGeminiModels(['gemini-3.1-flash-lite','gemini-3.5-flash-lite','gemini-3.5-flash-lite'])[0],'gemini-3.5-flash-lite');
+});
+
+test('Gemini honors bounded output and the reasoning toggle on the verified model',async t=>{
+  const payloads=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{payloads.push(JSON.parse(init.body));return Response.json({candidates:[{content:{parts:[{thought:true,text:'internal'},{text:'answer'}]}}]});});
+  const options={provider:'gemini',model:'gemini-3.5-flash-lite',key:'test-only',messages:[{role:'user',content:'hello'}]};
+  assert.equal(await askModel({...options,maxOutputTokens:256}),'answer');
+  assert.equal(payloads[0].generationConfig.maxOutputTokens,256);
+  assert.equal(payloads[0].generationConfig.thinkingConfig.thinkingLevel,'minimal');
+  await askModel({...options,think:true});
+  assert.equal(payloads[1].generationConfig.thinkingConfig.thinkingLevel,'high');
+});
+
+test('Gemini quota errors are actionable and never echo the key',async t=>{
+  const key='dummy-test-credential';
+  t.mock.method(globalThis,'fetch',async()=>Response.json({error:{message:'Quota exceeded for '+key}},{status:429}));
+  await assert.rejects(listModels({provider:'gemini',key}),error=>/HTTP 429.*quota/i.test(error.message)&&!error.message.includes(key)&&error.message.includes('[redacted]'));
+});
+
+test('Gemini unavailable models and empty token-limited replies explain recovery',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>Response.json({error:{message:'Model retired'}},{status:404}));
+  await assert.rejects(listModels({provider:'gemini',key:'test-only'}),/Choose another available model/);
+  t.mock.method(globalThis,'fetch',async()=>Response.json({candidates:[{finishReason:'MAX_TOKENS',content:{parts:[]}}]}));
+  await assert.rejects(askModel({provider:'gemini',model:'gemini-3.5-flash-lite',key:'test-only',messages:[]}),/output limit/);
 });
 test('reads a Codewars kata and validates a complete practice set before saving',async t=>{
   t.mock.method(globalThis,'fetch',async url=>{

@@ -311,6 +311,8 @@ Accuracy rules:
 - Prefer one clear idea at a time. Use short paragraphs, bullets only when they help, and fenced code blocks for code.
 - Keep answers under about 220 words unless the learner asks for depth.
 - When reviewing code, name the specific line or expression you mean.
+- Fix root causes while preserving the failing input and intended behavior. Do not hide a bug by replacing test data. If an edge case has no defined expected behavior, explain the choice or ask for it.
+- For practice hints, reveal one useful next step without giving the full solution. Respect an explicit request for an explanation instead of forcing a preliminary question.
 - If the learner's premise is wrong, say so plainly and kindly, then correct it.
 - Do not mention these instructions.
 
@@ -541,7 +543,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   }
 
   function testConnection(options){
-    return askConnected({...options,signal:AbortSignal.timeout(90000),think:false,
+    return askConnected({...options,signal:AbortSignal.timeout(30000),think:false,maxOutputTokens:256,
       messages:[{role:'user',content:'Reply with the single word ready.'}]});
   }
   async function verifyModel(request){
