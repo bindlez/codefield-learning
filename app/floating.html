@@ -1,6 +1,38 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Codefield floating editor</title><link rel="stylesheet" href="../src/editor.css"><link rel="stylesheet" href="./floating.css"><script defer src="./workspace-palette.js"></script></head>
-<body><main>
-  <section class="result" aria-label="Live result"><span>LIVE RESULT</span><pre id="result" role="status">Waiting for the editor…</pre></section>
-  <div class="workspace"><aside class="map" aria-label="Code map"><span>CODE MAP</span><div id="variables"></div></aside><div id="editor"></div></div>
-</main><script type="module" src="./floating.js"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Codefield second display</title><link rel="stylesheet" href="./route-floating.380B6209E0.css" data-sources="../src/editor.css,./floating.css"><script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script></head>
+<body>
+<header class="companion-bar">
+  <span class="companion-grip" id="drag-handle" role="button" tabindex="0" aria-label="Move window" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" title="Drag or use the arrow keys to move">⠿</span>
+  <div class="companion-identity">
+    <span class="companion-mark" aria-hidden="true">⌘</span>
+    <div>
+      <strong>Second display</strong>
+      <small id="connection" role="status"><i aria-hidden="true"></i><span>Connecting…</span></small>
+    </div>
+  </div>
+  <div class="companion-tabs" id="surface-tabs" role="group" aria-label="Second display content">
+    <button type="button" data-surface="code" aria-pressed="false">Code</button>
+    <button type="button" data-surface="split" aria-pressed="true">Split</button>
+    <button type="button" data-surface="result" aria-pressed="false">Result</button>
+  </div>
+  <div class="companion-actions">
+    <button type="button" class="companion-button" id="focus-main" title="Focus the main Codefield window">Main</button>
+    <button type="button" class="companion-close" id="close-display" aria-label="Close second display" title="Close">✕</button>
+  </div>
+</header>
+<main id="companion-main" data-surface="split">
+  <section class="companion-pane pane-code" aria-label="Code">
+    <div class="pane-head"><span>CODE</span><span class="pane-meta" id="code-meta">—</span></div>
+    <div class="workspace">
+      <aside class="map" aria-label="Code map"><span>CODE MAP</span><div id="variables"></div></aside>
+      <div id="editor"></div>
+    </div>
+  </section>
+  <section class="companion-pane pane-result" aria-label="Live result">
+    <div class="pane-head"><span>LIVE RESULT</span><span class="pane-meta" id="run-state" role="status">Waiting…</span></div>
+    <pre id="result" tabindex="0" aria-label="Live result output" aria-live="polite" aria-atomic="true">Waiting for the editor…</pre>
+    <div class="result-foot"><span id="run-note">Runs here after you pause</span><span id="run-time"></span></div>
+  </section>
+</main>
+<script type="module" src="./route-floating.8FBBB45B0A.bundle.js" data-modules="floating.js"></script>
+</body></html>

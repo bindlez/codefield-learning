@@ -5,10 +5,15 @@ import {inferVariables,inferContext} from '../src/inference.js';
 import {completeWithRuntime} from './shared-completion.js';
 import {content} from './content.js';
 import {methodGuide} from './method-guides.js';
+import {methodInfo} from './method-info.js';
+
+const genericMethodCopy = /^(?:Performs the |Tests the .*value|Returns the .* form of this |Reads .* from this |Updates this .* by |Removes .* from this )/;
+const usefulMethodCopy = value => typeof value === 'string' && value.length > 4 && !genericMethodCopy.test(value) ? value : '';
 import {tokenizers} from './languages.js';
 import {modelPanel} from './model-panel.js';
 import {officialGuide} from './official-guide.js';
 import {documentationUrl} from './documentation.js';
+import {openDocReader} from './doc-reader.js';
 import {pythonDocs} from './python-catalog.js';
 import {pythonGuide} from './python-methods.js';
 import {completionContext,selectionContext} from '../src/completion.js';
@@ -17,10 +22,10 @@ import {mountFileManager} from './file-manager.js';
 import {mountValueExplorer} from './value-explorer.js';
 import {mountInsights} from './insights-panel.js';
 import {createValueHistoryPanel} from './value-history-panel.js';
+import {focusForStep} from './iteration-card.js';
 import {createEditorModel} from './editor-model.js';
-import {mountTraceAtlas} from './trace-atlas.js';
-import {mountExecutionScene} from './execution-scene.js';
-import {recordExecution} from './record-trace.js';
+import {connectDisplayHost} from './second-display.js';
+
 
 export function createEditor(target,options) {
   const host=typeof target==='string'?document.querySelector(target):target;
@@ -49,12 +54,14 @@ export function createEditor(target,options) {
   const peekDescription=document.createElement('p');
   const peekPreview=document.createElement('small');
   const peekValues=document.createElement('div');peekValues.className='method-peek-values';
+  const peekDocs=document.createElement('button');
+  peekDocs.type='button';peekDocs.className='doc-peek-open';peekDocs.textContent='Read full docs';peekDocs.hidden=true;
   peekTitle.textContent='Method preview';
   peekDescription.textContent='Highlight a suggestion to explore its result.';
   const peekClose=document.createElement('button');
   peekClose.type='button';peekClose.textContent='×';peekClose.setAttribute('aria-label','Close method explorer');
   peekClose.hidden=true;
-  peek.append(peekClose,peekTitle,peekDescription,peekValues,peekPreview);
+  peek.append(peekClose,peekTitle,peekDescription,peekDocs,peekValues,peekPreview);
   const valueName=document.createElement('select');
   valueName.setAttribute('aria-label','Inspect variable');
   const valueDisplay=document.createElement('div');
@@ -97,8 +104,15 @@ export function createEditor(target,options) {
     if(cells.length>32)target.append('… '+(cells.length-32)+' more');
     target.title=JSON.stringify(value)??'';
   }
+  let userEngaged=false;
+  function syncObservedLabel(){
+    const tracePlaying=Boolean(session.steps?.length && !session.stale);
+    currentLabel.textContent=tracePlaying?'LAST OBSERVED':'CURRENT VALUE';
+    currentValue.setAttribute('aria-label',tracePlaying?'Last observed value':'Current value');
+  }
   function refreshBinding(force=false){
     if(!has('values'))return;
+    syncObservedLabel();
     const source=editor.getValue(), caret=editor.getCaret();
     const current=completionContext(source,caret);
     const values=visibleBindings(source.slice(0,caret),language,observation());
@@ -122,6 +136,7 @@ export function createEditor(target,options) {
     detailRevision++;
     peekValues.replaceChildren();peekPreview.textContent='';peekTitle.textContent='Method preview';
     peekDescription.textContent='Browse an operation to inspect its effect.';
+    peekDocs.hidden=true;peekDocs.onclick=null;
     methodList.replaceChildren(new Option('Loading operations…',''));
     valueName.replaceChildren(...names.map(n=>new Option(n,n)));
     valueArea.hidden=!name;
@@ -137,9 +152,10 @@ export function createEditor(target,options) {
     valueCaption.textContent=binding.known?binding.origin+(Array.isArray(binding.value)?' · '+binding.value.length+' items':''):'Value available after execution';
     if(binding.known)showValue(valueDisplay,binding.value);else valueDisplay.replaceChildren();
     browseContext=current?.receiver===name?current:{receiver:name,chain:[],prefix:''};
-    listMethods(name,browseContext);
+    if(userEngaged || force)listMethods(name,browseContext);
+    else methodList.replaceChildren(new Option('Run or click to browse methods',''));
   }
-  valueName.onchange=()=>refreshBinding(true);
+  valueName.onchange=()=>{userEngaged=true;refreshBinding(true);};
   methodList.onchange=()=>{const item=browseItems[Number(methodList.value)];if(methodList.value!==''&&item)inspect(item.label,item,browseContext)};
   let previewContext=null;
   picker.add(new Option('Method reference',''));
@@ -151,6 +167,7 @@ export function createEditor(target,options) {
     const doc=docs.find(d=>d.name===name || d.name.split(/[.#]/).at(-1)===name);
     const method=doc?.name.split(/[.#]/).at(-1) || name;
     if(!method)return;
+    let referenceOwner=doc?.name.split('#')[0] || '';
     const currentDetail=++detailRevision;
     const context=explicitContext || completionContext(editor.getValue(),editor.getCaret()) || previewContext;
     let result=methodPreview({source:editor.getValue(),caret:editor.getCaret(),language,receiver:context?.receiver,chain:context?.chain || [],method:completionItem?.replaceReceiver && language==='python' && method==='len'?'__len__':method,observed:observation()});
@@ -159,9 +176,15 @@ export function createEditor(target,options) {
     preview.textContent=previewText(result);
     if(doc)picker.value=doc.name;
     const guide=completionItem?.preview || (language==='python'?pythonGuide(method):methodGuide(language,method,doc));
-    let signature=guide.signature || doc?.name || method,description=guide.description || '',example=guide.example || '';
-    detail.textContent=[doc?.name || method,guide.description,guide.example].filter(Boolean).join('\n');
-    tools.querySelector('.editor-reference a').href=documentationUrl(language,referenceType,method);
+    const infoType=completionItem?.receiverType || (language === 'c' ? 'String' : referenceType || '');
+    const info=methodInfo(language,infoType,method,doc,referenceOwner);
+    const infoDescription=usefulMethodCopy(info.description);
+    let signature=completionItem?.replaceReceiver ? completionItem.insert : guide.signature || (infoDescription ? info.signature : '') || doc?.name || method;
+    let description=usefulMethodCopy(guide.description) || infoDescription || doc?.description || '';
+    let example=guide.example || (infoDescription ? info.example : '') || '';
+    detail.textContent=[doc?.name || method,description,example].filter(Boolean).join('\n');
+    const referenceUrl=(infoDescription ? info.url : '') || documentationUrl(language,referenceType,method,referenceOwner);
+    tools.querySelector('.editor-reference a').href=referenceUrl;
     const publish=()=>{
       peekTitle.textContent=signature;
       peekDescription.textContent=description || 'Select the language reference for more details.';
@@ -173,11 +196,21 @@ export function createEditor(target,options) {
         }
       }
       peekPreview.textContent=result.available?result.label:result.reason;
+      peekDocs.hidden=false;
+      peekDocs.onclick=()=>openDocReader({
+        title: doc?.name || method,
+        subtitle: [language.toUpperCase(), referenceOwner || referenceType].filter(Boolean).join(' · '),
+        url: referenceUrl,
+        signature: signature===method?'':signature,
+        summary: description || guide.description || '',
+        example,
+        source: (infoDescription ? info.source : '') || 'Official documentation'
+      });
       options.onReferenceUpdate?.({method,type:referenceType,signature,description,example,preview:preview.textContent,url:tools.querySelector('.editor-reference a').href});
     };
     publish();
     officialGuide(language,referenceType,method).then(reference=>{
-      if(reference && currentDetail===detailRevision && detail.isConnected){signature=reference.signature || signature;description=reference.description || description;detail.textContent=[signature,description,reference.source].filter(Boolean).join('\n');publish();}
+      if(reference && currentDetail===detailRevision && detail.isConnected){referenceOwner=reference.owner || referenceOwner;signature=reference.signature || signature;description=reference.description || description;detail.textContent=[signature,description,reference.source].filter(Boolean).join('\n');publish();}
     });
     if(language==='python' && referenceType)pythonDocs(referenceType).then(docs=>{if(docs[method] && currentDetail===detailRevision && detail.isConnected){description=docs[method];detail.textContent=method+'\n'+description+'\nPython built-in documentation';publish();}}).catch(()=>{});
   }
@@ -203,23 +236,42 @@ export function createEditor(target,options) {
     } catch { /* Keep the local reference available if Ruby cannot load. */ }
   }
   picker.onchange=()=>inspect(picker.value);
-  let model,typeActions;
+  let model,typeActions,displayBridge=null,activateDisplay=null;
   const editor=mountInput(host,{...options,autoIndent:initialAutoIndent,formatOnEnter:initialFormatOnEnter,tokenize:tokenizers[language] || options.tokenize,
     complete:options.complete || (async ctx=>{
       const items=await completeWithRuntime(language,editor.getValue(),editor.getCaret(),ctx,options.getBindings?.() || {});
-      if(!options.completionOverlay)return items;
+      if(options.completionOverlay === false)return items;
       return items.map(item=>{
-        const doc=docs.find(entry=>entry.name.split(/[.#]/).at(-1)===item.label);
+        const doc=(content[language]?.docs || []).find(entry=>entry.name.split(/[.#]/).at(-1)===item.label);
         const guide=language==='python'?pythonGuide(item.label):methodGuide(language,item.label,doc);
-        return {...item,detail:item.preview?.description || (language==='ruby'?guide.description:item.detail || guide.description)};
+        const info=methodInfo(language,item.receiverType || (language === 'c' ? 'String' : referenceType || ''),item.label,doc);
+        return {...item,detail:item.preview?.description || usefulMethodCopy(info.description) || doc?.description || item.detail || guide.description};
       });
     }),
+    describeFunction:fn => {
+      const doc=(content[language]?.docs || []).find(entry=>entry.name.split(/[.#]/).at(-1)===fn.label);
+      const info=methodInfo(language,language === 'c' ? 'String' : '',fn.label,doc);
+      return usefulMethodCopy(info.description) || doc?.description || '';
+    },
     onCompletionHighlight:item=>{if(item?.label && has('values')){referenceType=item.receiverType || item.preview?.owner || referenceType;peek.hidden=false;inspect(item.label,item);}options.onCompletionHighlight?.(item);},
     onCompletionClose:()=>{options.onCompletionClose?.();},
     onSelection:(name,parent)=>{const context=parent || selectionContext(name) || {receiver:name,chain:[]};previewContext=context;const selected=parent?name:(context.chain?.at(-1) || name);inspect(selected);listMethods(name,context);model?.select(name);options.onSelection?.(name,parent);},
-    onChange:(value,info)=>{session.setSource(value,info);observedSnapshot=null;model?.clearObserved();typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();},
-    onSetValue:value=>{session.setSource(value);observedSnapshot=null;model?.clearObserved();queueMicrotask(updateExpression);typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onSetValue?.(value);model?.schedule();}
+    onChange:(value,info)=>{session.setSource(value,info);observedSnapshot=null;model?.clearObserved();typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();displayBridge?.sync();},
+    onSetValue:value=>{session.setSource(value);observedSnapshot=null;model?.clearObserved();queueMicrotask(updateExpression);typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onSetValue?.(value);model?.schedule();displayBridge?.sync();}
   });
+  if(options.surface!=='popout')displayBridge=connectDisplayHost({
+    label:options.displayLabel || options.label || `${language} editor`,
+    getState:()=>({language,code:editor.getValue()}),
+    onEdit:({code})=>{
+      if(typeof code!=='string' || code===editor.getValue())return;
+      editor.setValue(code);
+      options.onChange?.(code,{caret:editor.getCaret(),source:'second-display'});
+    }
+  });
+  if(displayBridge){
+    activateDisplay=()=>displayBridge?.activate();
+    host.addEventListener('focusin',activateDisplay);
+  }
   autoIndentToggle.onchange=()=>{editor.setAutoIndent(autoIndentToggle.checked);try{localStorage.setItem('codefield.autoindent',autoIndentToggle.checked?'1':'0')}catch{}};
   formatOnEnterToggle.onchange=()=>{editor.setFormatOnEnter(formatOnEnterToggle.checked);try{localStorage.setItem('codefield.formatonenter',formatOnEnterToggle.checked?'1':'0')}catch{}};
   formatButton.onclick=()=>{editor.format();editor.focus()};
@@ -231,6 +283,13 @@ export function createEditor(target,options) {
     if (history && previewLayout) {
       previewLayout.classList.add('with-value-history');
       previewLayout.insertBefore(history.panel, codeArea);
+      const syncFocus = () => history.setFocus(session.stale ? null : focusForStep(session.source, session.steps, session.stepIndex));
+      session.subscribe(reason => {
+        if (reason === 'source' || reason === 'language' || reason === 'trace' || reason === 'steps' || reason === 'step') syncFocus();
+        if (reason === 'source' || reason === 'trace' || reason === 'steps' || reason === 'step') syncObservedLabel();
+      });
+      syncFocus();
+      syncObservedLabel();
     }
   }
   function renderMap() {
@@ -250,9 +309,10 @@ export function createEditor(target,options) {
     expressionCard.hidden=!result;
     if(result)expressionCard.textContent=result.expression+'  →  '+JSON.stringify(result.after)+'  ·  '+result.label;
   }
+  const wakeExpression=()=>{userEngaged=true;updateExpression();};
   if(has('preview')){
     expressionCard=document.createElement('div');expressionCard.className='expression-preview';expressionCard.setAttribute('aria-live','polite');expressionCard.hidden=true;host.append(expressionCard);
-    host.addEventListener('input',updateExpression);host.addEventListener('keyup',updateExpression);host.addEventListener('click',updateExpression);
+    host.addEventListener('input',wakeExpression);host.addEventListener('keyup',wakeExpression);host.addEventListener('click',wakeExpression);
     queueMicrotask(updateExpression);
   }
   const insights=has('insights')?mountInsights(host,language,()=>editor,observation):null;
@@ -293,53 +353,110 @@ export function createEditor(target,options) {
   };
   const removeMobile = previewLayout ? mobilePad(previewLayout, editor, language) : null;
   const destroy=editor.destroy;
-  let atlas=null, atlasOff=null, scene=null, sceneOff=null, sceneLaunch=null, viewSwitch=null, removeViewSwitch=()=>{};
-  if(has('execution') && insights?.element){
-    if(options.playground){
-      scene=mountExecutionScene(document.body, {
-        modal:true,
-        title:'Execution scene',
-        subtitle:'The source, its values, and the path this run took.',
-        traceLabel:'Record a run',
-        onSelect:index=>editor.selectTraceStep?.(index),
-        onRecord:async()=>{
-          try{
-            scene?.setPending('Recording this run…', editor.getValue());
-            const recorded=await recordExecution(editor,language);
+  let editorDestroyed=false;
+  let atlas=null, atlasOff=null, scene=null, sceneOff=null, atlasLaunch=null, sceneLaunch=null, viewSwitch=null, removeViewSwitch=()=>{};
+  let recorderPromise=null, atlasPromise=null, scenePromise=null;
+  async function recordRun(){
+    recorderPromise ??= import('./record-trace.js');
+    const {recordExecution}=await recorderPromise;
+    return recordExecution(editor,language);
+  }
+  async function ensureAtlas(open=false){
+    if(editorDestroyed)return null;
+    if(!atlas){
+      if(!atlasPromise)atlasPromise=import('./trace-atlas.js').then(({mountTraceAtlas})=>{
+        if(editorDestroyed)return null;
+        atlas=mountTraceAtlas({
+          language,
+          getTrace:()=>session.trace,
+          getSteps:()=>session.steps,
+          getSource:()=>session.source,
+          getStale:()=>session.stale,
+          getIndex:()=>session.stepIndex,
+          onRecord:async()=>{
+            const recorded=await recordRun();
             editor.setTrace(recorded.trace);
             editor.setTraceSteps(recorded.trace.steps,0,next=>editor.selectTraceStep?.(next));
-            scene?.play({restart: true});
-          }catch(error){
-            scene?.clear(error?.message || 'Could not record this run.', editor.getValue());
+          },
+          onSelect:next=>editor.selectTraceStep?.(next)
+        });
+        atlas.refresh();
+        atlas.syncIndex(session.stepIndex);
+        atlasOff=session.subscribe(reason=>{
+          if(reason==='step')atlas?.syncIndex(session.stepIndex);
+          else if(reason==='trace'||reason==='steps'||reason==='source')atlas?.refresh();
+        });
+        return atlas;
+      }).catch(error=>{atlasPromise=null;throw error;});
+      await atlasPromise;
+    }
+    if(open)atlas?.open();
+    return atlas;
+  }
+  async function ensureScene(open=false){
+    if(editorDestroyed || !options.playground)return null;
+    if(!scene){
+      if(!scenePromise)scenePromise=import('./execution-scene.js').then(({mountExecutionScene})=>{
+        if(editorDestroyed)return null;
+        scene=mountExecutionScene(document.body, {
+          modal:true,
+          title:'Execution scene',
+          subtitle:'The source, its values, and the path this run took.',
+          traceLabel:'Record a run',
+          onSelect:index=>editor.selectTraceStep?.(index),
+          onRecord:async()=>{
+            try{
+              scene?.setPending('Recording this run…', editor.getValue());
+              const recorded=await recordRun();
+              editor.setTrace(recorded.trace);
+              editor.setTraceSteps(recorded.trace.steps,0,next=>editor.selectTraceStep?.(next));
+              scene?.play({restart: true});
+            }catch(error){
+              scene?.clear(error?.message || 'Could not record this run.', editor.getValue());
+            }
           }
-        }
-      });
-      scene.clear('Record a run to wake the scene.', session.source);
+        });
+        if(session.stale)scene.clear('Source changed. Record a run to refresh the scene.',session.source);
+        else if(session.steps.length)scene.setSteps(session.steps,session.source,session.stepIndex);
+        else scene.clear(session.trace?'This trace has no steps.':'Record a run to wake the scene.',session.source);
+        sceneOff=session.subscribe(reason=>{
+          if(reason==='step')scene.syncIndex(session.stepIndex);
+          else if(reason==='trace'||reason==='steps'){
+            if(session.steps.length)scene.setSteps(session.steps,session.source,session.stepIndex);
+            else scene.clear(session.trace?'This trace has no steps.':'Record a run to wake the scene.',session.source);
+          }else if(reason==='source'){
+            scene.clear(session.stale?'Source changed. Record a run to refresh the scene.':'Record a run to wake the scene.',session.source);
+          }
+        });
+        return scene;
+      }).catch(error=>{scenePromise=null;throw error;});
+      await scenePromise;
+    }
+    if(open)scene?.open();
+    return scene;
+  }
+  if(has('execution') && insights?.element){
+    atlasLaunch=document.createElement('button');
+    atlasLaunch.type='button';
+    atlasLaunch.className='atlas-launch';
+    atlasLaunch.innerHTML='<span class="atlas-spark" aria-hidden="true">✦</span><span class="atlas-launch-label">Atlas to map</span><small>run to map</small>';
+    atlasLaunch.title='Open the execution atlas';
+    atlasLaunch.onclick=()=>{ensureAtlas(true).catch(()=>{});};
+    if(options.playground){
       sceneLaunch=document.createElement('button');
       sceneLaunch.type='button';
       sceneLaunch.className='atlas-launch scene-launch';
-      sceneLaunch.innerHTML='<span class="atlas-spark" aria-hidden="true">✦</span><span class="atlas-launch-label">Scene</span><small>full view</small>';
+      sceneLaunch.innerHTML='<span class="atlas-spark" aria-hidden="true">✦</span><span class="atlas-launch-label">Scenes full view</span><small>full view</small>';
       sceneLaunch.title='Open the execution scene full view';
-      sceneLaunch.onclick=()=>scene?.open();
+      sceneLaunch.onclick=()=>{ensureScene(true).catch(()=>{});};
     }
-    atlas=mountTraceAtlas({
-      language,
-      getTrace:()=>session.trace,
-      getSteps:()=>session.steps,
-      getSource:()=>session.source,
-      getStale:()=>session.stale,
-      getIndex:()=>session.stepIndex,
-      onRecord:async()=>{
-        const recorded=await recordExecution(editor,language);
-        editor.setTrace(recorded.trace);
-        editor.setTraceSteps(recorded.trace.steps,0,next=>editor.selectTraceStep?.(next));
-      },
-      onSelect:next=>editor.selectTraceStep?.(next)
-    });
     const toolbar=host.parentElement?.querySelector('.editor-tools');
     if(options.playground && toolbar){
-      let writingFocus=true;
-      try{writingFocus=localStorage.getItem('codefield.writefocus')!=='0';}catch{}
+      // Explore is the working default: it keeps the old analysis pipeline
+      // (current value, value history, method peek, code map, insights) in
+      // view. Write remains available as the deliberately clean reading mode.
+      let writingFocus=false;
+      try{writingFocus=localStorage.getItem('codefield.writefocus')==='1';}catch{}
       viewSwitch=document.createElement('div');
       viewSwitch.className='editor-view-switch';
       viewSwitch.setAttribute('role','group');
@@ -359,32 +476,17 @@ export function createEditor(target,options) {
       applyWriting();
       const spacer=toolbar.querySelector('.tool-spacer');
       toolbar.insertBefore(viewSwitch,spacer || null);
-      toolbar.insertBefore(atlas.launch,spacer || null);
+      toolbar.insertBefore(atlasLaunch,spacer || null);
       if(sceneLaunch)toolbar.insertBefore(sceneLaunch,spacer || null);
       removeViewSwitch=()=>viewSwitch?.remove();
     }else{
-      insights.element.querySelector('.insights-heading')?.append(atlas.launch);
-    }
-    atlasOff=session.subscribe(reason=>{
-      if(reason==='step')atlas?.syncIndex(session.stepIndex);
-      else if(reason==='trace'||reason==='steps'||reason==='source')atlas?.refresh();
-    });
-    if(scene)sceneOff=session.subscribe(reason=>{
-      if(reason==='step')scene.syncIndex(session.stepIndex);
-      else if(reason==='trace'||reason==='steps'){
-        if(session.steps.length)scene.setSteps(session.steps,session.source,session.stepIndex);
-        else scene.clear(session.trace?'This trace has no steps.':'Record a run to wake the scene.',session.source);
-      }else if(reason==='source'){
-        scene.clear(session.stale?'Source changed. Record a run to refresh the scene.':'Record a run to wake the scene.',session.source);
-      }
-    });
-    if(sceneLaunch && !sceneLaunch.isConnected){
-      insights.element.querySelector('.insights-heading')?.append(sceneLaunch);
+      insights.element.querySelector('.insights-heading')?.append(atlasLaunch);
     }
   }
   editor.valueHistory = history;
   editor.inspectMethod=(name,type,item)=>{referenceType=type || referenceType;inspect(name,item);};
-  editor.exploreValue=name=>{if(typeof name==='string' && /^[A-Za-z_$][\w$]*$/.test(name)){previewContext={receiver:name,chain:[]};listMethods(name,previewContext);}};
+  editor.exploreValue=name=>{if(typeof name==='string' && /^[A-Za-z_$][\w$]*$/.test(name)){userEngaged=true;previewContext={receiver:name,chain:[]};listMethods(name,previewContext);}};
+  editor.getObservedValues=()=>observedSnapshot;
   editor.setObservedValues=(values,label)=>{
     session.observe(values,label);
     const parsed=Object.create(null);
@@ -405,8 +507,8 @@ export function createEditor(target,options) {
   }
   editor.model=session;
   editor.plan=plan;
-  editor.openAtlas=atlas?.open;
-  editor.openScene=scene?.open;
-  editor.destroy=()=>{atlasOff?.();atlas?.destroy();sceneOff?.();scene?.destroy();sceneLaunch?.remove();removeViewSwitch();removeMobile?.();typeActions?.destroy();insights?.destroy();selectionRevision++;detailRevision++;removeValueExplorer();explorerDock?.remove();removeFiles();host.removeEventListener('input',updateExpression);host.removeEventListener('keyup',updateExpression);host.removeEventListener('click',updateExpression);expressionCard?.remove();tools.remove();model?.destroy();session.destroy();destroy();previewLayout?.remove();};
+  editor.openAtlas=()=>ensureAtlas(true);
+  editor.openScene=()=>ensureScene(true);
+  editor.destroy=()=>{editorDestroyed=true;if(activateDisplay)host.removeEventListener('focusin',activateDisplay);displayBridge?.disconnect();atlasOff?.();atlas?.destroy();sceneOff?.();scene?.destroy();atlasLaunch?.remove();sceneLaunch?.remove();removeViewSwitch();removeMobile?.();typeActions?.destroy();insights?.destroy();selectionRevision++;detailRevision++;removeValueExplorer();explorerDock?.remove();removeFiles();host.removeEventListener('input',wakeExpression);host.removeEventListener('keyup',wakeExpression);host.removeEventListener('click',wakeExpression);expressionCard?.remove();tools.remove();model?.destroy();session.destroy();destroy();previewLayout?.remove();};
   return editor;
 }

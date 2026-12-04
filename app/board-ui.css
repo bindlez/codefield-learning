@@ -136,71 +136,6 @@ body > header .badge {
   vertical-align: middle;
 }
 
-/* ── Navigation ───────────────────────────────────────────────────────── */
-body > header nav,
-body > header .unified-nav {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-body > header .unified-nav > a,
-body > header .unified-more > summary,
-body > header nav a {
-  display: block;
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: var(--cf-8a9bb0, #8a9bb0);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-}
-body > header .unified-nav > a:hover,
-body > header .unified-more > summary:hover,
-body > header nav a:hover {
-  background: var(--cf-141f2d, #141f2d);
-  color: var(--sb-text);
-}
-body > header .unified-nav > a[aria-current="page"],
-body > header nav a[aria-current="page"] {
-  background: color-mix(in srgb, var(--ui-accent) 14%, var(--cf-101925, #101925));
-  color: var(--ui-accent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 34%, transparent);
-}
-body > header .unified-more { position: relative; margin: 0; }
-body > header .unified-more > summary { list-style: none; }
-body > header .unified-more > summary::-webkit-details-marker { display: none; }
-body > header .unified-more > div {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 100;
-  display: grid;
-  min-width: 200px;
-  max-height: min(65vh, 420px);
-  overflow: auto;
-  padding: 6px;
-  border: 1px solid var(--cf-34405a, #34405a);
-  border-radius: 8px;
-  background: var(--cf-101925, #101925);
-  box-shadow: 0 18px 40px var(--cf-0000008c, rgba(0, 0, 0, .55));
-}
-body > header .unified-more a {
-  padding: 7px 9px;
-  border-radius: 5px;
-  color: var(--cf-dbe6f3, #dbe6f3);
-  font-size: 11.5px;
-  text-decoration: none;
-}
-body > header .unified-more a:hover,
-body > header .unified-more a:focus-visible { background: var(--cf-18263a, #18263a); }
-
 body > header .local,
 body > header .saved {
   margin-left: auto;
@@ -782,13 +717,6 @@ html.embedded .attr-drawer { display: none; }
     position: static;
     flex-wrap: wrap;
     padding: 8px 12px;
-  }
-  body > header .unified-nav {
-    order: 3;
-    width: 100%;
-    flex: 1 0 100%;
-    overflow-x: auto;
-    padding-bottom: 2px;
   }
   body > header .local,
   body > header .saved { display: none; }

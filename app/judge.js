@@ -80,18 +80,40 @@ function normalize(value, type) {
 }
 
 /** Deep, type-aware comparison. Doubles use a small relative tolerance. */
-export function compareValues(actual, expected, type = '') {
+export function compareValues(actual, expected, type = '', unordered = false) {
   if (type === 'TreeNode' && Array.isArray(actual) && Array.isArray(expected)) return compareValues(trailingNulls(actual), trailingNulls(expected), '');
   if (type === 'double') return typeof actual === 'number' && typeof expected === 'number' && Number.isFinite(actual) && Number.isFinite(expected) && Math.abs(actual - expected) <= 1e-5 * Math.max(1, Math.abs(expected));
   if (Array.isArray(expected)) {
     if (!Array.isArray(actual) || actual.length !== expected.length) return false;
     const inner = type.replace(/\[\]$/, '');
-    return expected.every((item, index) => compareValues(actual[index], item, inner));
+    if (unordered) {
+      const used = new Set();
+      return expected.every(item => {
+        for (let index = 0; index < actual.length; index += 1) {
+          if (!used.has(index) && compareValues(actual[index], item, inner, false)) {
+            used.add(index);
+            return true;
+          }
+        }
+        return false;
+      });
+    }
+    return expected.every((item, index) => compareValues(actual[index], item, inner, false));
   }
   if (expected === null) return actual === null || actual === undefined;
   if (typeof expected === 'number') return typeof actual === 'number' && actual === expected;
   if (typeof expected === 'boolean') return actual === expected;
   return actual === expected;
+}
+
+/** Some problems explicitly accept any ordering of an array result. */
+export function problemExpectsAnyOrder(problem = {}) {
+  if (problem.unordered === true) return true;
+  if (problem.unordered === false) return false;
+  const statement = [problem.content, problem.statement, problem.description, problem.title]
+    .filter(value => typeof value === 'string')
+    .join(' ');
+  return /\b(?:in\s+)?any\s+order\b/i.test(statement);
 }
 
 /** Build the tests for a problem, whether it came from the built-in set or LeetCode. */
@@ -103,12 +125,13 @@ export function testsFromProblem(problem) {
       functionName: problem.functionName || meta?.name || '',
       params: problem.params || meta?.params || [],
       returns: problem.returns || meta?.returns || { type: 'integer' },
+      unordered: problemExpectsAnyOrder(problem),
       note: ''
     };
   }
   const meta = parseMeta(problem.meta);
   if (!meta) {
-    return { tests: [], functionName: '', params: [], returns: { type: 'integer' }, note: 'This problem has no machine-readable signature, so there are no runnable examples.' };
+    return { tests: [], functionName: '', params: [], returns: { type: 'integer' }, unordered: false, note: 'This problem has no machine-readable signature, so there are no runnable examples.' };
   }
   const groups = parseExampleTestcases(problem.exampleTestcases, meta.params);
   const expected = (problem.examples || []).map(example => example.output);
@@ -126,7 +149,7 @@ export function testsFromProblem(problem) {
       ? `${tests.length} examples found; ${tests.length - expected.length} have no published output and are shown for self-checking.`
       : ''
     : 'LeetCode did not publish runnable examples for this problem.';
-  return { tests, functionName: meta.name, params: meta.params, returns: meta.returns, note };
+  return { tests, functionName: meta.name, params: meta.params, returns: meta.returns, unordered: problemExpectsAnyOrder(problem), note };
 }
 
 const toJsLiteral = value => JSON.stringify(value === undefined ? null : value);
@@ -135,7 +158,7 @@ const toJsLiteral = value => JSON.stringify(value === undefined ? null : value);
  * Produce the source evaluated in the worker. It defines the LeetCode node helpers,
  * evaluates the learner's code, runs each test, and posts a serialisable report.
  */
-export function buildJudgeSource({ code, functionName, params = [], returns = { type: 'integer' }, tests = [], id = 0, boundedLogs = false }) {
+export function buildJudgeSource({ code, functionName, params = [], returns = { type: 'integer' }, tests = [], id = 0, boundedLogs = false, unordered = false }) {
   code=debugSource('javascript',code);
   if (!identifier.test(functionName || '')) throw new Error('This problem does not expose a callable function.');
   const result = `"use strict";
@@ -144,6 +167,7 @@ const __tests = ${JSON.stringify(tests)};
 const __params = ${JSON.stringify(params)};
 const __returnType = ${JSON.stringify(returns.type || 'integer')};
 const __name = ${JSON.stringify(functionName)};
+const __unordered = ${Boolean(unordered)};
 function ListNode(val, next) { this.val = (val === undefined ? 0 : val); this.next = (next === undefined ? null : next); }
 function TreeNode(val, left, right) { this.val = (val === undefined ? 0 : val); this.left = (left === undefined ? null : left); this.right = (right === undefined ? null : right); }
 function __fromList(values) { if (!values || !values.length) return null; const head = new ListNode(values[0]); let node = head; for (let i = 1; i < values.length; i++) { node.next = new ListNode(values[i]); node = node.next; } return head; }
@@ -153,9 +177,22 @@ function __toTree(root) { if (!root) return []; const out = []; const queue = [r
 function __convert(value, type) { if (type === 'ListNode') return __fromList(value); if (type === 'TreeNode') return __fromTree(value); return value; }
 function __serialize(value) { if (value === undefined) return null; if (value && typeof value === 'object' && 'val' in value && 'next' in value) return __toList(value); if (value && typeof value === 'object' && 'val' in value && ('left' in value || 'right' in value)) return __toTree(value); return value; }
 function __trim(value) { if (!Array.isArray(value)) return value; const copy = value.slice(); while (copy.length && copy.at(-1) === null) copy.pop(); return copy; }
-function __equal(actual, expected, type) {
+function __equal(actual, expected, type, unordered) {
   if (type === 'double') return typeof actual === 'number' && typeof expected === 'number' && Number.isFinite(actual) && Number.isFinite(expected) && Math.abs(actual - expected) <= 1e-5 * Math.max(1, Math.abs(expected));
-  if (Array.isArray(expected)) { if (!Array.isArray(actual) || actual.length !== expected.length) return false; const inner = type.replace(/\\[\\]$/, ''); return expected.every((item, index) => __equal(actual[index], item, inner)); }
+  if (Array.isArray(expected)) {
+    if (!Array.isArray(actual) || actual.length !== expected.length) return false;
+    const inner = type.replace(/\\[\\]$/, '');
+    if (unordered) {
+      const used = new Set();
+      return expected.every(item => {
+        for (let index = 0; index < actual.length; index++) {
+          if (!used.has(index) && __equal(actual[index], item, inner, false)) { used.add(index); return true; }
+        }
+        return false;
+      });
+    }
+    return expected.every((item, index) => __equal(actual[index], item, inner, false));
+  }
   if (expected === null) return actual === null || actual === undefined;
   if (typeof expected === 'number') return typeof actual === 'number' && actual === expected;
   if (typeof expected === 'boolean') return actual === expected;
@@ -196,7 +233,7 @@ if (!__fn) {
       const known = test.expected !== undefined;
       __results.push({
         index,
-        passed: known ? __equal(__returnType === 'TreeNode' ? __trim(actual) : actual, expected, __returnType) : null,
+        passed: known ? __equal(__returnType === 'TreeNode' ? __trim(actual) : actual, expected, __returnType, __unordered) : null,
         input: __params.map((param, position) => param.name + ' = ' + JSON.stringify(test.args[position])).join(', '),
         expected: known ? test.expected : null,
         actual,

@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
-import {instrumentJavaScript,instrumentPracticeJavaScript} from '../app/trace.js';
+import {instrumentJavaScript,instrumentPracticeJavaScript,instrumentRubyStructured} from '../app/trace.js';
+import {parseRuntimeOutput} from '../app/record-trace.js';
 
 test('trace preserves simple assignments and records their values', () => {
   const source = 'function solve(x) {\n  let total = x + 1;\n  total = total * 2;\n  return total;\n}';
@@ -24,4 +25,25 @@ test('practice traces loops, conditions, updates and returns without repeating s
   assert.equal(value,2);
   assert.equal(logs.filter(line=>line.startsWith('[step 4] condition')).length,2);
   assert.ok(logs.some(line=>line.startsWith('[step 4] return') && line.includes('→ 2')));
+});
+
+test('iterator callbacks record the value produced for each input', () => {
+  const source='const numbers = [1, 2, 3];\nconst doubled = numbers.map(n => n * 2);';
+  const instrumented=instrumentPracticeJavaScript(source,true).code;
+  const logs=[];
+  const value=runInNewContext(instrumented+'\ndoubled',{console:{log:message=>logs.push(message)}});
+  assert.deepEqual([...value],[2,4,6]);
+  const parsed=parseRuntimeOutput(logs.join('\n'),'javascript');
+  const iterations=parsed.steps.filter(step=>step.event==='iteration');
+  assert.equal(iterations.length,3);
+  assert.deepEqual(iterations.map(step=>step.result),[2,4,6]);
+  assert.ok(iterations.every(step=>step.variables.some(variable=>variable.name==='n')));
+  assert.ok(iterations.every(step=>step.variables.some(variable=>variable.name==='numbers')));
+});
+
+test('Ruby structured traces observe block returns and carry their value', () => {
+  const code=instrumentRubyStructured('numbers = [1, 2]\nnumbers.map { |n| n * 2 }');
+  assert.match(code, /TracePoint\.new\(:line, :return, :b_return\)/);
+  assert.match(code, /record\[:result\] = result/);
+  assert.match(code, /event\.return_value/);
 });

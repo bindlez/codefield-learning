@@ -10,6 +10,16 @@ import {
   toHtml
 } from '../app/content-sdk.js';
 import { bundledContent, bundledCurriculum, contentPacks } from '../app/content/index.js';
+import { problemIds } from '../app/content/problem-index.js';
+import { curriculumIndex } from '../app/content/curriculum-index.js';
+import { catalogDifficulty, catalogPathProblems } from '../app/catalog-summary.js';
+import { contentPackTrackIds, hasContentPack } from '../app/content/pack-loaders.js';
+import { buildRecallCards } from '../app/recall-model.js';
+import { conceptKey } from '../app/learn-constellation.js';
+import { concepts } from '../app/universal-concepts.js';
+import { curriculum as coreCurriculum } from '../app/curriculum.js';
+import { paths as originalPaths } from '../app/learning-paths-data.js';
+import { extraPaths } from '../app/learning-paths-extra.js';
 import { interpretedExample } from '../app/interpreted-examples.js';
 import { compareValues } from '../app/judge.js';
 
@@ -121,21 +131,155 @@ test('a tutorial can only belong to one path in a pack', () => {
   }), /belongs to more than one path/);
 });
 
-test('shipped packs contain the Ruby, Rails, Rust, and Go paths with runnable problems', () => {
-  assert.equal(contentPacks.length, 4);
-  assert.equal(bundledContent.paths.length, 4);
-  assert.equal(bundledContent.tutorials.length, 54);
-  assert.equal(bundledContent.problems.length, 50);
-  assert.deepEqual(bundledContent.paths.map(item => item.id), ['ruby', 'rails', 'rust', 'go']);
-  assert.deepEqual(bundledCurriculum.tracks.map(item => [item.id, item.lessonIds.length]), [['ruby', 19], ['rails', 11], ['rust', 12], ['go', 12]]);
+test('shipped packs contain the Ruby, Ruby Mastery, Rails, Rust, Rust Mastery, and Go paths with runnable problems', () => {
+  assert.equal(contentPacks.length, 6);
+  assert.equal(bundledContent.paths.length, 6);
+  assert.equal(bundledContent.tutorials.length, 114);
+  assert.equal(bundledContent.problems.length, 113);
+  assert.deepEqual(bundledContent.paths.map(item => item.id), ['ruby', 'ruby-mastery', 'rails', 'rust', 'rust-mastery', 'go']);
+  assert.deepEqual(bundledCurriculum.tracks.map(item => [item.id, item.lessonIds.length]), [['ruby', 19], ['ruby-mastery', 30], ['rails', 11], ['rust', 12], ['rust-mastery', 30], ['go', 12]]);
   assert.equal(bundledContent.paths[0].tutorialIds[0], 'ruby-hello');
-  assert.equal(bundledContent.paths[1].tutorialIds[0], 'rails-request-lifecycle');
-  assert.equal(bundledContent.paths[2].tutorialIds[0], 'rust-first-steps');
-  assert.equal(bundledContent.paths[3].tutorialIds[0], 'go-values');
+  assert.equal(bundledContent.paths[1].tutorialIds[0], 'rm-01-repl');
+  assert.equal(bundledContent.paths[2].tutorialIds[0], 'rails-request-lifecycle');
+  assert.equal(bundledContent.paths[3].tutorialIds[0], 'rust-first-steps');
+  assert.equal(bundledContent.paths[4].tutorialIds[0], 'rsm-01-toolchain');
+  assert.equal(bundledContent.paths[5].tutorialIds[0], 'go-values');
+});
+
+test('the lightweight problem index matches every shipped content problem', () => {
+  assert.equal(problemIds.size, bundledContent.problems.length);
+  assert.deepEqual([...problemIds].sort(), bundledContent.problems.map(problem => problem.id).sort());
+});
+
+test('the lightweight curriculum index matches the full Learn curriculum', () => {
+  const full = bundledContent.paths.flatMap(path => path.tutorialIds);
+  assert.deepEqual(curriculumIndex.lessons.map(lesson => lesson.id), full);
+  assert.deepEqual(curriculumIndex.tracks.map(track => track.id), bundledContent.paths.map(path => path.id));
+  assert.equal(curriculumIndex.lessons.length, bundledContent.tutorials.length);
+  const cards = buildRecallCards(
+    [...coreCurriculum.lessons, ...bundledCurriculum.lessons],
+    [...coreCurriculum.tracks, ...bundledCurriculum.tracks]
+  );
+  assert.deepEqual(curriculumIndex.cards, cards);
+  assert.ok(cards.some(card => card.lessonId === 'values-types'), 'core lesson cards are indexed');
+  const fullById = new Map(bundledCurriculum.lessons.map(lesson => [lesson.id, lesson]));
+  for (const lesson of curriculumIndex.lessons) {
+    assert.ok(lesson.title && lesson.minutes > 0, lesson.id + ' keeps its sidebar metadata');
+    assert.ok(lesson.summary && lesson.level, lesson.id + ' keeps summary and level');
+    assert.equal(lesson.concept, conceptKey(fullById.get(lesson.id), concepts), lesson.id + ' keeps its derived concept');
+  }
+});
+
+test('the generated catalog summary matches the bundled catalog', async () => {
+  const catalog = JSON.parse(await readFile(new URL('../app/catalog.json', import.meta.url), 'utf8'));
+  const bySlug = new Map(catalog.questions.map(question => [question.slug, question]));
+  assert.equal(Object.keys(catalogDifficulty).length, catalog.questions.length);
+  const expectedSlugs = new Set([...originalPaths, ...extraPaths].flatMap(path => path.stages.flatMap(stage => stage.slice(2))));
+  assert.deepEqual(new Set(catalogPathProblems.map(([slug]) => slug)), expectedSlugs);
+  for (const [slug, title, difficulty] of catalogPathProblems) {
+    const question = bySlug.get(slug);
+    assert.ok(question, slug + ' is in the catalog');
+    assert.equal(title, question.title, slug + ' keeps its catalog title');
+    assert.equal(difficulty, question.difficulty, slug + ' keeps its catalog difficulty');
+  }
+});
+
+test('every content track has a lazy loader', () => {
+  assert.equal(contentPackTrackIds.length, bundledCurriculum.tracks.length);
+  for (const track of bundledCurriculum.tracks) {
+    assert.ok(hasContentPack(track.id), track.id + ' has a pack loader');
+  }
+});
+
+test('Ruby Mastery is a complete 40-hour course with retrieval, quizzes, checkpoints, and a problem in every mission', () => {
+  const path = bundledContent.paths.find(item => item.id === 'ruby-mastery');
+  assert.ok(path, 'Ruby Mastery path is registered');
+  assert.equal(path.tutorialIds.length, 30);
+  assert.equal(path.problemIds.length, 30);
+  assert.equal(path.stages.length, 4);
+  assert.equal(new Set(path.tutorialIds).size, 30);
+  assert.equal(new Set(path.problemIds).size, 30);
+
+  const track = bundledCurriculum.tracks.find(item => item.id === 'ruby-mastery');
+  assert.equal(track.stages.length, 4);
+  assert.deepEqual(track.stages.map(stage => stage.lessonIds.length), [9, 9, 6, 6]);
+  assert.deepEqual(track.stages.map(stage => stage.problemSlugs.length), [9, 9, 6, 6]);
+  assert.equal(track.stages[0].title, 'Stage 1 · First contact');
+
+  const minutes = path.tutorialIds.reduce((total, id) => {
+    const tutorial = bundledContent.tutorials.find(item => item.id === id);
+    return total + tutorial.minutes;
+  }, 0);
+  assert.equal(minutes, 2400);
+
+  for (const tutorialId of path.tutorialIds) {
+    const tutorial = bundledContent.tutorials.find(item => item.id === tutorialId);
+    const retrievalSections = tutorial.sections.filter(section => section.type === 'retrieval');
+    const quizzes = tutorial.sections.filter(section => section.type === 'quiz');
+    assert.equal(retrievalSections.length, 1, tutorialId + ' has one free-recall card');
+    assert.ok(retrievalSections[0].prompt.length > 20, tutorialId + ' asks a real retrieval question');
+    assert.ok(retrievalSections[0].answer.length > 20, tutorialId + ' has a model answer');
+    assert.match(retrievalSections[0].answer, /^<p>/, tutorialId + ' answer stays normalized prose');
+    assert.doesNotMatch(retrievalSections[0].answer, /&lt;p&gt;/, tutorialId + ' answer is not double-escaped');
+    assert.ok(retrievalSections[0].hint.length > 0, tutorialId + ' has a retrieval hint');
+    assert.ok(quizzes.length >= 2, tutorialId + ' has at least two quizzes');
+    const labs = tutorial.sections.filter(section => section.type === 'lab');
+    assert.equal(labs.length, 1, tutorialId + ' has one editable Book Lab');
+    assert.ok(labs[0].expected.length > 0, tutorialId + ' lab has an expected result');
+    assert.ok(labs[0].solution.length > 0, tutorialId + ' lab has a reference solution');
+    assert.ok(labs[0].loot.length > 0, tutorialId + ' lab unlocks loot');
+    assert.match(labs[0].task, /^<p>/, tutorialId + ' lab task stays normalized prose');
+    assert.doesNotMatch(labs[0].task, /&lt;p&gt;/, tutorialId + ' lab task is not double-escaped');
+    assert.doesNotMatch(labs[0].loot, /&lt;p&gt;/, tutorialId + ' lab loot is not double-escaped');
+    assert.ok(tutorial.sections.some(section => section.type === 'callout' && section.title === '80-minute mission'), tutorialId + ' has an 80-minute agenda');
+    assert.ok(tutorial.checkpoint?.solution, tutorialId + ' has a runnable checkpoint');
+    assert.ok(tutorial.problem, tutorialId + ' has a graded problem');
+  }
+});
+
+test('retrieval sections stay a distinct open-response type and render their model answer safely', () => {
+  const normalized = defineTutorial({
+    ...tutorial,
+    id: 'retrieval-tutorial',
+    sections: [{
+      type: 'retrieval',
+      prompt: 'Explain the rule.',
+      hint: 'Think about the receiver.',
+      answer: 'Use `upcase` when you want a new string.'
+    }]
+  });
+  const section = normalized.sections[0];
+  assert.equal(section.type, 'retrieval');
+  assert.equal(section.prompt, 'Explain the rule.');
+  assert.equal(section.hint, 'Think about the receiver.');
+  assert.equal(section.answer, '<p>Use <code>upcase</code> when you want a new string.</p>');
+});
+
+test('lab sections normalize into editable, expected-output challenges', () => {
+  const normalized = defineTutorial({
+    ...tutorial,
+    id: 'lab-tutorial',
+    sections: [{
+      type: 'lab',
+      title: 'Book Lab · Test it',
+      task: 'Print `5`.',
+      starter: 'puts 0',
+      expected: '5',
+      hints: ['Use 5.'],
+      solution: 'puts 5',
+      loot: '`puts` adds a newline.'
+    }]
+  });
+  const lab = normalized.sections[0];
+  assert.equal(lab.type, 'lab');
+  assert.equal(lab.task, '<p>Print <code>5</code>.</p>');
+  assert.equal(lab.expected, '5');
+  assert.equal(lab.solution, 'puts 5');
+  assert.equal(lab.loot, '<p><code>puts</code> adds a newline.</p>');
 });
 
 test('every language path is a full staged curriculum with matching problems', () => {
-  const expectedLanguages = { ruby: 'ruby', rails: 'ruby', rust: 'rust', go: 'go' };
+  const expectedLanguages = { ruby: 'ruby', 'ruby-mastery': 'ruby', rails: 'ruby', rust: 'rust', 'rust-mastery': 'rust', go: 'go' };
   for (const [pathId, language] of Object.entries(expectedLanguages)) {
     const path = bundledContent.paths.find(item => item.id === pathId);
     assert.equal(path.language, language, pathId + ' path language');
@@ -193,6 +337,11 @@ out.string`).toString();
   for (const tutorial of bundledContent.tutorials) {
     if (tutorial.language !== 'ruby') continue;
     for (const section of tutorial.sections) {
+      if (section.type === 'lab') {
+        const output = run(section.solution).trim();
+        assert.equal(output, section.expected.trim(), tutorial.id + ' book lab output');
+        continue;
+      }
       if (section.type !== 'code' || section.runnable === false || (section.language && section.language !== 'ruby')) continue;
       assert.doesNotThrow(() => run(section.code), tutorial.id + ' code example');
     }

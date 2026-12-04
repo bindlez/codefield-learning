@@ -1,5 +1,5 @@
-export function followOutput(container,controls){
-  let following=true,automatic=false;
+export function followOutput(container,controls,{follow=true}={}){
+  let following=follow,automatic=false;
   const button=document.createElement('button');button.type='button';button.className='output-latest';button.textContent='↓ Latest';button.hidden=true;controls.append(button);
   function move(){automatic=true;container.scrollTop=container.scrollHeight;requestAnimationFrame(()=>{automatic=false;});}
   container.addEventListener('scroll',()=>{if(automatic)return;following=container.scrollHeight-container.clientHeight-container.scrollTop<24;button.hidden=following;},{passive:true});

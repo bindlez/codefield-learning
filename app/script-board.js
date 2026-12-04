@@ -20,6 +20,7 @@ import {
 import {buildScriptView, sourceText} from './script-board-code.js';
 import {createSceneRenderer} from './script-board-scene.js';
 import {createFields, createTabStrip} from './attribute-editor.js';
+import {mountPanelDrawer} from './panel-drawer.js';
 
 const STORAGE_KEY = 'codefield.scriptboard.v1';
 const $ = selector => document.querySelector(selector);
@@ -64,6 +65,7 @@ let dragState = null;
 let dragJustFinished = false;
 let suppressShelfClick = false;
 let inspectorTab = 'inspector';
+let inspectorDrawer = null;
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
 let paused = reduceMotion;
 
@@ -417,9 +419,7 @@ function mobileLayout() {
 
 function revealInspectorOnMobile() {
   if (!mobileLayout() || !inspector) return;
-  const sceneHeight = document.querySelector('.scene-panel')?.offsetHeight || 0;
-  const top = inspector.getBoundingClientRect().top + window.scrollY - sceneHeight + 2;
-  window.scrollTo({top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth'});
+  inspectorDrawer?.open();
 }
 
 function beginCardDrag(event, component, card) {
@@ -937,6 +937,14 @@ updateChromeOffset();
 renderShelf();
 if (shelfCount) shelfCount.textContent = String(SCRIPT_LIBRARY.length);
 renderAll();
+inspectorDrawer = mountPanelDrawer({
+  panel: inspector,
+  trigger: '#inspector-toggle',
+  title: 'Script inspector',
+  eyebrow: 'COMPONENT · PROPERTIES',
+  side: 'right',
+  initialFocus: '.sb-tab'
+});
 updateLiveLabel();
 updateSceneTime();
 setInterval(updateSceneTime, 100);

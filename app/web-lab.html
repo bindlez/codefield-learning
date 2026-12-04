@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Build and preview a Sinatra or Rails web app entirely in your browser.">
+  <title>Web Lab — Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./route-web-lab.0EB1AD5A8E.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./ui-system.css,./web-lab.css">
+  
+  
+  
+  <script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script>
+  
+  <script type="module" src="./route-web-lab.5C08A0EE1A.bundle.js" data-modules="unified-nav.js,web-lab.js,appearance.js"></script>
+  
+  
+  
+</head>
+<body class="weblab-page">
+<header class="top">
+  <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
+  <nav class="modes" aria-label="Workspace modes"></nav>
+  <div class="top-right">
+    <span class="local">● &nbsp;Preview runs locally</span>
+    <a class="offline-link" href="./learn.html" id="lesson-return">← Back to lesson</a>
+  </div>
+</header>
+
+<main class="weblab-shell">
+  <section class="weblab-intro" aria-labelledby="weblab-title">
+    <div>
+      <p class="eyebrow">WEB LAB <span>/</span> RUBY ON THE WEB</p>
+      <h1 id="weblab-title">Build the page. <span class="accent">Refresh the request.</span></h1>
+      <p class="weblab-subtitle" id="weblab-subtitle">A working Sinatra route, params, ERB view, and browser preview. Everything executes locally in a learning runtime.</p>
+    </div>
+    <div class="weblab-actions">
+      <div class="weblab-frameworks" role="group" aria-label="Framework">
+        <button type="button" data-framework="sinatra" aria-pressed="true">Sinatra</button>
+        <button type="button" data-framework="rails" aria-pressed="false">Rails</button>
+      </div>
+      <button type="button" class="weblab-reset" id="reset-project">Reset</button>
+      <button type="button" class="run" id="run-preview">▶ &nbsp;Preview</button>
+    </div>
+  </section>
+
+  <div class="weblab-mobile-tabs" role="tablist" aria-label="Web lab view">
+    <button type="button" role="tab" data-weblab-tab="code" aria-selected="true">Code</button>
+    <button type="button" role="tab" data-weblab-tab="preview" aria-selected="false">Preview</button>
+  </div>
+
+  <section class="weblab-grid" aria-label="Web lab workspace">
+    <section class="weblab-pane weblab-editor-pane" aria-label="Application code">
+      <div class="weblab-pane-head">
+        <div>
+          <p class="eyebrow">APP FILES</p>
+          <strong id="project-title">Palindrome Lab</strong>
+        </div>
+        <span class="weblab-badge" id="framework-badge">SINATRA</span>
+      </div>
+      <div class="weblab-tabs" id="file-tabs" role="tablist" aria-label="Application files"></div>
+      <div class="weblab-editor" id="app-editor"></div>
+      <div class="weblab-editor-foot">
+        <span id="editor-hint">Edit any file. Preview builds a fresh request.</span>
+        <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> preview</span>
+      </div>
+      <details class="weblab-routes">
+        <summary>Route map <span id="route-count">3 routes</span></summary>
+        <div id="route-list" class="weblab-route-list"></div>
+      </details>
+    </section>
+
+    <section class="weblab-pane weblab-preview-pane" aria-label="Live app preview">
+      <div class="weblab-pane-head">
+        <div>
+          <p class="eyebrow">LIVE PREVIEW</p>
+          <strong id="preview-title">localhost <span class="weblab-live-dot" aria-hidden="true"></span></strong>
+        </div>
+        <span class="weblab-status" id="preview-status">READY</span>
+      </div>
+      <div class="weblab-browser">
+        <div class="weblab-browser-bar">
+          <div class="weblab-browser-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <button type="button" class="weblab-nav" id="preview-back" aria-label="Previous page" title="Previous page">‹</button>
+          <button type="button" class="weblab-nav" id="preview-reload" aria-label="Reload preview" title="Reload preview">↻</button>
+          <form class="weblab-address" id="address-form">
+            <span aria-hidden="true">⌁</span>
+            <input id="address" aria-label="Preview path" value="/" autocomplete="off" spellcheck="false">
+          </form>
+          <span class="weblab-latency" id="preview-latency">browser</span>
+        </div>
+        <iframe id="preview-frame" title="Web application preview" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe>
+        <div class="weblab-preview-empty" id="preview-empty" hidden>
+          <span aria-hidden="true">▶</span>
+          <strong>Your app is ready</strong>
+          <p>Press Preview to run the route and render the response.</p>
+        </div>
+      </div>
+      <div class="weblab-console" aria-live="polite">
+        <div class="weblab-console-head"><span>REQUEST LOG</span><button type="button" id="clear-log">Clear</button></div>
+        <div id="request-log" class="weblab-log"><p class="muted">Waiting for the first request.</p></div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<dialog id="server-help"><h2>Start Codefield</h2><p><a href="codefield://start">Start local server</a> · Run <strong>Enable site launcher.ps1</strong> once on Windows to enable this link. You can also double-click <strong>Start Codefield.cmd</strong>. The launcher starts the server and opens your browser.</p><form method="dialog"><button class="run">Got it</button></form></dialog>
+
+<dialog id="file-dialog" class="weblab-file-dialog" aria-labelledby="file-dialog-title">
+  <form id="file-dialog-form" class="weblab-file-form" novalidate>
+    <header class="weblab-file-head">
+      <div>
+        <p class="eyebrow">APP FILES</p>
+        <h2 id="file-dialog-title">New file</h2>
+      </div>
+      <button type="button" class="weblab-file-close" id="file-dialog-close" aria-label="Close file dialog">✕</button>
+    </header>
+    <p class="weblab-file-copy" id="file-dialog-copy">Add a file to this project.</p>
+    <label class="weblab-file-field" id="file-dialog-field" for="file-dialog-input">
+      <span>Project path</span>
+      <input id="file-dialog-input" name="path" type="text" autocomplete="off" spellcheck="false" aria-describedby="file-dialog-help file-dialog-error">
+      <small id="file-dialog-help">Use app.rb or a path under views/.</small>
+    </label>
+    <p class="weblab-file-error" id="file-dialog-error" role="alert" hidden></p>
+    <footer class="weblab-file-actions">
+      <button type="button" id="file-dialog-cancel">Cancel</button>
+      <button type="submit" id="file-dialog-submit" class="is-primary">Create file</button>
+    </footer>
+  </form>
+</dialog>
+
+
+
+</body>
+</html>

@@ -6,6 +6,7 @@ import {
   parseExampleTestcases,
   parseMeta,
   parseValue,
+  problemExpectsAnyOrder,
   testsFromProblem
 } from '../app/judge.js';
 
@@ -59,7 +60,37 @@ test('keeps tests without a published output as self-check rows', () => {
 test('compares nested arrays and tolerates floating point noise', () => {
   assert.equal(compareValues([[1, 2], [3]], [[1, 2], [3]], 'integer[][]'), true);
   assert.equal(compareValues([1, 2], [2, 1], 'integer[]'), false);
+  assert.equal(compareValues([2, 1], [1, 2], 'integer[]', true), true);
+  assert.equal(compareValues([2, 1, 1], [1, 1, 2], 'integer[]', true), true);
   assert.equal(compareValues(0.30000000000000004, 0.3, 'double'), true);
+});
+
+test('marks order-free problems and judges their arrays as a multiset', () => {
+  const problem = {
+    content: '<p>You may return the answer in <strong>any order</strong>.</p>',
+    meta: JSON.stringify({
+      name: 'topKFrequent',
+      params: [{ name: 'nums', type: 'integer[]' }, { name: 'k', type: 'integer' }],
+      return: { type: 'integer[]' }
+    }),
+    exampleTestcases: '[1,1,1,2,2,3]\n2',
+    examples: [{ input: 'nums = [1,1,1,2,2,3], k = 2', output: '[1,2]' }]
+  };
+  assert.equal(problemExpectsAnyOrder(problem), true);
+  const plan = testsFromProblem(problem);
+  assert.equal(plan.unordered, true);
+  assert.deepEqual(plan.tests[0].expected, [1, 2]);
+  const source = buildJudgeSource({
+    code: 'function topKFrequent(nums, k) { return [2, 1]; }',
+    functionName: plan.functionName,
+    params: plan.params,
+    returns: plan.returns,
+    tests: plan.tests.map(test => ({ args: test.args, expected: test.expected })),
+    unordered: plan.unordered
+  });
+  const message = runHarness(source);
+  assert.equal(message.report.ok, true);
+  assert.equal(message.results[0].passed, true);
 });
 
 const runHarness = source => {

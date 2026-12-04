@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Read official language documentation beside a runnable Codefield editor. Click a documentation example and try it.">
+  <title>Language reference — Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./route-language-reference.B330618A91.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./ui-system.css,./language-reference.css">
+  
+  
+  
+  <script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script>
+  
+  <script type="module" src="./route-language-reference.0C34E331F6.bundle.js" data-modules="unified-nav.js,language-reference.js"></script>
+  
+  
+  
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
+  <nav class="modes" aria-label="Workspace modes"></nav>
+  <div class="top-right">
+    <span class="local">● &nbsp;Official docs + your editor</span>
+    <a class="offline-link" href="./documentation-lab.html">Scratch reference</a>
+  </div>
+</header>
+
+<main class="lr-shell" id="lr-main-content" tabindex="-1">
+  <aside class="lr-rail" aria-label="Reference navigation">
+    <p class="lr-eyebrow">LANGUAGE REFERENCE</p>
+    <h1>Read it. Run it.</h1>
+    <p class="lr-rail-copy">Official documentation and original Codefield field guides stay in the reader. The editor beside it is yours: load any example, then change and run it.</p>
+    <label class="lr-field" for="lr-language">Language</label>
+    <select id="lr-language"></select>
+    <p id="lr-blurb" class="lr-blurb"></p>
+    <div class="lr-tree" id="lr-tree"></div>
+    <section class="lr-examples">
+      <div class="lr-section-head">
+        <h2>Runnable examples</h2>
+        <span>curated</span>
+      </div>
+      <div id="lr-example-list"></div>
+    </section>
+    <section class="lr-reader-state" id="lr-reader-state">
+      <p class="lr-section-head"><strong>Docs reader</strong><span id="lr-reader-badge">checking…</span></p>
+      <p id="lr-reader-note">Official pages are read through the local Codefield server so they can sit beside your editor. Static hosting can still open them in a new tab.</p>
+    </section>
+  </aside>
+
+  <section class="lr-main" aria-label="Documentation and editor">
+    <header class="lr-toolbar">
+      <div class="lr-toolbar-copy">
+        <p class="lr-page-kicker" id="lr-page-kicker">OFFICIAL DOCUMENTATION</p>
+        <h2 id="lr-page-title">Choose a page</h2>
+      </div>
+      <div class="lr-toolbar-actions">
+        <span class="lr-status" id="lr-status" role="status" aria-live="polite">Ready</span>
+        <button type="button" class="lr-quiet" id="lr-reload">Reload page</button>
+        <a class="lr-quiet" id="lr-original" target="_blank" rel="noopener noreferrer" href="https://developer.mozilla.org/">Open original ↗</a>
+      </div>
+    </header>
+
+    <div class="lr-grid">
+      <section class="lr-reader" id="lr-reader" aria-label="Documentation page" aria-busy="false">
+        <iframe id="lr-frame" title="Official documentation" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe>
+        <div class="lr-manual" id="lr-manual" role="region" aria-label="Codefield field guide" tabindex="0" hidden></div>
+        <div class="lr-fallback" id="lr-fallback" hidden>
+          <strong>The in-page docs reader needs the local server.</strong>
+          <p>Start Codefield with <code>node server.js</code> to read official pages here. In static hosting, use <em>Open original</em>. The editor and the curated examples still run.</p>
+          <div class="lr-fallback-actions">
+            <a class="lr-primary" id="lr-fallback-open" target="_blank" rel="noopener noreferrer">Open the official page ↗</a>
+            <button type="button" class="lr-quiet" id="lr-retry-reader">Try the in-page reader again</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="lr-workbench" aria-label="Documentation playground">
+        <div class="lr-workbench-head">
+          <div>
+            <p class="lr-page-kicker">TRY IT</p>
+            <h2>Your editor</h2>
+          </div>
+          <span class="lr-lang-label" id="lr-lang-label">JavaScript</span>
+        </div>
+        <div class="lr-editor" id="lr-editor"></div>
+        <div class="lr-actions">
+          <button type="button" class="lr-primary" id="lr-run">▶ &nbsp;Run code</button>
+          <button type="button" class="lr-quiet" id="lr-load-starter">Load a starter</button>
+          <button type="button" class="lr-quiet" id="lr-clear-output">Clear</button>
+        </div>
+        <p class="lr-run-note" id="lr-run-note">Runs in your browser. Imported docs may show fragments; add the surrounding function before running.</p>
+        <pre class="lr-output" id="lr-output" aria-live="polite">Output appears here.</pre>
+      </aside>
+    </div>
+  </section>
+</main>
+
+
+</body>
+</html>

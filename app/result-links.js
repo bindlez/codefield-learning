@@ -10,8 +10,9 @@ export function mountResultLinks(panel, live, history) {
   }
   const liveValue=link('Live result',live),lastValue=link('Latest output',history);
   function refresh(){
-    const latest=history.lastElementChild?.querySelector('.history-error,.history-result');
-    const lastLine=latest?.textContent.trimEnd().split('\n').at(-1);
+    const entry=history.lastElementChild;
+    const latest=entry?.querySelector('.history-error,.history-result');
+    const lastLine=entry?.dataset.resultSummary || latest?.textContent.trimEnd().split('\n').at(-1);
     liveValue.textContent=live.textContent.trim() || 'Waiting for a result';
     lastValue.textContent=lastLine || 'No output yet';
     lastValue.parentNode.dataset.error=String(!!latest?.classList.contains('history-error'));

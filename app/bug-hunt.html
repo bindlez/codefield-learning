@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Fix broken code, run failing cases, and name the root cause in Codefield's Bug Hunt packs.">
+  <title>Bug Hunt — Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./route-bug-hunt.46EEFF1F8D.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./ui-system.css,./bug-hunt.css">
+  
+  
+  
+  <script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script>
+  
+  <script type="module" src="./route-bug-hunt.F74F0390B1.bundle.js" data-modules="unified-nav.js,bug-hunt.js"></script>
+  
+  
+  
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
+  <nav class="modes" aria-label="Workspace modes"></nav>
+  <div class="top-right">
+    <span class="local">● &nbsp;Evidence saves here</span>
+    <a class="offline-link" href="./learn.html?recall=1">Memory loop</a>
+  </div>
+</header>
+
+<main class="bh-shell">
+  <aside class="bh-rail" aria-label="Bug Hunt packs">
+    <p class="bh-eyebrow">BUG HUNT</p>
+    <h1>Find the cause.</h1>
+    <p class="bh-rail-copy">The code is broken in a way that looks reasonable. Run the cases, read the gap, and say what is actually wrong.</p>
+    <div class="bh-pack-list" id="pack-list"></div>
+    <section class="bh-ledger">
+      <p class="bh-ledger-label">ONE MEMORY LEDGER</p>
+      <p id="ledger-line">Solved hunts and failed cases become recall cards here.</p>
+      <a href="./learn.html?recall=1">Open the memory loop →</a>
+    </section>
+  </aside>
+  <section class="bh-main" id="hunt-main" aria-live="polite">
+    <div class="bh-loading"><strong>Loading the packs…</strong>JavaScript, Python and Ruby run in your browser.</div>
+  </section>
+</main>
+
+</body>
+</html>

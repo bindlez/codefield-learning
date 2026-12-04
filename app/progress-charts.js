@@ -1,10 +1,10 @@
-export function progressCharts(catalog, attempts) {
+export function progressCharts(difficulties, attempts) {
   const panel=document.createElement('section');
   panel.className='progress-charts';
   const title=document.createElement('h3');title.textContent='Your practice';panel.append(title);
   const solved=new Map(Object.entries(attempts || {}).filter(([slug,item])=>item?.passed && !slug.endsWith(':harder')));
   const counts={Easy:0,Medium:0,Hard:0};
-  for(const problem of catalog)if(solved.has(problem.slug) && Object.hasOwn(counts,problem.difficulty))counts[problem.difficulty]++;
+  for(const slug of solved.keys()){const difficulty=difficulties?.[slug];if(Object.hasOwn(counts,difficulty))counts[difficulty]++;}
   const grid=document.createElement('div');grid.className='progress-chart-grid';
   const difficulty=document.createElement('figure');difficulty.className='progress-figure';
   const caption=document.createElement('figcaption');caption.textContent='Problems with examples passed';difficulty.append(caption);

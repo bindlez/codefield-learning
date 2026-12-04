@@ -7,9 +7,9 @@
   flex-direction: column;
   min-width: 0;
   height: clamp(300px, 42dvh, 450px);
-  border-top: 1px solid rgba(139, 255, 218, .14);
-  background: #0b141a;
-  color: #dfeee8;
+  border-top: 1px solid rgba(201, 182, 255, .14);
+  background: #171025;
+  color: #f0e9ff;
 }
 
 .method-dock-bar {
@@ -18,8 +18,8 @@
   align-items: center;
   gap: 6px;
   padding: 5px 7px;
-  border-bottom: 1px solid rgba(139, 255, 218, .1);
-  background: rgba(15, 29, 33, .92);
+  border-bottom: 1px solid rgba(201, 182, 255, .1);
+  background: rgba(24, 16, 38, .94);
 }
 
 .method-dock-tabs {
@@ -34,15 +34,15 @@
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
-  color: #9eb7ae;
+  color: #b7aacb;
   font: 650 11px/1.2 system-ui, sans-serif;
 }
 
-.method-dock-tab:hover { color: #effff8; }
+.method-dock-tab:hover { color: #f8f3ff; }
 .method-dock-tab[aria-selected="true"] {
-  border-color: #3f695a;
-  background: #17352c;
-  color: #d9fff2;
+  border-color: #4b376b;
+  background: #241737;
+  color: #e4d7ff;
 }
 .method-dock-tab.has-result::after {
   content: "";
@@ -52,7 +52,7 @@
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #8bffda;
+  background: #c9b6ff;
 }
 
 .method-dock-body {
@@ -68,13 +68,14 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  scroll-padding-block: 8px;
 }
 .method-dock-pane[hidden] { display: none !important; }
 
 .method-dock-empty {
   margin: 0;
   padding: 18px 12px;
-  color: #8fa9a1;
+  color: #b7aacb;
   font-size: 12px;
   line-height: 1.55;
 }
@@ -100,28 +101,77 @@
 .method-dock .parent-path button { padding: 3px 5px; font-size: 10px; }
 
 /* The selected-value block now lives here, with its own small filter. */
-.method-dock .selected-panel { border-top: 1px solid rgba(139, 255, 218, .1); }
+.method-dock .selected-panel { border-top: 1px solid rgba(201, 182, 255, .1); }
 .method-dock .selected-heading { padding: 7px 10px 4px; align-items: center; }
 .method-dock .selected-caption { font-size: 8px; margin-bottom: 2px; }
 .method-dock .selected-heading strong { font-size: 11.5px; line-height: 1.3; }
 .method-dock .selected-heading button { font-size: 10px; }
 .method-dock .selected-message { padding: 0 10px 2px; font-size: 10.5px; }
 .method-dock .selected-methods { max-height: none; overflow: visible; }
-.method-dock .selected-method { padding: 6px 10px; border-left: 2px solid transparent; font-size: 11px; line-height: 1.35; }
-.method-dock .selected-method:hover { background: #13231f; }
-.method-dock .selected-method.is-active { border-left-color: #8bffda; background: #122a23; }
-.method-dock .selected-method small { margin-top: 2px; font-size: 10px; }
+.method-dock .selected-method {
+  box-sizing: border-box;
+  width: calc(100% - 12px);
+  margin: 2px 6px;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  color: #e4d7ff;
+  font: 600 11.5px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: left;
+  transition: none;
+}
+.method-rail.is-reading .method-dock .selected-method { padding-block: 7px; }
+.method-rail.is-reading .method-dock .selected-method small { -webkit-line-clamp: 1; }
+.method-dock .selected-method:hover { border-color: #3a2b52; background: #241737; color: #f8f3ff; }
+.method-dock .selected-method.is-active {
+  border-color: #5a4975;
+  border-left-color: #a8f0d4;
+  background: #2a1c3f;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(168, 240, 212, .1), 0 4px 12px rgba(0, 0, 0, .18);
+}
+.method-dock .selected-method.is-active small { color: #d8c5ff; }
+.method-dock .selected-method small {
+  display: -webkit-box;
+  margin-top: 4px;
+  overflow: hidden;
+  color: #b7aacb;
+  font: 10.5px/1.4 system-ui, sans-serif;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.method-dock .selected-method.is-active small { color: #e4d7ff; }
+.method-dock .method-list-empty {
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px dashed #32254a;
+  border-radius: 7px;
+  color: #b7aacb;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.method-dock .method-list-empty[hidden] { display: none; }
 .method-dock .selected-empty { padding: 6px 10px 10px; font-size: 11px; }
-.method-dock .selected-filter { display: grid; gap: 3px; padding: 5px 10px 4px; }
-.method-dock .selected-filter span { color: #8ea99f; font-size: 9px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.method-dock .selected-filter {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  gap: 3px;
+  padding: 5px 10px 4px;
+  border-bottom: 1px solid rgba(201, 182, 255, .1);
+  background: #171025;
+}
+.method-dock .selected-filter span { color: #b7aacb; font-size: 9px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
 .method-dock .selected-filter input {
   width: 100%;
   min-width: 0;
   padding: 5px 7px;
-  border: 1px solid #355247;
+  border: 1px solid #3a2b52;
   border-radius: 5px;
-  background: #0d1b1a;
-  color: #e5fff5;
+  background: #171025;
+  color: #f8f3ff;
   font-size: 11px;
 }
 
@@ -132,9 +182,9 @@
 .method-dock .selected-detail {
   margin: 5px 10px 8px;
   padding: 8px;
-  border: 1px solid #2b433a;
+  border: 1px solid #32254a;
   border-radius: 7px;
-  background: #0e1b18;
+  background: #171025;
 }
 .method-dock .selected-detail p { margin: 5px 0; font-size: 11px; line-height: 1.45; }
 .method-dock .selected-detail strong { font-size: 11px; }
@@ -165,8 +215,8 @@
   padding: 8px;
   overflow: auto;
   border-radius: 6px;
-  background: #0c1918;
-  color: #bfe9d8;
+  background: #171025;
+  color: #d8c5ff;
   font: 10.5px/1.5 ui-monospace, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -183,13 +233,13 @@
 }
 .method-dock .inspector .method-pill {
   padding: 4px 6px;
-  border: 1px solid #355247;
+  border: 1px solid #3a2b52;
   border-radius: 4px;
-  background: #13231f;
-  color: #c8ecdf;
+  background: #201536;
+  color: #e4d7ff;
   font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-.method-dock .inspector .method-pill:hover { border-color: #579b82; background: #1b3a30; color: #effff8; }
+.method-dock .inspector .method-pill:hover { border-color: #7d6d96; background: #241737; color: #f8f3ff; }
 
 @media (max-width: 1099px) {
   .method-dock { height: clamp(300px, 38dvh, 400px); }

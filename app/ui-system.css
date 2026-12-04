@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
-
 /* Codefield shared UI system.
    Loaded last so the whole app shares one header, one accent, one focus ring,
    and one set of control defaults without rewriting each workspace stylesheet. */
@@ -21,10 +19,40 @@
 html {
   background: var(--ui-ink);
   scrollbar-color: var(--cf-39445a, #39445a) transparent;
+  scroll-padding-top: calc(var(--ui-header-height) + 18px);
 }
 
 body {
-  font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--ui-focus) 34%, transparent);
+  color: #ffffff;
+}
+
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2000;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--ui-focus);
+  color: var(--cf-10241c, #10241c);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-160%);
+  transition: transform .16s ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
 
 html:not([data-page="script-board.html"]) body {
@@ -45,6 +73,7 @@ body > header.unified-header {
   flex-wrap: nowrap;
   background: var(--cf-0c1017f2, rgba(12, 16, 23, .95));
   border-bottom: 1px solid var(--ui-line);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 2%), 0 10px 28px rgb(0 0 0 / 12%);
   backdrop-filter: blur(18px) saturate(130%);
 }
 
@@ -74,6 +103,12 @@ body > header.unified-header .brand .brand-icon {
   font-size: 16px;
   font-weight: 800;
   line-height: 1;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+
+body > header.unified-header .brand:hover .brand-icon {
+  transform: rotate(-4deg) scale(1.04);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-focus) 10%, transparent);
 }
 
 body > header.unified-header > .unified-nav {
@@ -134,13 +169,22 @@ body > header.unified-header > .offline-link[aria-label] {
   display: inline-flex;
   order: 3;
   align-items: center;
-  min-height: 36px;
-  padding: 7px 10px;
-  border: 1px solid var(--ui-line);
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--ui-muted);
-  font-size: 12px;
+  font-size: 11.5px;
+  opacity: .82;
+  transition: border-color .14s ease, background .14s ease, color .14s ease, opacity .14s ease;
+}
+
+body > header.unified-header > .offline-link[aria-label]:hover {
+  border-color: var(--ui-line);
+  background: color-mix(in srgb, var(--ui-focus) 5%, transparent);
+  color: var(--ui-text);
+  opacity: 1;
 }
 
 body > header.unified-header .coach-toggle {
@@ -168,9 +212,10 @@ body > header.unified-header .coach-toggle:hover {
   overflow: visible !important;
 }
 
-body > header.unified-header .unified-nav > a,
+body > header.unified-header .unified-links > a,
 body > header.unified-header .unified-more > summary {
   display: block;
+  box-sizing: border-box;
   padding: 7px 10px;
   border-radius: 7px;
   color: var(--cf-c1cece, #c1cece);
@@ -180,19 +225,20 @@ body > header.unified-header .unified-more > summary {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  transition: background .14s ease, color .14s ease;
 }
 
-body > header.unified-header .unified-nav > a:hover,
+body > header.unified-header .unified-links > a:hover,
 body > header.unified-header .unified-more > summary:hover {
   background: var(--cf-25353a, #25353a);
   color: var(--ui-text);
 }
 
-body > header.unified-header .unified-nav > a[aria-current="page"],
+body > header.unified-header .unified-links > a[aria-current="page"],
 body > header.unified-header .unified-more > summary.is-current {
   background: var(--ui-focus);
   color: var(--cf-10251d, #10251d);
-  box-shadow: none;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ui-focus) 18%, transparent);
 }
 
 body > header.unified-header .unified-more > div {
@@ -204,13 +250,78 @@ body > header.unified-header .unified-more > div {
   background: var(--cf-18242b, #18242b);
 }
 
+/* Group links repeat in More only when the rail can overflow. */
+body > header.unified-header .unified-more-groups {
+  display: none;
+}
+
 body > header.unified-header .unified-more a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
   color: var(--cf-e7f3ef, #e7f3ef);
 }
 
 body > header.unified-header .unified-more a[aria-current="page"] {
   background: var(--cf-263d36, #263d36);
   color: var(--cf-bff5e1, #bff5e1);
+}
+
+/* Second display opens a configuration dialog, so it is a distinct action at
+   the top of More rather than another destination link. */
+body > header.unified-header .unified-more-display {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--cf-315447, #315447);
+  border-radius: 7px;
+  background: var(--cf-12251f, #12251f);
+  color: var(--cf-d9f7ea, #d9f7ea);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease;
+}
+
+body > header.unified-header .unified-more-display:hover {
+  border-color: var(--cf-4f7d6d, #4f7d6d);
+  background: var(--cf-1a332b, #1a332b);
+  color: #ffffff;
+}
+
+body > header.unified-header .unified-more-display-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 18px;
+  flex: none;
+  border: 1px solid var(--cf-5b8b7a, #5b8b7a);
+  border-radius: 3px;
+  color: var(--cf-a8ecd3, #a8ecd3);
+  font-size: 9px;
+  line-height: 1;
+}
+
+body > header.unified-header .unified-more-display kbd {
+  margin-left: auto;
+  padding: 2px 5px;
+  border: 1px solid var(--cf-315447, #315447);
+  border-radius: 4px;
+  color: var(--cf-8fb8aa, #8fb8aa);
+  font: 8.5px/1.3 ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+body > header.unified-header .unified-more-divider {
+  height: 1px;
+  margin: 5px 2px;
+  background: var(--cf-2c403b, #2c403b);
 }
 
 body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
@@ -257,18 +368,102 @@ body :is(.path-button.primary, .path-choice[aria-current="true"]) {
     width: 100%;
     margin-right: 0;
     padding-bottom: 2px;
-    overflow-x: auto !important;
+    overflow: visible !important;
+  }
+
+  /* Only the group links scroll. More stays pinned at the end so the
+     fallback menu is reachable even when the rail overflows. */
+  body > header.unified-header .unified-links {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
     scrollbar-width: none;
   }
 
-  body > header.unified-header > .unified-nav::-webkit-scrollbar {
+  body > header.unified-header .unified-links::-webkit-scrollbar {
     display: none;
   }
 
+  /* Leave room past the final link for its focus ring. */
+  body > header.unified-header .unified-links::after {
+    content: "";
+    flex: 0 0 6px;
+  }
+
+  body > header.unified-header .unified-more {
+    flex: none;
+  }
+
+  body > header.unified-header .coach-toggle,
+  body > header.unified-header .attr-toggle,
+  body > header.unified-header .brand {
+    min-height: 50px;
+  }
+
+  body > header.unified-header .brand {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  body > header.unified-header .unified-links > a,
+  body > header.unified-header .unified-more > summary {
+    display: inline-flex;
+    align-items: center;
+    /* The shell is zoomed on several routes, so 50 CSS px stays a 44 px
+       physical target on those pages and exceeds it elsewhere. */
+    min-height: 50px;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+
+  body > header.unified-header .unified-more > summary {
+    min-width: 50px;
+    justify-content: center;
+  }
+
+  body > header.unified-header .unified-more-groups {
+    display: grid;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--cf-455861, #455861);
+  }
+
+  body > header.unified-header .unified-more a,
+  body > header.unified-header .unified-more-display {
+    min-height: 50px;
+  }
+
+  body > header.unified-header .unified-more-display kbd {
+    display: none;
+  }
+
+  /* The menu is fixed so the horizontally scrolling nav cannot clip it. Its
+     exact position is set from the trigger in unified-nav.js. */
   body > header.unified-header .unified-more > div {
     position: fixed;
-    top: calc(var(--ui-header-height) + 34px);
+    top: 112px;
     right: 12px;
+    left: auto;
+    max-height: min(65vh, calc(100dvh - 130px));
+    transition: none;
+  }
+
+  body > header.unified-header.nav-overflow-right .unified-links {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+  }
+
+  body > header.unified-header.nav-overflow-left .unified-links {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px);
+    mask-image: linear-gradient(90deg, transparent, #000 24px);
+  }
+
+  body > header.unified-header.nav-overflow-left.nav-overflow-right .unified-links {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
   }
 }
 
@@ -283,24 +478,147 @@ body :is(.path-button.primary, .path-choice[aria-current="true"]) {
   }
 
   body > header.unified-header .coach-toggle {
-    min-height: 38px;
+    min-height: 50px;
     padding: 7px 8px;
     font-size: 12px;
   }
 
-  body > header.unified-header > .offline-link[aria-label] {
+  /* The long autosave note would force the action group onto a third row. */
+  body > header.unified-header .algo-save {
     display: none;
   }
 
-  body > header.unified-header .unified-nav > a,
+  /* Keep the editor text-size control directly reachable on a phone, but
+     collapse its long label to a familiar Aa badge. */
+  body > header.unified-header > .offline-link[aria-label] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 50px;
+    min-height: 50px;
+    padding: 0 7px;
+    font-size: 0;
+  }
+
+  body > header.unified-header > .offline-link[aria-label]::before {
+    content: "Aa";
+    color: var(--ui-muted);
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: -.03em;
+  }
+
+  body > header.unified-header .unified-links > a,
   body > header.unified-header .unified-more > summary {
-    padding: 7px 9px;
-    font-size: 12.5px;
+    padding: 6px 6px;
+    font-size: 11px;
+  }
+
+  body > header.unified-header .unified-nav,
+  body > header.unified-header .unified-links { gap: 0; }
+}
+
+@media (max-width: 760px) {
+  /* Studio page tabs become a two-up segmented control instead of a pair of
+     left-hugging text buttons in a mostly empty strip. */
+  body .studio-page-tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 4px;
+    border-bottom: 0;
+    margin-bottom: 12px;
+  }
+  body .studio-page-tabs button {
+    min-height: 38px;
+    border: 1px solid var(--cf-2a3242, #2a3242);
+    border-radius: 7px;
+    padding: 8px 10px;
+  }
+  body .studio-page-tabs .studio-tab-note {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 2px 2px 0;
+  }
+
+  /* The Home studio tabs are a wrapped strip, so mark the active tab with a
+     self-contained pill rather than an underline between rows. */
+  body .studio-tabs button[aria-selected="true"] {
+    color: var(--cf-10251d, #10251d);
+    background: var(--ui-focus);
+    border-color: transparent;
+    border-radius: 6px;
+  }
+
+  body .editor-area .code-map {
+    padding: 10px 12px;
+  }
+
+  body .editor-area .code-map-body {
+    margin-top: 8px;
+    gap: 8px;
+  }
+
+  /* Keep the result shortcuts beside the result panels instead of spending
+     the top of a phone screen on links to sections below. */
+  body .editor-area > .editor-panel { order: 1; }
+  body .editor-area > .result-links { order: 2; }
+  body .editor-area > .live-preview { order: 3; }
+  body .editor-area > .output-panel { order: 4; }
+
+  /* Put the editor before execution history on phones. The value panels are
+     useful after a run, but they should not push the code below the fold. */
+  body .editor-preview-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  body .editor-preview-layout > .editor-current-value { order: 0; }
+  body .editor-preview-layout > .code-editor { order: 1; width: 100%; }
+  body .editor-preview-layout > .value-history-panel { order: 2; }
+  body .editor-preview-layout > .method-peek { order: 3; }
+
+  /* Keep code readable and avoid iOS focus zoom on a phone. */
+  body .editor-preview-layout .code-input,
+  body .editor-preview-layout .code-highlight,
+  body .editor-preview-layout .code-gutter {
+    font-size: max(16px, var(--editor-font-size, 16px));
+  }
+}
+
+@media (max-width: 420px) {
+  body > header.unified-header .attr-toggle > span:last-child {
+    display: none;
+  }
+
+  body > header.unified-header .attr-toggle {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  body > header.unified-header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+
+  body > header.unified-header .brand .brand-icon {
+    width: 27px;
+    height: 27px;
+    font-size: 15px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
   }
 }

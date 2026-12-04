@@ -1,7 +1,9 @@
-import {parsePrism} from './vendor/prism/parsePrism.js';
 import {inferVariables} from '../src/inference.js';
 
 export async function createRubyParser(bytes) {
+  // The Prism node/deserializer bundle is ~420 KB. Keep it out of the worker's
+  // startup path until a Ruby source is actually parsed.
+  const {parsePrism}=await import('./vendor/prism/parsePrism.js');
   let instance;
   const closed=()=>8;
   const imports={fd_close:closed,fd_prestat_get:closed,fd_prestat_dir_name:closed,fd_seek:closed,fd_write:closed,

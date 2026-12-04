@@ -55,6 +55,7 @@ export function rawPracticeSteps(logs, language = '', source = '') {
     const variables = [];
     for (const [name, value] of Object.entries(values)) {
       if (name === 'Return') { event = 'return'; result = value; continue; }
+      if (name === 'Iteration') { event = 'iteration'; result = value; continue; }
       if (name === 'Condition') { event = 'condition'; result = value; continue; }
       variables.push({ name, value });
     }

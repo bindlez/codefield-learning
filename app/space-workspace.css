@@ -1,0 +1,203 @@
+/* Workspace drawers: the Learn path modal pattern applied to the other tools.
+   A panel leaves the layout only when it becomes a real dialog, so the canvas
+   gets the space and the panel keeps keyboard and screen-reader semantics. */
+
+body.space-drawer-visible {
+  overscroll-behavior: contain;
+}
+
+.space-drawer {
+  position: fixed;
+  inset-block: 0;
+  width: min(440px, 100vw);
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--sb-line, #263244);
+  border-radius: 0;
+  background: var(--sb-panel, #0d1420);
+  color: var(--sb-text, #e8eef7);
+  box-shadow: -30px 0 90px #000b;
+  z-index: 200;
+  overflow: hidden;
+}
+
+.space-drawer--right { inset-inline: auto 0; }
+.space-drawer--left {
+  inset-inline: 0 auto;
+  border-left: 0;
+  box-shadow: 30px 0 90px #000b;
+}
+
+.space-drawer::backdrop {
+  background: #02070bcc;
+  backdrop-filter: blur(4px);
+}
+
+.space-drawer[open] { display: flex; }
+
+.space-drawer-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.space-drawer-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 64px;
+  padding: 16px 18px 13px;
+  border-bottom: 1px solid var(--sb-line, #263244);
+  background: linear-gradient(180deg, #16232e, #101b24);
+}
+
+.space-drawer-copy { min-width: 0; }
+.space-drawer-eyebrow {
+  margin: 0 0 3px;
+  color: var(--sb-mint, #8bffda);
+  font: 750 8.5px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .15em;
+}
+.space-drawer-head h2 {
+  margin: 0;
+  color: #eefbf5;
+  font-size: 19px;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+
+.space-drawer-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #3d5663;
+  border-radius: 8px;
+  background: #13232d;
+  color: #b9d2cb;
+  font: 20px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.space-drawer-close:hover,
+.space-drawer-close:focus-visible {
+  border-color: #86cbb7;
+  background: #193129;
+  color: #edfff7;
+  outline: none;
+}
+
+.space-drawer-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.space-drawer-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: none !important;
+  margin: 0 !important;
+  overflow: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  position: static !important;
+}
+
+/* Practice browser */
+.space-drawer .problem-list-panel { display: block; padding: 0 14px 18px; }
+.space-drawer .browser-summary { display: none !important; }
+.space-drawer #problem-browser { display: block; }
+.space-drawer .problem-filters { padding-top: 14px; }
+.space-drawer .problem-list { max-height: none; overflow: visible; }
+.space-drawer .list-foot { margin-top: 12px; }
+
+/* Playground reference and documentation rail */
+.space-drawer .side-column { display: block; padding: 0 14px 18px; }
+.space-drawer .reference {
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.space-drawer .reference > .reference-head {
+  position: static !important;
+  padding: 14px 0 10px;
+}
+.space-drawer .reference-scroll {
+  max-height: none;
+  overflow: visible;
+}
+.space-drawer .reference-foot { margin-top: 12px; }
+.space-drawer .inspector,
+.space-drawer .notes,
+.space-drawer .tip { margin-top: 12px; }
+
+/* Paths browser */
+.space-drawer .paths-browser {
+  display: block;
+  padding: 14px 14px 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.space-drawer .paths-browser > label { margin-top: 0; }
+.space-drawer #path-list { max-height: none; overflow: visible; }
+.space-drawer .path-choice { min-width: 0; }
+
+/* Script Board inspector */
+.space-drawer .inspector-panel {
+  display: block;
+  padding: 0 14px 18px;
+  min-height: 0;
+  overflow-x: hidden !important;
+}
+.space-drawer .sb-tabs {
+  top: 0;
+  margin: 0 -14px;
+  padding: 0 14px;
+}
+
+/* The trigger is a normal toolbar control; this only keeps state visible. */
+.space-drawer-trigger[aria-expanded="true"] {
+  border-color: #72c4aa !important;
+  color: #d9fff0 !important;
+  background: #163128 !important;
+}
+
+@media (max-width: 820px) {
+  .space-drawer {
+    inset: 0;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .space-drawer-head { padding: 13px 13px 11px; }
+  .space-drawer-head h2 { font-size: 18px; }
+  .space-drawer-close { width: 52px; height: 52px; font-size: 23px; }
+  .space-drawer .problem-list-panel,
+  .space-drawer .side-column,
+  .space-drawer .paths-browser,
+  .space-drawer .inspector-panel { padding-right: 12px; padding-left: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .space-drawer { scroll-behavior: auto; }
+}

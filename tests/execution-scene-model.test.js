@@ -13,7 +13,7 @@ import {
 } from '../app/execution-scene-model.js';
 import {traceFromPracticeLogs} from '../app/practice-trace.js';
 import {liveInsightIndex} from '../app/live-insight.js';
-import {iterationForStep, latestIteration} from '../app/iteration-card.js';
+import {focusForStep, isLoopHeaderLine, iterationForStep, latestIteration} from '../app/iteration-card.js';
 
 test('arrayCells reads flat arrays without evaluating source', () => {
   assert.deepEqual(arrayCells('[1, 2, 3]'), ['1', '2', '3']);
@@ -167,9 +167,11 @@ test('iterationExpression exposes the body expression without the print wrapper'
   assert.equal(iterationExpression('console.log(num * 1000);', 1), 'num * 1000');
   assert.equal(iterationExpression('p x', 1), 'x');
   assert.equal(iterationExpression('nums.map { |num| num * 1000 }', 1), 'num * 1000');
+  assert.equal(iterationExpression('const doubled = numbers.map(n => n * 2);', 1), 'n * 2');
   assert.equal(iterationExpression('nums.each do |num| p num * 1000 end', 1), 'num * 1000');
   assert.equal(iterationExpression('nums.each do |num|', 1), 'nums.each do |num|');
   assert.equal(iterationExpression('end', 1), '');
+  assert.equal(iterationExpression('}', 1), '');
 });
 
 test('iterationContext carries the active body expression', () => {
@@ -180,6 +182,23 @@ test('iterationContext carries the active body expression', () => {
   ];
   const iteration = iterationContext(values, {source, line: 3, repeated: true});
   assert.equal(iteration.expression, 'num * 1000');
+});
+
+test('iterationContext carries the transformed value and sceneSummary names it', () => {
+  const source = 'numbers = [1, 2]\nnumbers.map { |number| number * 2 }';
+  const values = [
+    sceneValue({name: 'numbers', type: 'Array', display: '[1, 2]'}),
+    sceneValue({name: 'number', type: 'Integer', display: '1', changed: true})
+  ];
+  const iteration = iterationContext(values, {source, line: 2, event: 'iteration', result: '2'});
+  assert.equal(iteration.result, '2');
+  const model = buildSceneModel({
+    source,
+    steps: [{line: 2, event: 'iteration', variables: values, result: {type: 'Integer', display: '2'}}],
+    index: 0
+  });
+  assert.equal(model.iteration.result, '2');
+  assert.match(sceneSummary(model), /Produced 2\./);
 });
 
 test('buildSceneModel infers a Ruby branch condition from the next executed line', () => {
@@ -248,6 +267,77 @@ test('latestIteration feeds the card panels from Practice line logs', () => {
   assert.deepEqual(iteration.activeIndexes, [2]);
   assert.equal(iteration.expression, 'num * 1000');
   assert.equal(iterationForStep(source, trace.steps, 0), null);
+});
+
+test('focusForStep shows the collection, item, calculation and result of the selected step', () => {
+  const source = [
+    'nums=[1,2,3,4]',
+    'nums.each do |x|',
+    '  p x.even?',
+    'end',
+    'a = nums.select do |x|',
+    '  x.even?',
+    'end',
+    'p a'
+  ].join('\n');
+  const nums = {name: 'nums', type: 'Array', display: '[1, 2, 3, 4]'};
+  const steps = [
+    {line: 1, event: 'assignment', variables: [nums]},
+    {line: 2, event: 'iteration', variables: [nums, {name: 'x', type: 'Integer', display: '1'}]},
+    {line: 3, event: 'line', variables: [nums, {name: 'x', type: 'Integer', display: '1'}]},
+    {line: 4, event: 'iteration', variables: [nums, {name: 'x', type: 'Integer', display: '1'}], result: {type: 'Boolean', display: 'true'}},
+    {line: 3, event: 'line', variables: [nums, {name: 'x', type: 'Integer', display: '3'}]},
+    {line: 4, event: 'iteration', variables: [nums, {name: 'x', type: 'Integer', display: '3'}], result: {type: 'Boolean', display: 'false'}},
+    {line: 5, event: 'line', variables: [nums, {name: 'x', type: 'Integer', display: '4'}, {name: 'a', type: 'NilClass', display: 'nil'}]},
+    {line: 6, event: 'line', variables: [nums, {name: 'x', type: 'Integer', display: '1'}, {name: 'a', type: 'NilClass', display: 'nil'}]},
+    {line: 7, event: 'iteration', variables: [nums, {name: 'x', type: 'Integer', display: '1'}, {name: 'a', type: 'NilClass', display: 'nil'}], result: {type: 'Boolean', display: 'true'}},
+    {line: 8, event: 'line', variables: [nums, {name: 'a', type: 'Array', display: '[2, 4]'}]}
+  ];
+  const beforeResult = focusForStep(source, steps, 4);
+  assert.equal(beforeResult.parent.name, 'nums');
+  assert.equal(beforeResult.item.name, 'x');
+  assert.equal(beforeResult.item.display, '3');
+  assert.equal(beforeResult.expression, 'x.even?');
+  assert.equal(beforeResult.result, 'false');
+
+  const header = focusForStep(source, steps, 1);
+  assert.equal(header.expression, 'x.even?');
+  assert.equal(header.result, 'true');
+  assert.equal(focusForStep(source, steps, 6), null);
+  const secondLoop = focusForStep(source, steps, 8);
+  assert.equal(secondLoop.item.display, '1');
+  assert.equal(secondLoop.expression, 'x.even?');
+  assert.equal(secondLoop.result, 'true');
+  assert.equal(focusForStep(source, steps, 9), null);
+  assert.equal(focusForStep(source, [], 0), null);
+});
+
+test('loop header detection names only real iteration boundaries', () => {
+  for (const line of ['nums.each do |x|', 'a = nums.select do |x|', 'for x in nums', 'while ready', 'for (const x of xs) {', 'items.forEach(x => {', 'items.map { |x|', 'nums.each {', 'a = nums.select {', '3.times {', 'loop {', 'items.map(x =>']) {
+    assert.equal(isLoopHeaderLine(line), true, line);
+  }
+  for (const line of ['map = {', 'if (x) {', 'function f() {', 'for_key = {', 'x = 1']) {
+    assert.equal(isLoopHeaderLine(line), false, line);
+  }
+});
+
+test('assigned Ruby brace loops keep a focus card', () => {
+  const source = 'nums=[1,2,3]\na = nums.select { |x|\n  x.even?\n}';
+  const nums = {name: 'nums', type: 'Array', display: '[1, 2, 3]'};
+  const steps = [
+    {line: 1, event: 'assignment', variables: [nums]},
+    {line: 2, event: 'iteration', variables: [nums, {name: 'x', type: 'Integer', display: '1'}]},
+    {line: 3, event: 'line', variables: [nums, {name: 'x', type: 'Integer', display: '1'}]},
+    {line: 4, event: 'iteration', variables: [nums, {name: 'x', type: 'Integer', display: '1'}], result: {type: 'Boolean', display: 'true'}},
+    {line: 3, event: 'line', variables: [nums, {name: 'x', type: 'Integer', display: '2'}]},
+    {line: 4, event: 'iteration', variables: [nums, {name: 'x', type: 'Integer', display: '2'}], result: {type: 'Boolean', display: 'true'}},
+    {line: 5, event: 'line', variables: [nums, {name: 'a', type: 'Array', display: '[2]'}]}
+  ];
+  const focus = focusForStep(source, steps, 4);
+  assert.equal(focus.item.display, '2');
+  assert.equal(focus.expression, 'x.even?');
+  assert.equal(focus.result, 'true');
+  assert.equal(focusForStep(source, steps, 6), null);
 });
 
 test('iterationForStep keeps the body expression on a Ruby loop-end observation', () => {

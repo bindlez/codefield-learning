@@ -34,11 +34,17 @@ const ${traced.probe} = (() => {
     const locals=[];
     for(const [name,read] of reads){try{const v=read();if(typeof v!=='function')locals.push(${structured ? '[name,show(v)]' : "name+' = '+show(v)"});}catch{}}
     const result=arguments.length===4?' → '+show(value):'';
-    ${structured ? "if(arguments.length===4)locals.push([event==='condition'?'Condition':'Return',show(value)]);" : ''}
+    ${structured ? "if(arguments.length===4)locals.push([event==='condition'?'Condition':event==='iteration'?'Iteration':'Return',show(value)]);" : ''}
     console.log('[step '+line+'] '+${structured ? "JSON.stringify(Object.fromEntries(locals))" : "event+': '+locals.join(', ')+result"});
   }
   observe.result=(line,reads,value)=>{observe(line,'return',reads,value);return value;};
   observe.test=(line,reads,value)=>{observe(line,'condition',reads,Boolean(value));return value;};
+  observe.wrap=(line,names,outer,callback)=>function(...args){
+    const reads=[...(Array.isArray(outer)?outer:[]),...names.map((name,index)=>[name,()=>args[index]])];
+    const value=callback.apply(this,args);
+    observe(line,'iteration',reads,value);
+    return value;
+  };
   return observe;
 })();
 `;
@@ -83,9 +89,12 @@ export function instrumentInterpreted(language, code, structured = false) {
 }
 
 export function instrumentRubyStructured(code) {
-  const instrumented = instrumentInterpreted('ruby', code);
-  const original = 'puts "[line #{event.lineno}] #{values}"';
-  const replacement = `record = {line: event.lineno, event: event.event.to_s, variables: values.map { |name, value| {name: name.to_s, value: value} }}
+  const instrumented = instrumentInterpreted('ruby', code, true);
+  const original = 'puts "[line #{event.lineno}] #{JSON.generate(values)}"';
+  const replacement = `kind = event.event == :b_return ? 'Block result' : event.event == :return ? 'Method result' : nil
+    result = kind ? __cf_safe(event.return_value) : nil
+    record = {line: event.lineno, event: event.event == :b_return ? 'iteration' : event.event.to_s, kind: kind, variables: values.map { |name, value| {name: name.to_s, value: value} }}
+    record[:result] = result if result
     puts "__CODEFIELD_STEP__" + JSON.generate(record)`;
   if (!instrumented.includes(original)) throw Error('Ruby instrumentation unavailable.');
   return 'require "json"\n' + instrumented.replace(original, replacement);

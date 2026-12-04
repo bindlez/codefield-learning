@@ -3,6 +3,18 @@ import assert from 'node:assert/strict';
 import {askModel,listModels,aiEndpoint} from '../app/ai-client.js';
 import {readProblemSource,parseProblems} from '../app/problem-set.js';
 
+test('model requests compose cancellation with a deadline and report cancellation clearly',async t=>{
+  const controller = new AbortController();
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.notEqual(init.signal, controller.signal);
+    assert.equal(init.signal.aborted, false);
+    controller.abort();
+    assert.equal(init.signal.aborted, true);
+    throw new DOMException('Aborted', 'AbortError');
+  });
+  await assert.rejects(listModels({provider:'openai',base:'http://localhost:47831/v1',signal:controller.signal}),/timed out or was cancelled/);
+});
+
 test('second-PC Strata discovers the served ID and authenticates both requests',async t=>{
   const calls=[];
   t.mock.method(globalThis,'fetch',async(url,init)=>{

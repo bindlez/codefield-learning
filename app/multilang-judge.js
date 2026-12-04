@@ -3,7 +3,7 @@ import {runProgram} from './languages.js';
 import {compiledScript} from './compiled-practice.js';
 import {interpretedExample} from './interpreted-examples.js';
 
-export function describeExampleTrace(result, test, returnType) {
+export function describeExampleTrace(result, test, returnType, unordered = false) {
   const lines=(result.output || '').split(/\r?\n/);
   const marker=lines.findIndex(line=>line.startsWith('__CODEFIELD_CASE__'));
   let verdict=result.ok?'Example ran':'Execution failed';
@@ -11,7 +11,7 @@ export function describeExampleTrace(result, test, returnType) {
   if(marker>=0){
     try {
       const actual=JSON.parse(lines[marker].slice('__CODEFIELD_CASE__'.length));
-      const passed=test.known===false ? null : compareValues(actual,test.expected,returnType);
+      const passed=test.known===false ? null : compareValues(actual,test.expected,returnType,unordered);
       verdict=passed===null?'Self-check':passed?'Example passes ✓':'Example does not pass';
       summary='Returned  '+JSON.stringify(actual)+(passed===null?'':'\nExpected  '+JSON.stringify(test.expected));
       lines.splice(marker,1);
@@ -20,7 +20,7 @@ export function describeExampleTrace(result, test, returnType) {
   return {verdict,text:['Input  '+JSON.stringify(test.args),lines.join('\n').trim(),summary,result.error].filter(Boolean).join('\n\n').slice(0,16000)};
 }
 
-export function describeExamplesTrace(result, tests, returnType) {
+export function describeExamplesTrace(result, tests, returnType, unordered = false) {
   const lines=(result.output || '').split(/\r?\n/), results=[], trace=[];
   for(const line of lines){
     if(!line.startsWith('__CODEFIELD_CASE__')) { if(line)trace.push(line); continue; }
@@ -28,7 +28,7 @@ export function describeExamplesTrace(result, tests, returnType) {
     if(!test)continue;
     try {
       const actual=JSON.parse(line.slice('__CODEFIELD_CASE__'.length));
-      const passed=test.known===false?null:compareValues(actual,test.expected,returnType);
+      const passed=test.known===false?null:compareValues(actual,test.expected,returnType,unordered);
       results.push({actual,passed,expected:test.expected,input:test.args});
     } catch { return {verdict:'Could not read example output',text:trace.join('\n')}; }
   }
@@ -54,7 +54,7 @@ export async function runExamples(language, code, plan, {signal} = {}) {
     return {output:(result.output || '').split(/\r?\n/).filter(line=>!line.startsWith('__CODEFIELD_CASE__')).join('\n'), stderr:result.stderr || '', results:lines.map((line,index) => {
       const actual = JSON.parse(line.slice('__CODEFIELD_CASE__'.length));
       const test = plan.tests[index];
-      return {index,input:JSON.stringify(test.args),actual,expected:test.expected,passed:test.known === false ? null : compareValues(actual,test.expected,plan.returns?.type)};
+      return {index,input:JSON.stringify(test.args),actual,expected:test.expected,passed:test.known === false ? null : compareValues(actual,test.expected,plan.returns?.type,plan.unordered===true)};
     })};
   } catch(error) { return {error:'Could not read example results: ' + error.message,output:result.output || '',stderr:result.stderr || '',results:[]}; }
 }

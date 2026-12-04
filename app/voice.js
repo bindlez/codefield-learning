@@ -4,7 +4,7 @@ import {parseVoiceCommand, resolveVoiceSelection, findVoiceMatches} from '../src
 import {practiceData, catalogIndex} from './practice-data.js';
 import {testsFromProblem} from './judge.js';
 import {buildScript, describeExampleTrace, describeExamplesTrace} from './multilang-judge.js';
-import {instrumentPracticeJavaScript} from './trace.js';
+import {instrumentPracticeJavaScript,instrumentInterpreted} from './trace.js';
 import {interpretedExample} from './interpreted-examples.js';
 import {createJudgeRunner} from './judge.js';
 import {textOf} from './sanitize.js';
@@ -15,7 +15,17 @@ import {methodGuide} from './method-guides.js';
 import {problemStarter} from './problem-starter.js';
 import {planVoiceEdit} from '../src/voice-compose.js';
 import {findSavedFile,saveNamedFile} from './file-manager.js';
+import {chooseVoiceProvider,createBrowserVoiceProvider,createVoiceProviderRegistry,installVoiceProviderBridge,normalizeRecognitionError} from '../src/voice-recognition.js';
 const $ = selector => document.querySelector(selector);
+const voiceProviders=createVoiceProviderRegistry();
+const browserVoiceProvider=createBrowserVoiceProvider(window);
+if(browserVoiceProvider)voiceProviders.register(browserVoiceProvider);
+installVoiceProviderBridge(voiceProviders,window);
+const providerStorageKey='codefield.voice.provider';
+const speechLocale='en-US';
+let providerChoice=(()=>{try{return localStorage.getItem(providerStorageKey)||'auto';}catch{return 'auto';}})();
+let voiceProvider=null;
+let recognitionRevision=0;
 const language = $('#language'), status = $('#status'), output = $('#output');
 const initialQuery=new URLSearchParams(location.search);
 languageOptions(language, initialQuery.get('language') || localStorage.getItem('codefield.voice.language') || 'javascript');
@@ -76,8 +86,17 @@ function mount() { cancelPreview();controller?.abort(); controller=null; pending
   editor = createEditor('#editor', {language:language.value,surface:'voice',value:initial, label:'Voice workspace code', tokenize:tokenizers[language.value], autoIndent:true, onChange:value=>{controller?.abort();controller=null;saveDraft(value);queuePreview();}});
   localStorage.setItem('codefield.voice.language',language.value);
   queuePreview();
+  placeExplorerBelowCode();
 }
 mount(); language.onchange = mount;
+function placeExplorerBelowCode() {
+  if (!window.matchMedia('(max-width: 700px)').matches) return;
+  const host = document.querySelector('#editor');
+  const actions = host?.querySelector(':scope > .type-actions');
+  const layout = host?.querySelector(':scope > .editor-preview-layout');
+  if (actions && layout) host.closest('.voice-editor')?.append(actions);
+}
+window.addEventListener('resize', placeExplorerBelowCode);
 function updateKeyboardMode() {
   const input = $('#editor textarea');
   if (input) input.setAttribute('inputmode', wantsListening ? 'none' : 'text');
@@ -88,14 +107,14 @@ function queuePreview() {
   if(!['ruby','python','javascript'].includes(lang) || !editor?.getValue().trim()) return;
   if(problem && !plan?.tests?.length){output.textContent='This problem has no runnable published examples.';return;}
   const revision=previewRevision, code=editor.getValue();
-  const source=problem && lang!=='javascript'?interpretedExample(lang,code,plan):code;
+  const source=problem && lang!=='javascript'?interpretedExample(lang,code,plan,{instrument:(language,source)=>instrumentInterpreted(language,source)}):code;
   if(!source){output.textContent='This problem shape needs a custom test call.';return;}
   output.textContent='Waiting for you to pause…';
   previewTimer=setTimeout(async()=>{
     output.textContent=problem?'Checking examples…':'Running preview…';
     if(problem && lang==='javascript'){
       const runner=createJudgeRunner({timeoutMs:5000});previewRunner=runner;
-      const {report,results}=await runner.run({code:instrumentPracticeJavaScript(code).code,functionName:plan.functionName,params:plan.params,returns:plan.returns,tests:plan.tests.map(test=>({args:test.args,expected:test.known===false?undefined:test.expected}))});
+      const {report,results}=await runner.run({code:instrumentPracticeJavaScript(code).code,functionName:plan.functionName,params:plan.params,returns:plan.returns,tests:plan.tests.map(test=>({args:test.args,expected:test.known===false?undefined:test.expected})),unordered:plan.unordered===true});
       if(revision!==previewRevision)return;
       runner.dispose();previewRunner=null;
       const known=results.filter(row=>row.passed!==null),passed=known.filter(row=>row.passed).length;
@@ -105,7 +124,7 @@ function queuePreview() {
     previewController=new AbortController();
     const result=await runProgram(lang,source,{signal:previewController.signal});
     if(revision!==previewRevision)return;
-    if(problem){const preview=describeExamplesTrace(result,plan.tests,plan.returns?.type);output.textContent=preview.verdict+'\n\n'+preview.text;}
+    if(problem){const preview=describeExamplesTrace(result,plan.tests,plan.returns?.type,plan.unordered===true);output.textContent=preview.verdict+'\n\n'+preview.text;}
     else output.textContent=[result.output,result.stderr,result.ok?result.value:result.error].filter(Boolean).join('\n') || '(no output)';
   },1600);
 }
@@ -142,7 +161,7 @@ async function run() {
   if(problem && plan?.tests?.length && language.value==='javascript'){
     const runner=createJudgeRunner({timeoutMs:5000});
     previewRunner=runner;
-    const {report,results}=await runner.run({code:instrumentPracticeJavaScript(editor.getValue()).code,functionName:plan.functionName,params:plan.params,returns:plan.returns,tests:plan.tests.map(test=>({args:test.args,expected:test.known===false?undefined:test.expected}))});
+    const {report,results}=await runner.run({code:instrumentPracticeJavaScript(editor.getValue()).code,functionName:plan.functionName,params:plan.params,returns:plan.returns,tests:plan.tests.map(test=>({args:test.args,expected:test.known===false?undefined:test.expected})),unordered:plan.unordered===true});
     if(controller!==current){runner.dispose();return;}
     runner.dispose();previewRunner=null;
     output.textContent=report.loadError || results.map(row=>'Input '+row.input+'\n'+(row.error?'Error '+row.error:'Returned '+JSON.stringify(row.actual)+(row.passed===null?' · self-check':row.passed?' · passes':' · expected '+JSON.stringify(row.expected)))).join('\n\n');
@@ -155,7 +174,7 @@ async function run() {
     const rows=(result.output || '').split(/\r?\n/).filter(line=>line.startsWith('__CODEFIELD_CASE__'));
     if(rows.length===plan.tests.length){
       const printed=(result.output || '').split(/\r?\n/).filter(line=>!line.startsWith('__CODEFIELD_CASE__')).join('\n').trim();
-      output.textContent=[printed && 'Console output:\n'+printed,rows.map((line,i)=>describeExampleTrace({ok:true,output:line},plan.tests[i],plan.returns?.type)).map(p=>p.verdict+'\n'+p.text).join('\n\n')].filter(Boolean).join('\n\n');
+      output.textContent=[printed && 'Console output:\n'+printed,rows.map((line,i)=>describeExampleTrace({ok:true,output:line},plan.tests[i],plan.returns?.type,plan.unordered===true)).map(p=>p.verdict+'\n'+p.text).join('\n\n')].filter(Boolean).join('\n\n');
       return;
     }
   }
@@ -293,6 +312,22 @@ for(const phrase of ['suggest methods','undo','read output','run code']){
 }
 $('#command-form').after(shortcuts);
 
+const voiceTabs = document.querySelector('.voice-mobile-tabs');
+function setVoiceTab(tab) {
+  const next = ['code', 'output', 'voice'].includes(tab) ? tab : 'code';
+  document.body.dataset.voiceTab = next;
+  placeExplorerBelowCode();
+  voiceTabs?.querySelectorAll('[data-voice-tab]').forEach(button => {
+    button.setAttribute('aria-selected', String(button.dataset.voiceTab === next));
+    button.tabIndex = button.dataset.voiceTab === next ? 0 : -1;
+  });
+}
+voiceTabs?.addEventListener('click', event => {
+  const button = event.target.closest('[data-voice-tab]');
+  if (button) setVoiceTab(button.dataset.voiceTab);
+});
+setVoiceTab('code');
+
 function previewCommand(){
   const edit=commandPlan(commandField.value);
   commandPreview.textContent=edit?.message || (edit ? 'Insert '+JSON.stringify(edit.insert) : '');
@@ -307,38 +342,180 @@ $('#command-form').onsubmit=event=>{
   commandField.value='';commandPreview.textContent='';
   commandField.focus();
 };
-const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!Speech) { $('#microphone').disabled=true; status.textContent='Speech recognition is unavailable in this browser. You can still use the editor and run code.'; }
-else {
-  recognition = new Speech(); recognition.continuous=true; recognition.interimResults=true;
-  recognition.onresult = event => {
-    for (let i=event.resultIndex;i<event.results.length;i++) {
-      const text=event.results[i][0].transcript.trim();
-      if (!event.results[i].isFinal) {
+const providerBar=document.createElement('div');
+providerBar.className='voice-provider';
+const providerLabel=document.createElement('label');
+providerLabel.htmlFor='voice-provider';
+providerLabel.textContent='Recognition';
+const providerSelect=document.createElement('select');
+providerSelect.id='voice-provider';
+providerLabel.append(providerSelect);
+const providerStatus=document.createElement('p');
+providerStatus.id='voice-provider-status';
+providerBar.append(providerLabel,providerStatus);
+status.after(providerBar);
+
+const microphone=$('#microphone');
+function describeProvider(provider){
+  const route={browser:'audio route chosen by the browser',local:'on-device audio',network:'network audio',unknown:'audio route not reported'}[provider.transport];
+  return [provider.label+(provider.version?' '+provider.version:''),route,provider.privacy].filter(Boolean).join(' · ');
+}
+function renderProviderOptions(){
+  const list=[...voiceProviders.list()].sort((a,b)=>b.priority-a.priority || a.label.localeCompare(b.label));
+  providerSelect.replaceChildren();
+  const automatic=document.createElement('option');
+  automatic.value='auto';
+  automatic.textContent='Auto (best available)';
+  providerSelect.append(automatic);
+  for(const provider of list){
+    const option=document.createElement('option');
+    option.value=provider.id;
+    option.textContent=provider.label+(provider.version?' '+provider.version:'');
+    providerSelect.append(option);
+  }
+  providerSelect.value=list.some(provider=>provider.id===providerChoice)?providerChoice:'auto';
+  providerSelect.title='Choose which speech recognizer Codefield uses';
+  providerStatus.textContent=voiceProvider
+    ? 'Recognition: '+describeProvider(voiceProvider)
+    : 'No speech provider is available. Load Lyra or use a browser with speech recognition.';
+}
+function setMicrophoneIdle(){
+  microphone.textContent='Start microphone';
+  microphone.setAttribute('aria-pressed','false');
+}
+function failStart(error,revision){
+  if(revision!==recognitionRevision)return;
+  wantsListening=false;
+  listening=false;
+  updateKeyboardMode();
+  setMicrophoneIdle();
+  status.textContent='Could not start microphone: '+(error?.message || error);
+}
+function buildRecognition(){
+  const revision=++recognitionRevision;
+  clearTimeout(restartTimer);
+  try{recognition?.abort?.();}catch{}
+  recognition=null;
+  listening=false;
+  if(!voiceProvider){
+    microphone.disabled=true;
+    setMicrophoneIdle();
+    return;
+  }
+  let session;
+  try{
+    session=voiceProvider.createRecognizer({
+      continuous:true,
+      interimResults:true,
+      language:speechLocale,
+      onstart:()=>{
+        if(revision!==recognitionRevision)return;
+        listening=true;
+        status.textContent='Listening. '+voiceProvider.label+' is handling speech recognition.';
+      },
+      onpartial:text=>{
+        if(revision!==recognitionRevision)return;
         const plan=commandPlan(text);
         $('#transcript').textContent=plan?.insert ? text+' → '+plan.insert.trim() : text;
-        continue;
+      },
+      onfinal:text=>{
+        if(revision!==recognitionRevision)return;
+        const literal=/^(insert|comment|replace selection with)\s|\btext\s/i.test(text);
+        dispatchCommand(literal ? text : text.replace(/[.!?]$/,''));
+      },
+      onerror:error=>{
+        if(revision!==recognitionRevision)return;
+        const normalized=normalizeRecognitionError(error);
+        if(normalized.fatal){
+          wantsListening=false;
+          listening=false;
+          updateKeyboardMode();
+          setMicrophoneIdle();
+        }
+        status.textContent='Microphone error: '+normalized.message;
+      },
+      onend:()=>{
+        if(revision!==recognitionRevision)return;
+        listening=false;
+        if(wantsListening){
+          status.textContent='Reconnecting microphone…';
+          restartTimer=setTimeout(()=>{
+            if(revision!==recognitionRevision || !wantsListening)return;
+            try{
+              const pending=session.start();
+              listening=true;
+              status.textContent='Listening. '+voiceProvider.label+' is handling speech recognition.';
+              if(pending && typeof pending.then==='function')pending.catch(error=>failStart(error,revision));
+            }catch(error){failStart(error,revision);}
+          },500);
+          return;
+        }
+        setMicrophoneIdle();
+        updateKeyboardMode();
       }
-      const literal=/^(insert|comment|replace selection with)\s|\btext\s/i.test(text);
-      dispatchCommand(literal ? text : text.replace(/[.!?]$/,''));
-    }
-  };
-  recognition.onerror=event=>{
-    if (['not-allowed','service-not-allowed','audio-capture','network'].includes(event.error)) wantsListening=false;
-    status.textContent='Microphone error: '+event.error;
-    if(!wantsListening) updateKeyboardMode();
-  };
-  recognition.onend=()=>{
-    listening=false;
-    if(wantsListening){
-      status.textContent='Reconnecting microphone…';
-      restartTimer=setTimeout(()=>{try{recognition.start();listening=true;status.textContent='Listening.';}catch(error){wantsListening=false;updateKeyboardMode();status.textContent=error.message;$('#microphone').textContent='Start microphone';$('#microphone').setAttribute('aria-pressed','false');}},500);
-      return;
-    }
-    $('#microphone').textContent='Start microphone';$('#microphone').setAttribute('aria-pressed','false');updateKeyboardMode();
-  };
-  $('#microphone').onclick=()=>{
-    if(wantsListening){wantsListening=false;clearTimeout(restartTimer);if(listening)recognition.stop();else recognition.onend();return;}
-    try{recognition.start();listening=true;wantsListening=true;updateKeyboardMode();$('#microphone').textContent='Stop microphone';$('#microphone').setAttribute('aria-pressed','true');status.textContent='Listening. Your browser handles speech recognition.'}catch(error){wantsListening=false;updateKeyboardMode();status.textContent=error.message}
-  };
+    });
+  }catch(error){
+    microphone.disabled=true;
+    status.textContent='Could not initialize '+voiceProvider.label+': '+error.message;
+    return;
+  }
+  recognition=session;
+  microphone.disabled=false;
+  microphone.title='Start microphone using '+voiceProvider.label;
 }
+function applyVoiceProvider({announce=false}={}){
+  const next=chooseVoiceProvider(voiceProviders.list(),providerChoice) || null;
+  if(next!==voiceProvider){
+    const wasListening=wantsListening;
+    wantsListening=false;
+    clearTimeout(restartTimer);
+    try{recognition?.abort?.();}catch{}
+    voiceProvider=next;
+    buildRecognition();
+    if(wasListening){
+      setMicrophoneIdle();
+      status.textContent='Recognition source changed. Microphone stopped.';
+    }
+  }else if(!recognition && voiceProvider){
+    buildRecognition();
+  }
+  renderProviderOptions();
+  if(announce && voiceProvider)status.textContent='Recognition source: '+voiceProvider.label+'.';
+}
+function startListening(){
+  if(!recognition){
+    status.textContent=voiceProvider?'Speech recognition is not ready yet.':'Load Lyra or use a browser with speech recognition to start the microphone.';
+    return;
+  }
+  wantsListening=true;
+  try{
+    const pending=recognition.start();
+    listening=true;
+    updateKeyboardMode();
+    microphone.textContent='Stop microphone';
+    microphone.setAttribute('aria-pressed','true');
+    status.textContent='Listening. '+voiceProvider.label+' is handling speech recognition.';
+    if(pending && typeof pending.then==='function')pending.catch(error=>failStart(error,recognitionRevision));
+  }catch(error){failStart(error,recognitionRevision);}
+}
+function stopListening(){
+  wantsListening=false;
+  clearTimeout(restartTimer);
+  const session=recognition;
+  if(session && listening){
+    try{session.stop();}catch(error){status.textContent='Could not stop the microphone: '+error.message;}
+  }
+  listening=false;
+  setMicrophoneIdle();
+  updateKeyboardMode();
+  status.textContent='Microphone stopped.';
+}
+providerSelect.onchange=()=>{
+  providerChoice=providerSelect.value;
+  try{localStorage.setItem(providerStorageKey,providerChoice);}catch{}
+  applyVoiceProvider({announce:true});
+};
+voiceProviders.subscribe(()=>applyVoiceProvider());
+applyVoiceProvider();
+if(!voiceProvider)status.textContent='Speech recognition is unavailable in this browser. Load Lyra or use the editor and run code.';
+microphone.onclick=()=>wantsListening?stopListening():startListening();

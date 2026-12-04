@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { duplicateLines, indentLines, insertLineBelow, outdentLines } from '../src/editing.js';
-import { nextLineIndent, closerLineEdit, indentUnit } from '../src/indent.js';
+import { nextLineIndent, closerLineEdit, indentStepFor, indentUnit } from '../src/indent.js';
 import { formatLine, formatRange, formatSource } from '../src/format.js';
 import { matchingBrackets, nextOccurrence, wordAt, wordOccurrences } from '../src/brackets.js';
 import { sharedCompletion, memberMethods, methodInsert } from '../app/shared-completion.js';
@@ -37,6 +37,8 @@ test('insertLineBelow keeps the current line and its indentation', () => {
   assert.equal(apply('  value = 1\nnext', edit), '  value = 1\n  \nnext');
   assert.deepEqual([edit.selectionStart, edit.selectionEnd], [14, 14]);
   assert.equal(apply('last', insertLineBelow('last', 2)), 'last\n');
+  assert.equal(apply('  if ready', insertLineBelow('  if ready', 10, '    ')), '  if ready\n    ');
+  assert.equal(nextLineIndent('  if ready', 10, 'ruby'), '    ');
 });
 
 test('indent and outdent selected lines without losing the selection text', () => {
@@ -70,9 +72,114 @@ test('typing a closing keyword moves its own line back', () => {
   assert.equal(closerLineEdit('\tend', 4, 'ruby').text, '');
 });
 
+test('typing a branch keyword aligns it with its statement', () => {
+  const ruby = 'if ready\n  puts "yes"\n  else';
+  const edit = closerLineEdit(ruby, ruby.length, 'ruby');
+  assert.equal(edit.text, '');
+  assert.equal(ruby.slice(0, edit.from) + edit.text + ruby.slice(edit.to), 'if ready\n  puts "yes"\nelse');
+  assert.equal(closerLineEdit('  elsif other', 13, 'ruby').text, '');
+  const nested = 'def run\n  case x\n    when :ready\n    when :other';
+  const whenEdit = closerLineEdit(nested, nested.length, 'ruby');
+  assert.equal(whenEdit.text, '  ');
+  assert.equal(nested.slice(0, whenEdit.from) + whenEdit.text + nested.slice(whenEdit.to), 'def run\n  case x\n    when :ready\n  when :other');
+  const rescueLine = 'def run\n  work\n    rescue StandardError';
+  assert.equal(closerLineEdit(rescueLine, rescueLine.length, 'ruby').text, '  ');
+  assert.equal(closerLineEdit('  ensure', 8, 'ruby').text, '');
+  assert.equal(closerLineEdit('  else:', 7, 'python').text, '');
+  assert.equal(closerLineEdit('  otherwise', 11, 'ruby'), null);
+
+  const nestedBranch = 'if a\n  if b\n    p 1\n  else';
+  assert.equal(closerLineEdit(nestedBranch, nestedBranch.length, 'ruby'), null);
+  const deep = 'if a\n  if b\n    p 1\n    else';
+  assert.equal(closerLineEdit(deep, deep.length, 'ruby').text, '  ');
+  const nestedEnd = 'if a\n  if b\n    p 1\n  end';
+  assert.equal(closerLineEdit(nestedEnd, nestedEnd.length, 'ruby'), null);
+  assert.equal(nextLineIndent(nestedEnd, nestedEnd.length, 'ruby'), '  ');
+  const deepEnd = 'if a\n  if b\n    p 1\n    end';
+  assert.equal(closerLineEdit(deepEnd, deepEnd.length, 'ruby').text, '  ');
+  assert.equal(nextLineIndent('  }', 3, 'javascript'), '  ');
+  assert.equal(nextLineIndent('    }', 5, 'javascript'), '    ');
+
+  const javaScript = 'function f() {\n  if (ready)\n    run();\n  else';
+  assert.equal(closerLineEdit(javaScript, javaScript.length, 'javascript'), null);
+  const javaScriptDeep = 'function f() {\n  if (ready)\n    run();\n    else';
+  assert.equal(closerLineEdit(javaScriptDeep, javaScriptDeep.length, 'javascript').text, '  ');
+  const c = 'int main() {\n  if (ready)\n    run();\n  else';
+  assert.equal(closerLineEdit(c, c.length, 'c'), null);
+  const java = 'void f() {\n  if (ready)\n    run();\n    else';
+  assert.equal(closerLineEdit(java, java.length, 'java').text, '  ');
+  assert.equal(nextLineIndent('  if (ready)', 12, 'javascript'), '    ');
+  assert.equal(nextLineIndent('if (ready) run();', 19, 'javascript'), '');
+
+  const allman = 'if (a) {\n  if (b) {\n    run();\n  }\n  else';
+  assert.equal(closerLineEdit(allman, allman.length, 'javascript'), null);
+  const allmanDeep = 'if (a) {\n  if (b) {\n    run();\n  }\n    else';
+  assert.equal(closerLineEdit(allmanDeep, allmanDeep.length, 'javascript').text, '  ');
+  const chained = 'if (a) {\n  if (b) {\n    run();\n    } else {';
+  assert.equal(closerLineEdit(chained, chained.length, 'javascript').text, '  ');
+  const chainedCorrect = 'if (a) {\n  if (b) {\n    run();\n  } else {';
+  assert.equal(closerLineEdit(chainedCorrect, chainedCorrect.length, 'javascript'), null);
+  const caught = 'try {\n  work();\n  } catch (error) {';
+  assert.equal(closerLineEdit(caught, caught.length, 'javascript').text, '');
+  const settled = 'try {\n  work();\n} catch (error) {\n  fail();\n  } finally {';
+  assert.equal(closerLineEdit(settled, settled.length, 'javascript').text, '');
+  const elseIf = 'if (a) {\n  if (b) {\n    run();\n  } else if (c) {\n    other();\n  } else {';
+  assert.equal(closerLineEdit(elseIf, elseIf.length, 'javascript'), null);
+  const elseIfDeep = 'if (a) {\n  if (b) {\n    run();\n  } else if (c) {\n    other();\n  }\n    else {';
+  assert.equal(closerLineEdit(elseIfDeep, elseIfDeep.length, 'javascript').text, '  ');
+});
+
+test('case labels align inside their switch and a close keeps trailing punctuation', () => {
+  const jsCase = 'switch (kind) {\n  case 1:\n    run();\n      default:';
+  const jsEdit = closerLineEdit(jsCase, jsCase.length, 'javascript');
+  assert.equal(jsEdit.text, '  ');
+  assert.equal(jsCase.slice(0, jsEdit.from) + jsEdit.text + jsCase.slice(jsEdit.to), 'switch (kind) {\n  case 1:\n    run();\n  default:');
+  const cCase = 'switch (kind) {\n  case 1:\n    run();\n      case 2:';
+  assert.equal(closerLineEdit(cCase, cCase.length, 'c').text, '  ');
+  const pyCase = 'match kind:\n    case 1:\n        run()\n          case 2:';
+  assert.equal(closerLineEdit(pyCase, pyCase.length, 'python').text, '    ');
+  const callback = 'items.forEach((item) => {\n  run(item);\n    });';
+  const closeEdit = closerLineEdit(callback, callback.length, 'javascript');
+  assert.equal(closeEdit.text, '');
+  assert.equal(callback.slice(0, closeEdit.from) + closeEdit.text + callback.slice(closeEdit.to), 'items.forEach((item) => {\n  run(item);\n});');
+  const objectClose = 'const value = {\n  a: 1,\n    },';
+  assert.equal(closerLineEdit(objectClose, objectClose.length, 'javascript').text, '');
+});
+
+test('closers ignore strings, heredocs and comments', () => {
+  const heredoc = 'text = <<~RUBY\n  else\nRUBY';
+  assert.equal(closerLineEdit(heredoc, heredoc.indexOf('\nRUBY'), 'ruby'), null);
+  const multiple = 'puts <<~A, <<~B\n  first\nA\n  else\nB';
+  assert.equal(closerLineEdit(multiple, multiple.indexOf('  else') + 6, 'ruby'), null);
+  const python = 'text = """\n  else\n"""';
+  assert.equal(closerLineEdit(python, python.indexOf('  else') + 6, 'python'), null);
+  const block = '/*\n  else\n*/';
+  assert.equal(closerLineEdit(block, block.length, 'javascript'), null);
+  assert.equal(nextLineIndent('status = :do', 'status = :do'.length, 'ruby'), '');
+  assert.equal(nextLineIndent('status = :else', 'status = :else'.length, 'ruby'), '');
+  assert.equal(nextLineIndent('status = :begin', 'status = :begin'.length, 'ruby'), '');
+  assert.equal(nextLineIndent('status = :case', 'status = :case'.length, 'ruby'), '');
+});
+
+test('Enter handles assigned Ruby blocks, endless methods and mixed indentation', () => {
+  assert.equal(nextLineIndent('result = if ready', 17, 'ruby'), '  ');
+  assert.equal(nextLineIndent('  value = case kind', 17, 'ruby'), '    ');
+  assert.equal(nextLineIndent('value = begin', 13, 'ruby'), '  ');
+  assert.equal(nextLineIndent('def value = 1', 13, 'ruby'), '');
+  assert.equal(nextLineIndent('name = "if ready"', 17, 'ruby'), '');
+
+  assert.equal(indentUnit('if ready\n\tyes\n\tno\n  maybe'), '\t');
+  assert.equal(indentStepFor('if ready\n\tyes\n  maybe', '  '), '  ');
+  assert.equal(indentStepFor('if ready\n  yes\n\tno', '\t'), '\t');
+  const mixed = indentLines('a\n  b\n\tc', 0, 8, '\t');
+  assert.equal(apply('a\n  b\n\tc', mixed), '  a\n    b\n\t\tc');
+  const outdent = outdentLines('  a\n\tb', 0, 5, '\t');
+  assert.equal(apply('  a\n\tb', outdent), 'a\nb');
+});
+
 test('Enter indents after openers and dedents after closers', () => {
   assert.equal(nextLineIndent('  if (ready) {', 14, 'javascript'), '    ');
-  assert.equal(nextLineIndent('  }', 3, 'javascript'), '');
+  assert.equal(nextLineIndent('  }', 3, 'javascript'), '  ');
   assert.equal(nextLineIndent('if word:', 8, 'python'), '  ');
   assert.equal(nextLineIndent('items.each do |item|', 21, 'ruby'), '  ');
   assert.equal(nextLineIndent('  value = 1 # a note', 20, 'ruby'), '  ');
@@ -174,6 +281,16 @@ test('C# and Java array declarations infer an Array receiver', () => {
   assert.ok(complete('csharp', 'var nums = new[] {1, 2};', 'nums', 'Len').some(item => item.label === 'Length'));
   assert.ok(complete('csharp', 'var items = new List<int> {1, 2};', 'items', 'Cou').some(item => item.label === 'Count'));
   assert.ok(complete('csharp', 'var items = new List<int>() {1, 2};', 'items', 'Cou').some(item => item.label === 'Count'));
+});
+
+test('accepting a C# or Java member suggestion inserts a call', () => {
+  const csharp = complete('csharp', 'string word = "hi";\nword.ToU', 'word', 'ToU');
+  assert.equal(csharp.find(item => item.label === 'ToUpper')?.insert, 'ToUpper()');
+  assert.equal(complete('csharp', 'string word = "hi";\nword.Le', 'word', 'Le').find(item => item.label === 'Length')?.insert, 'Length');
+  const java = complete('java', 'String word = "hi";\nword.toU', 'word', 'toU');
+  assert.equal(java.find(item => item.label === 'toUpperCase')?.insert, 'toUpperCase()');
+  assert.equal(memberMethods('csharp', 'String').includes('Chars'), false);
+  assert.equal(memberMethods('csharp', 'String').includes('Join'), false);
 });
 
 test('C#, Java and Crystal offer their own members', () => {

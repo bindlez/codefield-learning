@@ -51,6 +51,7 @@ export function mountAppAttributes(header) {
   toggle.id = 'attr-toggle';
   toggle.setAttribute('aria-controls', 'app-attributes');
   toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-label', 'App attributes');
   toggle.title = 'Open the app attribute editor';
   toggle.append(node('span', 'attr-toggle-glyph', '◎'), node('span', undefined, 'Attributes'));
   const local = header.querySelector('.local');

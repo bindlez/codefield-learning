@@ -1,7 +1,6 @@
 import {practiceData} from './practice-data.js';
 import {testsFromProblem,createJudgeRunner} from './judge.js';
 import {describeExamplesTrace} from './multilang-judge.js';
-import {instrumentPracticeJavaScript,instrumentInterpreted} from './trace.js';
 import {traceFromPracticeLogs} from './practice-trace.js';
 import {interpretedExample} from './interpreted-examples.js';
 import {compiledScript} from './compiled-practice.js';
@@ -132,10 +131,12 @@ export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
     if(!task.plan.tests.length){output.textContent='No runnable published examples are available for this problem.';return;}
     output.textContent='Checking published examples…';bar.querySelector('[data-check]').disabled=true;
     try{
+      // Parsing instrumentation is only needed once a problem actually runs.
+      const {instrumentPracticeJavaScript,instrumentInterpreted}=await import('./trace.js');
       let results,error,traceText='',traceLogs=[];
       if(task.language==='javascript'){
         runner?.dispose();runner=createJudgeRunner();
-        const checked=await runner.run({code:instrumentPracticeJavaScript(code,true).code,functionName:task.plan.functionName,params:task.plan.params,returns:task.plan.returns,tests:task.plan.tests.map(t=>({args:t.args,expected:t.known===false?undefined:t.expected}))});
+        const checked=await runner.run({code:instrumentPracticeJavaScript(code,true).code,functionName:task.plan.functionName,params:task.plan.params,returns:task.plan.returns,tests:task.plan.tests.map(t=>({args:t.args,expected:t.known===false?undefined:t.expected})),unordered:task.plan.unordered===true});
         error=checked.report.loadError;results=checked.results;
         traceText=results.flatMap((row,i)=>['Example '+(i+1),...(row.logs || [])]).join('\n');
         traceLogs=results?.[0]?.logs || [];
@@ -146,7 +147,7 @@ export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
         const checked=await runProgram(task.language,source,{signal:controller.signal});
         if(current!==revision || active!==task || code!==editor().getValue())return;
         if(!checked.ok){output.textContent=checked.error || 'Execution failed.';return;}
-        const preview=describeExamplesTrace(checked,task.plan.tests,task.plan.returns?.type);
+        const preview=describeExamplesTrace(checked,task.plan.tests,task.plan.returns?.type,task.plan.unordered===true);
         error=preview.results?null:preview.verdict;results=preview.results;
         traceText=preview.text;traceLogs=(checked.output||'').split(/\r?\n/);
       }

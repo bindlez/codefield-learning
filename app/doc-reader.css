@@ -1,0 +1,383 @@
+/* Full-size documentation reader ------------------------------------------- */
+
+.doc-reader {
+  position: fixed;
+  inset: 0;
+  display: none;
+  width: min(1180px, calc(100vw - 40px));
+  height: min(880px, calc(100dvh - 40px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #2e4d44;
+  border-radius: 14px;
+  background: #0b141a;
+  color: #e4f0ec;
+  box-shadow: 0 28px 100px #000000d9;
+}
+
+.doc-reader[open] { display: flex; }
+
+.doc-reader::backdrop {
+  background: #02070bd9;
+  backdrop-filter: blur(4px);
+}
+
+.doc-reader-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.doc-reader-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid #29433b;
+  background:
+    radial-gradient(ellipse at 15% 0, rgba(139, 255, 218, .08), transparent 45%),
+    #102029;
+}
+
+.doc-reader-heading {
+  min-width: 0;
+}
+
+.doc-reader-kicker {
+  margin: 0 0 4px;
+  color: #8bffda;
+  font: 750 9px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .15em;
+}
+
+.doc-reader-title {
+  margin: 0;
+  color: #f0fff9;
+  font-size: clamp(20px, 2.1vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.doc-reader-title:focus { outline: none; }
+
+.doc-reader-subtitle {
+  margin: 5px 0 0;
+  color: #9eb7ae;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.doc-reader-head-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+}
+
+.doc-reader-original {
+  padding: 8px 10px;
+  border: 1px solid #3c5a51;
+  border-radius: 7px;
+  color: #bfe9da;
+  background: #14251f;
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.doc-reader-original:hover {
+  border-color: #6aa995;
+  background: #1b382e;
+  color: #effff8;
+}
+
+.doc-reader-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #3d5b52;
+  border-radius: 9px;
+  background: #14251f;
+  color: #c4ded5;
+  font: 22px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.doc-reader-close:hover,
+.doc-reader-close:focus-visible {
+  border-color: #8bffda;
+  background: #1b3b30;
+  color: #effff8;
+  outline: none;
+}
+
+.doc-reader-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.doc-reader-context {
+  width: 300px;
+  flex: none;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px;
+  border-right: 1px solid #243b34;
+  background: #0d191d;
+  overscroll-behavior: contain;
+}
+
+.doc-reader-context[hidden] { display: none; }
+
+.doc-reader-label {
+  margin: 0 0 7px;
+  color: #7ea398;
+  font: 700 9px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .13em;
+}
+
+.doc-reader-context > .doc-reader-label:first-child { margin-bottom: 9px; }
+
+.doc-reader-signature {
+  display: block;
+  margin: 0 0 12px;
+  padding: 9px 10px;
+  border: 1px solid #315047;
+  border-radius: 7px;
+  background: #0a1518;
+  color: #a8e8cf;
+  font: 600 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.doc-reader-summary {
+  margin: 0 0 15px;
+  color: #c3d5ce;
+  font-size: 13px;
+  line-height: 1.58;
+  overflow-wrap: anywhere;
+}
+
+.doc-reader-example-wrap {
+  margin: 0 0 15px;
+}
+
+.doc-reader-example {
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid #29443a;
+  border-radius: 7px;
+  background: #081114;
+  color: #b9e8d3;
+  font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.doc-reader-source {
+  margin: 0 0 14px;
+  color: #8ba79e;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.doc-reader-note {
+  margin: 18px 0 0;
+  padding-top: 13px;
+  border-top: 1px solid #22372f;
+  color: #819d94;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.doc-reader-frame-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #0d171c;
+}
+
+.doc-reader-frame {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #0d171c;
+}
+
+.doc-reader-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: #9eb7ae;
+  background: #0d171c;
+  font-size: 12px;
+}
+
+.doc-reader-loading p { margin: 0; }
+
+.doc-reader-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #2d4a40;
+  border-top-color: #8bffda;
+  border-radius: 50%;
+  animation: doc-reader-spin .8s linear infinite;
+}
+
+.doc-reader-empty {
+  margin: auto;
+  padding: 28px;
+  color: #9eb7ae;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.doc-reader-empty p { margin: 0; }
+
+.doc-reader-empty a {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 9px 12px;
+  border: 1px solid #477b6b;
+  border-radius: 7px;
+  background: #17382e;
+  color: #d9fff1;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.doc-reader-empty a:hover {
+  border-color: #8bffda;
+  background: #1d4a3b;
+  color: #f3fffb;
+}
+
+/* The entry point inside the narrow method rail. It is deliberately the first
+   action in the detail card so it stays visible without scrolling the rail. */
+.method-dock .selected-detail .doc-actions {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #263d35;
+}
+
+.method-dock .selected-detail .doc-read {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #4d8c76;
+  border-radius: 6px;
+  background: #183a2f;
+  color: #dcfff2;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.method-dock .selected-detail .doc-read:hover {
+  border-color: #8bffda;
+  background: #205042;
+  color: #f3fffb;
+}
+
+.method-dock .selected-detail .doc-actions a {
+  padding: 2px 0;
+  font-size: 10.5px;
+  text-align: center;
+}
+
+/* Same control in the editor's compact method preview. */
+.method-peek .doc-peek-open {
+  width: 100%;
+  margin: 7px 0 2px;
+  padding: 7px 9px;
+  border: 1px solid #477b6b;
+  border-radius: 6px;
+  background: #17382e;
+  color: #d9fff1;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.method-peek .doc-peek-open:hover,
+.method-peek .doc-peek-open:focus-visible {
+  border-color: #8bffda;
+  background: #1d4a3b;
+  outline: none;
+}
+
+@keyframes doc-reader-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .doc-reader-spinner { animation: none; }
+}
+
+@media (max-width: 820px) {
+  .doc-reader {
+    inset: 0;
+    width: auto;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .doc-reader-head {
+    padding: 11px 12px 10px;
+    gap: 10px;
+  }
+
+  .doc-reader-title { font-size: 20px; }
+  .doc-reader-original { display: none; }
+  .doc-reader-close { width: 48px; height: 48px; font-size: 24px; }
+
+  .doc-reader-body { flex-direction: column; }
+
+  .doc-reader-context {
+    width: auto;
+    max-height: 31dvh;
+    flex: none;
+    padding: 12px;
+    border-right: 0;
+    border-bottom: 1px solid #243b34;
+  }
+
+  .doc-reader-context > .doc-reader-label:first-child,
+  .doc-reader-signature,
+  .doc-reader-source,
+  .doc-reader-note { display: none; }
+
+  .doc-reader-summary { margin-bottom: 10px; font-size: 12.5px; }
+  .doc-reader-example-wrap { margin-bottom: 0; }
+  .doc-reader-frame-wrap { flex: 1; min-height: 0; }
+}
+
+@media (max-width: 480px) {
+  .doc-reader-context { max-height: 27dvh; }
+}

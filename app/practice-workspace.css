@@ -1,0 +1,479 @@
+/* Practice without the permanent 292px problem browser.
+   The browser becomes the left workspace drawer; the statement and code split
+   the canvas. On phones the two panes become a real Study/Code window. */
+
+.practice-mobile-tabs { display: none; }
+.problems-toggle { flex: none; }
+
+body.practice-page .practice-shell {
+  display: block;
+  width: 100%;
+  max-width: none;
+  padding: 14px clamp(14px, 2vw, 26px) 28px;
+}
+body.practice-page .problem-main { width: 100%; }
+body.practice-page .problem-grid {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: stretch;
+}
+body.practice-page .statement { max-height: calc(100dvh / .88 - 220px); }
+body.practice-page .workbench { min-width: 0; }
+
+body.practice-page .space-drawer .problem-list-panel {
+  border: 0;
+  background: transparent;
+}
+
+/* Desktop workspace: when a problem is open, the code canvas owns the
+   viewport. Both panes scroll independently instead of one long page. */
+@media (min-width: 1050px) {
+  body.practice-page.practice-problem-open {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh / .88);
+    min-height: calc(100dvh / .88);
+    overflow: hidden;
+  }
+  body.practice-page.practice-problem-open .top { flex: none; }
+  body.practice-page.practice-problem-open .practice-shell {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding-top: 9px;
+    padding-bottom: 10px;
+    gap: 8px;
+  }
+  body.practice-page.practice-problem-open .problem-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    gap: 8px;
+  }
+  body.practice-page.practice-problem-open .problem-head { flex: none; }
+  body.practice-page.practice-problem-open .problem-grid:not([hidden]) {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    gap: 10px;
+  }
+  body.practice-page.practice-problem-open .statement,
+  body.practice-page.practice-problem-open .workbench {
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    overflow: auto !important;
+  }
+  body.practice-page.practice-problem-open .practice-quick { display: none; }
+  body.practice-page.practice-problem-open .problem-head h1 {
+    font-size: clamp(19px, 1.8vw, 26px);
+    margin: 0;
+  }
+  body.practice-page.practice-problem-open .problem-head .sub { margin-top: 4px; }
+  body.practice-page.practice-problem-open .statement-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  body.practice-page.practice-problem-open .workbench .panel-bar {
+    position: sticky;
+    top: 0;
+    z-index: 7;
+  }
+  body.practice-page.practice-problem-open .workbench .code-editor {
+    height: clamp(300px, 42dvh, 560px);
+  }
+}
+
+/* Phones get one focused pane at a time, not a six-screen stack. */
+@media (max-width: 760px) {
+  body.practice-page { --practice-canvas: calc(100dvh / .88); }
+  body.practice-page.practice-problem-open {
+    display: flex;
+    flex-direction: column;
+    height: var(--practice-canvas);
+    min-height: var(--practice-canvas);
+    overflow: hidden;
+  }
+  body.practice-page.practice-problem-open .top { flex: none; }
+  body.practice-page.practice-problem-open .practice-shell {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 5px 6px 6px;
+  }
+  body.practice-page.practice-problem-open .problem-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    gap: 6px;
+  }
+  body.practice-page.practice-problem-open .problem-head {
+    flex: none;
+    align-items: center;
+    padding: 2px 3px 3px;
+  }
+  body.practice-page.practice-problem-open .problem-head h1 {
+    font-size: 17px;
+    line-height: 1.2;
+  }
+  body.practice-page.practice-problem-open .problem-head .sub,
+  body.practice-page.practice-problem-open .problem-head .spacer,
+  body.practice-page.practice-problem-open .practice-quick,
+  body.practice-page.practice-problem-open #source-banner { display: none; }
+  body.practice-page.practice-problem-open .problems-toggle { margin-left: auto; }
+  body.practice-page.practice-problem-open .practice-mobile-tabs {
+    display: flex;
+    flex: 0 0 46px;
+    align-items: stretch;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid #293a48;
+    border-radius: 9px;
+    background: #0c151d;
+  }
+  body.practice-page.practice-problem-open .practice-mobile-tabs button {
+    flex: 1;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #8fa8b0;
+    font: 700 12px/1 system-ui, sans-serif;
+    cursor: pointer;
+  }
+  body.practice-page.practice-problem-open .practice-mobile-tabs button[aria-selected="true"] {
+    border-color: #73bda4;
+    background: #d8f8e8;
+    color: #102019;
+  }
+  body.practice-page.practice-problem-open .problem-grid:not([hidden]) {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  body.practice-page.practice-problem-open .problem-grid > .statement,
+  body.practice-page.practice-problem-open .problem-grid > .workbench {
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    overflow: auto;
+    border-radius: 10px;
+  }
+  body.practice-page.practice-problem-open[data-practice-tab="code"] .statement { display: none; }
+  body.practice-page.practice-problem-open[data-practice-tab="study"] .workbench { display: none; }
+  body.practice-page.practice-problem-open .workbench .code-editor {
+    height: 42dvh;
+    min-height: 240px;
+  }
+  /* The editor is the working surface. On a phone the saved-work and guide
+     accordions, plus the secondary link row, push it below the fold; order
+     the canvas first and keep those controls reachable by scrolling. */
+  body.practice-page.practice-problem-open .workbench {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  body.practice-page.practice-problem-open .workbench > .practice-display { order: 1; }
+  body.practice-page.practice-problem-open .workbench > .workbench-actions { order: 2; }
+  body.practice-page.practice-problem-open .workbench > .trace-panel { order: 3; }
+  body.practice-page.practice-problem-open .workbench > .practice-exploration { order: 4; }
+  body.practice-page.practice-problem-open .workbench > .practice-saved-work { order: 0; }
+  body.practice-page.practice-problem-open .workbench > .practice-guide { order: 6; }
+  body.practice-page.practice-problem-open .workbench > .checkpoint-progress { order: 7; }
+  body.practice-page.practice-problem-open .workbench-actions .run-hint {
+    display: none;
+  }
+  body.practice-page.practice-problem-open .workbench .panel-bar {
+    overflow-x: hidden;
+  }
+  body.practice-page.practice-problem-open .workbench .panel-title {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  body.practice-page.practice-problem-open .workbench .panel-title > strong {
+    display: none;
+  }
+  body.practice-page.practice-problem-open .workbench #draft-status {
+    display: none;
+  }
+  body.practice-page.practice-problem-open .workbench #practice-language {
+    flex: 0 0 auto;
+    max-width: none;
+  }
+  body.practice-page.practice-problem-open .workbench .trace-panel {
+    position: static;
+    margin: 6px 8px;
+  }
+  body.practice-page.practice-problem-open .workbench .trace-panel pre {
+    max-height: 18dvh;
+    min-height: 45px;
+  }
+  body.practice-page.practice-problem-open .workbench .results { max-height: 20dvh; }
+  body.practice-page.practice-problem-open .approach-bar { display: none; }
+  body.practice-page.practice-problem-open .practice-saved-work[open] .approach-bar {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 420px) {
+  body.practice-page.practice-problem-open .problems-toggle { padding: 7px 8px; font-size: 11px; }
+  body.practice-page.practice-problem-open .problem-head h1 { font-size: 15px; }
+}
+
+/* The original desktop practice layout: the LeetCode problem library is a
+   permanent section beside the workspace, not a hidden drawer. Phones and
+   narrow windows keep the drawer from the rules above. */
+@media (min-width: 1050px) {
+  body.practice-page .practice-shell {
+    display: grid;
+    grid-template-columns: 292px minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+  body.practice-page .problem-main { width: 100%; }
+  body.practice-page .problems-toggle { display: none; }
+  body.practice-page .problem-list-panel {
+    position: sticky;
+    top: 86px;
+    max-height: calc(100dvh - 108px);
+  }
+  body.practice-page.practice-problem-open .practice-shell {
+    display: grid;
+    grid-template-columns: 292px minmax(0, 1fr);
+    align-items: stretch;
+    gap: 14px;
+  }
+  body.practice-page.practice-problem-open .problem-list-panel {
+    position: static;
+    height: 100%;
+    max-height: none;
+  }
+}
+
+/* ── Guided paths, type search and the path library ─────────────────────── */
+.type-chips {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 0 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.type-chips button {
+  flex: none;
+  padding: 4px 7px;
+  border: 1px solid #31493f;
+  border-radius: 999px;
+  background: #101d19;
+  color: #a9c8ba;
+  font: 650 9.5px/1.1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.type-chips button:hover { border-color: #4d7868; color: #e4fff5; }
+.type-chips button[aria-pressed="true"] {
+  border-color: #66b394;
+  background: #1b3a2f;
+  color: #d9fff2;
+}
+.empty-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.empty-actions .pill-button, .empty-actions .run { width: auto; }
+
+.path-dialog {
+  width: min(1080px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #4b376b;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(201, 182, 255, .1), transparent 38%),
+    #140f24;
+  color: #f6f0ff;
+  box-shadow: 0 30px 100px #000b;
+  overflow: hidden;
+}
+.path-dialog::backdrop { background: rgba(5, 3, 11, .78); backdrop-filter: blur(5px); }
+.path-dialog[open] { display: flex; flex-direction: column; }
+.path-dialog-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.path-dialog-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+.path-dialog-head .eyebrow { margin: 0 0 5px; color: #d8c5ff; font-size: 9px; letter-spacing: .17em; }
+.path-dialog-head h2 { margin: 0 0 6px; color: #fff7e7; font-size: clamp(20px, 2.4vw, 29px); letter-spacing: -.8px; }
+.path-dialog-head p:last-child { max-width: 720px; margin: 0; color: #b7aacb; font-size: 12px; line-height: 1.55; }
+.path-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #4b376b;
+  border-radius: 7px;
+  background: #1d1430;
+  color: #e4d7ff;
+  font: 700 15px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.path-dialog-close:hover { border-color: #d8c5ff; color: #fff; }
+
+.path-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 17px 18px;
+  border: 1px solid #5a4380;
+  border-radius: 11px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(201, 182, 255, .12), transparent 55%),
+    linear-gradient(145deg, #21183a, #151026 75%);
+}
+.path-start h3 { margin: 2px 0 4px; color: #fff7e7; font-size: 19px; letter-spacing: -.4px; }
+.path-start p { margin: 0; color: #cbbbe2; font-size: 11.5px; line-height: 1.55; }
+.path-start .eyebrow { color: #d8c5ff; font-size: 8.5px; letter-spacing: .16em; }
+.path-start-meta { display: inline-block; margin-top: 7px; color: #a99ac4; font: 650 9.5px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .05em; }
+.path-start .run { width: auto; flex: none; white-space: nowrap; }
+
+.path-section { display: flex; flex-direction: column; gap: 9px; }
+.path-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.path-section-head h3 { margin: 0; color: #e4d7ff; font-size: 13px; letter-spacing: .02em; }
+.path-overall { color: #a99ac4; font: 650 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.path-tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.path-track {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #3a2b52;
+  border-radius: 9px;
+  background: linear-gradient(160deg, #1f1634, #140f24);
+}
+.path-track-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.path-level {
+  color: #ffd28a;
+  font: 750 8px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.path-track-count { color: #a99ac4; font: 600 9.5px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.path-track h4 { margin: 0; color: #fff7e7; font-size: 15.5px; letter-spacing: -.25px; }
+.path-summary { margin: 0; color: #b7aacb; font-size: 10.5px; line-height: 1.5; }
+.path-tags { display: flex; flex-wrap: wrap; gap: 3px; }
+.path-tags span {
+  padding: 2px 5px;
+  border: 1px solid #3a2b52;
+  border-radius: 3px;
+  color: #bfaed9;
+  font: 600 8.5px/1.2 system-ui, sans-serif;
+}
+.path-meter { height: 3px; overflow: hidden; border-radius: 99px; background: #2a1e43; }
+.path-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a98ae0, #d8c5ff); }
+.path-track-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 1px; }
+.path-track-actions .path-continue { min-width: 0; overflow: hidden; padding: 6px 8px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.path-track-actions .text-button { flex: none; font-size: 9.5px; }
+.path-track-steps {
+  display: grid;
+  gap: 0;
+  max-height: 310px;
+  margin: 2px -3px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-top: 1px solid #35264d;
+}
+.path-track-steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 7px;
+  padding: 8px 3px;
+  border-bottom: 1px solid #2a1e43;
+}
+.path-track-steps li.is-solved { opacity: .74; }
+.path-step-number { color: #9d8bb8; font: 700 9px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.path-track-steps li.is-solved .path-step-number { color: #d8c5ff; }
+.path-step-open {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #e4d7ff;
+  font: 650 11.5px/1.35 system-ui, sans-serif;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: #4b376b;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.path-step-open:hover { color: #d8c5ff; text-decoration-color: currentColor; }
+.path-step-meta { display: block; margin-top: 1px; color: #a99ac4; font: 600 8.5px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-transform: uppercase; }
+.path-track-steps p { margin: 3px 0 0; color: #b7aacb; font-size: 9.5px; line-height: 1.45; }
+.path-help { margin: -2px 0 0; color: #b7aacb; font-size: 10.5px; }
+.path-empty { margin: 0; padding: 14px; border: 1px dashed #4b376b; border-radius: 8px; color: #b7aacb; font-size: 11px; line-height: 1.5; }
+
+.my-path-list { display: flex; flex-direction: column; gap: 5px; }
+.my-path-continue { display: flex; justify-content: flex-start; margin-bottom: 3px; }
+.my-path-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  gap: 7px;
+  align-items: center;
+  padding: 7px 8px;
+  border: 1px solid #2a4439;
+  border-radius: 6px;
+  background: #0e1b16;
+}
+.my-path-number { color: #78a08e; font: 700 9.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: center; }
+.my-path-meta { color: #78998a; font: 600 8.5px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-transform: uppercase; }
+.my-path-controls { display: flex; gap: 2px; }
+.my-path-control {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #304c3f;
+  border-radius: 4px;
+  background: #12241d;
+  color: #a7cbbb;
+  font: 650 10px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.my-path-control:hover:not(:disabled) { border-color: #61a98c; color: #fff; }
+.my-path-control:disabled { opacity: .35; cursor: default; }
+
+@media (max-width: 760px) {
+  .path-dialog-shell { padding: 15px; gap: 13px; }
+  .path-dialog-head { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .path-dialog-head h2 { font-size: 20px; }
+  .path-tracks { grid-template-columns: 1fr; }
+  .path-start { grid-template-columns: 1fr; gap: 10px; padding: 13px; }
+  .path-start .run { width: 100%; }
+  .my-path-row { grid-template-columns: 22px minmax(0, 1fr) auto; }
+  .my-path-meta { display: none; }
+}

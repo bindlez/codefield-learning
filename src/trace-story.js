@@ -139,7 +139,11 @@ export function storyForStep(step) {
   if (event === 'condition') {
     return prefix + 'condition was ' + conditionResult(step.result) + '.';
   }
-  if (event === 'iteration') return prefix + 'loop iteration began.';
+  if (event === 'iteration') {
+    const result = step.result;
+    const shown = result === undefined || result === null ? '' : displayOf(result);
+    return prefix + (shown ? 'iteration produced ' + shown + '.' : 'loop iteration began.');
+  }
   if (event === 'output') {
     const text = outputText(step.outputDelta);
     return prefix + 'printed ' + (text ? JSON.stringify(text) : 'an empty line') + '.';

@@ -35,10 +35,12 @@ function auth(provider, key) {
 
 async function request(url, init) {
   let response;
+  const timeout = AbortSignal.timeout(60000);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   try {
-    response = await fetch(url, {...init, redirect:'error', credentials:'omit', cache:'no-store'});
+    response = await fetch(url, {...init, signal, redirect:'error', credentials:'omit', cache:'no-store'});
   } catch (error) {
-    if (init.signal?.aborted) throw Error('Request timed out or was cancelled.');
+    if (signal.aborted) throw Error('Request timed out or was cancelled.');
     throw Error('Connection failed. Check that the server is running on this computer, allow local network access in the browser, or use the local bridge below.');
   }
   if ([401,403].includes(response.status)) throw Error('Access denied. Check the API key and allowed browser origin.');

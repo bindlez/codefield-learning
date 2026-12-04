@@ -1,0 +1,143 @@
+/* Final shared accessibility and workspace contract. Keep syntax separate from
+   the decorative palette and let content, rather than viewport clamps, scroll. */
+html body { overflow-y: auto !important; }
+html body .code-editor.code-editor--highlighted textarea.code-input {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  background: transparent !important;
+  caret-color: var(--editor-caret, #ffe099) !important;
+}
+html body .code-highlight { background: transparent !important; }
+html body .code-token-keyword { color: var(--editor-keyword, #d5a6ff) !important; }
+html body .code-token-string { color: var(--editor-string, #94f0ba) !important; }
+html body .code-token-number { color: var(--editor-number, #ffcc86) !important; }
+html body .code-token-symbol { color: #ffb6df !important; }
+html body .code-token-comment { color: var(--editor-comment, #a9b4ce) !important; font-style: italic; }
+html body .code-token-method-string { color: #70e6dd !important; }
+html body .code-token-method-array { color: #8ebfff !important; }
+html body .code-token-method-hash { color: #ff9ee0 !important; }
+html body .code-token-method-integer { color: #ffd38a !important; }
+html body .code-token-method-enumerator { color: #cbb0ff !important; }
+html body .code-token-method-generic { color: var(--editor-method, #8bd9ff) !important; }
+html body .code-token-identifier { color: var(--editor-foreground, #dbe8ff) !important; }
+html body .code-token-constant { color: var(--editor-number, #ffd38a) !important; }
+html body .code-token-operator { color: var(--editor-method, #ff9ec8) !important; }
+html body .code-token-punctuation { color: var(--editor-method, #bcb0e8) !important; }
+@media (forced-colors: active) {
+  html body .code-editor.code-editor--highlighted textarea.code-input { color: CanvasText !important; -webkit-text-fill-color: CanvasText !important; }
+  html body .code-highlight { display: none !important; }
+}
+html body :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #a9eaff !important; outline-offset: 3px; }
+html body :is(.editor-tools, .workbench-actions, .problem-head, .panel-bar) { flex-wrap: wrap; height: auto !important; overflow: visible; }
+html body :is(.editor-tools, .workbench-actions) button { min-height: 32px; }
+html body.playground-page .editor-panel > .editor-tools { flex-wrap: wrap !important; height: auto !important; overflow: visible !important; white-space: normal !important; }
+html body :is(.code-editor, .statement, .problem-main, .learn-workbench, .run-stage) { min-width: 0; }
+html body :is(.insights-tabs, .statement-tabs, .studio-tabs) { flex-shrink: 0; min-height: 36px; overflow-x: auto; }
+html body :is(.output, .compare-output, .statement-body pre, .coach-message-body pre) { overflow: auto; overflow-wrap: anywhere; }
+html body .coach { max-width: 100vw; height: 100dvh; }
+html body.playground-page .shell { height: auto !important; min-height: calc(100dvh - 56px) !important; overflow: visible !important; }
+html body.playground-page .workspace { overflow: visible !important; padding-bottom: 36px !important; }
+html body.playground-page .workspace .editor-area {
+  display: grid !important; height: auto !important; min-height: 0 !important;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 34%) !important;
+  grid-template-rows: auto auto auto !important; align-items: start !important; gap: 14px !important;
+}
+html body.playground-page .workspace .editor-area > .code-map { display: flex !important; grid-column: 1 !important; grid-row: 1 !important; max-height: none !important; flex-wrap: wrap; }
+html body.playground-page .workspace .editor-area > .editor-panel { grid-column: 1 !important; grid-row: 2 !important; height: auto !important; min-height: 480px; }
+html body.playground-page .workspace .editor-area .editor-host { flex: none !important; min-height: 400px !important; }
+html body.playground-page .workspace .editor-area .editor-preview-layout { grid-template-columns: minmax(0, 1fr) !important; height: auto !important; min-height: 400px !important; }
+html body.playground-page .workspace .editor-area .code-editor { height: clamp(360px, 52dvh, 720px) !important; min-height: 300px !important; resize: vertical; }
+html body.playground-page .editor-preview-layout > :is(.value-history-panel, .method-peek) { display: none !important; }
+html body.playground-page #editor.editor-host .editor-preview-layout { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto minmax(300px, 1fr) auto !important; }
+html body.playground-page #editor.editor-host .editor-preview-layout > .code-editor { grid-column: 1 !important; grid-row: 2 !important; }
+html body.playground-page #editor.editor-host .editor-preview-layout > .method-peek { display: none !important; }
+html body.playground-page #editor.editor-host .editor-preview-layout > .value-history-panel { display: block !important; grid-column: 1 !important; grid-row: 3 !important; height: auto !important; max-height: 160px; min-height: 60px; overflow: auto; border-top: 1px solid #4c3960; }
+html body.playground-page .code-map { gap: 8px; }
+html body.playground-page .code-map-path { flex-wrap: wrap !important; overflow: visible !important; }
+html body.playground-page .workspace .editor-area > .execution-rail {
+  grid-column: 2 !important; grid-row: 1 / 4 !important; height: auto !important;
+  overflow: visible !important; min-height: 0 !important; gap: 14px !important;
+}
+html body.playground-page .execution-rail > :is(.live-preview, .output-panel, .method-rail) {
+  display: flex !important; flex: none !important; height: auto !important; min-height: 240px !important; max-height: none !important; overflow: visible !important;
+}
+html body.playground-page .execution-rail .live-preview-body { max-height: 420px !important; overflow: auto !important; min-height: 130px; }
+html body.playground-page .execution-rail #live-preview-output { font-size: 13px !important; min-height: 90px; }
+html body.playground-page .execution-rail .compact-runner { min-height: 390px !important; height: auto !important; flex: none !important; }
+html body.playground-page .execution-rail .compact-runner-actions { display: flex !important; flex-wrap: wrap; }
+html body.playground-page .execution-rail .compact-runner-tabs { display: flex !important; min-height: 36px; }
+html body.playground-page .execution-rail .compact-runner-panes { display: block !important; min-height: 290px; }
+html body.playground-page .execution-rail .compact-runner-pane[hidden] { display: none !important; }
+html body.playground-page .execution-rail .compact-runner-pane:not([hidden]) { display: flex !important; min-height: 290px; flex-direction: column; }
+html body.playground-page .execution-rail .runner-scene .xscene-stage { min-height: 230px !important; }
+html body.playground-page .execution-rail .runner-scene .xscene-caption { display: block !important; font-size: 12px !important; }
+html body.playground-page .execution-rail .runner-scene :is(.xscene-icon,.xscene-play) { width: 32px !important; height: 32px !important; font-size: 13px !important; }
+html body.playground-page .execution-rail .runner-scene .xscene-meta { font-size: 11px !important; }
+html body.playground-page .execution-rail .method-rail { position: static !important; }
+html body.playground-page .execution-rail .method-dock { min-height: 300px !important; max-height: 500px !important; overflow: auto; }
+html body.playground-page .execution-rail .method-reader { min-height: 320px !important; max-height: 600px; }
+html body.playground-page .workspace .editor-area > .insights-panel { display: block !important; grid-column: 1 !important; grid-row: 3 !important; height: auto !important; max-height: none !important; }
+html body.playground-page .insights-body { max-height: 360px !important; overflow: auto; }
+html body.playground-page .insights-expanded .insights-body { max-height: 70dvh !important; }
+html body.playground-page .sig-rail-tabs { display: none !important; }
+.core-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 9px 12px; border-block: 1px solid #443451; background: #181023; }
+.core-tools button, .core-expand { color: #e9e2ff; background: #2b1f3d; border: 1px solid #66507b; border-radius: 7px; padding: 6px 10px; font: 600 12px/1.4 system-ui; cursor: pointer; }
+.core-tools strong { color: #a9efdc; font: 700 11px system-ui; margin-right: 5px; }
+html body.practice-page :is(.problem-main, .problem-grid, .workbench, .practice-display) { height: auto !important; max-height: none !important; overflow: visible !important; }
+html body.practice-page .practice-result-rail { height: auto !important; min-height: 480px !important; max-height: none !important; overflow: visible !important; }
+html body.practice-page .practice-result-rail .practice-result-pane:not([hidden]) { height: auto !important; min-height: 360px !important; max-height: 720px !important; overflow: auto !important; }
+html body.practice-page .practice-result-rail .xscene-stage { height: auto !important; min-height: 300px !important; }
+html body.practice-page .practice-result-rail :is(.xscene-foot,.practice-result-tabs) { flex-shrink: 0; }
+html body.learn-page :is(.learn-shell,.learn-layout,.lesson-pane,.learn-workbench) { height: auto !important; max-height: none !important; overflow: visible !important; }
+html body.learn-page :is(.lesson-main,.workbench-scroll) { height: auto !important; max-height: none !important; overflow: visible !important; }
+html body.learn-page .learn-workbench { position: sticky; top: 12px; align-self: start; }
+html body.learn-page .code-editor { min-height: 260px !important; }
+html body .core-panel-dialog .core-expanded-panel.learn-workbench { position: static !important; }
+.core-study-tools { margin: 16px 0; border: 1px solid #534162; border-radius: 12px; padding: 12px; }
+.core-study-tools > summary { cursor: pointer; color: #d7c5f8; font-weight: 700; }
+@media(max-width: 1000px) { html body.learn-page .learn-workbench { position: static; } }
+.core-tools button:hover, .core-expand:hover { border-color: #c7a9ff; background: #3a2951; }
+.core-expand { align-self: flex-end; margin: 7px; }
+.core-panel-dialog { width: min(1280px, 96vw); max-width: 96vw; height: 92dvh; max-height: 92dvh; padding: 14px; color: #f5efff; background: #120d20; border: 1px solid #8d6cb8; border-radius: 16px; overflow: auto; }
+.core-panel-dialog::backdrop { background: #04020ce0; }
+.core-panel-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.core-panel-dialog > header button { padding: 9px 15px; color: #f5efff; background: #392848; border: 1px solid #9d7abb; border-radius: 8px; cursor: pointer; }
+html body .core-panel-dialog .core-expanded-panel { width: 100% !important; max-height: none !important; height: auto !important; min-height: 70dvh !important; overflow: auto !important; }
+html body .core-panel-dialog .core-expanded-panel .compact-runner { min-height: 65dvh !important; }
+html body .core-panel-dialog .core-expanded-panel .xscene-stage { min-height: 50dvh !important; }
+html body .core-panel-dialog .core-expanded-panel .insights-body { max-height: none !important; }
+html body .core-panel-dialog .compact-runner-tabs { display: flex !important; }
+html body .core-panel-dialog .compact-runner-panes { display: block !important; }
+html body .core-panel-dialog .compact-runner-pane[hidden] { display: none !important; }
+html body .core-panel-dialog .compact-runner-pane:not([hidden]) { display: flex !important; flex-direction: column; min-height: 60dvh; }
+html body .core-panel-dialog .core-expand { display: none !important; }
+@media(max-width: 1000px) {
+  html body.playground-page .workspace .editor-area { display: flex !important; flex-direction: column !important; }
+  html body.playground-page .workspace .editor-area > * { width: 100% !important; }
+  html body.playground-page .execution-rail { order: 3; }
+  html body.playground-page .insights-panel { order: 4; }
+}
+@media(max-width: 600px) {
+  html body :is(.panel-bar, .problem-head, .workbench-actions) { gap: 8px; padding: 10px !important; }
+  html body button { min-height: 36px; }
+  html body.playground-page .workspace { padding-inline: 10px !important; }
+  html body.playground-page .execution-rail .compact-runner { min-height: 390px !important; }
+}
+@media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+/* Important rules in this named layer precede old unlayered theme overrides.
+   Compact mode uses the same readable document flow instead of hidden tabs. */
+@layer core-visibility {
+  @media(max-width: 1000px) {
+    body.playground-page .workspace, body.playground-page .editor-area,
+    body.playground-page .execution-rail { height: auto !important; max-height: none !important; overflow: visible !important; }
+    body.playground-page .editor-area { display: flex !important; flex-direction: column !important; }
+    body.playground-page .execution-rail > :is(.live-preview,.output-panel,.method-rail) { display: flex !important; flex: none !important; min-height: 280px !important; height: auto !important; max-height: none !important; }
+    body.playground-page #editor, body.playground-page #editor .editor-preview-layout { height: auto !important; min-height: 400px !important; max-height: none !important; }
+    body.playground-page #editor .code-editor { height: 360px !important; min-height: 300px !important; max-height: none !important; }
+    body.learn-page .learn-shell { display: flex !important; flex-direction: column !important; height: auto !important; max-height: none !important; overflow: visible !important; }
+    body.learn-page :is(.lesson-pane,.learn-workbench) { width: 100% !important; flex: none !important; height: auto !important; max-height: none !important; overflow: visible !important; }
+    body.practice-page .practice-display { display: flex !important; flex-direction: column !important; height: auto !important; max-height: none !important; }
+    body.practice-page :is(.practice-pad-column,.practice-result-rail) { width: 100% !important; flex: none !important; height: auto !important; max-height: none !important; }
+    body.practice-page :is(.sig-docs-button,#problem-link) { display: inline-flex !important; }
+  }
+}

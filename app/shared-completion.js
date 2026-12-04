@@ -17,12 +17,22 @@ import {crystalMethods,crystalTypeAliases} from './crystal-methods.js';
 const operationNames = operations => [...new Set(operations.map(item => item.label))];
 const cNames = type => operationNames(cOperations(type, 'value'));
 const elixirNames = type => operationNames(elixirOperations(type, 'value'));
-const goNames = type => operationNames(goOperations(type, 'value').filter(item => /^(?:[A-Za-z_]\w*\.)?[A-Za-z_]\w*\(/.test(item.code)));
+const goNames = type => [...new Set(goOperations(type, 'value')
+  .map(item => item.code.match(/^(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\(/))
+  .filter(Boolean)
+  .map(match => match[1]))];
 
 // Languages whose methods come from local catalogues instead of a runtime.
 const memberNames = {
   c: {String:cNames('String'),Array:cNames('Array'),int:cNames('int'),double:cNames('double'),float:cNames('float'),long:cNames('long'),size_t:cNames('size_t'),Character:cNames('Character'),bool:cNames('bool')},
-  ruby: {String:['bytes','chars','chomp','downcase','empty?','end_with?','include?','length','lines','reverse','size','split','start_with?','strip','to_s','upcase'],Array:['each_cons','first','join','last','length','push','reverse','size','sort','uniq']},
+  ruby: {
+    String: ['bytes','bytesize','capitalize','chars','chomp','chop','count','delete','downcase','each_char','empty?','end_with?','gsub','include?','index','length','lines','ljust','match?','next','ord','reverse','rindex','scan','size','slice','split','start_with?','strip','sub','succ','to_f','to_i','to_s','to_sym','upcase'],
+    Array: ['all?','any?','count','each','each_cons','each_with_index','each_with_object','empty?','filter','find','first','flatten','group_by','include?','join','last','length','map','max','min','none?','pop','push','reduce','reject','reverse','select','size','sort','sum','tally','take','uniq','zip'],
+    Hash: ['all?','any?','count','default','delete','dig','each','empty?','fetch','group_by','has_key?','include?','key?','keys','map','merge','select','size','sort_by','to_a','transform_keys','transform_values','values'],
+    Set: ['add','add?','clear','delete','delete?','difference','disjoint?','each','empty?','include?','intersection','member?','merge','size','subset?','subtract','superset?','to_a','to_set','union'],
+    Integer: ['abs','bit_length','ceil','clamp','coerce','digits','div','divmod','downto','even?','fdiv','floor','gcd','integer?','lcm','modulo','negative?','next','odd?','positive?','pow','pred','remainder','round','succ','times','to_f','to_i','to_s','truncate','upto','zero?'],
+    Float: ['abs','ceil','coerce','divmod','finite?','floor','infinite?','modulo','nan?','negative?','positive?','round','to_f','to_i','to_s','truncate','zero?']
+  },
   go: {string:goNames('string'),Array:goNames('Array'),'[]string':goNames('[]string'),'[]int':goNames('[]int'),'[]float64':goNames('[]float64'),'[]byte':goNames('[]byte'),'map[string]int':goNames('map[string]int'),int:goNames('int'),float64:goNames('float64'),uint64:goNames('uint64')},
   elixir: {String:elixirNames('String'),List:elixirNames('List'),Array:elixirNames('Array'),Range:elixirNames('Range'),Map:elixirNames('Map'),MapSet:elixirNames('MapSet'),Integer:elixirNames('Integer'),Float:elixirNames('Float'),Boolean:elixirNames('Boolean'),Tuple:elixirNames('Tuple')}
 };
@@ -37,6 +47,30 @@ const catalogs = {
 };
 const typeAliases = {csharp:csharpTypeAliases,java:javaTypeAliases,crystal:crystalTypeAliases,rust:{str:'&str'}};
 const properties = {csharp:csharpProperties};
+// Static helpers are not callable on an instance, so they stay out of dot
+// completion and the instance-method index. They remain documented in the
+// language guide and the official reference.
+const staticMembers = {
+  csharp: {
+    Array: new Set(['BinarySearch', 'Copy', 'IndexOf', 'LastIndexOf', 'Reverse', 'Sort']),
+    String: new Set(['Join']),
+    Integer: new Set(['TryParse']),
+    Double: new Set(['IsInfinity', 'IsNaN', 'TryParse']),
+    Boolean: new Set(['TryParse'])
+  },
+  java: {
+    Integer: new Set(['compare', 'parseInt', 'valueOf']),
+    Double: new Set(['compare', 'parseDouble', 'valueOf']),
+    Boolean: new Set(['compare', 'parseBoolean', 'valueOf'])
+  },
+  rust: {
+    usize: new Set(['abs', 'is_negative']),
+    u8: new Set(['abs', 'is_negative']),
+    u16: new Set(['abs', 'is_negative']),
+    u32: new Set(['abs', 'is_negative']),
+    u64: new Set(['abs', 'is_negative'])
+  }
+};
 // Python calls its list/dict types `list`/`dict` in the documentation.
 const docOwners = {
   python: {String:['String','str'],Array:['Array','list'],Hash:['Hash','dict'],Set:['Set']},
@@ -69,6 +103,7 @@ export function memberMethods(language, type, {docs=true} = {}) {
   if (docs) {
     const owners = docOwners[language]?.[key] || [key];
     for (const doc of content[language]?.docs || []) {
+      if (doc.static) continue;
       const owner = doc.name.split(/[.#]/)[0];
       if (!owners.includes(owner)) continue;
       const name = doc.name.split(/[.#]/).at(-1).replace(/\(\)$/,'');
@@ -76,6 +111,13 @@ export function memberMethods(language, type, {docs=true} = {}) {
     }
   }
   return [...names].filter(Boolean).sort();
+}
+
+/** Members that are callable on an instance, excluding static helpers. */
+export function instanceMembers(language, type, options = {}) {
+  const key = catalogKeyFor(language, type);
+  const hidden = staticMembers[language]?.[key];
+  return memberMethods(language, type, options).filter(name => !hidden?.has(name));
 }
 
 const callLanguages = new Set(['rust', 'cpp', 'csharp', 'java', 'python', 'javascript']);
@@ -112,7 +154,10 @@ export function sharedCompletion(language, source, caret, context, bindings = {}
   const inferred = resolveContext(language,source,caret,context,bindings);
   const type = inferred?.type || bindings[context.receiver];
   if (!type || inferred?.unknown) {
-    const docs=content[language]?.docs || [];
+    const docs=(content[language]?.docs || []).filter(doc=>{
+      const parts=doc.name.split(/[.#]/);
+      return !(parts.length>1 && staticMembers[language]?.[parts.at(-2)]?.has(parts.at(-1)));
+    });
     if(['c','go','elixir'].includes(language)){
       const receiver=context.receiver||'value';
       const suggestions=docs.map(doc=>{
@@ -128,10 +173,20 @@ export function sharedCompletion(language, source, caret, context, bindings = {}
     }
     const names=new Set(docs.map(doc=>doc.name.split(/[.#]/).at(-1).replace(/\(\)$/,'')));
     if(language==='ruby')for(const name of ['keys','values','fetch','key?','has_key?','merge','delete','each','map','select','size','empty?','include?','push','chars','split','tally'])names.add(name);
-    return [...names].filter(name=>name && name.startsWith(context.prefix || '')).sort().map(label=>({label,insert:label,detail:'Reference suggestion · receiver type unknown'}));
+    const docFor=new Map(docs.map(doc=>[doc.name.split(/[.#]/).at(-1).replace(/\(\)$/,''),doc]));
+    return [...names].filter(name=>name && name.startsWith(context.prefix || '')).sort().map(label=>{
+      const owner=docFor.get(label)?.name.split(/[.#]/).at(-2) || '';
+      const call=methodInsert(language,owner,label);
+      return {label,insert:call?.insert || label,cursorOffset:call?.cursorOffset,detail:'Reference suggestion · receiver type unknown'};
+    });
   }
   const prefixCalls=(context.chain || []).length ? [] : prefixOperations(language,type,context.receiver).filter(item=>item.label.toLowerCase().startsWith((context.prefix || '').toLowerCase())).map(item=>({label:item.label,insert:item.code,replaceReceiver:true,detail:item.description?item.code+' · '+item.description:item.code+' · function',receiverType:type}));
-  if(language==='javascript')return [...prefixCalls,...javascriptCompletion({...context,source,caret,bindings})];
+  if(language==='javascript'){
+    const items=[...prefixCalls,...javascriptCompletion({...context,source,caret,bindings})];
+    // Collection methods already cover keys/values/entries. Keep those instead
+    // of showing a second, unrelated Object.* conversion with the same label.
+    return [...new Map(items.map(item=>[item.label,item])).values()];
+  }
   if(language==='go' && !(context.chain || []).length){
     for(const operation of goOperations(type,context.receiver)){
       const match=operation.code.match(/^(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\(/);
@@ -142,11 +197,15 @@ export function sharedCompletion(language, source, caret, context, bindings = {}
     if(language==='elixir' || language==='go') return [...new Map(prefixCalls.map(item=>[item.insert,item])).values()];
   // C functions are always calls; never offer their bare names.
   if(language==='c') return [...new Map(prefixCalls.map(item=>[item.label,item])).values()];
-  const names = new Set(memberMethods(language,type));
+  const names = new Set(instanceMembers(language,type));
   if(language==='ruby' && type==='Hash')for(const name of ['keys','values','fetch','key?','has_key?','merge','delete','each','map','select','size','empty?','include?','default','default='])names.add(name);
   if (language==='ruby' && type==='Set') for(const name of ['add','add?','include?','member?','delete','delete?','merge','subtract','union','intersection','difference','to_a','to_set','size','empty?','each','clear']) names.add(name);
   if (language==='ruby' && ['Array','Hash','Set'].includes(type)) for(const name of ['tally','map','select','filter','find','count','each','reduce','group_by','any?','all?','none?']) names.add(name);
-  return [...prefixCalls,...[...names].filter(name=>name.startsWith(context.prefix || '')).sort().map(label=>({label,insert:label,detail:language==='python'?pythonGuide(label).description:type+' method',receiverType:type}))];
+  const items=[...prefixCalls,...[...names].filter(name=>name.startsWith(context.prefix || '')).sort().map(label=>{
+    const call=methodInsert(language,type,label);
+    return {label,insert:call?.insert || label,cursorOffset:call?.cursorOffset,detail:language==='python'?pythonGuide(label).description:type+' method',receiverType:type};
+  })];
+  return [...new Map(items.map(item=>[item.label,item])).values()];
 }
 
 export async function completeWithRuntime(language,source,caret,context,bindings={}) {
@@ -158,7 +217,10 @@ export async function completeWithRuntime(language,source,caret,context,bindings
     try{
       const docs=await Promise.race([pythonDocs(type),new Promise(resolve=>setTimeout(()=>resolve(null),1000))]);
       if(!docs)return fallback;
-      return [...fallback.filter(item=>item.replaceReceiver),...Object.keys(docs).filter(name=>name.startsWith(context.prefix || '')).sort().map(label=>({label,insert:label,detail:docs[label].split('\n')[0] || type+' method',receiverType:type}))];
+      return [...fallback.filter(item=>item.replaceReceiver),...Object.keys(docs).filter(name=>name.startsWith(context.prefix || '')).sort().map(label=>{
+        const call=methodInsert('python',type,label);
+        return {label,insert:call?.insert || label,cursorOffset:call?.cursorOffset,detail:docs[label].split('\n')[0] || type+' method',receiverType:type};
+      })];
     }catch{return fallback;}
   }
   if(language!=='ruby') return fallback;

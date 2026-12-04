@@ -58,18 +58,29 @@ function addValues(host, model) {
   host.append(card);
 }
 
-export function renderLiveInsight(host, {source = '', trace = null} = {}) {
+export function renderLiveInsight(host, {source = '', trace = null, index = null} = {}) {
   if (!host) return null;
   const steps = Array.isArray(trace?.steps) ? trace.steps : [];
   if (!steps.length) {
     clear(host);
     return null;
   }
-  const index = liveInsightIndex(steps, source);
-  const model = buildSceneModel({source, steps, index});
+  // The selected replay step wins, so this panel and the focus card describe
+  // the same iteration, including a trailing END step.
+  const selected = Number.isInteger(index) ? Math.max(0, Math.min(steps.length - 1, index)) : null;
+  const active = selected !== null ? selected : liveInsightIndex(steps, source);
+  const model = buildSceneModel({source, steps, index: active});
   if (model.empty) {
     clear(host);
     return null;
+  }
+  // A terminal END step has no variable snapshot of its own. Keep the END
+  // header and line (so the panel still follows the scene), but carry the last
+  // informative step's values into the card instead of showing an empty panel.
+  let valueModel = model;
+  if (steps[active]?.event === 'end') {
+    const lastRich = liveInsightIndex(steps, source);
+    if (lastRich !== active && lastRich >= 0) valueModel = buildSceneModel({source, steps, index: lastRich});
   }
 
   const focus = model.condition ? 'condition' : model.iteration ? 'iteration' : model.recentCondition ? 'condition' : model.event;
@@ -116,6 +127,13 @@ export function renderLiveInsight(host, {source = '', trace = null} = {}) {
     current.append(element('code', 'live-value-display', iteration.item.display));
     card.append(current);
 
+    if (iteration.result) {
+      const produced = element('div', 'live-iteration-produced');
+      produced.append(caption('PRODUCED'));
+      produced.append(element('code', 'live-value-display', iteration.result));
+      card.append(produced);
+    }
+
     if (iteration.expression) {
       const body = element('div', 'live-expression');
       body.append(caption('BODY'));
@@ -136,7 +154,7 @@ export function renderLiveInsight(host, {source = '', trace = null} = {}) {
     host.append(card);
   }
 
-  addValues(host, model);
+  addValues(host, valueModel);
   return model;
 }
 

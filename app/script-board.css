@@ -483,8 +483,8 @@ body {
   .board-hero-actions { width: 100%; justify-content: space-between; }
   .board-title-row { gap: 7px; }
   .board-hero h1 { font-size: 22px; }
-  .hierarchy-row { flex-basis: 148px; }
-  .shelf-card { flex-basis: 196px; }
+  .hierarchy-row { flex-basis: 164px; }
+  .shelf-card { flex-basis: 216px; }
   .component-board { min-height: 430px; }
   .statusbar-left { max-width: 64%; line-height: 1.4; }
   .statusbar-version { display: none; }

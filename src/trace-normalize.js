@@ -288,6 +288,9 @@ export function buildTrace(input = {}) {
     const changes = keepChange ? diffSnapshots(previousVars, vars, { maxChanges: 50 }) : [];
     const event = normalizeEvent(raw.event, changes, raw);
     const end = event === 'end';
+    const iterationResult = event === 'iteration' && Object.hasOwn(raw, 'result')
+      ? resultDescriptor(raw.result, formatter)
+      : null;
     const stack = end ? [] : Array.isArray(raw.stack) && raw.stack.length ? raw.stack : [entryFrame];
     const step = {
       event,
@@ -296,7 +299,7 @@ export function buildTrace(input = {}) {
       stack,
       snapshot: end ? null : { frameId: stack[stack.length - 1]?.id ?? 'f1', vars },
       changes,
-      result: event === 'condition' ? conditionValue(raw.result) : event === 'return' ? resultDescriptor(raw.result, formatter) : null,
+      result: event === 'condition' ? conditionValue(raw.result) : event === 'return' ? resultDescriptor(raw.result, formatter) : iterationResult,
       error: event === 'exception' ? normalizeError(raw.error || input.error || { type: 'Error', message: 'Uncaught exception', line }) : null,
       outputDelta: typeof raw.outputDelta === 'string' ? raw.outputDelta : ''
     };

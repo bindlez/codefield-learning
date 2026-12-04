@@ -126,16 +126,56 @@ export function decodeEntities(text = '') {
 
 const plain = html => decodeEntities(String(html).replace(/<[^>]+>/g, '\n')).replace(/\n{2,}/g, '\n').trim();
 
-/** LeetCode puts one example per <pre> block; extract the published input/output strings. */
+/**
+ * Extract published example pairs from either LeetCode HTML shape.
+ *
+ * Older problems use one <pre> block per example. Current problems use
+ * paragraph/div blocks with <strong>Input:</strong> and
+ * <strong>Output:</strong> labels. Both must behave the same: a missing
+ * example is worse than a cosmetic parsing miss because it turns a known
+ * check into a self-check row that can never pass.
+ */
 export function examplesFromContent(html = '') {
-  const blocks = String(html).match(/<pre[\s\S]*?<\/pre>/gi) || [];
+  const text = decodeEntities(String(html)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|pre|li|tr|h[1-6]|blockquote)>/gi, '\n')
+    .replace(/<[^>]+>/g, ''))
+    .replace(/\u00a0/g, ' ')
+    .replace(/\r\n?/g, '\n');
+  const lines = text.split('\n').map(line => line.replace(/\s+/g, ' ').trim());
   const examples = [];
-  for (const block of blocks) {
-    const text = plain(block);
-    const input = /Input:\s*([\s\S]*?)(?:\n|Output:)/.exec(text)?.[1]?.trim();
-    const output = /Output:\s*([\s\S]*?)(?:\n|Explanation:|$)/.exec(text)?.[1]?.trim();
-    if (output) examples.push({ input: input || '', output });
+  let current = null;
+  let capturing = '';
+  const finish = () => {
+    if (current?.output) examples.push({ input: current.input.trim(), output: current.output.trim() });
+    current = null;
+    capturing = '';
+  };
+  for (const line of lines) {
+    if (!line) continue;
+    const input = /^Input:\s*(.*)$/i.exec(line);
+    if (input) {
+      finish();
+      current = { input: input[1], output: '' };
+      capturing = 'input';
+      continue;
+    }
+    const output = /^Output:\s*(.*)$/i.exec(line);
+    if (output && current) {
+      current.output = output[1];
+      capturing = 'output';
+      continue;
+    }
+    if (/^(?:Explanation|Constraints|Follow up|Note|Example\s+\d+)\s*:/i.test(line)) {
+      finish();
+      continue;
+    }
+    if (!current) continue;
+    if (capturing === 'input' && !current.output) current.input += ' ' + line;
+    else if (capturing === 'output' && !current.output) current.output = line;
+    else if (capturing === 'output') current.output += ' ' + line;
   }
+  finish();
   return examples;
 }
 
@@ -158,12 +198,31 @@ export async function fetchCatalogPage(offset, size, filters = {}) {
   };
 }
 
+const typeAliases = new Map([
+  ['array','array'],['arrays','array'],['string','string'],['strings','string'],
+  ['hash','hash-table'],['hash-table','hash-table'],['hashmap','hash-table'],['hash-map','hash-table'],['hashing','hash-table'],
+  ['two-pointer','two-pointers'],['two-pointers','two-pointers'],['window','sliding-window'],['sliding-window','sliding-window'],
+  ['binary-search','binary-search'],['stack','stack'],['linked-list','linked-list'],['tree','tree'],['trees','tree'],
+  ['binary-tree','binary-tree'],['graph','graph'],['graphs','graph'],['dp','dynamic-programming'],
+  ['dynamic-programming','dynamic-programming'],['backtracking','backtracking'],['heap','heap-priority-queue'],
+  ['priority-queue','heap-priority-queue'],['greedy','greedy'],['math','math'],['matrix','matrix']
+]);
+const tagNames = new Set(index.flatMap(question => (question.tags || []).flatMap(topic => [topic.slug, String(topic.name || '').toLowerCase().replace(/\s+/g, '-')])));
+function tagForQuery(query) {
+  const normalized = String(query || '').trim().toLowerCase().replace(/\s+/g, '-');
+  if (!normalized) return '';
+  const alias = typeAliases.get(normalized);
+  if (alias) return alias;
+  return tagNames.has(normalized) ? normalized : '';
+}
+
 export async function searchProblems({ query = '', difficulty = '', tag = '', limit = 30, skip = 0, refresh = false } = {}) {
   const filters = {};
   const level = String(difficulty).toUpperCase();
   if (['EASY', 'MEDIUM', 'HARD'].includes(level)) filters.difficulty = level;
-  if (tag) filters.tags = [String(tag)];
-  if (query) filters.searchKeywords = String(query).slice(0, 100);
+  const typedTag = tag ? '' : tagForQuery(query);
+  if (tag || typedTag) filters.tags = [String(tag || typedTag)];
+  if (query && !typedTag) filters.searchKeywords = String(query).slice(0, 100);
   const size = Math.min(Math.max(Number(limit) || 30, 1), 60);
   const offset = Math.max(Number(skip) || 0, 0);
   try {
@@ -172,7 +231,7 @@ export async function searchProblems({ query = '', difficulty = '', tag = '', li
     }, { refresh });
     return { ...data, offset, limit: size };
   } catch (error) {
-    return {...filterCatalog(index, {query, difficulty, tag, skip:offset, limit:size}), warning:error.message};
+    return {...filterCatalog(index, {query: typedTag ? '' : query, difficulty, tag: tag || typedTag, skip:offset, limit:size}), warning:error.message};
   }
 }
 
@@ -230,6 +289,14 @@ export async function getProblem(slug, { preferLive = false } = {}) {
       source: 'leetcode'
     };
   });
+  // Older cached records were written before the paragraph-form parser
+  // existed. Derive missing examples from their sanitized statement so a
+  // cache hit does not silently downgrade every published case to a
+  // self-check.
+  if (!Array.isArray(data.examples) || !data.examples.length) {
+    const examples = examplesFromContent(data.content || '');
+    if (examples.length) data.examples = examples;
+  }
   return seed ? {...seedDetail(seed), snippets:{...seedDetail(seed).snippets, ...data.snippets}} : data;
 }
 export async function getPublicProgress(username) {

@@ -1,14 +1,15 @@
 import {drills} from './ai-drills.js';
 import {askConnected as askModel} from './connection.js';
-import {initCoach} from './ai.js';
+import {lazyCoach} from './lazy-coach.js';
 import {problemMessages,parseProblems,readProblemSource} from './problem-set.js';
 const el = id => document.getElementById(id);
 let coach;
 export const modelSettings = () => coach.connection();
+export const modelSettingsReady = async () => { await coach.ready(); return coach.connection(); };
 
 export function initAI({context,saveProblems}) {
   let controller, drafts = [];
-  coach = initCoach({context: () => {
+  coach = lazyCoach({context: () => {
     const {language, code, selection, lastRun, challenge} = context();
     return {mode:'playground', language, code:selection || code, output:lastRun && JSON.stringify(lastRun.result), details:challenge};
   }});
@@ -23,7 +24,7 @@ export function initAI({context,saveProblems}) {
     controls.forEach(control=>control.disabled=true);
     el('ai-cancel').hidden = false;
     status.textContent = message;
-    try { await action(controller.signal); }
+    try { await coach.ready(); await action(controller.signal); }
     catch (error) { status.textContent = controller.signal.aborted ? 'Request cancelled or timed out.' : error.message; }
     finally {
       clearTimeout(timer);

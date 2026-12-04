@@ -1,4 +1,5 @@
 import {coachPanel} from './coach-panel.js';
+import {formatCoachContext} from './ai-context.js';
 import {browserProviders, chatResponse, discover, askConnected} from './connection.js';
 import { drills } from './ai-drills.js';
 import { renderMarkdown } from './markdown.js';
@@ -321,14 +322,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     try {
       current = context() || {};
     } catch {}
-    const lines = [];
-    lines.push(`Mode: ${current.mode || 'playground'}`);
-    if (current.title) lines.push(`Title: ${current.title}`);
-    if (current.language) lines.push(`Language: ${current.language}`);
-    if (current.details) lines.push(String(current.details).slice(0, 3500));
-    if (includeCode.checked && current.code) lines.push(`Current code:\n\`\`\`${current.language || 'javascript'}\n${String(current.code).slice(0, 7000)}\n\`\`\``);
-    if (includeCode.checked && current.output) lines.push(`Latest output or test result:\n\`\`\`\n${String(current.output).slice(0, 2500)}\n\`\`\``);
-    return lines.join('\n');
+    return formatCoachContext(current, includeCode.checked);
   }
 
   function connection() {
@@ -344,6 +338,8 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     if (!question) return;
     const model = modelInput.value.trim();
     if (!model) {
+      open();
+      input.value = question;
       showView('setup');
       if(providerSelect.value==='gemini'){notify('Enter your Gemini key, then choose an available model.',true);keyInput.focus();return;}
       notify('Choose a model first. Start Ollama, Strata, or LM Studio, then choose Detect local model.', true);

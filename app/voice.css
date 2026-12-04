@@ -36,3 +36,71 @@ details summary{cursor:pointer;color:var(--cf-b5ddcf,#b5ddcf)}
 #output{border:1px solid var(--cf-2b4143,#2b4143)}
 .voice-shortcuts{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
 .voice-shortcuts button{min-height:36px;padding:6px 10px;background:var(--cf-1a3030,#1a3030);font-size:13px}
+
+.voice-provider{
+  display:flex;
+  align-items:center;
+  gap:6px 12px;
+  flex-wrap:wrap;
+  margin:0 0 10px;
+  color:var(--cf-9fb8b4,#9fb8b4);
+  font-size:12.5px;
+  line-height:1.45;
+}
+.voice-provider label{display:flex;align-items:center;gap:6px;color:var(--cf-c7ded8,#c7ded8)}
+.voice-provider select{min-height:34px;padding:4px 8px;font-size:13px}
+.voice-provider p{margin:0;min-width:0;max-width:78ch;overflow-wrap:anywhere}
+
+@media(max-width:700px){
+  .voice-provider{gap:3px 8px;margin-bottom:7px;font-size:11.5px}
+  .voice-provider p{flex-basis:100%}
+}
+
+.voice-mobile-tabs{display:none}
+@media(max-width:700px){
+  /* The phone workspace is a three-view window: code, output, and the voice
+     controls. The desktop stack put all three below the fold at once. */
+  .voice-heading{
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    margin:0 0 2px;
+  }
+  .voice-heading h1{font-size:1.08rem;letter-spacing:-.025em;margin:0}
+  .voice-heading p{display:none}
+  .voice-actions{position:static}
+  .voice-mobile-tabs{
+    display:flex;
+    gap:4px;
+    margin:0 0 8px;
+    padding:4px;
+    border:1px solid var(--cf-344c4d,#344c4d);
+    border-radius:10px;
+    background:var(--cf-0c151d,#0c151d);
+  }
+  .voice-mobile-tabs button{
+    flex:1;
+    min-height:38px;
+    padding:6px 8px;
+    border-color:transparent;
+    background:transparent;
+    color:var(--cf-8fa8b0,#8fa8b0);
+  }
+  .voice-mobile-tabs button[aria-selected="true"]{
+    border-color:var(--cf-73bda4,#73bda4);
+    background:var(--cf-d8f8e8,#d8f8e8);
+    color:var(--cf-102019,#102019);
+  }
+  body[data-voice-tab="code"] #command-form,
+  body[data-voice-tab="code"] .voice-shortcuts,
+  body[data-voice-tab="output"] #command-form,
+  body[data-voice-tab="output"] .voice-shortcuts,
+  body[data-voice-tab="code"] .voice-grid aside,
+  body[data-voice-tab="output"] .voice-editor,
+  body[data-voice-tab="voice"] .voice-grid{display:none}
+  body[data-voice-tab="code"] .voice-editor > h2{display:none}
+  body[data-voice-tab="code"] #editor{height:calc(100dvh / .88 - 370px);min-height:260px}
+  body[data-voice-tab="output"] .voice-grid aside{min-height:60dvh}
+  body[data-voice-tab="output"] #output{max-height:52dvh}
+  body[data-voice-tab="voice"] #command-form{margin-top:6px}
+}

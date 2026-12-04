@@ -61,21 +61,29 @@ function body(section, name) {
   return toHtml(text(section.text, name + '.text'));
 }
 
+/** Preserve HTML that has already been normalized by a pack merge. */
+function richText(value, name, required = true) {
+  const raw = text(value, name, required);
+  return /^\s*</.test(raw) ? raw : toHtml(raw);
+}
+
 function sectionType(section) {
   if (typeof section === 'string') return 'prose';
   if (!section || typeof section !== 'object' || Array.isArray(section)) fail('Each tutorial section must be a string or an object');
   if (section.type) return section.type;
   if (section.question) return 'quiz';
+  if (section.prompt) return 'retrieval';
   if (section.code) return 'code';
+  if (section.task && section.starter) return 'lab';
   if (section.html !== undefined || section.text !== undefined) return 'prose';
-  fail('A tutorial section needs a type (prose, code, callout, or quiz)');
+  fail('A tutorial section needs a type (prose, code, callout, quiz, retrieval, or lab)');
 }
 
 function normalizeSection(section, tutorial) {
   if (typeof section === 'string') return { type: 'prose', html: toHtml(section) };
   const type = sectionType(section);
-  if (!['prose', 'code', 'callout', 'quiz'].includes(type)) {
-    fail('Unknown section type "' + type + '". Use prose, code, callout, or quiz');
+  if (!['prose', 'code', 'callout', 'quiz', 'retrieval', 'lab'].includes(type)) {
+    fail('Unknown section type "' + type + '". Use prose, code, callout, quiz, retrieval, or lab');
   }
   if (type === 'prose') return { type, html: body(section, 'prose') };
   if (type === 'callout') {
@@ -94,6 +102,29 @@ function normalizeSection(section, tutorial) {
       label: text(section.label, 'code.label', false),
       caption: text(section.caption, 'code.caption', false),
       runnable: section.runnable !== false
+    };
+  }
+  if (type === 'retrieval') {
+    return {
+      type,
+      title: text(section.title, 'retrieval.title', false),
+      prompt: text(section.prompt, 'retrieval.prompt'),
+      hint: text(section.hint, 'retrieval.hint', false),
+      answer: richText(section.answer, 'retrieval.answer')
+    };
+  }
+  if (type === 'lab') {
+    const expected = section.expected ?? section.expect;
+    return {
+      type,
+      language: text(section.language, 'lab.language', false) || tutorial.language,
+      title: text(section.title, 'lab.title'),
+      task: richText(section.task, 'lab.task'),
+      starter: text(section.starter, 'lab.starter', false),
+      expected: text(expected, 'lab.expected'),
+      hints: list(section.hints, 'lab.hints').map((hint, index) => text(hint, 'lab hint ' + (index + 1))),
+      solution: text(section.solution, 'lab.solution', false),
+      loot: richText(text(section.loot, 'lab.loot', false) || 'You cleared it. Explain the key line before moving on.', 'lab.loot', false)
     };
   }
   const options = list(section.options, 'quiz.options').map((option, index) => text(option, 'quiz option ' + (index + 1)));
@@ -322,7 +353,13 @@ export function contentCurriculum(pack) {
     title: path.title,
     blurb: path.summary,
     language: path.language,
-    lessonIds: [...path.tutorialIds]
+    lessonIds: [...path.tutorialIds],
+    stages: path.stages.map(stage => ({
+      title: stage.title,
+      summary: stage.summary,
+      lessonIds: [...stage.tutorials],
+      problemSlugs: [...stage.problems]
+    }))
   }));
   const lessons = pack.paths.flatMap(path => path.tutorialIds.map(id => tutorialAsLesson(tutorialById.get(id), path)));
   return { tracks, lessons };

@@ -1,17 +1,74 @@
 import {progressCharts} from './progress-charts.js';
 import {extraPaths} from './learning-paths-extra.js';
 import {stageLessons} from './path-stage-lessons.js';
+import {pathDepth} from './path-depth.js';
 import {paths as originalPaths} from './learning-paths-data.js';
 const paths=[...originalPaths,...extraPaths];
 import {languages,languageOptions} from './languages.js';
-import {catalogIndex} from './practice-data.js';
 import {mountStudyBoard} from './learning-board.js';
+import {mountRecallDeck} from './recall-deck.js';
+import {buildLedgerCards, completedLessonIds, loadRecallState} from './recall-model.js';
+import {mountLearningLoop} from './learning-loop.js';
+import {curriculumIndex} from './content/curriculum-index.js';
+import {catalogPathProblems,catalogDifficulty} from './catalog-summary.js';
+import {curriculum as coreCurriculum} from './curriculum.js';
+import {mountPanelDrawer} from './panel-drawer.js';
 
 const $=selector=>document.querySelector(selector);
+const pathDrawer = mountPanelDrawer({
+  panel: '.paths-browser',
+  trigger: '#paths-toggle',
+  title: 'Skill paths',
+  eyebrow: 'PROGRAMS · BROWSE',
+  side: 'left',
+  initialFocus: '#path-filter'
+});
+document.querySelector('.paths-browser')?.addEventListener('click', event => {
+  if (event.target.closest('.path-choice')) pathDrawer?.close({restoreFocus: false});
+});
+const pathFamilies = [
+  {
+    id: 'foundations',
+    title: 'Foundations',
+    ids: ['foundations','arrays','strings','hashing']
+  },
+  {
+    id: 'patterns',
+    title: 'Core patterns',
+    ids: ['pointers','window','search','stack','lists','trees','graphs','dp','backtracking']
+  },
+  {
+    id: 'specialized',
+    title: 'Specialized',
+    ids: ['sorting','intervals','heap','greedy','bitwise','matrix','trie','design']
+  }
+];
+const familyFor = id => pathFamilies.find(family=>family.ids.includes(id)) || pathFamilies[0];
+const stageNames = ['FOUNDATION','CORE','STRETCH'];
+const stageChecks = [
+  [
+    'Restate the task in your own words and name the input, output, and one boundary.',
+    'Trace one small example by hand and mark what changes at each step.',
+    'State the first version you will write before you write it.'
+  ],
+  [
+    'Name the invariant or decision rule in one sentence.',
+    'Test a duplicate, empty, or extreme input that the example does not cover.',
+    'Compare your approach with a simpler brute force and say what the extra state buys.'
+  ],
+  [
+    'Derive time and space cost from the loops and stored state.',
+    'Explain one tradeoff and when the other approach would win.',
+    'Pass a case you did not use while designing the solution, then say what changed.'
+  ]
+];
 const params=new URLSearchParams(location.search);
 const language=$('#path-language');
 let selected=paths.find(path=>path.id===params.get('path')) || paths[0];
-let catalog=[];
+const catalog=catalogPathProblems.map(([slug,title,difficulty])=>({slug,title,difficulty}));
+let learningLoop=null;
+let recallDeck=null;
+let recallAutoStarted=false;
 let store={attempts:{},solutions:[]};
 try {store={...store,...JSON.parse(localStorage.getItem('codefield.practice.v1') || '{}')};}catch{}
 languageOptions(language,Object.hasOwn(languages,params.get('language'))?params.get('language'):'javascript');
@@ -19,38 +76,242 @@ const node=(tag,text,className)=>{const element=document.createElement(tag);if(t
 const link=(text,href,className)=>{const a=node('a',text,className);a.href=href;return a;};
 function completed(slug){return !!store.attempts?.[slug]?.passed || (store.solutions||[]).some(row=>row.slug===slug && (row.verified || row.passed));}
 function problemLink(slug){return './problems-v2.html?'+new URLSearchParams({p:slug,language:language.value,mode:'problem',path:selected.id});}
+function pathLink(id){return './learning-paths.html?'+new URLSearchParams({path:id,language:language.value});}
 function renderList(){
   const filter=$('#path-filter').value.toLowerCase().trim(),list=$('#path-list');list.replaceChildren();
-  for(const path of paths.filter(item=>(item.title+' '+item.intro).toLowerCase().includes(filter))){
-    const slugs=path.stages.flatMap(stage=>stage.slice(2)),count=slugs.filter(completed).length;
-    const button=node('button',undefined,'path-choice');button.type='button';button.setAttribute('aria-current',String(path.id===selected.id));
-    button.append(node('strong',path.title),node('small',count+' / '+slugs.length+' practiced'));button.onclick=()=>{selected=path;render();};
-    list.append(button);
+  let shown=0;
+  for(const family of pathFamilies){
+    const familyPaths=paths.filter(path=>family.ids.includes(path.id) && (path.title+' '+path.intro).toLowerCase().includes(filter));
+    if(!familyPaths.length)continue;
+    list.append(node('p',family.title+' · '+familyPaths.length,'path-family-label'));
+    for(const path of familyPaths){
+      const slugs=path.stages.flatMap(stage=>stage.slice(2)),count=slugs.filter(completed).length;
+      const button=node('button',undefined,'path-choice');button.type='button';button.setAttribute('aria-current',String(path.id===selected.id));
+      button.title=path.intro;
+      button.append(node('strong',path.title),node('small',count+' / '+slugs.length+' practiced'));
+      button.onclick=()=>{selected=path;render();};
+      list.append(button);shown++;
+    }
   }
+  if(!shown)list.append(node('p','No paths match that search. Try a broader topic.','path-empty'));
+}
+function renderStageMap({family,depth,activeIndex}){
+  const section=node('section',undefined,'path-map');
+  const top=node('div',undefined,'path-map-head');
+  const copy=node('div');
+  copy.append(node('p','PATH MAP · '+family.title.toUpperCase(),'eyebrow'),node('h3','Three stages, one throughline'),node('p','Start with the model, apply it under constraints, then defend the tradeoff. Jump to any stage.','path-map-copy'));
+  top.append(copy);
+  section.append(top);
+  const list=node('ol',undefined,'path-map-stages');
+  selected.stages.forEach((stage,index)=>{
+    const [title,guide,...slugs]=stage,count=slugs.filter(completed).length;
+    const complete=count===slugs.length;
+    const state=complete?'Complete':index===activeIndex?'In progress':index<activeIndex?'Review':'Up next';
+    const item=node('li',undefined,'path-map-item');
+    const jump=node('a',undefined,'path-map-stage');
+    jump.href='#path-stage-'+(index+1);
+    if(index===activeIndex)jump.setAttribute('aria-current','step');
+    const number=node('span',String(index+1).padStart(2,'0'),'path-map-number');
+    const body=node('span',undefined,'path-map-body');
+    body.append(node('span',stageNames[index]+' · '+slugs.length+' problems','path-map-kicker'),node('strong',title),node('small',depth?.outcomes?.[index]||guide));
+    jump.append(number,body,node('span',state,'path-map-state'+(complete?' is-complete':index===activeIndex?' is-current':'')));
+    item.append(jump);list.append(item);
+  });
+  section.append(list);
+  return section;
+}
+function renderStage(stage,index,depth){
+  const [title,guide,...slugs]=stage,section=node('section',undefined,'path-stage');
+  section.id='path-stage-'+(index+1);
+  const count=slugs.filter(completed).length;
+  const state=count===slugs.length?'Complete':slugs.some(slug=>!completed(slug))?'In progress':'Up next';
+  const top=node('div',undefined,'stage-heading');
+  const overline=node('div',undefined,'stage-overline');
+  overline.append(node('span','STAGE '+(index+1)+' OF '+selected.stages.length,'eyebrow'),node('span',stageNames[index],'stage-tier'),node('span',count+' / '+slugs.length+' passed','stage-count'));
+  top.append(overline,node('h3',title),node('p',guide));
+  const meter=document.createElement('progress');meter.max=slugs.length;meter.value=count;meter.setAttribute('aria-label',title+' progress');
+  const progressRow=node('div',undefined,'stage-progress');
+  progressRow.append(node('small',state),meter);
+  top.append(progressRow);section.append(top);
+  const outcome=node('div',undefined,'stage-outcome');
+  outcome.append(node('span','BY THE END','eyebrow'),node('p',depth?.outcomes?.[index]||guide));
+  section.append(outcome);
+  const lesson=node('section',undefined,'stage-lesson');
+  lesson.append(node('span','CONCEPT BRIEF · '+languages[language.value],'eyebrow'),node('h4','Understand the idea'),node('p',stageLessons[selected.id]?.[index]||guide));
+  const exercise=node('p',undefined,'stage-exercise');
+  exercise.append(node('strong','Try it in the editor. '),document.createTextNode('Trace the smallest example, then change one boundary and explain what changes.'));
+  lesson.append(exercise);
+  const firstUnsolved=slugs.find(slug=>!completed(slug))||slugs[0];
+  const lessonActions=node('div',undefined,'path-actions');
+  lessonActions.append(
+    link('Practice this stage →',problemLink(firstUnsolved),'path-button primary'),
+    link('Open concept lesson','./learn.html?'+new URLSearchParams({lesson:selected.lesson,language:language.value,path:selected.id}),'path-button'),
+    link('Language syntax','./documentation-lab.html?'+new URLSearchParams({language:language.value}),'path-button')
+  );
+  lesson.append(lessonActions);section.append(lesson);
+  section.append(node('h4','Apply it to problems','stage-practice-title'));
+  const list=node('div',undefined,'path-problems');
+  for(const slug of slugs){
+    const problem=catalog.find(p=>p.slug===slug);
+    const row=link('',problemLink(slug),'path-problem');
+    const icon=node('span',completed(slug)?'✓':'○','problem-check');
+    const info=node('span',undefined,'problem-name');
+    const prompt=['Start here · trace the example and name the state.','Build on it · explain the invariant and test a boundary.','Stretch · compare approaches and analyze time and space.'][slugs.indexOf(slug)];
+    info.append(node('strong',problem?.title || slug.replaceAll('-',' ')),node('small',(problem?.difficulty || 'Practice problem')+' · '+prompt));
+    row.append(icon,info,node('span','Open →','path-problem-open'));list.append(row);
+  }
+  section.append(list);
+  const checkpoint=node('section',undefined,'stage-checkpoint');
+  checkpoint.append(node('p','CHECKPOINT','eyebrow'),node('h4',index===selected.stages.length-1?'Ready to leave the path?':'Ready for the next stage?'));
+  const checks=node('ul');
+  if(depth?.outcomes?.[index]){
+    const outcome=depth.outcomes[index].replace(/\.$/,''),challenge=outcome.charAt(0).toLowerCase()+outcome.slice(1);
+    checks.append(node('li','Can you '+challenge+'?'));
+  }
+  const stageTitles=slugs.map(slug=>catalog.find(p=>p.slug===slug)?.title || slug.replaceAll('-',' '));
+  if(stageTitles.length)checks.append(node('li','Can you solve '+stageTitles.join(', ')+' and explain the invariant they share?'));
+  for(const check of stageChecks[index])checks.append(node('li',check));
+  checkpoint.append(checks);
+  if(index===selected.stages.length-1&&depth?.capstone){
+    const capstone=node('p',undefined,'stage-capstone');
+    capstone.append(node('strong','Capstone. '),document.createTextNode(depth.capstone));
+    checkpoint.append(capstone);
+  }
+  section.append(checkpoint);
+  const workshop=node('details',undefined,'stage-workshop');
+  workshop.append(node('summary','Practice plan and self-check'));
+  const steps=node('ol');
+  const firstTitle=stageTitles[0]||'the first ladder problem';
+  const lastTitle=stageTitles[stageTitles.length-1]||firstTitle;
+  const prompts=[
+    'Read the '+selected.title+' concept brief, then hand-test '+firstTitle+' on the smallest input.',
+    'Before '+firstTitle+', write the inputs, output, constraints, and one example you can trace by hand.',
+    'State the invariant for '+selected.title+', then trace it across '+lastTitle+' and a boundary case.',
+    'Solve '+firstTitle+' in the practice editor, inspect the output and trace, then test an empty, single-item, repeated, or extreme input.',
+    'Explain the time and space cost of '+lastTitle+'. Compare one alternative and record what changed before moving on.'
+  ];
+  for(const prompt of prompts)steps.append(node('li',prompt));
+  workshop.append(steps);section.append(workshop);
+  return section;
+}
+function nextPathFor(path){
+  const family=familyFor(path.id);
+  const familyPaths=paths.filter(item=>family.ids.includes(item.id));
+  const position=familyPaths.findIndex(item=>item.id===path.id);
+  if(position>=0&&familyPaths[position+1])return familyPaths[position+1];
+  const overall=paths.findIndex(item=>item.id===path.id);
+  return overall>=0?paths[overall+1]||null:null;
 }
 function render(){
+  learningLoop?.destroy();learningLoop=null;recallDeck=null;
   const url=new URL(location.href);url.searchParams.set('path',selected.id);url.searchParams.set('language',language.value);history.replaceState(null,'',url);
   renderList();
   const content=$('#path-content');content.replaceChildren();
-  const heading=node('div',undefined,'path-title');
-  heading.append(node('p','SKILL PATH','eyebrow'),node('h2',selected.title),node('p',selected.intro));
+  const family=familyFor(selected.id),depth=pathDepth[selected.id]||{};
   const all=selected.stages.flatMap(stage=>stage.slice(2));
   const next=all.find(slug=>!completed(slug));
+  const completedCount=all.filter(completed).length,percent=Math.round(100*completedCount/all.length);
+  const activeIndex=selected.stages.findIndex(stage=>stage.slice(2).some(slug=>!completed(slug)));
+  const heading=node('div',undefined,'path-title');
+  const introCopy=node('div',undefined,'path-intro-copy');
+  introCopy.append(node('p','SKILL PATH · '+family.title.toUpperCase(),'eyebrow'),node('h2',selected.title),node('p',selected.intro));
+  const meta=node('div',undefined,'path-meta');
+  meta.append(node('span',selected.stages.length+' stages'),node('span',all.length+' problems'),node('span',selected.stages.length+' concept briefs'),node('span','Self-paced'));
+  introCopy.append(meta);
   const actions=node('div',undefined,'path-actions');
   actions.append(link('Study the concept','./learn.html?'+new URLSearchParams({lesson:selected.lesson,language:language.value,path:selected.id}),'path-button'));
   if(next)actions.append(link('Continue · '+(catalog.find(p=>p.slug===next)?.title || next.replaceAll('-',' ')),problemLink(next),'path-button primary'));
-  heading.append(actions);
-  const completedCount=all.filter(completed).length,percent=Math.round(100*completedCount/all.length);
+  introCopy.append(actions);
+  heading.append(introCopy);
   const dashboard=node('div',undefined,'path-dashboard'),ring=node('div',undefined,'path-ring');
   ring.style.background='conic-gradient(var(--cf-85ddba,#85ddba) '+percent+'%, var(--cf-344657,#344657) 0)';
   ring.setAttribute('role','img');ring.setAttribute('aria-label',completedCount+' of '+all.length+' path problems have passed examples');
   ring.append(node('span',percent+'%'));
-  const text=node('div');text.append(node('strong',completedCount+' / '+all.length+' problems'),node('small','Examples passed on this device'));
+  const text=node('div');
+  text.append(node('strong',completedCount+' / '+all.length+' problems'),node('small','Examples passed on this device'));
   const milestone=node('p',completedCount===all.length?'✦ Path complete':completedCount>=6?'✦ Advanced explorer':completedCount>=3?'✦ First stage milestone':completedCount?'✦ First problem milestone':'Your first solved problem starts this path.','path-milestone');
-  text.append(milestone);dashboard.append(ring,text);heading.append(dashboard);content.append(heading);
+  text.append(milestone);
+  dashboard.append(ring,text);
+  const side=node('div',undefined,'path-side');
+  side.append(dashboard);
+  if(depth?.capstone){
+    const outcome=node('div',undefined,'path-outcome');
+    outcome.append(node('span','PATH OUTCOME','eyebrow'),node('p',depth.capstone));
+    side.append(outcome);
+  }
+  heading.append(side);content.append(heading);
+  content.append(renderStageMap({family,depth,activeIndex:activeIndex<0?selected.stages.length-1:activeIndex}));
+  selected.stages.forEach((stage,index)=>content.append(renderStage(stage,index,depth)));
+  const following=nextPathFor(selected);
+  if(following){
+    const nextCard=node('section',undefined,'path-next');
+    const nextFamily=familyFor(following.id);
+    nextCard.append(node('p','NEXT PATH · '+nextFamily.title.toUpperCase(),'eyebrow'),node('h3',following.title),node('p',following.intro));
+    nextCard.append(link('Open '+following.title+' →',pathLink(following.id),'path-button primary'));
+    content.append(nextCard);
+  }
+  const support=node('section',undefined,'path-support');
+  const supportHead=node('div',undefined,'path-support-head');
+  supportHead.append(node('p','REVIEW & REINFORCE','eyebrow'),node('h3','Keep the path warm'),node('p','Spaced recall, a short learning loop, and a study board turn today’s problems into next week’s instinct.','path-support-copy'));
+  support.append(supportHead);
+  const recallHost=node('div',undefined,'path-recall-deck');
+  const loopHost=node('div',undefined,'path-learning-loop');
   const studyHost=node('div',undefined,'path-study-board');
-  content.append(studyHost);
+  support.append(recallHost,loopHost,studyHost);content.append(support);
+  let learnProgress={completed:{}};
+  try {learnProgress=JSON.parse(localStorage.getItem('codefield.learn.v1') || '{}') || {completed:{}};}catch{}
+  const recallCompleted=completedLessonIds(learnProgress);
+  if(selected.lesson)recallCompleted.add(selected.lesson);
   const nextProblem=catalog.find(problem=>problem.slug===next);
+  const lessons=[...coreCurriculum.lessons,...curriculumIndex.lessons];
+  const tracks=[...coreCurriculum.tracks,...curriculumIndex.tracks];
+  const stageCards=[...(curriculumIndex.cards||[])];
+  recallDeck=mountRecallDeck(recallHost,{
+    lessons,
+    cards:stageCards,
+    tracks,
+    scope:'completed',
+    completedIds:recallCompleted,
+    priorityLessonId:selected.lesson,
+    language:language.value,
+    contextLabel:selected.title,
+    next:next?{href:problemLink(next),label:'Next: '+(nextProblem?.title||next.replaceAll('-',' '))}:null
+  });
+  const masteryStages=selected.stages.map((stage,index)=>({
+    id:selected.id+'-'+(index+1),
+    title:stage[0],
+    lessonIds:index===0&&selected.lesson?[selected.lesson]:[],
+    problemSlugs:stage.slice(2),
+    attempts:store.attempts,
+    cards:stageCards
+  }));
+  const nextProblemInfo=next?{
+    slug:next,
+    title:nextProblem?.title||next.replaceAll('-',' '),
+    stage:selected.stages.find(stage=>stage.slice(2).includes(next))?.[0]||'',
+    difficulty:nextProblem?.difficulty||'practice'
+  }:null;
+  learningLoop=mountLearningLoop(loopHost,{
+    next:()=>{
+      const state=loadRecallState((()=>{try{return window.localStorage}catch{return null}})());
+      return {
+      state,
+      cards:[...stageCards,...buildLedgerCards(state)],
+      lessons:[],
+      completedIds:recallCompleted,
+      currentLessonId:'',
+      path:nextProblemInfo?{title:selected.title,nextProblem:nextProblemInfo}:null,
+      attempts:store.attempts,
+      language:language.value,
+      hrefs:{recall:'./learning-paths.html?'+new URLSearchParams({path:selected.id,language:language.value,recall:'1'}),learn:'./learn.html',practice:'./problems-v2.html',bug:'./bug-hunt.html'}
+      };
+    },
+    map:()=>({stages:masteryStages,state:loadRecallState((()=>{try{return window.localStorage}catch{return null}})())})
+  });
+  if(new URLSearchParams(location.search).get('recall')==='1'&&!recallAutoStarted){
+    recallAutoStarted=true;
+    requestAnimationFrame(()=>{recallDeck?.start();const u=new URL(location.href);u.searchParams.delete('recall');history.replaceState(null,'',u);});
+  }
   mountStudyBoard(studyHost,{
     key:'path:'+selected.id,
     surface:'path',
@@ -65,51 +326,9 @@ function render(){
       actionLabel:next?'Open '+(nextProblem?.title||next.replaceAll('-',' ')):'Browse practice'
     }
   });
-  selected.stages.forEach((stage,index)=>{
-    const [title,guide,...slugs]=stage,section=node('section',undefined,'path-stage');
-    const top=node('div',undefined,'stage-heading');
-    top.append(node('div','STAGE '+(index+1)+' · '+['FOUNDATIONS','INTERMEDIATE','ADVANCED'][index],'eyebrow'),node('h3',title),node('p',guide));
-    const count=slugs.filter(completed).length;
-    const summary=node('small',count+' / '+slugs.length+' examples passed');
-    const meter=document.createElement('progress');meter.max=slugs.length;meter.value=count;meter.setAttribute('aria-label',title+' progress');
-    top.append(summary,meter);section.append(top);
-    const lesson=node('section',undefined,'stage-lesson');
-    lesson.append(node('span','LESSON · '+languages[language.value],'eyebrow'),node('h4','Understand the idea'),node('p',stageLessons[selected.id][index]));
-    const exercise=node('p',undefined,'stage-exercise');
-    exercise.append(node('strong','Try it in the editor. '),document.createTextNode(guide+' Trace a small input, then change an edge case and explain what changes.'));
-    lesson.append(exercise);
-    const lessonActions=node('div',undefined,'path-actions');
-    lessonActions.append(link('Open concept lesson','./learn.html?'+new URLSearchParams({lesson:selected.lesson,language:language.value,path:selected.id}),'path-button'),link('Explore language syntax','./documentation-lab.html?'+new URLSearchParams({language:language.value}),'path-button'));
-    lesson.append(lessonActions);section.append(lesson);
-    section.append(node('h4','Apply it to problems','stage-practice-title'));
-    const list=node('div',undefined,'path-problems');
-    for(const slug of slugs){
-      const problem=catalog.find(p=>p.slug===slug);
-      const row=link('',problemLink(slug),'path-problem');
-      const icon=node('span',completed(slug)?'✓':'○','problem-check');
-      const info=node('span',undefined,'problem-name');
-      const prompt=['Start here · trace the example and name the state.','Build on it · explain the invariant and test a boundary.','Stretch · compare approaches and analyze time and space.'][slugs.indexOf(slug)];
-      info.append(node('strong',problem?.title || slug.replaceAll('-',' ')),node('small',(problem?.difficulty || 'Practice problem')+' · '+prompt));
-      row.append(icon,info,node('span','Open →'));list.append(row);
-    }
-    section.append(list);
-    const workshop=node('details',undefined,'stage-workshop');
-    workshop.append(node('summary','Practice plan and self-check'));
-    const steps=node('ol');
-    const prompts=[
-      'Read the linked lesson and use its editor to test the core operation with a small input.',
-      'Before each problem, write down the inputs, output, constraints, and one example you can trace by hand.',
-      'State the invariant or decision your algorithm maintains. Trace it across the example and a boundary case.',
-      'Solve in the practice editor, inspect the output and trace, then test an empty, single-item, repeated, or extreme input when the problem permits it.',
-      'Explain the time and space cost. Compare another approach, and record what changed before moving on.'
-    ];
-    for(const prompt of prompts)steps.append(node('li',prompt));
-    workshop.append(steps);section.append(workshop);content.append(section);
-  });
+  content.append(progressCharts(catalogDifficulty,store.attempts));
   const unique=new Set(paths.flatMap(path=>path.stages.flatMap(stage=>stage.slice(2))));
-  content.append(progressCharts(catalog,store.attempts));
   $('#total').replaceChildren(node('strong',String([...unique].filter(completed).length)),node('span','problems with examples passed'),node('small',unique.size+' distinct problems across '+paths.length+' paths'));
 }
 language.onchange=render;$('#path-filter').oninput=renderList;
-catalogIndex().then(data=>{catalog=data;render();}).catch(()=>render());
 render();

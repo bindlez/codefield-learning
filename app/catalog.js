@@ -46,11 +46,16 @@ export function seedDetail(problem) {
 
 export function filterCatalog(questions, {query='', difficulty='', tag='', skip=0, limit=60}) {
   const needle = query.trim().toLowerCase().replace(/\s+/g, '-');
-  const matches = questions.filter(item =>
-    (!difficulty || item.difficulty.toLowerCase() === difficulty.toLowerCase()) &&
-    (!tag || item.tags.some(topic => topic.slug === tag)) &&
-    (!needle || item.id === needle || item.slug.includes(needle))
-  );
+  const wantedTag = String(tag || '').trim().toLowerCase();
+  const matches = questions.filter(item => {
+    const title = String(item.title || '').toLowerCase().replace(/\s+/g, '-');
+    const tagHit = !wantedTag || item.tags.some(topic =>
+      String(topic.slug || '').toLowerCase() === wantedTag || String(topic.name || '').toLowerCase().replace(/\s+/g, '-') === wantedTag
+    );
+    const queryHit = !needle || item.id === needle || item.slug.includes(needle) || title.includes(needle) ||
+      item.tags.some(topic => String(topic.slug || '').includes(needle) || String(topic.name || '').toLowerCase().replace(/\s+/g, '-').includes(needle));
+    return (!difficulty || item.difficulty.toLowerCase() === difficulty.toLowerCase()) && tagHit && queryHit;
+  });
   const offset = Number(skip);
   return {total:matches.length, questions:matches.slice(offset, offset + Number(limit)), source:'snapshot'};
 }

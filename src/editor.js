@@ -1,4 +1,4 @@
-import { nextLineIndent, closerLineEdit, indentUnit } from './indent.js';
+import { nextLineIndent, closerLineEdit, indentUnit, indentStepFor } from './indent.js';
 import { completionContext } from './completion.js';
 import { functionSuggestions } from './function-calls.js';
 import { matchingBrackets, nextOccurrence, wordOccurrences } from './brackets.js';
@@ -7,6 +7,12 @@ import { duplicateLines, indentLines, insertLineBelow, outdentLines } from './ed
 
 const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
 const closing = /[)\]}"']/;
+const editors = new Map();
+let focusedEditor = null;
+export function activeEditor() {
+  if (focusedEditor?.isConnected && focusedEditor.getClientRects().length && editors.has(focusedEditor)) return editors.get(focusedEditor);
+  return [...editors.entries()].find(([root]) => root.isConnected && root.getClientRects().length)?.[1] || null;
+}
 
 /** A small native-input editor. Language tokenizers are supplied separately. */
 export function createEditor(target, options = {}) {
@@ -19,10 +25,14 @@ export function createEditor(target, options = {}) {
   currentLine.className = 'code-current-line';
   currentLine.setAttribute('aria-hidden', 'true');
   currentLine.hidden = true;
+  const errorLine = document.createElement('div');
+  errorLine.className = 'code-error-line';
+  errorLine.setAttribute('aria-hidden', 'true');
+  errorLine.hidden = true;
   const gutter = document.createElement('pre');
   gutter.className = 'code-gutter';
   gutter.setAttribute('aria-hidden', 'true');
-  root.append(currentLine, gutter);
+  root.append(errorLine, currentLine, gutter);
   const input = document.createElement('textarea');
   input.className = 'code-input';
   input.setAttribute('aria-label', options.label || 'Code editor');
@@ -46,6 +56,7 @@ export function createEditor(target, options = {}) {
   let formatOnEnter = options.formatOnEnter ?? !!language;
   let tabEscape = false, tabEscapeTimer;
   let hintFrame, renderedValue = null, renderedCaret = -1;
+  let errorLineNumber = null;
   if (options.complete) {
     completion = document.createElement('div');
     completion.className = 'code-completions';
@@ -89,6 +100,17 @@ export function createEditor(target, options = {}) {
     currentLine.style.top = (paddingTop + line * lineHeight - input.scrollTop) + 'px';
     currentLine.style.height = lineHeight + 'px';
     currentLine.style.left = paddingLeft + 'px';
+  };
+  const positionErrorLine = () => {
+    if (!errorLineNumber) { errorLine.hidden = true; return; }
+    const style = getComputedStyle(input);
+    const lineHeight = parseFloat(style.lineHeight) || 26;
+    const paddingTop = parseFloat(style.paddingTop) || 16;
+    const top = paddingTop + (errorLineNumber - 1) * lineHeight - input.scrollTop;
+    if (top + lineHeight < 0 || top > input.clientHeight) { errorLine.hidden = true; return; }
+    errorLine.hidden = false;
+    errorLine.style.top = top + 'px';
+    errorLine.style.height = lineHeight + 'px';
   };
   // Escape followed by Tab lets keyboard users leave an editor that traps Tab.
   const allowTabOut = () => {
@@ -175,7 +197,10 @@ export function createEditor(target, options = {}) {
     if (!completion || input.selectionStart !== input.selectionEnd) { closeCompletion(); return; }
     const context = completionContext(input.value, input.selectionStart);
     const caret = input.selectionStart;
-    const functions = functionSuggestions(options.language, input.value, caret);
+    const functions = functionSuggestions(options.language, input.value, caret).map(fn => {
+      const described = options.describeFunction?.(fn);
+      return described ? {...fn, detail: described} : fn;
+    });
     if (!context && !functions.length) { closeCompletion(); return; }
     const prefix = context?.prefix ?? functions[0].prefix;
     const request = ++completionRequest;
@@ -183,7 +208,12 @@ export function createEditor(target, options = {}) {
     completionTimer = setTimeout(async () => {
       try {
         const methods = context ? await options.complete(context) : [];
-        const items = [...functions, ...(methods || []).filter(method => !functions.some(fn => fn.label === method.label))];
+        const byLabel = new Map((methods || []).map(method => [method.label, method]));
+        const mergedFunctions = functions.map(fn => {
+          const method = byLabel.get(fn.label);
+          return method ? {...fn, detail: method.detail || fn.detail, preview: fn.preview || method.preview, receiverType: fn.receiverType || method.receiverType} : fn;
+        });
+        const items = [...mergedFunctions, ...(methods || []).filter(method => !functions.some(fn => fn.label === method.label))];
         if (request !== completionRequest || input.selectionStart !== caret || document.activeElement !== input) return;
         completionItems = (items || []).filter(item => item.label.toLowerCase().startsWith(prefix.toLowerCase())).map(item => ({ ...item, from: item.replaceReceiver ? caret - prefix.length - (input.value.slice(0, caret - prefix.length).match(/[ \t]*\.$/)?.[0].length || 1) - context.receiver.length : caret - prefix.length }));
         if (!completionItems.length) { closeCompletion(); return; }
@@ -192,6 +222,19 @@ export function createEditor(target, options = {}) {
     }, 120);
   };
   const appendToken = (fragment, text, type, decoration) => {
+    // Add structure to otherwise unclassified source while preserving every
+    // character. Language tokenizers still own strings, comments and keywords.
+    if (!type && !decoration) {
+      for (const part of text.split(/([A-Za-z_$][\w$]*|[+*/%=!<>|&^~?:-]+|[(){}\[\],.;])/g)) {
+        if (!part) continue;
+        const kind = /^[A-Za-z_$]/.test(part) ? (/^[A-Z][A-Z_0-9]+$/.test(part) ? 'constant' : 'identifier')
+          : /^[+*/%=!<>|&^~?:-]+$/.test(part) ? 'operator'
+          : /^[(){}\[\],.;]$/.test(part) ? 'punctuation' : '';
+        if (!kind) fragment.append(document.createTextNode(part));
+        else { const token = document.createElement('span'); token.className = 'code-token-' + kind; token.textContent = part; fragment.append(token); }
+      }
+      return;
+    }
     if (!decoration && !(type && /^[a-z-]+$/.test(type))) { fragment.append(document.createTextNode(text)); return; }
     const span = document.createElement('span');
     span.className = [type && /^[a-z-]+$/.test(type) ? `code-token-${type}` : '', decoration].filter(Boolean).join(' ');
@@ -214,6 +257,7 @@ export function createEditor(target, options = {}) {
     gutter.textContent = Array.from({ length: lineCount }, (_, index) => index + 1).join('\n');
     gutter.scrollTop = input.scrollTop;
     positionCurrentLine();
+    positionErrorLine();
     renderedValue = input.value;
     renderedCaret = input.selectionStart;
     if (!display) return;
@@ -274,7 +318,7 @@ export function createEditor(target, options = {}) {
     }
     render(); options.onChange?.(input.value, { caret: input.selectionStart }); requestCompletion();
   };
-  const onScroll = () => { gutter.scrollTop = input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCurrentLine(); positionCompletion(); };
+  const onScroll = () => { gutter.scrollTop = input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCurrentLine(); positionErrorLine(); positionCompletion(); };
   const notifySelection = (value, start) => {
     const before = input.value.slice(0, start);
     const parent = before.endsWith('.') ? completionContext(before) : null;
@@ -297,6 +341,12 @@ export function createEditor(target, options = {}) {
     while (end < source.length && /[A-Za-z0-9_$!?]/.test(source[end])) end++;
     if (end > start) { clearTimeout(selectionTimer); const value = source.slice(start, end); selectionTimer = setTimeout(() => notifySelection(value, start), 180); }
   };
+  const indentAtCursor = () => {
+    const source = input.value, caret = input.selectionStart;
+    const lineStart = source.lastIndexOf('\n', Math.max(0, caret - 1)) + 1;
+    const base = (source.slice(lineStart, caret).match(/^[\t ]*/) || [''])[0];
+    return indentStepFor(source, base);
+  };
   const duplicateSelection = () => {
     const result = duplicateLines(input.value, input.selectionStart, input.selectionEnd);
     input.focus();
@@ -312,13 +362,16 @@ export function createEditor(target, options = {}) {
     scheduleHints();
   };
   const insertLineBelowSelection = () => {
-    const result = insertLineBelow(input.value, input.selectionStart);
+    const source = input.value;
+    const lineEnd = source.indexOf('\n', input.selectionStart);
+    const indent = nextLineIndent(source, lineEnd < 0 ? source.length : lineEnd, language);
+    const result = insertLineBelow(source, input.selectionStart, indent);
     if (!result.changed) return;
     replaceRange(result.from, result.to, result.text);
     input.setSelectionRange(result.selectionStart, result.selectionEnd);
   };
   const indentSelection = () => {
-    if (input.selectionStart === input.selectionEnd) { insertText(indentUnit(input.value)); return; }
+    if (input.selectionStart === input.selectionEnd) { insertText(indentAtCursor()); return; }
     const result = indentLines(input.value, input.selectionStart, input.selectionEnd, indentUnit(input.value));
     if (!result.changed) return;
     replaceRange(result.from, result.to, result.text);
@@ -374,7 +427,13 @@ export function createEditor(target, options = {}) {
       event.preventDefault(); formatSelection(); return;
     }
     if (command && event.key === ']') {
-      event.preventDefault(); insertText(indentUnit(input.value)); return;
+      event.preventDefault(); insertText(indentAtCursor()); return;
+    }
+    // Ctrl+Enter is a line-below command by default. Editors that bind it to
+    // Run pass ctrlEnter:'run' and leave the event for the page shortcut; the
+    // new line still uses the same smart indentation as Enter.
+    if (command && !event.altKey && !event.shiftKey && event.key === 'Enter' && options.ctrlEnter !== 'run') {
+      event.preventDefault(); insertLineBelowSelection(); return;
     }
     if (!command && !event.altKey && !event.metaKey && !event.shiftKey && options.autoClose !== false) {
       if (input.selectionStart === input.selectionEnd && closing.test(event.key) && input.value[input.selectionStart] === event.key) {
@@ -411,7 +470,7 @@ export function createEditor(target, options = {}) {
     if (!autoIndent) return;
     const source = input.value;
     const indent = nextLineIndent(source, caret, language);
-    const unit = indentUnit(source);
+    const unit = indentStepFor(source, indent);
     event.preventDefault();
     if ((source[caret - 1] === '{' || source[caret - 1] === '[') && source[caret] === pairs[source[caret - 1]]) {
       insertText('\n' + indent + unit + '\n' + indent);
@@ -432,14 +491,49 @@ export function createEditor(target, options = {}) {
   input.addEventListener('mouseup', scheduleHints);
   input.addEventListener('focus', scheduleHints);
   document.addEventListener('selectionchange', onSelectionChange);
+  const showErrorLine = line => {
+    const number = Number(line);
+    if (!Number.isInteger(number) || number < 1) { errorLineNumber = null; errorLine.hidden = true; return; }
+    errorLineNumber = number;
+    positionErrorLine();
+  };
+  const clearErrorLine = () => {
+    errorLineNumber = null;
+    errorLine.hidden = true;
+  };
   render();
-  return {
+  const api = {
     getValue: () => input.value,
     getSelection: () => input.value.slice(input.selectionStart, input.selectionEnd),
     getCaret: () => input.selectionStart,
     getSelectionRange: () => ({ start: input.selectionStart, end: input.selectionEnd }),
     getLanguage: () => language,
-    selectRange(start, end) { input.focus(); input.setSelectionRange(start, end); },
+    showErrorLine,
+    clearErrorLine,
+    revealLine(line, column = 1) {
+      const number = Number(line);
+      if (!Number.isInteger(number) || number < 1) return false;
+      const source = input.value;
+      const lines = source.split('\n');
+      const lineIndex = Math.min(number, lines.length) - 1;
+      let offset = 0;
+      for (let index = 0; index < lineIndex; index += 1) offset += lines[index].length + 1;
+      const lineText = lines[lineIndex] || '';
+      const columnIndex = Math.max(0, Math.min(lineText.length, (Number(column) || 1) - 1));
+      showErrorLine(number);
+      input.focus();
+      input.setSelectionRange(offset + columnIndex, offset + columnIndex);
+      const style = getComputedStyle(input);
+      const lineHeight = parseFloat(style.lineHeight) || 26;
+      const paddingTop = parseFloat(style.paddingTop) || 16;
+      const top = paddingTop + lineIndex * lineHeight;
+      if (top < input.scrollTop + lineHeight) input.scrollTop = Math.max(0, top - lineHeight * 2);
+      else if (top + lineHeight * 2 > input.scrollTop + input.clientHeight) input.scrollTop = top - input.clientHeight + lineHeight * 3;
+      onScroll();
+      scheduleHints();
+      return true;
+    },
+    selectRange(start, end, {focus = true} = {}) { if (focus) input.focus(); input.setSelectionRange(start, end); },
     replaceRange(start, end, text) { replaceRange(start, end, text); },
     undo() { input.focus(); document.execCommand('undo'); },
     redo() { input.focus(); document.execCommand('redo'); },
@@ -465,6 +559,8 @@ export function createEditor(target, options = {}) {
     setFormatOnEnter(value) { formatOnEnter = !!value; },
     getFormatOnEnter: () => formatOnEnter,
     destroy() {
+      editors.delete(root);
+      if (focusedEditor === root) focusedEditor = null;
       closeCompletion();
       clearTimeout(selectionTimer);
       clearTimeout(tabEscapeTimer);
@@ -482,4 +578,7 @@ export function createEditor(target, options = {}) {
       root.remove(); completion?.remove();
     }
   };
+  editors.set(root, api);
+  input.addEventListener('focus', () => { focusedEditor = root; });
+  return api;
 }

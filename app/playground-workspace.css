@@ -1,0 +1,1454 @@
+/* Playground canvas: one editor-focused column, with the live reference in a
+   drawer. The decorative local rail becomes a compact, labelled icon strip. */
+
+body.playground-page .shell { min-height: calc(100dvh / .88 - 66px); }
+
+body.playground-page .workspace {
+  width: 100%;
+  max-width: none;
+  padding: 18px clamp(10px, 1.8vw, 30px) 40px;
+}
+
+body.playground-page .layout {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+body.playground-page .main-column { min-width: 0; }
+body.playground-page .editor-area { min-width: 0; }
+/* The live iteration card carries the focused expression and result. Keep the
+   old side history from competing with the auto-run rail and the editor. */
+body.playground-page .editor-preview-layout > .value-history-panel { display: none !important; }
+body.playground-page .method-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+/* Wide layout: the wrapper disappears so its three panels can occupy the
+   desktop grid columns. Narrow layouts turn it into the shared right rail. */
+body.playground-page .execution-rail { display: contents; }
+/* The method dock is the full explorer. These older strips duplicated it and
+   pushed the run atlas away from the code. */
+body.playground-page .editor-panel .type-actions,
+body.playground-page .editor-panel .expression-preview,
+body.playground-page .editor-panel .editor-explorer-dock {
+  display: none !important;
+}
+/* The centre column is narrower than the viewport, so let the tool strip wrap
+   by its real width instead of hiding Copy/Atlas behind a horizontal scroll. */
+body.playground-page .editor-panel > .editor-tools {
+  height: auto;
+  min-height: 2.4rem;
+  flex-wrap: wrap;
+  overflow-x: hidden;
+  row-gap: 4px;
+}
+body.playground-page .editor-panel > .editor-tools .tool-spacer { display: none; }
+body.playground-page .editor-tools .key-help { display: none; }
+body.playground-page .editor-tools .scene-launch { display: none !important; }
+body.playground-page .editor-tools .atlas-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+body.playground-page .editor-tools .atlas-launch small { display: none; }
+
+/* A second, stacked window under the method list. The list keeps its scroll
+   position and active row while the selected method's material changes here. */
+body.playground-page .method-reader {
+  display: flex;
+  flex: 1 1 58%;
+  flex-direction: column;
+  min-height: 300px;
+  overflow: hidden;
+  border: 1px solid rgba(201, 182, 255, .22);
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(201, 182, 255, .08), transparent 55%),
+    #141021;
+}
+body.playground-page .method-reader[hidden] { display: none !important; }
+body.playground-page .method-reader-back {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #b7aacb;
+  font: 600 10px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+body.playground-page .method-reader-back:hover,
+body.playground-page .method-reader-back:focus-visible {
+  border-color: #5a4975;
+  background: #241737;
+  color: #f8f3ff;
+}
+body.playground-page .method-reader-head {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 38px;
+  padding: 7px 10px 6px;
+  border-bottom: 1px solid rgba(201, 182, 255, .14);
+  background: rgba(15, 29, 33, .86);
+}
+body.playground-page .method-reader-back { grid-column: 1; grid-row: 1; }
+body.playground-page .method-reader-title { grid-column: 2; grid-row: 1; }
+body.playground-page .method-reader-nav {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  gap: 2px;
+}
+body.playground-page .method-reader-nav button {
+  width: 23px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #4b376b;
+  border-radius: 4px;
+  background: #1b1230;
+  color: #d8fff0;
+  font: 700 15px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+body.playground-page .method-reader-nav button:hover:not(:disabled) { border-color: #c9b6ff; background: #241737; }
+body.playground-page .method-reader-nav button:disabled { opacity: .32; cursor: default; }
+body.playground-page .method-reader-kicker { display: none; }
+body.playground-page .method-reader-title {
+  min-width: 0;
+  overflow: hidden;
+  color: #f8f3ff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.playground-page .method-reader-meta {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 6px;
+  border: 1px solid #4b376b;
+  border-radius: 999px;
+  color: #c9b6ff;
+  font: 600 9.5px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+}
+body.playground-page .method-reader-meta:empty { display: none; }
+body.playground-page .method-reader-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 11px 11px;
+  scrollbar-gutter: stable;
+}
+body.playground-page .method-reader-empty {
+  margin: 0;
+  padding: 14px 2px;
+  color: rgba(173, 190, 202, .86);
+  font-size: 11px;
+  line-height: 1.5;
+}
+body.playground-page .method-reader .selected-detail {
+  margin: 0;
+  padding: 4px 0 10px;
+  border: 0;
+  background: transparent;
+}
+body.playground-page .method-reader .doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+body.playground-page .method-reader .method-value-preview {
+  max-height: 120px;
+  overflow: auto;
+  margin: 9px 0;
+  padding: 8px 9px;
+  border: 1px solid #5a4975;
+  border-radius: 6px;
+  background: #082018;
+  color: #d8fff0;
+  font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body.playground-page .method-reader .method-signature {
+  display: block;
+  margin: 9px 0 0;
+  padding: 8px 9px;
+  border: 1px solid #4b376b;
+  border-radius: 6px;
+  background: #171025;
+  color: #c9b6ff;
+  font: 600 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+body.playground-page .method-reader .method-signature[hidden] { display: none; }
+body.playground-page .method-reader .method-description {
+  margin: 9px 0 0;
+  color: #d9eee6;
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+body.playground-page .method-reader .method-description[hidden] { display: none; }
+body.playground-page .method-reader .method-example {
+  max-height: 125px;
+  overflow: auto;
+  margin: 9px 0 0;
+  padding: 9px 10px;
+  border: 1px solid #3a2b52;
+  border-radius: 7px;
+  background: #071611;
+  color: #d8fff0;
+  font: 11.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body.playground-page .method-reader-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 2px;
+}
+body.playground-page .method-reader-actions .method-use {
+  padding: 5px 9px;
+  border: 1px solid #5a4975;
+  border-radius: 5px;
+  background: #241737;
+  color: #d8fff0;
+  font-size: 11px;
+}
+body.playground-page .method-reader-actions .method-use:hover { border-color: #c9b6ff; background: #241737; }
+body.playground-page .method-reader-actions .method-docs-link { color: #c9b6ff; font-size: 11px; font-weight: 600; text-decoration: none; }
+body.playground-page .method-reader-actions .method-docs-link:hover { color: #f8f3ff; text-decoration: underline; }
+body.playground-page .method-reader .doc-nav {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #32254a;
+}
+body.playground-page .method-reader .doc-nav .text-button { font-size: 10.5px; }
+body.playground-page .reference-toggle { white-space: nowrap; }
+
+@media (min-width: 1100px) {
+  body.playground-page .rail {
+    width: 66px;
+    padding: 24px 7px;
+    align-items: center;
+  }
+  body.playground-page .rail-label,
+  body.playground-page .rail-item span,
+  body.playground-page .rail-bottom { display: none; }
+  body.playground-page .rail-item {
+    justify-content: center;
+    width: 48px;
+    height: 44px;
+    padding: 0;
+    font-size: 18px;
+  }
+  body.playground-page .rail-item.active { width: 48px; }
+}
+
+/* ── Compact playground test layout ───────────────────────────────────────
+   Methods own the left rail, the writing column owns the middle, and the
+   live auto-run rail stays on the right. The run atlas sits directly beneath
+   the editor; Code insights follows it in the flow. */
+@media (min-width: 1100px) {
+  body.playground-page .workspace .editor-area {
+    grid-template-columns: minmax(292px, 336px) minmax(0, 1fr) minmax(272px, 292px);
+    grid-template-rows: auto auto auto auto;
+    gap: 8px;
+    align-items: start;
+  }
+  body.playground-page .workspace .editor-area .code-map {
+    grid-column: 2;
+    grid-row: 1;
+    max-height: 94px;
+  }
+  body.playground-page .workspace .editor-area .editor-panel {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+  }
+  body.playground-page .workspace .editor-area .execution-rail > .output-panel {
+    grid-column: 2;
+    grid-row: 3;
+    display: block;
+    align-self: stretch;
+    height: auto !important;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+  }
+  body.playground-page .workspace .editor-area .method-rail {
+    position: sticky;
+    top: 8px;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-self: start;
+    height: clamp(560px, calc(100dvh - 88px), 800px);
+    min-width: 0;
+    min-height: 0;
+  }
+  body.playground-page .workspace .editor-area .live-preview {
+    grid-column: 3;
+    grid-row: 1 / -1;
+    align-self: start;
+    height: clamp(560px, calc(100dvh - 185px), 700px) !important;
+    max-height: calc(100dvh - 185px) !important;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  body.playground-page .workspace .editor-area .insights-panel {
+    grid-column: 2;
+    grid-row: 4;
+    max-height: 172px;
+    min-width: 0;
+    margin: 0;
+  }
+  body.playground-page .compact-runner-panel .compact-runner {
+    flex: none;
+    height: 282px;
+    min-height: 0;
+  }
+  body.playground-page .compact-runner-head {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+  }
+  body.playground-page .compact-runner-title {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  body.playground-page .compact-runner-actions {
+    width: auto;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  body.playground-page .compact-runner-tabs {
+    display: none;
+  }
+  body.playground-page .compact-runner-panes {
+    display: flex;
+    flex: 1;
+    flex-direction: row;
+    min-height: 0;
+  }
+  body.playground-page .compact-runner-panes > .compact-runner-pane[hidden] {
+    display: flex !important;
+  }
+  body.playground-page .compact-runner-atlas {
+    flex: 1.05 1 0;
+    min-height: 0;
+    border-right: 1px solid rgba(201, 182, 255, .12);
+    border-bottom: 0;
+  }
+  body.playground-page .compact-runner-output {
+    flex: .95 1 0;
+    min-height: 0;
+    padding: 8px 10px 0;
+    border-top: 0;
+    background: rgba(6, 15, 20, .52);
+  }
+  body.playground-page .compact-runner-run-output {
+    display: none !important;
+  }
+  body.playground-page .runner-scene .xscene-stage {
+    min-height: 132px;
+  }
+  body.playground-page .method-rail .method-dock {
+    flex: 1 1 42%;
+    height: auto;
+    max-height: none;
+    min-height: 240px;
+    overflow: hidden;
+    border: 1px solid rgba(201, 182, 255, .18);
+    border-radius: 10px;
+    background: #171025;
+  }
+  body.playground-page .method-rail .method-dock-body { min-height: 0; }
+  body.playground-page .method-rail .selected-detail {
+    max-height: none;
+    overflow: visible;
+  }
+  /* The list itself gets the height; the reading window opens only after a
+     method is chosen, so neither pane starts with empty chrome. */
+  body.playground-page .method-rail .learning-head { display: none; }
+  body.playground-page .method-rail .method-list-empty { margin: 12px 10px; }
+  body.playground-page .method-rail .parent-path { padding: 7px 10px 2px; }
+  body.playground-page .method-rail .selected-heading { padding: 5px 10px 2px; }
+  body.playground-page .method-rail .selected-heading strong { font-size: 11px; }
+  body.playground-page .method-rail .selected-message { padding: 0 10px 1px; font-size: 9.5px; }
+  body.playground-page .method-rail .selected-filter { gap: 1px; padding: 3px 10px 3px; }
+  body.playground-page .method-rail .selected-filter span { display: none; }
+  body.playground-page .method-rail .selected-filter input { padding: 4px 6px; }
+  body.playground-page .workspace .editor-area .code-editor {
+    height: clamp(290px, 36dvh, 380px);
+  }
+  body.playground-page .editor-preview-layout > .value-history-panel {
+    display: none !important;
+  }
+  body.playground-page .insights-heading {
+    padding: 6px 10px;
+  }
+  body.playground-page .insights-tabs {
+    padding: 0 6px;
+  }
+  body.playground-page .insights-tabs button {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+  body.playground-page .insights-body {
+    min-height: 0;
+    max-height: 112px;
+    padding: 7px 10px;
+  }
+  body.playground-page .insights-note { font-size: 10.5px; }
+  /* The right rail owns values and methods in this layout; the old floating
+     peek duplicated them and stole 211px from the code. */
+  body.playground-page .editor-preview-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  body.playground-page .editor-preview-layout > .method-peek {
+    display: none !important;
+  }
+}
+
+/* The values card owns the top of the live rail, where it can actually be
+   read. The old 190px editor-side column is gone. */
+body.playground-page .rail-value-panel {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  max-height: 45%;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid rgba(183, 167, 255, .3);
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(183, 167, 255, .14), transparent 62%),
+    linear-gradient(145deg, #171025, #141021 72%);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .04), 0 12px 28px rgba(0, 0, 0, .24);
+  scrollbar-gutter: stable;
+}
+body.playground-page .rail-value-panel > strong {
+  color: #d8fff0;
+  font: 750 11px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+body.playground-page .rail-value-panel > small {
+  margin-top: -5px;
+  color: rgba(173, 190, 202, .88);
+  font-size: 10.5px;
+}
+body.playground-page .rail-value-panel .value-history-list {
+  min-height: 54px;
+  font-size: 12px;
+}
+body.playground-page .live-preview .live-preview-body {
+  gap: 8px;
+  overflow: hidden;
+  padding: 9px;
+}
+body.playground-page .live-preview .live-insight {
+  flex: 0 1 auto;
+  max-height: 210px;
+  overflow: auto;
+}
+body.playground-page .live-preview .live-output-wrap {
+  min-height: 70px;
+}
+body.playground-page .live-preview #live-preview-output {
+  min-height: 64px;
+}
+body.playground-page .trace-loop-host {
+  flex: none;
+  padding: 0 9px 9px;
+  background: linear-gradient(180deg, rgba(7, 17, 24, .15), rgba(7, 17, 24, .62));
+}
+body.playground-page .trace-loop {
+  display: grid;
+  gap: 7px;
+  padding: 9px 10px;
+  border: 1px solid rgba(201, 182, 255, .22);
+  border-radius: 9px;
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(201, 182, 255, .1), transparent 58%),
+    #130c21;
+  color: #f8f3ff;
+}
+body.playground-page .trace-loop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+body.playground-page .trace-loop-head > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+body.playground-page .trace-loop-kicker {
+  color: #c9b6ff;
+  font: 750 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .15em;
+}
+body.playground-page .trace-loop-head strong {
+  overflow: hidden;
+  color: #f8f3ff;
+  font-size: 11.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.playground-page .trace-loop-switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid rgba(201, 182, 255, .28);
+  border-radius: 5px;
+  color: #d8c5ff;
+  background: rgba(201, 182, 255, .06);
+  font: 650 9px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+body.playground-page .trace-loop-switch input { margin: 0; accent-color: #c9b6ff; }
+body.playground-page .trace-loop-body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+body.playground-page .trace-loop-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #5a4975;
+  border-radius: 6px;
+  background: #241737;
+  color: #e4d7ff;
+  font: 700 12px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+body.playground-page .trace-loop-play:hover,
+body.playground-page .trace-loop-play:focus-visible {
+  border-color: #c9b6ff;
+  background: #2a1c3f;
+  outline: none;
+}
+body.playground-page .trace-loop-play:disabled {
+  border-color: #32254a;
+  color: #7d6d96;
+  background: #171025;
+  cursor: default;
+}
+body.playground-page .trace-loop-step {
+  display: grid;
+  gap: 1px;
+  min-width: 58px;
+  padding: 3px 7px;
+  border: 1px solid rgba(201, 182, 255, .16);
+  border-radius: 5px;
+  background: rgba(4, 13, 17, .42);
+}
+body.playground-page .trace-loop-step span {
+  color: rgba(201, 182, 255, .58);
+  font: 750 7px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .12em;
+}
+body.playground-page .trace-loop-step b {
+  color: #f8f3ff;
+  font: 700 11px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+body.playground-page .trace-loop-speed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: #b7aacb;
+  font-size: 9px;
+}
+body.playground-page .trace-loop-speed select {
+  min-height: 28px;
+  padding: 3px 5px;
+  border: 1px solid #4b376b;
+  border-radius: 5px;
+  background: #171025;
+  color: #e4d7ff;
+  font: 650 10px/1 system-ui, sans-serif;
+}
+body.playground-page .trace-loop-note {
+  margin: 0;
+  color: rgba(173, 190, 202, .8);
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+body.playground-page .trace-loop[data-playing="true"] {
+  border-color: rgba(201, 182, 255, .5);
+  box-shadow: inset 0 0 22px rgba(201, 182, 255, .06), 0 0 22px rgba(201, 182, 255, .07);
+}
+
+/* The only loop control left in the rail: a small header checkbox that replays
+   the recorded trace for ten seconds. It does not start a second program run. */
+body.playground-page .trace-loop-inline-host {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+}
+body.playground-page .trace-loop-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid rgba(201, 182, 255, .22);
+  border-radius: 5px;
+  color: #d8c5ff;
+  background: rgba(201, 182, 255, .05);
+  font: 650 9px/1 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.playground-page .trace-loop-inline input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: #c9b6ff;
+}
+body.playground-page .trace-loop-inline:has(input:disabled) {
+  opacity: .48;
+  cursor: default;
+}
+body.playground-page .trace-loop-inline.is-playing {
+  border-color: rgba(201, 182, 255, .55);
+  color: #f8f3ff;
+  background: rgba(201, 182, 255, .11);
+}
+body.playground-page .live-preview .panel-bar {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+body.playground-page .live-preview .panel-bar #live-preview-status {
+  display: none;
+}
+
+/* A persistent documentation launcher sits under the method explorer, so the
+   separate docs window is always one click away. */
+body.playground-page .docs-launcher {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid rgba(201, 182, 255, .24);
+  border-radius: 9px;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(201, 182, 255, .1), transparent 62%),
+    linear-gradient(145deg, #171025, #141021 72%);
+  color: #f8f3ff;
+  text-align: left;
+  cursor: pointer;
+}
+body.playground-page .docs-launcher:hover,
+body.playground-page .docs-launcher:focus-visible {
+  border-color: rgba(201, 182, 255, .55);
+  background: #1b1230;
+  outline: none;
+}
+body.playground-page .docs-launcher-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(201, 182, 255, .3);
+  border-radius: 6px;
+  color: #d8fff0;
+  background: rgba(201, 182, 255, .07);
+  font-size: 14px;
+  line-height: 1;
+}
+body.playground-page .docs-launcher-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+body.playground-page .docs-launcher strong {
+  font: 700 11.5px/1.25 system-ui, sans-serif;
+}
+body.playground-page .docs-launcher small {
+  overflow: hidden;
+  color: rgba(173, 190, 202, .82);
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1099px) {
+  body.playground-page .workspace .editor-area {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  body.playground-page .workspace .editor-area .code-map { order: 0; }
+  body.playground-page .workspace .editor-area .editor-panel { order: 1; width: 100%; }
+  body.playground-page .workspace .editor-area .execution-rail {
+    display: flex;
+    flex-direction: column;
+    order: 2;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  body.playground-page .workspace .editor-area .execution-rail > .live-preview {
+    order: 1;
+    width: 100%;
+    height: auto !important;
+    max-height: none !important;
+  }
+  body.playground-page .workspace .editor-area .execution-rail > .output-panel {
+    order: 2;
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    height: auto !important;
+  }
+  body.playground-page .workspace .editor-area .execution-rail > .method-rail {
+    position: static;
+    order: 3;
+    width: 100%;
+    height: auto;
+    gap: 8px;
+  }
+  body.playground-page .workspace .editor-area .insights-panel {
+    order: 3;
+    width: 100%;
+    margin: 0;
+  }
+  body.playground-page .method-rail .method-dock {
+    flex: none;
+    height: clamp(330px, 42dvh, 460px);
+  }
+  body.playground-page .workspace .editor-area .result-links { order: 4; }
+  body.playground-page .compact-runner-panel .compact-runner { height: 330px; }
+  body.playground-page .compact-runner-panes { flex-direction: column; }
+  body.playground-page .compact-runner-atlas { border-right: 0; border-bottom: 1px solid rgba(201, 182, 255, .12); }
+  body.playground-page .compact-runner-output { border-top: 0; }
+  body.playground-page .rail-value-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  body.playground-page .live-preview .live-preview-body {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* Keep every editor tool reachable at laptop and sidebar widths. The
+   single-line strip overflows the editor panel here, hiding Copy/Download. */
+@media (max-width: 1399px) {
+  body.playground-page .editor-panel > .editor-tools {
+    height: auto;
+    min-height: 2.4rem;
+    flex-wrap: wrap;
+    overflow-x: hidden;
+    row-gap: 3px;
+  }
+  body.playground-page .editor-panel > .editor-tools .tool-spacer { display: none; }
+}
+
+@media (max-width: 1099px) {
+  body.playground-page .shell { display: block; }
+  body.playground-page .rail { display: none; }
+  body.playground-page .workspace { padding-top: 18px; }
+}
+
+/* Tablet: keep the editor on the left and put the execution rail in one
+   right-hand column. The method explorer moves out of the left side and sits
+   directly below the auto-runner, followed by the live result. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  body.playground-page .workspace .editor-area {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(300px, .9fr);
+    grid-auto-rows: auto;
+    align-items: start;
+    gap: 8px;
+  }
+  body.playground-page .workspace .editor-area > .code-map {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  body.playground-page .workspace .editor-area > .editor-panel {
+    grid-column: 1;
+    grid-row: 2;
+    width: auto;
+  }
+  body.playground-page .workspace .editor-area > .execution-rail {
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    grid-row: 2;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  body.playground-page .execution-rail > .output-panel {
+    order: 1;
+    width: 100%;
+    min-width: 0;
+    height: auto !important;
+  }
+  body.playground-page .execution-rail > .method-rail {
+    order: 2;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+  }
+  body.playground-page .execution-rail > .live-preview {
+    order: 3;
+    width: 100%;
+    min-width: 0;
+    height: auto !important;
+    max-height: none !important;
+  }
+  body.playground-page .workspace .editor-area > .insights-panel {
+    grid-column: 1;
+    grid-row: 3;
+    width: 100%;
+    min-width: 0;
+  }
+  body.playground-page .workspace .editor-area > .result-links {
+    grid-column: 1;
+    grid-row: 4;
+    width: 100%;
+    min-width: 0;
+  }
+  body.playground-page .method-rail .method-dock {
+    height: clamp(300px, 38dvh, 380px);
+  }
+  body.playground-page .compact-runner-panel .compact-runner { height: 340px; }
+}
+
+@media (max-width: 760px) {
+  body.playground-page .workspace { padding: 14px 10px 24px; }
+  body.playground-page .learning-shortcuts { display: none; }
+  body.playground-page .heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  body.playground-page .workspace .heading > div:first-child { display: block; }
+  body.playground-page .workspace .heading .eyebrow,
+  body.playground-page .workspace .heading .subtitle { display: none; }
+  body.playground-page .heading h1 {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.2;
+    letter-spacing: -.025em;
+  }
+  body.playground-page .heading .language-wrap { gap: 0; }
+  body.playground-page .heading .language-wrap label { display: none; }
+  body.playground-page .heading .language-wrap select { width: 112px; min-height: 38px; }
+  body.playground-page .panel-bar { min-height: 48px; }
+  body.playground-page .editor-panel > .editor-tools {
+    min-height: 2.7rem;
+    flex-wrap: nowrap;
+    gap: 5px;
+    padding: 5px 9px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scroll-padding-inline: 9px;
+  }
+  body.playground-page .editor-tools .text-button,
+  body.playground-page .editor-tools .outline,
+  body.playground-page .editor-tools .file-manager-trigger {
+    min-height: 32px;
+    padding: 6px 8px;
+    border: 1px solid #32254a;
+    border-radius: 6px;
+    background: #171025;
+  }
+  body.playground-page .editor-tools .auto-indent-toggle,
+  body.playground-page .editor-tools .format-on-enter-toggle {
+    min-height: 32px;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+  }
+  body.playground-page #reference-toggle { order: -1; }
+  /* Phone: one column, but keep the execution rail grouped. The auto-runner
+     comes first, then the full method explorer, then the live result. */
+  body.playground-page .workspace .editor-area > .code-map { order: 0; }
+  body.playground-page .workspace .editor-area > .editor-panel { order: 1; }
+  body.playground-page .workspace .editor-area > .output-panel { order: 2; }
+  body.playground-page .workspace .editor-area > .method-rail { order: 3; }
+  body.playground-page .workspace .editor-area > .live-preview { order: 4; }
+  body.playground-page .workspace .editor-area > .insights-panel { order: 5; }
+  body.playground-page .workspace .editor-area > .result-links { order: 6; }
+}
+
+/* ── Unified two-column playground ─────────────────────────────────────────
+   One execution rail at every width: live result on top, with the full
+   auto-runner and method explorer sharing the lower half. Phones keep the
+   editor and this rail side by side instead of collapsing into one column. */
+body.playground-page .workspace .editor-area {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) clamp(160px, 28vw, 380px) !important;
+  grid-template-rows: auto auto auto auto !important;
+  align-items: start !important;
+  gap: 8px !important;
+}
+body.playground-page .workspace .editor-area > .code-map {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  width: 100%;
+  min-width: 0;
+}
+body.playground-page .workspace .editor-area > .editor-panel {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  width: 100% !important;
+  min-width: 0;
+}
+body.playground-page .workspace .editor-area > .insights-panel {
+  grid-column: 1 !important;
+  grid-row: 3 !important;
+  width: 100% !important;
+  min-width: 0;
+  margin: 0;
+}
+body.playground-page .workspace .editor-area > .result-links {
+  grid-column: 1 !important;
+  grid-row: 4 !important;
+  width: 100% !important;
+  min-width: 0;
+}
+body.playground-page .workspace .editor-area > .execution-rail {
+  display: flex !important;
+  flex-direction: column !important;
+  grid-column: 2 !important;
+  grid-row: 1 / span 4 !important;
+  gap: 8px;
+  align-self: start;
+  width: 100%;
+  min-width: 0;
+  height: clamp(780px, calc(100dvh + 40px), 1000px);
+  overflow: hidden;
+}
+body.playground-page .execution-rail > .live-preview {
+  order: 1;
+  flex: 1 1 50%;
+  width: 100%;
+  min-width: 0;
+  min-height: 240px;
+  height: auto !important;
+  max-height: none !important;
+  overflow: auto;
+}
+body.playground-page .execution-rail > .output-panel {
+  order: 2;
+  flex: 1 1 25%;
+  width: 100%;
+  min-width: 0;
+  min-height: 190px !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: hidden;
+}
+body.playground-page .execution-rail > .method-rail {
+  order: 3;
+  position: static !important;
+  flex: 1 1 30%;
+  width: 100%;
+  min-width: 0;
+  min-height: 300px !important;
+  height: auto !important;
+  overflow: hidden;
+}
+body.playground-page .execution-rail > .output-panel .compact-runner {
+  height: 100% !important;
+  min-height: 0;
+}
+body.playground-page .execution-rail > .output-panel .compact-runner-pane,
+body.playground-page .execution-rail > .output-panel .compact-runner-scene {
+  min-height: 0;
+}
+body.playground-page .execution-rail > .output-panel .runner-scene .xscene-stage {
+  min-height: 88px;
+}
+body.playground-page .execution-rail > .method-rail .method-dock {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+}
+body.playground-page .execution-rail > .method-rail .method-reader {
+  flex: 1 1 58%;
+  min-height: 0;
+}
+body.playground-page .execution-rail > .method-rail .method-dock-body {
+  min-height: 0;
+}
+@media (max-width: 760px) {
+  body.playground-page .workspace .editor-area {
+    grid-template-columns: minmax(0, 1fr) clamp(160px, 42vw, 230px) !important;
+    gap: 6px !important;
+  }
+  body.playground-page .workspace .editor-area > .execution-rail { gap: 6px; }
+  body.playground-page .execution-rail > .method-rail { min-height: 300px !important; }
+  body.playground-page .execution-rail > .output-panel { min-height: 190px !important; }
+  body.playground-page .execution-rail > .live-preview { min-height: 220px; }
+  /* A phone has no room for a 160px diagnostic gutter. When Ruby stops,
+     give the report the whole width: stack the workspace, move the execution
+     rail under the editor, and let it size to its content. */
+  body.playground-page .workspace .editor-area:has(.live-preview.has-error),
+  body.playground-page .workspace .editor-area:has(.compact-runner.is-failed) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto auto auto auto !important;
+  }
+  body.playground-page .workspace .editor-area:has(.live-preview.has-error) > .execution-rail,
+  body.playground-page .workspace .editor-area:has(.compact-runner.is-failed) > .execution-rail {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+    height: auto !important;
+    overflow: visible;
+  }
+  body.playground-page .workspace .editor-area:has(.live-preview.has-error) > .insights-panel,
+  body.playground-page .workspace .editor-area:has(.compact-runner.is-failed) > .insights-panel {
+    grid-row: 4 !important;
+  }
+  body.playground-page .workspace .editor-area:has(.live-preview.has-error) > .result-links,
+  body.playground-page .workspace .editor-area:has(.compact-runner.is-failed) > .result-links {
+    grid-row: 5 !important;
+  }
+  body.playground-page .workspace .editor-area:has(.live-preview.has-error) > .execution-rail > .live-preview,
+  body.playground-page .workspace .editor-area:has(.compact-runner.is-failed) > .execution-rail > .live-preview {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+}
+
+/* The right-rail method pane is height-constrained; keep the filter and the
+   method rows visible instead of spending that space on repeated captions. */
+body.playground-page .execution-rail .method-rail .parent-path,
+body.playground-page .execution-rail .method-rail .selected-heading {
+  display: none !important;
+}
+body.playground-page .execution-rail .method-rail .selected-message {
+  padding: 1px 8px 0;
+  font-size: 9px;
+  line-height: 1.25;
+}
+body.playground-page .execution-rail .method-rail .selected-filter {
+  gap: 0;
+  padding: 2px 8px 4px;
+}
+body.playground-page .execution-rail .method-rail .selected-filter span { display: none; }
+body.playground-page .execution-rail .method-rail .selected-filter input { padding: 4px 6px; }
+body.playground-page .execution-rail .method-rail .method-dock-tabs {
+  min-height: 24px;
+  padding: 2px 8px 0;
+}
+body.playground-page .execution-rail .method-rail .method-dock-body {
+  overflow: auto;
+}
+
+/* The execution rail is deliberately compact: keep the runner scene and the
+   method rows, not the duplicated tabs and run buttons. The main Run control
+   remains on the editor beside it. */
+body.playground-page .execution-rail .compact-runner-head {
+  flex-direction: row;
+  align-items: center;
+  padding: 5px 8px;
+}
+body.playground-page .execution-rail .compact-runner-tabs,
+body.playground-page .execution-rail .compact-runner-actions,
+body.playground-page .execution-rail .method-dock-tabs {
+  display: none !important;
+}
+body.playground-page .execution-rail .compact-runner-title > span:first-child { flex-basis: auto; }
+
+/* Keep the explorer open while reading. The method pane grows just enough
+   for both the list and the reader, then returns to its compact height when
+   the reader closes. */
+body.playground-page .execution-rail .method-rail.is-reading {
+  flex-grow: 1.5;
+  min-height: 360px !important;
+}
+body.playground-page .execution-rail .method-rail.is-reading .method-dock {
+  display: flex !important;
+  flex: 0 1 40%;
+  min-height: 0;
+}
+body.playground-page .execution-rail .method-rail.is-reading .method-reader {
+  flex: 1 1 60%;
+  min-height: 0;
+}
+
+/* ── Ruby diagnostics ─────────────────────────────────────────────────────
+   Ruby raises at runtime, so there is no compiler diagnostic list to lean on.
+   The exception report keeps the same dark instrument-panel language as the
+   execution scene: class, line, source caret, one concrete next step, then
+   the stack trace on demand. */
+.history-output {
+  color: rgba(216, 255, 240, .78);
+}
+.live-output-wrap.has-error #live-preview-output {
+  flex: 0 0 auto;
+  max-height: 32px;
+}
+.live-output-wrap.has-error #live-preview-output[role="status"] {
+  min-height: 24px;
+}
+.live-output-wrap.has-error.no-output .live-output-label {
+  display: none;
+}
+.live-diagnostic {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.live-diagnostic[hidden] { display: none !important; }
+.live-diagnostic > .ruby-error-card { width: 100%; }
+body.playground-page .live-preview.has-error .live-insight {
+  display: none !important;
+}
+body.playground-page .compact-runner.is-failed .compact-runner-atlas {
+  display: none !important;
+}
+body.playground-page .compact-runner.is-failed .compact-runner-output {
+  flex: 1 1 100%;
+}
+
+.ruby-error-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(255, 143, 158, .34);
+  border-left: 3px solid #ff8f9e;
+  border-radius: 8px;
+  color: #f7e8eb;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(255, 143, 158, .12), transparent 55%),
+    linear-gradient(145deg, rgba(47, 24, 31, .84), rgba(11, 22, 27, .94));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .035), 0 10px 22px rgba(0, 0, 0, .18);
+  overflow-wrap: anywhere;
+}
+.ruby-error-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.ruby-error-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: #ffabb5;
+  font: 750 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+.ruby-error-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff8f9e;
+  box-shadow: 0 0 8px rgba(255, 143, 158, .85);
+}
+.ruby-error-location {
+  flex: none;
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 143, 158, .25);
+  border-radius: 4px;
+  color: rgba(255, 208, 214, .9);
+  background: rgba(255, 143, 158, .07);
+  font: 700 7.5px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .05em;
+  white-space: nowrap;
+}
+.ruby-error-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ruby-error-class {
+  color: #ffd0d6;
+  font: 750 11px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .01em;
+}
+.ruby-error-message {
+  margin: 0;
+  color: #ffe9ec;
+  font: 500 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.ruby-error-code {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid rgba(255, 143, 158, .18);
+  border-radius: 5px;
+  background: rgba(4, 12, 16, .74);
+  scrollbar-gutter: stable;
+}
+.ruby-error-gutter {
+  padding: 5px 6px;
+  border-right: 1px solid rgba(255, 143, 158, .12);
+  color: rgba(255, 143, 158, .7);
+  background: rgba(255, 143, 158, .045);
+  text-align: right;
+  font: 600 9px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+}
+.ruby-error-source,
+.ruby-error-caret {
+  display: block;
+  min-width: 0;
+  padding: 5px 7px;
+  color: #f8f3ff;
+  font: 500 10px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+}
+.ruby-error-caret {
+  padding-top: 0;
+  padding-bottom: 4px;
+  color: #ff9aa8;
+  font-weight: 700;
+}
+.ruby-error-token {
+  padding: 0 1px;
+  border-radius: 2px;
+  color: #fff;
+  background: rgba(255, 127, 145, .25);
+  box-shadow: inset 0 -1px rgba(255, 143, 158, .7);
+}
+.ruby-error-hint {
+  padding: 6px 7px;
+  border: 1px solid rgba(245, 196, 106, .17);
+  border-radius: 5px;
+  background: rgba(245, 196, 106, .055);
+}
+.ruby-error-hint-label {
+  display: block;
+  color: #f5c46a;
+  font: 750 7.5px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .11em;
+}
+.ruby-error-hint p {
+  margin: 3px 0 0;
+  color: rgba(255, 240, 217, .9);
+  font-size: 10px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+.ruby-error-preview-note {
+  margin: 0;
+  padding: 5px 7px;
+  border: 1px solid rgba(201, 182, 255, .2);
+  border-radius: 5px;
+  color: rgba(216, 255, 240, .82);
+  background: rgba(201, 182, 255, .055);
+  font: 500 9.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.ruby-error-preview-note strong {
+  margin-right: 4px;
+  color: #c9b6ff;
+  font: 750 7.5px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .08em;
+}
+.ruby-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ruby-error-actions button {
+  appearance: none;
+  padding: 5px 7px;
+  border-radius: 5px;
+  font: 700 9px/1.1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.ruby-error-go {
+  border: 1px solid #c9b6ff;
+  color: #062219;
+  background: #c9b6ff;
+}
+.ruby-error-go:hover { background: #d8fff0; }
+.ruby-error-run {
+  border: 1px solid rgba(201, 182, 255, .5);
+  color: #d8fff0;
+  background: rgba(201, 182, 255, .09);
+}
+.ruby-error-run:hover { background: rgba(201, 182, 255, .16); }
+.ruby-error-copy {
+  border: 1px solid rgba(255, 208, 214, .25);
+  color: #ffd0d6;
+  background: rgba(255, 143, 158, .07);
+}
+.ruby-error-copy:hover { border-color: rgba(255, 208, 214, .55); background: rgba(255, 143, 158, .12); }
+.ruby-error-trace,
+.ruby-error-detail {
+  min-width: 0;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 143, 158, .13);
+}
+.ruby-error-trace summary,
+.ruby-error-detail summary {
+  width: fit-content;
+  color: rgba(255, 208, 214, .66);
+  font: 650 9px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  cursor: pointer;
+}
+.ruby-error-trace-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.ruby-error-trace-summary small {
+  color: rgba(255, 208, 214, .42);
+  font: 500 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.ruby-error-frames {
+  display: grid;
+  gap: 2px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ruby-error-frame {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 3px;
+  color: rgba(233, 255, 247, .68);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.ruby-error-frame:hover { color: #f8f3ff; background: rgba(201, 182, 255, .06); }
+.ruby-error-frames li.is-primary .ruby-error-frame { color: #ffd0d6; background: rgba(255, 143, 158, .06); }
+.ruby-error-frame-line {
+  flex: none;
+  min-width: 1.8em;
+  color: rgba(255, 143, 158, .65);
+  font: 650 8.5px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: right;
+}
+.ruby-error-frame-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 9px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.ruby-error-detail pre {
+  max-height: 180px;
+  margin: 5px 0 0;
+  overflow: auto;
+  padding: 6px 7px;
+  border-radius: 4px;
+  color: rgba(233, 255, 247, .72);
+  background: rgba(4, 12, 16, .68);
+  font: 500 9px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+.ruby-error-trace-line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  color: rgba(255, 208, 214, .44);
+}
+.ruby-error-trace-line span {
+  flex: none;
+  font: 750 7px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .08em;
+}
+.ruby-error-trace-line code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgba(255, 208, 214, .62);
+  font: 500 8.5px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* The execution panels share a narrow rail, so the card gets denser there
+   while the source and the line action stay visible. */
+.compact-runner-output .ruby-error-card,
+.live-diagnostic .ruby-error-card {
+  gap: 6px;
+  padding: 8px;
+  border-left-width: 2px;
+}
+.compact-runner-output .ruby-error-message,
+.live-diagnostic .ruby-error-message { font-size: 11px; }
+.compact-runner-output .ruby-error-source,
+.compact-runner-output .ruby-error-caret,
+.live-diagnostic .ruby-error-source,
+.live-diagnostic .ruby-error-caret { font-size: 10px; }
+.compact-runner-output .ruby-error-hint p,
+.live-diagnostic .ruby-error-hint p { font-size: 10px; }
+.compact-runner-output .ruby-error-actions button,
+.live-diagnostic .ruby-error-actions button { padding: 4px 6px; font-size: 9px; }
+
+@media (max-width: 760px) {
+  .ruby-error-head { align-items: flex-start; }
+  .ruby-error-kicker { letter-spacing: .08em; }
+  .ruby-error-class { font-size: 10px; }
+  .ruby-error-message { font-size: 10px; }
+  .ruby-error-source,
+  .ruby-error-caret { font-size: 9px; }
+  .ruby-error-hint p { font-size: 9px; }
+  .ruby-error-actions button { flex: 1 1 auto; text-align: center; }
+  /* The phone rail is intentionally narrow. When a run fails, drop the
+     optional runner chrome so the diagnostic gets the vertical space. */
+  body.playground-page .compact-runner.is-failed .compact-runner-tabs,
+  body.playground-page .compact-runner.is-failed #execution-note {
+    display: none;
+  }
+}

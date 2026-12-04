@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Method documentation — Codefield</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07110f;
+      --panel: #0d1b17;
+      --panel-2: #10231d;
+      --line: #2d493e;
+      --line-strong: #3f6957;
+      --mint: #8bffda;
+      --text: #e8f8f0;
+      --muted: #8eaa9d;
+      --amber: #ffd28a;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 15% 0%, rgba(139, 255, 218, .08), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      font: 13px/1.45 system-ui, Segoe UI, sans-serif;
+    }
+    header {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(10, 22, 18, .9);
+    }
+    .head-copy { min-width: 0; flex: 1; }
+    .eyebrow {
+      margin: 0 0 2px;
+      color: var(--mint);
+      font: 750 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: .17em;
+    }
+    h1 {
+      overflow: hidden;
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -.35px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 10.5px; }
+    .head-actions { display: flex; flex: none; gap: 6px; }
+    .head-actions a, .head-actions button {
+      padding: 7px 9px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: #12261f;
+      color: #d8f7e9;
+      font: 650 10px/1 system-ui, sans-serif;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .head-actions a:hover, .head-actions button:hover { border-color: var(--mint); color: #fff; }
+    .head-actions button:disabled { opacity: .4; cursor: default; }
+    main {
+      display: grid;
+      flex: 1;
+      grid-template-columns: 280px minmax(0, 1fr);
+      min-height: 0;
+    }
+    aside {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+    }
+    .explorer-head { padding: 12px 12px 7px; }
+    .explorer-head h2 { margin: 0 0 3px; font-size: 14px; letter-spacing: -.15px; }
+    .explorer-head p { margin: 0; color: var(--muted); font-size: 10px; }
+    #filter {
+      margin: 0 12px 7px;
+      padding: 7px 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 5px;
+      outline: none;
+      background: #0a1713;
+      color: var(--text);
+      font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    #filter:focus { border-color: var(--mint); }
+    #meta { margin: 0 12px 7px; color: #769889; font: 650 9px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .05em; }
+    #methods {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 2px;
+      min-height: 0;
+      padding: 0 7px 12px;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .method {
+      display: block;
+      width: 100%;
+      padding: 6px 7px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: #c9e9dc;
+      font: 650 11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      text-align: left;
+      cursor: pointer;
+    }
+    .method small { display: block; margin-top: 2px; color: #7f9d8f; font: 500 9px/1.35 system-ui, sans-serif; }
+    .method:hover { border-color: #2c4a3d; background: #10241d; }
+    .method.is-active { border-color: #4b9277; background: #18382c; color: #effff8; }
+    .method.is-active small { color: #b1d3c3; }
+    .empty { margin: 10px; color: var(--muted); font-size: 11px; }
+    .doc-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .doc-bar {
+      display: flex;
+      flex: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--line);
+      background: #0a1713;
+      color: #7e9d8e;
+      font: 650 9px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: .08em;
+    }
+    #doc-title { overflow: hidden; color: #bfe5d5; text-overflow: ellipsis; white-space: nowrap; }
+    #status { color: var(--amber); }
+    .frame-wrap { position: relative; flex: 1; min-height: 0; background: #fff; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+    .frame-note {
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      z-index: 2;
+      padding: 8px 12px;
+      border-bottom: 1px solid #d7e3de;
+      background: #eef6f2;
+      color: #1a3a2e;
+      font-size: 11px;
+    }
+    .error {
+      display: grid;
+      height: 100%;
+      place-items: center;
+      padding: 32px;
+      background: var(--panel);
+      color: var(--muted);
+      text-align: center;
+    }
+    @media (max-width: 720px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 42% 58%; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); }
+      header { align-items: flex-start; flex-direction: column; gap: 8px; }
+      .head-actions { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="head-copy">
+      <p class="eyebrow">METHOD DOCUMENTATION · SEPARATE WINDOW</p>
+      <h1 id="title">Official documentation</h1>
+      <p class="subtitle" id="subtitle"></p>
+    </div>
+    <div class="head-actions">
+      <a id="original" href="#" target="_blank" rel="noopener noreferrer">Open original ↗</a>
+      <button id="focus-editor" type="button">Focus editor</button>
+    </div>
+  </header>
+  <main>
+    <aside aria-label="Method explorer">
+      <div class="explorer-head">
+        <h2>Method explorer</h2>
+        <p>Pick another method without leaving this window.</p>
+      </div>
+      <input id="filter" type="search" placeholder="Filter methods…" autocomplete="off" aria-label="Filter methods">
+      <p id="meta"></p>
+      <div id="methods" role="listbox" aria-label="Methods"></div>
+    </aside>
+    <section class="doc-pane" aria-label="Documentation">
+      <div class="doc-bar"><span id="doc-title">Loading documentation…</span><span id="status"></span></div>
+      <div class="frame-wrap" id="frame-wrap">
+        <iframe id="frame" title="Official method documentation" referrerpolicy="no-referrer"></iframe>
+        <div class="frame-note" id="frame-note">Reading the official page through the local server. Use “Open original” if the page is unavailable.</div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const key = new URLSearchParams(location.search).get('key') || '';
+    const prefix = 'codefield.docs.window.';
+    const root = document.querySelector('#methods');
+    const frame = document.querySelector('#frame');
+    const status = document.querySelector('#status');
+    const docTitle = document.querySelector('#doc-title');
+    const original = document.querySelector('#original');
+    const filter = document.querySelector('#filter');
+    const meta = document.querySelector('#meta');
+    let data = null;
+    let selected = '';
+    try { data = JSON.parse(localStorage.getItem(prefix + key) || 'null'); } catch {}
+
+    function showError(message) {
+      document.querySelector('#frame-wrap').innerHTML = '<div class="error">' + message + '</div>';
+    }
+    function docSource(url) {
+      const endpoint = new URL('/api/docs', location.origin);
+      endpoint.searchParams.set('url', url);
+      return endpoint.href;
+    }
+    function setSelection(entry) {
+      if (!entry) return;
+      selected = entry.name;
+      for (const button of root.querySelectorAll('.method')) button.classList.toggle('is-active', button.dataset.name === entry.name);
+      document.querySelector('#title').textContent = entry.name;
+      document.querySelector('#subtitle').textContent = [data.language, data.type].filter(Boolean).join(' · ');
+      docTitle.textContent = entry.name;
+      original.href = entry.url || '#';
+      original.hidden = !entry.url;
+      document.querySelector('#frame-note').hidden = !entry.url;
+      status.textContent = '';
+      if (entry.url) frame.src = docSource(entry.url);
+      else frame.removeAttribute('src');
+      try { history.replaceState(null, '', '?key=' + encodeURIComponent(key) + '&method=' + encodeURIComponent(entry.name)); } catch {}
+    }
+    function render() {
+      const query = filter.value.trim().toLowerCase();
+      root.replaceChildren();
+      const entries = (data.methods || []).filter(entry => entry.name.toLowerCase().includes(query));
+      meta.textContent = entries.length + ' methods' + (data.type ? ' · ' + data.type : '');
+      if (!entries.length) {
+        const empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No matching methods.';
+        root.append(empty);
+        return;
+      }
+      for (const entry of entries) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'method';
+        button.dataset.name = entry.name;
+        button.setAttribute('role', 'option');
+        button.textContent = entry.name;
+        if (entry.summary) {
+          const summary = document.createElement('small');
+          summary.textContent = entry.summary;
+          button.append(summary);
+        }
+        button.onclick = () => setSelection(entry);
+        root.append(button);
+      }
+      const requested = new URLSearchParams(location.search).get('method');
+      const active = entries.find(entry => entry.name === (requested || selected)) || entries[0];
+      setSelection(active);
+    }
+    filter.addEventListener('input', render);
+    frame.addEventListener('load', () => { document.querySelector('#frame-note').hidden = true; });
+    document.querySelector('#focus-editor').disabled = !window.opener;
+    document.querySelector('#focus-editor').onclick = () => { try { window.opener.focus(); } catch {} };
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin || event.data?.type !== 'codefield-doc-update' || !data) return;
+      const entry = (data.methods || []).find(item => item.name === event.data.name);
+      if (!entry) return;
+      for (const field of ['signature', 'summary', 'source']) if (event.data[field]) entry[field] = event.data[field];
+      render();
+    });
+    if (!data) {
+      showError('This documentation window has no saved method. Open “Read docs” from the Codefield playground to create it again.');
+    } else {
+      document.title = data.title ? data.title + ' — Codefield docs' : 'Method documentation — Codefield';
+      document.querySelector('#title').textContent = data.title || 'Official documentation';
+      document.querySelector('#subtitle').textContent = [data.language, data.type].filter(Boolean).join(' · ');
+      render();
+    }
+  </script>
+</body>
+</html>

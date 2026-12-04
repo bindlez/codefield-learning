@@ -1,4 +1,5 @@
 import {createEditor} from './workspace-editor.js';
+import {markdownToText, renderMarkdown} from './markdown.js';
 import {
   createFile,
   createFolder,
@@ -46,6 +47,9 @@ const saveStateEl = $('#save-state');
 const searchEl = $('#file-search');
 const scopeEl = $('#file-scope');
 const dialogEl = $('#file-dialog');
+const notesListEl = $('#notes-recent');
+const previewButton = $('#file-preview');
+const previewEl = $('#file-preview-pane');
 
 const languageOptions = Object.entries(LANGUAGE_EXTENSIONS)
   .filter(([language]) => !['markdown', 'json', 'text'].includes(language))
@@ -63,6 +67,9 @@ let saveTimer = 0;
 let dirty = false;
 let query = '';
 let scope = 'all';
+let previewing = false;
+let draggedId = '';
+let notesSignature = '';
 
 function setStatus(text, state = '') {
   statusEl.textContent = text;
@@ -81,6 +88,79 @@ function validFile(id) {
 
 function validEntry(id) {
   return findEntry(library, id);
+}
+
+function isNoteEntry(entry) {
+  return entry?.type === 'file' && (entry.kind === 'note' || entry.language === 'markdown');
+}
+
+function noteLabel(file) {
+  const heading = String(file.code || '').match(/^#{1,6}\s+(.+)$/m)?.[1]?.trim();
+  return heading || file.name.replace(/\.md$/i, '') || 'Untitled note';
+}
+
+function noteSnippet(file) {
+  const body = String(file.code || '').replace(/^#{1,6}\s+.+$/m, '').trim();
+  const text = markdownToText(body).replace(/^#+\s*/, '').trim();
+  return text ? text.slice(0, 96) : 'Empty note — start writing';
+}
+
+function renderNotes() {
+  const notes = library.entries
+    .filter(isNoteEntry)
+    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+    .slice(0, 4);
+  const signature = ['notes', activeId, ...notes.map(note => `${note.id}:${note.parentId}:${note.name}:${note.updatedAt}:${noteLabel(note)}:${noteSnippet(note)}`)].join('|');
+  if (signature === notesSignature) return;
+  notesSignature = signature;
+  notesListEl.replaceChildren();
+  if (!notes.length) {
+    const empty = document.createElement('p');
+    empty.className = 'files-notes-empty';
+    empty.textContent = 'No notes yet. Start with a thought, a question, or the thing you want to remember.';
+    notesListEl.append(empty);
+    return;
+  }
+  for (const note of notes) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'files-note-link';
+    button.setAttribute('aria-current', String(note.id === activeId));
+    button.title = pathFor(library, note.id);
+    const title = document.createElement('strong');
+    title.textContent = noteLabel(note);
+    const snippet = document.createElement('small');
+    snippet.textContent = noteSnippet(note);
+    button.append(title, snippet);
+    button.onclick = () => openFile(note.id, {focus: true});
+    notesListEl.append(button);
+  }
+}
+
+function syncPreviewControls() {
+  const file = validFile(activeId);
+  if (!file) {
+    previewButton.hidden = true;
+    previewEl.hidden = true;
+    previewing = false;
+    return;
+  }
+  const canPreview = file.language === 'markdown';
+  previewButton.hidden = !canPreview;
+  previewButton.disabled = !canPreview;
+  if (!canPreview) previewing = false;
+  if (previewing) {
+    previewEl.innerHTML = renderMarkdown(file.code || '');
+    previewEl.hidden = false;
+    editorHost.hidden = true;
+    previewButton.textContent = 'Edit';
+    previewButton.setAttribute('aria-pressed', 'true');
+  } else {
+    previewEl.hidden = true;
+    editorHost.hidden = !editor;
+    previewButton.textContent = 'Preview';
+    previewButton.setAttribute('aria-pressed', 'false');
+  }
 }
 
 function expandAncestors(id) {
@@ -163,6 +243,7 @@ function flushEditor() {
   if (saved) {
     setSaveState('Saved locally');
     setStatus('Saved locally', 'success');
+    renderNotes();
   }
   return saved;
 }
@@ -208,7 +289,23 @@ function fileCountInFolder(id) {
 }
 
 function visibleIds() {
-  const visible = searchLibrary(library, query, scope === 'problems' ? 'problems' : scope === 'files' ? 'files' : 'all');
+  const searchScope = scope === 'problems' ? 'problems' : scope === 'files' ? 'files' : 'all';
+  const visible = searchLibrary(library, query, searchScope);
+  if (scope === 'notes') {
+    const needle = query.trim().toLowerCase();
+    if (needle) {
+      for (const note of library.entries.filter(isNoteEntry)) {
+        if (`${noteLabel(note)}\n${note.code || ''}`.toLowerCase().includes(needle)) visible.add(note.id);
+      }
+    }
+    for (const id of [...visible]) {
+      const entry = findEntry(library, id);
+      const hasNote = entry?.type === 'file'
+        ? isNoteEntry(entry)
+        : entry?.type === 'folder' && descendants(library, id).some(child => isNoteEntry(child) && visible.has(child.id));
+      if (!hasNote) visible.delete(id);
+    }
+  }
   for (const id of [...visible]) {
     let entry = findEntry(library, id);
     while (entry && entry.parentId !== 'root') {
@@ -241,7 +338,7 @@ function renderTree() {
       const show = visible.has(entry.id) || (entry.type === 'folder' && hasVisibleSubtree(entry.id));
       if (!show) continue;
       treeEl.append(nodeFor(entry, depth, hasVisibleSubtree));
-      const isOpen = entry.type === 'folder' && (Boolean(query) || expanded.has(entry.id));
+      const isOpen = entry.type === 'folder' && (Boolean(query) || scope === 'notes' || expanded.has(entry.id));
       if (isOpen) walk(entry.id, depth + 1);
     }
   };
@@ -259,6 +356,101 @@ function renderTree() {
   }
   updateToolbar();
   renderBreadcrumb();
+  renderNotes();
+}
+
+const INTERNAL_DRAG = 'application/x-codefield-entry';
+
+function hasInternalDrag(event) {
+  return [...(event.dataTransfer?.types || [])].includes(INTERNAL_DRAG);
+}
+
+function hasFileDrag(event) {
+  return [...(event.dataTransfer?.types || [])].includes('Files');
+}
+
+function draggedEntryId(event) {
+  return draggedId || event.dataTransfer?.getData(INTERNAL_DRAG) || '';
+}
+
+function canMoveInto(id, parentId) {
+  const entry = findEntry(library, id);
+  if (!entry) return false;
+  if (parentId === entry.id) return false;
+  if (parentId !== 'root' && findEntry(library, parentId)?.type !== 'folder') return false;
+  if (entry.type === 'folder' && isDescendant(library, entry.id, parentId)) return false;
+  return true;
+}
+
+function beginEntryDrag(event, entry, node) {
+  draggedId = entry.id;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(INTERNAL_DRAG, entry.id);
+    event.dataTransfer.setData('text/plain', pathFor(library, entry.id));
+  }
+  node.classList.add('is-dragging');
+  setStatus(`Move ${entry.name} onto a folder`);
+}
+
+function endEntryDrag() {
+  draggedId = '';
+  treeEl.classList.remove('is-drop-target');
+  treeEl.querySelectorAll('.is-dragging, .is-drop-target, .is-drop-blocked').forEach(node => {
+    node.classList.remove('is-dragging', 'is-drop-target', 'is-drop-blocked');
+  });
+}
+
+function handleNodeDragOver(event, node, parentId) {
+  const internal = hasInternalDrag(event);
+  const files = hasFileDrag(event);
+  if (!internal && !files) return;
+  const allowed = !internal || canMoveInto(draggedEntryId(event), parentId);
+  treeEl.classList.remove('is-drop-target');
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = allowed ? (internal ? 'move' : 'copy') : 'none';
+  node.classList.toggle('is-drop-target', allowed);
+  node.classList.toggle('is-drop-blocked', !allowed);
+}
+
+function moveInto(id, parentId) {
+  const entry = findEntry(library, id);
+  if (!entry) return;
+  if (entry.parentId === parentId) {
+    setStatus(`${entry.name} is already in ${parentId === 'root' ? 'the library root' : pathFor(library, parentId)}.`);
+    return;
+  }
+  try {
+    moveEntry(library, id, parentId);
+    if (parentId !== 'root') expanded.add(parentId);
+    selectedId = id;
+    persist();
+    renderAll();
+    const moved = findEntry(library, id) || entry;
+    setStatus(`Moved ${moved.name} to ${parentId === 'root' ? 'the library root' : pathFor(library, moved.parentId)}.`, 'success');
+  } catch (error) {
+    setStatus(error?.message || 'That file could not be moved.', 'error');
+  }
+}
+
+async function dropInto(event, parentId) {
+  event.preventDefault();
+  event.stopPropagation();
+  const internalId = draggedEntryId(event);
+  const files = [...(event.dataTransfer?.files || [])];
+  endEntryDrag();
+  if (internalId) {
+    moveInto(internalId, parentId);
+    return;
+  }
+  if (files.length) {
+    try {
+      await handleImport(files, parentId);
+    } catch (error) {
+      setStatus(error?.message || 'Those files could not be imported.', 'error');
+    }
+  }
 }
 
 function nodeFor(entry, depth, hasVisibleSubtree) {
@@ -272,6 +464,16 @@ function nodeFor(entry, depth, hasVisibleSubtree) {
   node.dataset.id = entry.id;
   node.setAttribute('role', 'treeitem');
   node.setAttribute('aria-level', String(depth + 1));
+  node.draggable = true;
+  node.title = 'Drag to move ' + entry.name;
+  node.addEventListener('dragstart', event => beginEntryDrag(event, entry, node));
+  node.addEventListener('dragend', endEntryDrag);
+  const dropParent = entry.type === 'folder' ? entry.id : entry.parentId;
+  node.addEventListener('dragover', event => handleNodeDragOver(event, node, dropParent));
+  node.addEventListener('dragleave', event => {
+    if (!node.contains(event.relatedTarget)) node.classList.remove('is-drop-target', 'is-drop-blocked');
+  });
+  node.addEventListener('drop', event => dropInto(event, dropParent));
 
   if (entry.type === 'folder') {
     const isOpen = Boolean(query) || expanded.has(entry.id);
@@ -430,6 +632,7 @@ function mountActive() {
     editor?.destroy();
     editor = null;
     mountedId = '';
+    previewing = false;
     editorHost.hidden = true;
     editorHost.replaceChildren();
     emptyEl.hidden = false;
@@ -439,26 +642,31 @@ function mountActive() {
     renderBreadcrumb();
     renderMeta();
     updateToolbar();
+    syncPreviewControls();
     return;
   }
   if (mountedId === file.id && editor) {
     renderMeta();
     renderVersions();
     updateToolbar();
+    syncPreviewControls();
     return;
   }
   editor?.destroy();
   editor = null;
   mountedId = '';
+  previewing = false;
   editorHost.hidden = false;
   editorHost.replaceChildren();
   emptyEl.hidden = true;
   metaEl.hidden = false;
+  const leanLanguage = ['markdown', 'text', 'json'].includes(file.language);
   try {
     editor = createEditor(editorHost, {
       language: file.language,
       surface: 'projects',
-      modelOpen: true,
+      minimal: leanLanguage,
+      modelOpen: !leanLanguage,
       fileManager: false,
       autoIndent: true,
       label: pathFor(library, file.id),
@@ -477,6 +685,8 @@ function mountActive() {
     emptyEl.hidden = false;
     emptyEl.querySelector('h2').textContent = 'Could not open this file';
     emptyEl.querySelector('p:not(.files-eyebrow)').textContent = error?.message || 'The editor could not be created.';
+    renderMeta();
+    syncPreviewControls();
     return;
   }
   renderMeta();
@@ -484,6 +694,7 @@ function mountActive() {
   renderTabs();
   renderBreadcrumb();
   updateToolbar();
+  syncPreviewControls();
 }
 
 function openFile(id, {focus = false} = {}) {
@@ -543,9 +754,11 @@ function emptySelection() {
 function renderStats() {
   const files = library.entries.filter(entry => entry.type === 'file');
   const languages = new Set(files.map(file => file.language).filter(Boolean));
+  const notes = files.filter(isNoteEntry).length;
   $('#stat-files').textContent = String(files.length).padStart(2, '0');
   $('#stat-problems').textContent = String(listProblems(library).length).padStart(2, '0');
   $('#stat-languages').textContent = String(languages.size).padStart(2, '0');
+  $('#stat-notes').textContent = String(notes).padStart(2, '0');
   $('#library-count').textContent = `${files.length} file${files.length === 1 ? '' : 's'}`;
 }
 
@@ -856,14 +1069,14 @@ function importPath(path, code) {
   return createFile(library, {name, parentId, language: languageFromFileName(name), code});
 }
 
-async function handleImport(files) {
+async function handleImport(files, targetParentId = null) {
   if (!files.length) return;
   let firstFile = null;
   let imported = 0;
   for (const file of files) {
     if (!file.name.toLowerCase().endsWith('.json')) {
       const selected = findEntry(library, selectedId);
-      const parentId = selected?.type === 'folder' ? selected.id : selected?.type === 'file' ? selected.parentId : 'root';
+      const parentId = targetParentId || (selected?.type === 'folder' ? selected.id : selected?.type === 'file' ? selected.parentId : 'root');
       const created = createFile(library, {
         name: file.name || 'imported.txt',
         parentId,
@@ -920,6 +1133,38 @@ async function handleImport(files) {
   setStatus(`Imported ${imported} item${imported === 1 ? '' : 's'} into the library.`, imported ? 'success' : 'error');
 }
 
+function newNote() {
+  flushEditor();
+  const folder = ensureFolder(library, 'Notes', 'root');
+  expanded.add(folder.id);
+  const note = createFile(library, {
+    name: 'Note.md',
+    parentId: folder.id,
+    language: 'markdown',
+    kind: 'note',
+    code: '# New note\n\n'
+  });
+  activeId = note.id;
+  selectedId = note.id;
+  tabs = [note.id, ...tabs.filter(tabId => tabId !== note.id)].slice(0, 12);
+  persist();
+  syncUrl();
+  renderAll();
+  editor?.focus();
+  setSaveState('Saved locally');
+  setStatus(`Created ${pathFor(library, note.id)} — it saves as you type.`, 'success');
+}
+
+function togglePreview() {
+  const file = validFile(activeId);
+  if (!file || file.language !== 'markdown') return;
+  if (!previewing) flushEditor();
+  previewing = !previewing;
+  syncPreviewControls();
+  if (previewing) previewEl.focus();
+  else editor?.focus();
+}
+
 function exportFiles() {
   flushEditor();
   const link = document.createElement('a');
@@ -943,10 +1188,13 @@ syncUrl();
 
 $('#new-file').onclick = newFileDialog;
 $('#empty-new-file').onclick = newFileDialog;
+$('#new-note').onclick = newNote;
+$('#empty-new-note').onclick = newNote;
 $('#new-folder').onclick = newFolderDialog;
 $('#new-problem').onclick = newProblemDialog;
 $('#empty-new-problem').onclick = newProblemDialog;
 $('#file-rename').onclick = renameDialog;
+$('#file-preview').onclick = togglePreview;
 $('#file-move').onclick = moveDialog;
 $('#file-duplicate').onclick = duplicateSelected;
 $('#file-delete').onclick = deleteSelected;
@@ -975,6 +1223,21 @@ scopeEl.onchange = () => {
   scope = scopeEl.value;
   renderTree();
 };
+treeEl.addEventListener('dragover', event => {
+  if (event.target.closest?.('.file-node')) return;
+  if (!hasInternalDrag(event) && !hasFileDrag(event)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = hasInternalDrag(event) ? 'move' : 'copy';
+  treeEl.classList.add('is-drop-target');
+});
+treeEl.addEventListener('dragleave', event => {
+  if (!treeEl.contains(event.relatedTarget)) treeEl.classList.remove('is-drop-target');
+});
+treeEl.addEventListener('drop', event => {
+  if (event.target.closest?.('.file-node')) return;
+  dropInto(event, 'root');
+});
+treeEl.addEventListener('dragend', endEntryDrag);
 document.addEventListener('keydown', event => {
   const combo = event.ctrlKey || event.metaKey;
   if (combo && event.key.toLowerCase() === 's') {

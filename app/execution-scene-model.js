@@ -287,11 +287,16 @@ export function loopDescriptor(source = '', line = 1) {
 export function iterationExpression(source = '', line = 1) {
   const lines = String(source ?? '').replace(/\r\n?/g, '\n').split('\n');
   let text = String(lines[Math.max(0, (Number(line) || 1) - 1)] || '').trim();
-  if (!text || /^(?:#|end\b|else\b|elsif\b|when\b|rescue\b)/.test(text)) return '';
+  if (!text || /^(?:#|end\b|else\b|elsif\b|when\b|rescue\b|\}\s*;?$)/.test(text)) return '';
 
   // One-line blocks still carry a useful body expression.
   const block = text.match(/(?:\bdo\b|\{)\s*\|[^|]*\|\s*([\s\S]*?)(?:\s+end\b|\s*\})\s*$/);
   if (block) text = block[1];
+
+  // `numbers.map(n => n * 2)` has an implicit block body. Show the expression
+  // the callback produces instead of the whole assignment line.
+  const arrow = text.match(/=>\s*([^;]+?)(?:\)\s*;?\s*)$/);
+  if (arrow) text = arrow[1];
 
   const consoleCall = text.match(/^console\.(?:log|info|debug|warn|error)\s*\(([\s\S]*)\)\s*;?$/);
   if (consoleCall) text = consoleCall[1];
@@ -406,6 +411,7 @@ export function iterationContext(values = [], options = {}) {
   for (const parent of collections) {
     for (const item of list) {
       if (item.name === parent.name) continue;
+      if (itemOrder.size && !itemOrder.has(item.name)) continue;
       const indexes = activeCellIndexes(parent, item);
       if (!indexes.length) continue;
       let score = parent === describedParent ? 100 : 0;
@@ -432,7 +438,8 @@ export function iterationContext(values = [], options = {}) {
     parent: best.parent,
     item: best.item,
     activeIndexes: [...new Set(best.indexes)].sort((a, b) => a - b),
-    expression: iterationExpression(options.source, options.line)
+    expression: iterationExpression(options.source, options.line),
+    ...(typeof options.result === 'string' && options.result ? {result: options.result} : {})
   };
 }
 
@@ -553,7 +560,8 @@ export function buildSceneModel({source = '', steps = [], index = 0} = {}) {
     source: text,
     line: activeLine,
     event: step.event,
-    repeated: (counts.get(activeLine) || 0) > 1
+    repeated: (counts.get(activeLine) || 0) > 1,
+    result: step.event === 'iteration' ? resultText(step) : ''
   });
   const condition = step.event === 'condition'
     ? { truth: conditionTruth(step.result), text: conditionText(text, activeLine) }
@@ -625,6 +633,47 @@ export function buildSceneModel({source = '', steps = [], index = 0} = {}) {
 }
 
 /**
+ * A short, plain-language caption for the compact living HUD. This is kept
+ * separate from sceneSummary so the visual HUD can stay conversational while
+ * the screen-reader summary keeps the precise step and value count.
+ */
+export function sceneCaption(model) {
+  if (!model || model.empty) return 'Run the code to see each step.';
+
+  if (model.iteration?.parent && model.iteration?.item) {
+    const {parent, item, expression, result} = model.iteration;
+    const produced = result && String(result) !== String(item.display)
+      ? ` ${expression ? expression + ' → ' : 'Result: '}${result}.`
+      : '';
+    return `Looping over ${parent.name}. ${item.name} is ${item.display}.${produced}`;
+  }
+
+  if (model.condition) {
+    const expression = String(model.condition.text || '').replace(/^(?:if|unless|while|until)\s+/i, '');
+    return `Checking ${expression || 'the condition'}: ${model.condition.truth ? 'true' : 'false'}.`;
+  }
+
+  if (model.output) return `Printed ${String(model.output).replace(/[.!?]\s*$/, '')}.`;
+
+  if (model.result && model.event === 'return') return `Returned ${model.result}.`;
+
+  const changed = model.variables.filter(value => value.changed && !value.missing).slice(0, 2);
+  if (changed.length) {
+    return changed.map(value => `${value.name} is now ${value.display}`).join(' · ') + '.';
+  }
+
+  if (model.event === 'start') return 'Run started.';
+  if (model.event === 'end') return 'Run finished.';
+  const story = String(model.story || '').trim();
+  if (story && !/^(?:line\s+\d+|step\s+\d+|iterating)\b/i.test(story)) return story;
+
+  const active = model.code.lines.find(line => line.active);
+  return active?.text?.trim()
+    ? `On line ${model.activeLine}: ${active.text.trim()}.`
+    : `On line ${model.activeLine}.`;
+}
+
+/**
  * A compact sentence for the canvas label and screen-reader live region.
  */
 export function sceneSummary(model) {
@@ -637,6 +686,7 @@ export function sceneSummary(model) {
   const iteration = model.iteration
     ? ` Iterating ${model.iteration.parent.name}; current ${model.iteration.item.name} ${model.iteration.item.display}.`
       + (model.iteration.expression ? ` Body ${model.iteration.expression}.` : '')
+      + (model.iteration.result ? ` Produced ${model.iteration.result}.` : '')
     : '';
   const condition = model.condition
     ? ` Condition ${model.condition.text} was ${model.condition.truth ? 'true' : 'false'}.`

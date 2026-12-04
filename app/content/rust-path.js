@@ -840,14 +840,14 @@ fn main() -> Result<(), std::io::Error> {
 
 export const rustPack = defineContentPack({
   id: 'rust-path',
-  title: 'Rust: ownership to production',
-  description: 'A complete Rust path from the first compiled program to ownership, traits, concurrency, and a small production-shaped capstone. Every lesson has a runnable checkpoint and a matching problem.',
+  title: 'Rust Quick Start: ownership to production',
+  description: 'A 12-lesson quick start from the first compiled program to ownership, traits, concurrency, and a small production-shaped capstone. For the full 40-hour course, continue with Rust Mastery. Every lesson has a runnable checkpoint and a matching problem.',
   problems,
   tutorials,
   paths: [{
     id: 'rust',
-    title: 'The Rust path',
-    summary: 'Learn the compiler as a collaborator, then build programs whose ownership and failure cases are visible.',
+    title: 'Rust quick start',
+    summary: 'A 12-lesson tour of the essentials. If you want the full course, Rust Mastery goes from installation to async, unsafe code, and two capstones.',
     language: 'rust',
     level: 'beginner',
     stages: [

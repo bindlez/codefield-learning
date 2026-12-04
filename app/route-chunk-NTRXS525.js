@@ -1,0 +1,1 @@
+function l(c,n,a){let e=c.querySelector("iframe"),r=new URL(n,location.href);r.searchParams.set("view","lesson"),!(e&&e.src===r.href)&&(e=document.createElement("iframe"),e.className="lesson-bench",e.title=a+" coding workspace",e.src=r.href,c.replaceChildren(e))}export{l as a};

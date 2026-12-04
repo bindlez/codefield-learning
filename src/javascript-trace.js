@@ -5,6 +5,7 @@ export function traceJavaScript(source, parse) {
   let probe = '__cfObserve';
   while (source.includes(probe)) probe += '_';
   const edits = new Map();
+  const iteratorCallbacks = new Set(['map','flatMap','filter','forEach','reduce','reduceRight','some','every','find','findIndex']);
   function insert(offset, text) { edits.set(offset,(edits.get(offset) || '') + text); }
   function names(pattern, set) {
     if (!pattern) return;
@@ -40,6 +41,27 @@ export function traceJavaScript(source, parse) {
     const read = '[' + list.map(n => '['+JSON.stringify(n)+',()=>'+n+']').join(',') + ']';
     const call = (label,line=node.loc.start.line) => probe+'('+line+','+JSON.stringify(label)+','+read+')';
     const sequence = parent && (parent.body?.includes?.(node) || parent.consequent?.includes?.(node));
+    // `map`, `filter`, `forEach`, and the other array iterators call a block
+    // once per input. Wrap that block so the trace records the value the block
+    // produced, not only the item that went in. `this` and all arguments are
+    // forwarded unchanged, so the user's callback behaves exactly as before.
+    if (node.type === 'CallExpression' && node.arguments?.length) {
+      const callee = node.callee;
+      const method = callee?.type === 'MemberExpression'
+        ? (callee.computed ? callee.property?.value : callee.property?.name)
+        : null;
+      const callback = node.arguments[0];
+      if (iteratorCallbacks.has(method) && callback && /Function/.test(callback.type)) {
+        const params = Array.isArray(callback.params) ? callback.params : [];
+        const names = params.filter(param => param.type === 'Identifier').map(param => param.name);
+        insert(callback.start, probe + '.wrap(' + callback.loc.start.line + ',' + JSON.stringify(names) + ',' + read + ',(');
+        insert(callback.end, '))');
+        walk(callee, node, bindings);
+        walk(callback, node, bindings);
+        node.arguments.slice(1).forEach(argument => walk(argument, node, bindings));
+        return;
+      }
+    }
     if (node.type === 'ReturnStatement' && node.argument) {
       insert(node.argument.start,probe+'.result('+node.loc.start.line+','+read+',(');
       walk(node.argument,node,bindings);

@@ -52,6 +52,11 @@ export function parseRuntimeOutput(text, language = 'javascript') {
             result = decoded(value);
             continue;
           }
+          if (name === 'Iteration') {
+            event = 'iteration';
+            result = decoded(value);
+            continue;
+          }
           variables.push({name, value: String(value)});
         }
         steps.push({
@@ -88,8 +93,8 @@ export function parseRuntimeOutput(text, language = 'javascript') {
  * Run and record one editor session. The returned trace is canonical and the
  * UI only stores/reads it through the editor model.
  */
-export async function recordExecution(editor, language) {
-  const source = editor.getValue();
+export async function recordExecution(editor, language, sourceOverride) {
+  const source = sourceOverride === undefined ? editor.getValue() : String(sourceOverride);
   let code = source;
   if (language === 'javascript') code = instrumentPracticeJavaScript(source, true).code;
   if (language === 'ruby') code = instrumentRubyStructured(source);

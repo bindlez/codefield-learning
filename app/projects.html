@@ -7,13 +7,13 @@
   <meta name="description" content="Codefield Files: a local folder-based editor for code files, snippets and LeetCode problem solutions across languages.">
   <title>Files · Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../src/editor.css">
-  <link rel="stylesheet" href="./shell.css">
-  <link rel="stylesheet" href="./unified-nav.css">
-  <link rel="stylesheet" href="./board-ui.css">
-  <link rel="stylesheet" href="./ui-system.css">
-  <link rel="stylesheet" href="./file-workspace.css">
-  <script type="module" src="./unified-nav.js"></script>
+  <link rel="stylesheet" href="./route-projects.3CBA17B806.css" data-sources="../src/editor.css,./shell.css,./unified-nav.css,./board-ui.css,./ui-system.css,./file-workspace.css">
+  
+  
+  
+  
+  
+  <script type="module" src="./route-projects.8CCC5BBC65.bundle.js" data-modules="unified-nav.js,projects.js,section-coach.js"></script>
 </head>
 <body class="files-page">
 <header class="top files-top">
@@ -35,12 +35,13 @@
     <div class="files-hero-copy">
       <p class="files-eyebrow">LOCAL WORKSPACE <span>/</span> FILES &amp; PROBLEMS</p>
       <h1 id="files-title">Your files. <em>Every problem.</em></h1>
-      <p class="files-lede">A real folder tree for everything you write. LeetCode work gets its own problem folder, one file per language, and a version trail—so two-sum in Python can never overwrite two-sum in JavaScript.</p>
+      <p class="files-lede">A real folder tree for everything you write: quick Markdown notes, code files, and LeetCode work. Drag notes and files between folders, or drop files from your computer straight into the library.</p>
     </div>
     <div class="files-stats" aria-label="Library summary">
       <div><strong id="stat-files">00</strong><span>files</span></div>
       <div><strong id="stat-problems">00</strong><span>problem folders</span></div>
       <div><strong id="stat-languages">00</strong><span>languages</span></div>
+      <div><strong id="stat-notes">00</strong><span>notes</span></div>
     </div>
   </section>
 
@@ -54,17 +55,26 @@
         </div>
       </header>
       <button type="button" id="new-problem" class="files-new-problem">＋ New problem folder</button>
+      <section class="files-notes-shelf" aria-labelledby="notes-title">
+        <header class="files-notes-head">
+          <div><p class="files-eyebrow">NOTES</p><h3 id="notes-title">Quick notes</h3></div>
+          <button type="button" id="new-note" class="files-icon-button" title="New Markdown note" aria-label="New note">✎+</button>
+        </header>
+        <div id="notes-recent" class="files-notes-list"></div>
+      </section>
       <div class="files-filter">
         <label class="sr-only" for="file-search">Search files</label>
-        <input id="file-search" type="search" placeholder="Search files and problems" autocomplete="off">
+        <input id="file-search" type="search" placeholder="Search notes, files, and problems" autocomplete="off">
         <label class="sr-only" for="file-scope">Filter library</label>
         <select id="file-scope">
           <option value="all">All files</option>
           <option value="problems">Problems only</option>
           <option value="files">My files only</option>
+          <option value="notes">Notes only</option>
         </select>
       </div>
       <div id="file-tree" class="file-tree" role="tree" aria-label="File tree"></div>
+      <p class="files-drag-hint">Drag onto a folder to move · drop files here to import</p>
       <footer class="files-explorer-foot">
         <span id="library-count">0 files</span>
         <div>
@@ -81,6 +91,7 @@
         <div class="files-breadcrumb" id="file-breadcrumb" aria-label="Current file path"><span>No file open</span></div>
         <div class="files-file-actions">
           <button type="button" id="file-save-version" class="files-button primary" disabled>Save version</button>
+          <button type="button" id="file-preview" class="files-button" disabled>Preview</button>
           <button type="button" id="file-rename" class="files-button" disabled>Rename</button>
           <button type="button" id="file-move" class="files-button" disabled>Move</button>
           <button type="button" id="file-duplicate" class="files-button" disabled>Duplicate</button>
@@ -93,11 +104,12 @@
         <span id="file-problem"></span>
       </div>
       <div id="file-editor" class="files-editor-host" hidden></div>
+      <article id="file-preview-pane" class="files-markdown-preview" aria-label="Note preview" tabindex="0" hidden></article>
       <div id="file-empty" class="files-empty">
         <p class="files-eyebrow">START HERE</p>
         <h2>Make the library yours.</h2>
-        <p>Create a file, make a folder, or add a LeetCode problem folder. Existing Projects, saved files, practice solutions, and extension drafts are imported automatically.</p>
-        <div><button type="button" id="empty-new-file" class="files-button primary">New file</button><button type="button" id="empty-new-problem" class="files-button">New problem</button></div>
+        <p>Start a note, create a file, make a folder, or add a LeetCode problem folder. Existing Projects, saved files, practice solutions, and extension drafts are imported automatically.</p>
+        <div><button type="button" id="empty-new-note" class="files-button primary">New note</button><button type="button" id="empty-new-file" class="files-button">New file</button><button type="button" id="empty-new-problem" class="files-button">New problem</button></div>
       </div>
       <details class="file-history" id="file-history" hidden>
         <summary>Version history <span id="version-count">0 versions</span></summary>
@@ -112,7 +124,7 @@
 </main>
 
 <dialog id="file-dialog" class="file-dialog" aria-labelledby="file-dialog-title"></dialog>
-<script type="module" src="./projects.js"></script>
-<script type="module" src="./section-coach.js"></script>
+
+
 </body>
 </html>

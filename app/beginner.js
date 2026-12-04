@@ -49,7 +49,7 @@ function render() {
   const taskTitle=document.createElement('h3');taskTitle.textContent='Your next move';
   const task=document.createElement('p');task.textContent=step.task;
   const tip=document.createElement('p');tip.className='beginner-tip';tip.textContent='Try this · '+step.tip;
-  const action=document.createElement('a');action.className='beginner-action';action.href=step.lesson ? './learn.html?lesson='+encodeURIComponent(step.lesson) : './practice.html?mode=problem&p='+encodeURIComponent(step.problem);
+  const action=document.createElement('a');action.className='beginner-action';action.href=step.lesson ? './learn.html?lesson='+encodeURIComponent(step.lesson) : './problems-v2.html?mode=problem&p='+encodeURIComponent(step.problem);
   const lang=document.querySelector('#path-language')?.value || 'javascript';action.href+=(action.href.includes('?')?'&':'?')+'language='+encodeURIComponent(lang);
   action.textContent=step.lesson ? 'Open lesson →' : 'Open problem →';
   const guide=document.createElement('p');guide.className='beginner-guide';guide.textContent=step.lesson ? 'Read the lesson, run the examples, and finish the checkpoint. Return here to continue.' : 'Run the examples. Passing the available examples completes this step.';

@@ -1,0 +1,288 @@
+.weblab-page {
+  --weblab-line: #2a3b49;
+  --weblab-panel: #0f1720;
+  --weblab-panel-soft: #111d27;
+  --weblab-mint: #b8f5dc;
+  --weblab-mint-deep: #163a2f;
+  background: #091017;
+  /* modern.css applies a global .88 zoom. Compensate so the lab fills the
+     viewport instead of leaving a strip of dead space at the bottom. */
+  height: calc(100dvh / .88);
+  min-height: calc(100dvh / .88);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.weblab-page .top { flex: 0 0 auto; }
+
+.weblab-shell {
+  box-sizing: border-box;
+  width: min(1580px, 100%);
+  margin: 0 auto;
+  padding: 16px 18px 20px;
+  height: auto;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.weblab-intro {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 2px 2px 0;
+}
+
+.weblab-intro .eyebrow {
+  margin: 0 0 5px;
+  color: #89a4b7;
+  letter-spacing: .12em;
+  font-size: 10px;
+}
+
+.weblab-intro h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.4vw, 2.1rem);
+  letter-spacing: -.045em;
+  line-height: 1.05;
+  color: #eff9f5;
+}
+
+.weblab-intro h1 .accent { color: var(--weblab-mint); }
+.weblab-subtitle { margin: 7px 0 0; max-width: 720px; color: #93a9b7; font-size: 12.5px; line-height: 1.5; }
+.weblab-page .weblab-grid { min-height: 0; }
+
+.weblab-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.weblab-frameworks { display: inline-flex; padding: 3px; border: 1px solid var(--weblab-line); border-radius: 9px; background: #0d1821; }
+.weblab-frameworks button { border: 0; border-radius: 6px; padding: 7px 12px; background: transparent; color: #9db3c1; font: 650 12px/1 system-ui, sans-serif; cursor: pointer; }
+.weblab-frameworks button[aria-pressed="true"] { background: #d8f9e9; color: #102019; }
+.weblab-reset { border: 1px solid var(--weblab-line); border-radius: 8px; background: #101c26; color: #b8cbd6; padding: 8px 11px; font: 600 12px/1 system-ui, sans-serif; cursor: pointer; }
+.weblab-reset:hover, .weblab-frameworks button:hover { border-color: #547184; }
+.weblab-reset:disabled, .weblab-frameworks button:disabled { opacity: .5; cursor: wait; }
+.weblab-actions .run { border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 750; cursor: pointer; }
+.weblab-actions .run:disabled { opacity: .55; cursor: wait; }
+
+.weblab-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
+  gap: 12px;
+}
+
+.weblab-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--weblab-line);
+  border-radius: 13px;
+  background: var(--weblab-panel);
+  box-shadow: 0 16px 44px #00000022;
+}
+
+.weblab-pane-head {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 9px 13px;
+  border-bottom: 1px solid var(--weblab-line);
+  background: #101b24;
+}
+
+.weblab-pane-head .eyebrow { margin: 0 0 3px; color: #7f97a6; font-size: 9.5px; letter-spacing: .12em; }
+.weblab-pane-head strong { color: #e6f2ee; font-size: 13px; }
+.weblab-badge { padding: 4px 7px; border: 1px solid #406357; border-radius: 5px; color: var(--weblab-mint); background: #122b23; font: 750 9px/1.2 system-ui, sans-serif; letter-spacing: .1em; }
+.weblab-status { padding: 4px 7px; border-radius: 5px; background: #152d26; color: #9ee7c9; font: 750 9px/1.2 ui-monospace, monospace; letter-spacing: .08em; }
+.weblab-status.is-running { background: #2b2a17; color: #f4d58c; }
+.weblab-status.is-error { background: #381d1b; color: #ffb3a8; }
+.weblab-status.is-warning { background: #2b2a17; color: #f4d58c; }
+
+.weblab-tabs {
+  flex: none;
+  display: flex;
+  gap: 1px;
+  overflow-x: auto;
+  padding: 7px 9px 0;
+  border-bottom: 1px solid var(--weblab-line);
+  background: #0d1720;
+  scrollbar-width: thin;
+}
+.weblab-tab-add,
+.weblab-tab-rename,
+.weblab-tab-remove {
+  flex: 0 0 28px;
+  justify-content: center;
+  padding: 0;
+  border: 1px dashed #3a5362;
+  color: #8fb3c4;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+}
+.weblab-tab-add:hover,
+.weblab-tab-rename:hover:not(:disabled) { border-color: var(--weblab-mint); color: var(--weblab-mint); }
+.weblab-tab-remove:hover:not(:disabled) { border-color: #e99d91; color: #e99d91; }
+.weblab-tab-rename:disabled,
+.weblab-tab-remove:disabled { opacity: .3; cursor: not-allowed; }
+
+.weblab-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  padding: 7px 10px;
+  background: transparent;
+  color: #8fa7b5;
+  font: 550 11.5px/1.2 ui-monospace, monospace;
+  cursor: pointer;
+}
+.weblab-tab:hover { color: #d8e8e1; background: #12212b; }
+.weblab-tab[aria-selected="true"] { color: #e9fff5; background: #12232b; border-color: #2e4653; }
+.weblab-tab .file-dot { width: 6px; height: 6px; border-radius: 50%; background: #5f7b8d; }
+.weblab-tab[data-kind="erb"] .file-dot { background: #e4b5ed; }
+.weblab-tab[data-kind="routes"] .file-dot { background: #f3ce8c; }
+
+.weblab-editor { flex: 1; min-height: 0; padding: 10px; background: #0b131b; }
+.weblab-editor .code-editor { height: 100%; min-height: 260px; max-height: none; resize: none; border-radius: 8px; }
+.weblab-editor .code-input, .weblab-editor .code-highlight { font-size: 13.5px; line-height: 1.58; }
+.weblab-editor .code-gutter { font-size: 13.5px; line-height: 1.58; }
+.weblab-editor .code-editor:focus-within { outline-color: #65d8ad; }
+
+.weblab-editor-foot {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--weblab-line);
+  background: #0c161e;
+  color: #7f98a7;
+  font-size: 10.5px;
+}
+.weblab-editor-foot kbd { padding: 1px 4px; border: 1px solid #3a4f5d; border-radius: 3px; background: #15232d; color: #b6ccd8; font: 10px ui-monospace, monospace; }
+
+.weblab-routes { flex: none; border-top: 1px solid var(--weblab-line); background: #0c161e; }
+.weblab-routes summary { cursor: pointer; padding: 9px 12px; color: #b9ced8; font: 650 11px/1.3 system-ui, sans-serif; }
+.weblab-routes summary span { color: #79929f; font-weight: 450; margin-left: 4px; }
+.weblab-route-list { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 10px; }
+.weblab-route { padding: 3px 6px; border: 1px solid #2d4551; border-radius: 4px; background: #101f28; color: #9fc5b8; font: 10px ui-monospace, monospace; }
+.weblab-route.is-match { border-color: #57a888; background: #17342a; color: #c9ffe7; }
+
+.weblab-browser { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #0c141c; }
+.weblab-browser-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-bottom: 1px solid var(--weblab-line); background: #0d1821; }
+.weblab-browser-dots { display: flex; gap: 4px; padding: 0 4px; }
+.weblab-browser-dots i { width: 6px; height: 6px; border-radius: 50%; background: #4b6170; }
+.weblab-browser-dots i:first-child { background: #9b5e59; }
+.weblab-browser-dots i:nth-child(2) { background: #9b8757; }
+.weblab-browser-dots i:last-child { background: #548e71; }
+.weblab-nav { width: 24px; height: 24px; border: 0; border-radius: 5px; background: transparent; color: #9fb5c2; font: 18px/1 ui-monospace, monospace; cursor: pointer; }
+.weblab-nav:hover { background: #1a2b36; color: #e3f6ee; }
+.weblab-nav:disabled { opacity: .3; cursor: default; }
+.weblab-address { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid #2a414e; border-radius: 6px; background: #111e28; color: #72909f; }
+.weblab-address input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 6px 0; background: transparent; color: #cfe5db; font: 11px ui-monospace, monospace; }
+.weblab-latency { flex: none; color: #708a98; font: 9px ui-monospace, monospace; padding-right: 2px; }
+.weblab-browser iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #f4f1e8; }
+.weblab-preview-empty { position: absolute; inset: 55px 0 0; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 24px; background: #0d1820; color: #b8cbd3; text-align: center; }
+.weblab-preview-empty[hidden] { display: none; }
+.weblab-preview-empty span { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #3a5b50; border-radius: 50%; color: var(--weblab-mint); background: #122a23; }
+.weblab-preview-empty strong { font-size: 15px; color: #e4f7ef; }
+.weblab-preview-empty p { margin: 0; font-size: 12px; color: #8da8b4; }
+.weblab-preview-pane { position: relative; }
+
+.weblab-console { flex: none; max-height: 116px; display: flex; flex-direction: column; border-top: 1px solid var(--weblab-line); background: #0b141c; }
+.weblab-console-head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 7px 11px 5px; color: #7893a0; font: 700 9px/1 system-ui, sans-serif; letter-spacing: .11em; }
+.weblab-console-head button { border: 0; background: transparent; color: #88a2ae; font: 10px system-ui, sans-serif; cursor: pointer; }
+.weblab-log { overflow: auto; padding: 0 11px 8px; color: #a9c1cc; font: 10.5px/1.55 ui-monospace, monospace; }
+.weblab-log p { margin: 0; }
+.weblab-log .muted { color: #6e8895; }
+.weblab-log .log-row { display: flex; gap: 8px; white-space: nowrap; }
+.weblab-log .log-row strong { color: #b9f4da; font-weight: 650; }
+.weblab-log .log-row.is-error strong { color: #ffb3a8; }
+.weblab-log .log-row span { color: #8fa7b2; overflow: hidden; text-overflow: ellipsis; }
+.weblab-log .log-detail { margin: 3px 0 7px 21px; padding: 6px 8px; border-left: 2px solid #486b5d; background: #101d25; color: #b8ccd3; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* File actions stay in the workspace instead of using window.prompt/confirm. */
+.weblab-file-dialog {
+  width: min(480px, calc(100vw - 28px));
+  max-width: min(480px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #3a5361;
+  border-radius: 12px;
+  background: #101b24;
+  color: #e9f6f0;
+  box-shadow: 0 28px 90px #00000099;
+}
+.weblab-file-dialog::backdrop { background: #03080bbd; backdrop-filter: blur(4px); }
+.weblab-file-form { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
+.weblab-file-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.weblab-file-head .eyebrow { margin: 0 0 5px; color: #8fa9b8; font-size: 9px; letter-spacing: .13em; }
+.weblab-file-head h2 { margin: 0; color: #f2fff9; font-size: 21px; line-height: 1.1; letter-spacing: -.035em; }
+.weblab-file-close { border: 0; background: transparent; color: #8da8b5; padding: 2px; font-size: 17px; line-height: 1; cursor: pointer; }
+.weblab-file-close:hover { color: #f2fff9; }
+.weblab-file-copy { margin: 0; color: #a7bcc6; font-size: 12px; line-height: 1.55; }
+.weblab-file-field { display: grid; gap: 6px; }
+.weblab-file-field[hidden] { display: none; }
+.weblab-file-field > span { color: #9db4c0; font: 700 9px/1.2 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.weblab-file-field input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #38515f; border-radius: 7px; outline: 0; background: #0b151d; color: #dff5ea; font: 12px/1.35 ui-monospace, monospace; }
+.weblab-file-field input:focus { border-color: #6bd6ad; box-shadow: 0 0 0 3px #6bd6ad22; }
+.weblab-file-field input[aria-invalid="true"] { border-color: #d98279; box-shadow: 0 0 0 3px #d9827922; }
+.weblab-file-field small { color: #7793a0; font-size: 10.5px; line-height: 1.45; }
+.weblab-file-error { margin: 0; padding: 8px 10px; border-left: 2px solid #df8b81; border-radius: 4px; background: #2b1b1c; color: #ffc0b8; font-size: 11px; line-height: 1.45; }
+.weblab-file-error[hidden] { display: none; }
+.weblab-file-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 2px; }
+.weblab-file-actions button { border: 1px solid #3a5361; border-radius: 7px; padding: 8px 12px; background: #14232c; color: #c9ded5; font: 650 12px/1 system-ui, sans-serif; cursor: pointer; }
+.weblab-file-actions button:hover { border-color: #5f8278; color: #f2fff9; }
+.weblab-file-actions .is-primary { border-color: #b8f5dc; background: #d8f9e9; color: #102019; }
+.weblab-file-actions .is-primary:hover { border-color: #e2fff2; background: #e9fff5; color: #102019; }
+.weblab-file-actions .is-danger { border-color: #8c4c4a; background: #3b2223; color: #ffd0c9; }
+.weblab-file-actions .is-danger:hover { border-color: #df8b81; background: #492929; color: #ffe4df; }
+
+.weblab-mobile-tabs { display: none; }
+
+@media (max-width: 900px) {
+  .weblab-shell { height: auto; padding: 10px; gap: 8px; }
+  .weblab-intro { align-items: flex-start; flex-direction: column; gap: 9px; }
+  .weblab-intro h1 { font-size: 1.35rem; }
+  .weblab-subtitle { display: none; }
+  .weblab-actions { width: 100%; justify-content: space-between; }
+  .weblab-actions .run { margin-left: auto; }
+  .weblab-mobile-tabs { display: flex; flex: none; gap: 2px; padding: 3px; border: 1px solid var(--weblab-line); border-radius: 8px; background: #0d1821; }
+  .weblab-mobile-tabs button { flex: 1; border: 0; border-radius: 5px; padding: 7px; background: transparent; color: #8da7b4; font: 650 11px system-ui, sans-serif; cursor: pointer; }
+  .weblab-mobile-tabs button[aria-selected="true"] { background: #d8f9e9; color: #102019; }
+  .weblab-grid { display: block; min-height: 0; }
+  .weblab-pane { height: 100%; }
+  .weblab-page[data-weblab-tab="code"] .weblab-preview-pane { display: none; }
+  .weblab-page[data-weblab-tab="preview"] .weblab-editor-pane { display: none; }
+  .weblab-editor { padding: 7px; }
+  .weblab-editor .code-editor { min-height: 220px; }
+  .weblab-editor-foot { font-size: 9.5px; }
+  .weblab-editor-foot span:last-child { display: none; }
+}
+
+@media (max-width: 560px) {
+  .weblab-file-form { padding: 15px; }
+  .weblab-file-actions button { flex: 1; }
+  .weblab-actions { flex-wrap: wrap; }
+  .weblab-frameworks { flex: 1; }
+  .weblab-frameworks button { flex: 1; }
+  .weblab-reset { order: 3; }
+  .weblab-actions .run { order: 2; }
+  .weblab-intro h1 { font-size: 1.18rem; }
+  .weblab-console { max-height: 92px; }
+}

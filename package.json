@@ -1,12 +1,20 @@
 {
   "name": "codefield",
-  "version": "0.6.1-alpha",
+  "version": "0.6.2-alpha",
   "private": true,
   "type": "module",
   "description": "Local-first coding workspace with guided lessons, LeetCode practice and an AI coach.",
   "scripts": {
     "start": "node server.js",
+    "start:lan": "node server.js --lan",
+    "build": "node tools/build-routes.js",
     "test": "node --test tests/*.test.js",
     "validate:content": "node tools/validate-content.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
   }
 }

@@ -64,6 +64,43 @@ end
 
 ${rubyValueHistory}
 
+def __codefield_bounded(text)
+  return [text, false] if text.length <= 200_000
+  [text.slice(0, 200_000), true]
+end
+
+def __codefield_error_text(value, limit)
+  text = value.to_s.scrub.gsub(/\\e\\[[\\d;]*m/, '')
+  text = text[0, limit] + '…' if text.length > limit
+  text
+end
+
+# Ruby keeps the source location in backtrace_locations. Keep only frames that
+# belong to the learner's program; the worker wrapper and Kernel#eval are noise.
+def __codefield_error_info(error)
+  text = __codefield_error_text(error.message, 12_000)
+  class_name = error.class.name.to_s
+  locations = error.backtrace_locations || []
+  frames = locations.filter_map do |location|
+    next unless location.path.to_s == '(playground)'
+    { 'line' => location.lineno, 'label' => location.base_label.to_s, 'path' => '(playground)' }
+  end.first(16)
+  line = frames.first && frames.first['line']
+  line ||= text[/\\A\\(playground\\):(\\d+):/, 1]&.to_i
+  first = text.lines.first.to_s.strip.sub(/\\A\\(playground\\):\\d+:\\s*/, '')
+  summary = if class_name == 'SyntaxError'
+    notes = text.lines.filter_map do |row|
+      match = row.match(/\\^\\s+(.+)$/)
+      match && match[1].strip
+    end.uniq
+    notes.first || first
+  else
+    first
+  end
+  summary = class_name if summary.empty?
+  { 'class' => class_name, 'message' => summary, 'detail' => text, 'line' => line, 'frames' => frames }
+end
+
 def __codefield_run(source, observe)
   previous_stdout, previous_stderr = $stdout, $stderr
   output, errors = StringIO.new, StringIO.new
@@ -73,10 +110,19 @@ def __codefield_run(source, observe)
     program = -> { eval(source, $codefield_binding, '(playground)') }
     value = history ? history.run($codefield_binding, &program) : program.call
     history&.record('Result', value, nil)
-    { ok: true, value: value.inspect, type: value.class.to_s, output: output.string, stderr: errors.string,
+    output_text, output_limited = __codefield_bounded(output.string)
+    error_text, error_limited = __codefield_bounded(errors.string)
+    { ok: true, value: value.inspect, type: value.class.to_s, output: output_text, outputLimited: output_limited, stderr: error_text, errorLimited: error_limited,
       methods: value.methods.map(&:to_s).sort.take(200), observations: history&.entries, observationsLimited: history&.limited }.to_json
   rescue Exception => error
-    { ok: false, error: "#{error.class}: #{error.message}", output: output.string, stderr: errors.string,
+    output_text, output_limited = __codefield_bounded(output.string)
+    error_text, error_limited = __codefield_bounded(errors.string)
+    info = begin
+      __codefield_error_info(error)
+    rescue Exception
+      { 'class' => error.class.to_s, 'message' => 'Ruby stopped.', 'detail' => '', 'line' => nil, 'frames' => [] }
+    end
+    { ok: false, error: "#{info['class']}: #{info['message']}", errorInfo: info, output: output_text, outputLimited: output_limited, stderr: error_text, errorLimited: error_limited,
       observations: history&.entries, observationsLimited: history&.limited }.to_json
   ensure
     $stdout, $stderr = previous_stdout, previous_stderr

@@ -13,7 +13,7 @@ function literal(text){
   if(text.startsWith('[') && text.endsWith(']')){try{const normalized=text.replace(/'([^'\\]*)'/g,(_,value)=>JSON.stringify(value));const a=JSON.parse(normalized);return Array.isArray(a) && a.length<=200 && a.every(item=>typeof item==='string' || typeof item==='number' && Number.isFinite(item) || typeof item==='boolean' || item===null)?a:missing}catch{return missing}}
   return missing;
 }
-const names={c:{strlen:'length'},go:{len:'length',Clone:'copy'},elixir:{length:'length',count:'length',reverse:'reverse',sum:'sum'},ruby:{keys:'keys',values:'values',first:'first',last:'last',sum:'sum',min:'min',max:'max',sort:'sort',chars:'chars',tally:'tally',join:'join',reverse:'reverse',uniq:'uniq',length:'length',size:'length',upcase:'upper',downcase:'lower',strip:'strip','empty?':'empty'},python:{len:'length',sorted:'sort',upper:'upper',lower:'lower',copy:'copy',strip:'strip',split:'words',__len__:'length'},javascript:{keys:'keys',values:'values',entries:'entries',length:'length',toReversed:'reverse',from:'copy',toUpperCase:'upper',toLowerCase:'lower',slice:'copy',join:'join',trim:'strip'},rust:{to_uppercase:'upper',to_lowercase:'lower',clone:'copy',len:'length',is_empty:'empty',trim:'strip'},cpp:{size:'length',length:'length',empty:'empty'},java:{toUpperCase:'upper',toLowerCase:'lower',length:'length',isEmpty:'empty'},csharp:{ToUpperInvariant:'upper',ToLowerInvariant:'lower',Length:'length'},crystal:{chars:'chars',reverse:'reverse',uniq:'uniq',size:'length',upcase:'upper',downcase:'lower',strip:'strip'}};
+const names={c:{strlen:'length'},go:{len:'length',Clone:'copy'},elixir:{length:'length',count:'length',reverse:'reverse',sum:'sum'},ruby:{keys:'keys',values:'values',first:'first',last:'last',sum:'sum',min:'min',max:'max',sort:'sort',chars:'chars',bytes:'bytes',codepoints:'codepoints',lines:'lines',tally:'tally',join:'join',reverse:'reverse',uniq:'uniq',length:'length',size:'length',upcase:'upper',downcase:'lower',capitalize:'capitalize',swapcase:'swapcase',strip:'strip',lstrip:'lstrip',rstrip:'rstrip','empty?':'empty'},python:{len:'length',sorted:'sort',upper:'upper',lower:'lower',casefold:'lower',capitalize:'capitalize',swapcase:'swapcase',title:'title',copy:'copy',strip:'strip',lstrip:'lstrip',rstrip:'rstrip',split:'words',splitlines:'lines',__len__:'length'},javascript:{keys:'keys',values:'values',entries:'entries',length:'length',toReversed:'reverse',toSorted:'sort',toUpperCase:'upper',toLowerCase:'lower',toLocaleUpperCase:'upper',toLocaleLowerCase:'lower',slice:'copy',substring:'copy',trim:'strip',trimStart:'lstrip',trimEnd:'rstrip',charAt:'char_at',at:'at',join:'join'},rust:{to_uppercase:'upper',to_lowercase:'lower',to_ascii_uppercase:'upper',to_ascii_lowercase:'lower',clone:'copy',to_string:'copy',to_owned:'copy',as_str:'copy',as_slice:'copy',to_vec:'copy',as_bytes:'bytes',bytes:'bytes',into_bytes:'bytes',char_indices:'char_indices',chars:'chars',lines:'lines',split_whitespace:'words',split_ascii_whitespace:'words',len:'length',is_empty:'empty',is_ascii:'is_ascii',trim:'strip',trim_start:'lstrip',trim_end:'rstrip',first:'first',last:'last',sum:'sum',min:'min',max:'max',sort:'sort',reverse:'reverse',join:'join',count:'count'},cpp:{size:'length',length:'length',empty:'empty'},java:{toUpperCase:'upper',toLowerCase:'lower',length:'length',isEmpty:'empty',trim:'strip',strip:'strip',toCharArray:'chars',chars:'chars'},csharp:{ToUpperInvariant:'upper',ToLowerInvariant:'lower',ToUpper:'upper',ToLower:'lower',Length:'length',Count:'length',Trim:'strip',TrimStart:'lstrip',TrimEnd:'rstrip',ToCharArray:'chars'},crystal:{chars:'chars',reverse:'reverse',uniq:'uniq',size:'length',upcase:'upper',downcase:'lower',strip:'strip',empty:'empty',first:'first',last:'last',sum:'sum',join:'join',sort:'sort'}};
 function transform(value,method,language){
   const op=names[language]?.[method];
   const str=typeof value==='string',arr=Array.isArray(value);
@@ -21,8 +21,8 @@ function transform(value,method,language){
     const text=language==='c'?value.split('\0')[0]:value;
     return new TextEncoder().encode(text).length;
   }
-  // Non-ASCII case/length semantics differ by runtime and locale.
-  if(str && /[^\x20-\x7e]/.test(value))return missing;
+  // Case mapping can differ by runtime and locale; slicing and counting are exact.
+  if(str && /[^\x20-\x7e]/.test(value) && ['upper','lower','capitalize','swapcase','title'].includes(op))return missing;
   if(language==='java'&&str&&((op==='upper'&&value.includes('i'))||(op==='lower'&&value.includes('I'))))return missing;
   if(value!==null && typeof value==='object' && !arr){
     if(op==='keys')return Object.keys(value);
@@ -39,9 +39,22 @@ function transform(value,method,language){
   if(arr && op==='last')return value.at(-1)??null;
   if(op==='upper'&&str)return value.toUpperCase();
   if(op==='lower'&&str)return value.toLowerCase();
+  if(op==='capitalize'&&str)return value.charAt(0).toUpperCase()+value.slice(1).toLowerCase();
+  if(op==='swapcase'&&str)return [...value].map(ch=>ch===ch.toUpperCase()?ch.toLowerCase():ch.toUpperCase()).join('');
+  if(op==='title'&&str)return value.replace(/\w\S*/g,word=>word.charAt(0).toUpperCase()+word.slice(1).toLowerCase());
   if(op==='strip'&&str)return value.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g,'');
+  if(op==='lstrip'&&str)return value.replace(/^[ \t\r\n\f\v]+/,'');
+  if(op==='rstrip'&&str)return value.replace(/[ \t\r\n\f\v]+$/,'');
   if(op==='words'&&str){const trimmed=value.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g,'');return trimmed?trimmed.split(/[ \t\r\n\f\v]+/):[];}
+  if(op==='lines'&&str)return value.split(/\r?\n/);
   if(op==='chars'&&str)return [...value];
+  if(op==='codepoints'&&str)return [...value].map(ch=>ch.codePointAt(0));
+  if(op==='bytes'&&str)return [...new TextEncoder().encode(value)];
+  if(op==='char_indices'&&str)return [...value].map((ch,index)=>[index,ch]);
+  if(op==='is_ascii'&&str)return /^[\x00-\x7f]*$/.test(value);
+  if(op==='char_at'&&str)return value.charAt(0);
+  if(op==='at'&&(str||arr))return str?[...value][0]??null:value[0]??null;
+  if(op==='count'&&(str||arr))return str?[...value].length:value.length;
   if(op==='join'&&arr&&value.every(item=>typeof item==='string'||Number.isSafeInteger(item)))return value.join(language==='javascript'?',':'');
   if(op==='reverse'&&(str||arr))return str?[...value].reverse().join(''):[...value].reverse();
   if(op==='length'&&(str||arr))return value.length;
@@ -53,7 +66,7 @@ function transform(value,method,language){
 }
 export function previewKnownValue(value,method,language){
   const after=transform(value,method,language);
-  return after===missing?{available:false}:{available:true,before:value,after,label:'Preview from the chosen value'};
+  return after===missing?{available:false}:{available:true,before:value,after,label:'Value preview'};
 }
 export function methodPreview({source,caret=source.length,language,receiver,chain=[],method,observed}){
   const unavailable={available:false,reason:'Preview needs a known literal value and a supported call without arguments.'};
@@ -62,20 +75,33 @@ export function methodPreview({source,caret=source.length,language,receiver,chai
   // Do not infer through control flow, aliases, calls, or possible mutations.
   const vars=new Map();
   const hasObservation=observed && Object.hasOwn(observed.values || {},receiver);
-  if(hasObservation && /[;=]/.test(prefix.slice(lineStart)))return unavailable;
   if(!hasObservation)for(const line of prefix.slice(0,lineStart).split('\n')){
     if(!line.trim()||/^\s*(?:#|\/\/)/.test(line))continue;
     const m=line.match(/^\s*(?:(?:let|const|var|auto|string|String)\s+(?:mut\s+)?)?([A-Za-z_]\w*)\s*=\s*(.*?)\s*;?\s*$/);
-    if(!m)return unavailable;
+    // Calls on the receiver can mutate it, and control-flow lines make the
+    // receiver's value branch-dependent. Refuse those; other wrapper/call
+    // lines before the selection do not change a literal receiver, so skip
+    // them instead of suppressing a useful preview.
+    if(!m){
+      if(/^\s*(?:if|else|elsif|while|for|until|unless|case|when|match|loop|begin|rescue|ensure|try|catch|switch|guard|with)\b/.test(line)) return unavailable;
+      if(new RegExp('^\\s*'+receiver.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*\\.').test(line)) return unavailable;
+      continue;
+    }
     const value=literal(m[2]);if(value===missing)return unavailable;vars.set(m[1],value);
+  }
+  const lineEnd=source.indexOf('\n',lineStart), current=source.slice(lineStart,lineEnd<0?source.length:lineEnd);
+  const currentMatch=current.match(/^\s*(?:(?:let|const|var|auto|string|String)\s+(?:mut\s+)?)?([A-Za-z_]\w*)\s*=\s*(.*?)\s*;?\s*$/);
+  const receiverCall='^\\s*'+receiver.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*\\.\\s*[A-Za-z_]\\w*[!?]?\\s*\\(';
+  if(!currentMatch && new RegExp(receiverCall).test(current)) return unavailable;
+  if(!hasObservation && !vars.has(receiver) && currentMatch && currentMatch[1]===receiver){
+    const value=literal(currentMatch[2]);if(value!==missing)vars.set(receiver,value)
   }
   let value=hasObservation?observed.values[receiver]:vars.has(receiver)?vars.get(receiver):literal(receiver);
   if(value===missing)return unavailable;
-  // Completion contexts omit arguments; reject any nonempty call to avoid guessing.
-  if(/\([^)]*\S[^)]*\)/.test(prefix.slice(lineStart).replace(/\(\s*\)/g,'')))return unavailable;
   for(const step of chain){value=transform(value,step,language);if(value===missing)return unavailable;}
   const before=value,after=transform(value,method,language);
-  return after===missing?unavailable:{available:true,before,after,label:hasObservation?'Preview from '+observed.label:'Predicted from literals · code unchanged'};
+  const label=hasObservation?(observed.label?'Observed value · '+observed.label:'Observed value'):'Value preview';
+  return after===missing?unavailable:{available:true,before,after,label};
 }
 export function previewText(result){return result.available?result.label+'\n'+JSON.stringify(result.before)+' → '+JSON.stringify(result.after):result.reason;}
 

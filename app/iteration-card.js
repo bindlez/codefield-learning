@@ -52,6 +52,93 @@ export function latestIteration(source = '', steps = []) {
   return fallback;
 }
 
+function sourceLine(source, line) {
+  return String(source ?? '').replace(/\r\n?/g, '\n').split('\n')[Math.max(0, (Number(line) || 1) - 1)] || '';
+}
+
+export function isLoopHeaderLine(text) {
+  const line = String(text ?? '').replace(/\s+(?:#|\/\/).*$/, '').trim();
+  if (!line) return false;
+  // Keyword loops, including brace-less JS/C and Python's colon form.
+  if (/^(?:for|while|until)\b/.test(line)) return true;
+  // Ruby/Elixir blocks, with or without block parameters.
+  if (/\bdo\b\s*(?:\|[^|]*\|)?\s*$/.test(line) || /\{\s*\|[^|]*\|\s*$/.test(line)) return true;
+  if (/\.(?:each|map|flat_map|select|filter|forEach|reduce|inject)\s*\(.*=>\s*$/.test(line)) return true;
+  if (!/\{\s*$/.test(line)) return false;
+  if (/^do\b/.test(line)) return true;
+  if (/^(?:if|unless|for|while|until|case|switch|catch|try|else|finally|function|class|struct|enum|interface|namespace|return|const|let|var)\b/.test(line)) return false;
+  // A JS callback header is a loop boundary; an object/hash opening is not.
+  if (/\.(?:each|map|flat_map|select|filter|forEach|reduce|inject|times|upto|downto|each_with_index|each_with_object)\s*\(/.test(line)) return true;
+  // Ruby brace blocks can omit block parameters: `nums.each {`, `a = nums.select {`.
+  return /^(?:.*?=\s*)?(?:[A-Za-z_$][\w$]*|\d+)(?:\s*\.\s*[A-Za-z_$][\w$]*[!?]?)*(?:\s*\([^)]*\))?\s*\{\s*$/.test(line);
+}
+
+function isLoopHeader(iteration, source, line = iteration?.line) {
+  if (!iteration?.expression) return false;
+  // The loop header names the collection; it is not the calculation performed
+  // for each item. A nearby body step supplies that expression instead.
+  return isLoopHeaderLine(sourceLine(source, line));
+}
+
+function sameIteration(left, right) {
+  return Boolean(
+    left?.parent?.name &&
+    right?.parent?.name &&
+    left.parent.name === right.parent.name &&
+    left?.item?.name === right?.item?.name &&
+    String(left?.item?.display ?? '') === String(right?.item?.display ?? '')
+  );
+}
+
+function completeIteration(iteration, source, line = iteration?.line) {
+  return Boolean(iteration?.parent && iteration?.item && iteration?.expression && !isLoopHeader(iteration, source, line) && iteration.result);
+}
+
+/**
+ * The one readable "heart of the loop" snapshot: what is being collected,
+ * which item is current, the calculation on that item, and what it produced.
+ * It follows the selected trace step and borrows the nearest observation for
+ * the same item when Ruby reports a line before its block result exists.
+ */
+export function focusForStep(source = '', steps = [], index = 0) {
+  if (!Array.isArray(steps) || !steps.length) return null;
+  const at = Math.max(0, Math.min(steps.length - 1, Number(index) || 0));
+  const step = steps[at];
+  const current = iterationForStep(source, steps, at);
+  const focus = current?.parent && current?.item ? {...current} : null;
+
+  // A new loop header is a boundary, not a completed body. Ruby emits a line
+  // step there with the prior loop's item still bound; borrowing would show
+  // the previous loop's result as if it belonged to this one.
+  if (isLoopHeaderLine(sourceLine(source, step?.line ?? current?.line)) && step?.event !== 'iteration') return null;
+
+  if (focus) {
+    let expressionLine = focus.line;
+    if (!focus.expression || isLoopHeader(focus, source, expressionLine)) focus.expression = '';
+    if (!focus.result) focus.result = '';
+    // Ruby line hooks fire before the line runs. The block result is reported
+    // by the following iteration step, so look nearby for the same item.
+    for (let distance = 1; distance <= 24 && (!focus.expression || !focus.result); distance += 1) {
+      for (const cursor of [at + distance, at - distance]) {
+        if (cursor < 0 || cursor >= steps.length) continue;
+        const candidate = iterationForStep(source, steps, cursor);
+        if (!sameIteration(focus, candidate)) continue;
+        if (!focus.expression && candidate.expression && !isLoopHeader(candidate, source)) {
+          focus.expression = candidate.expression;
+          expressionLine = candidate.line;
+        }
+        if (!focus.result && candidate.result) focus.result = candidate.result;
+        if (focus.expression && focus.result) break;
+      }
+    }
+    if (completeIteration(focus, source, expressionLine)) return focus;
+  }
+
+  // Outside the loop there is no current iterator. Showing the last completed
+  // iteration here would claim it belongs to the selected step.
+  return null;
+}
+
 export function iterationCard(iteration) {
   const parent = iteration?.parent;
   const item = iteration?.item;
@@ -88,6 +175,15 @@ export function iterationCard(iteration) {
   display.title = item.display;
   current.append(display);
   card.append(current);
+
+  if (iteration.result) {
+    const produced = element('div', 'cf-iteration-produced');
+    produced.append(label('PRODUCED'));
+    const value = element('code', 'cf-iteration-result', iteration.result);
+    value.title = iteration.result;
+    produced.append(value);
+    card.append(produced);
+  }
 
   if (iteration.expression) {
     const body = element('div', 'cf-iteration-body');

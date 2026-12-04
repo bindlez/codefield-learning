@@ -13,7 +13,7 @@ let stylesheet = false;
 function ensureStyles() {
   if (stylesheet || typeof document === 'undefined') return;
   stylesheet = true;
-  if (document.querySelector('link[data-trace-atlas]')) return;
+  if (document.querySelector('link[data-trace-atlas], link[href$="trace-atlas.css"]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.dataset.traceAtlas = '';
@@ -212,7 +212,7 @@ export function mountTraceAtlas(options = {}) {
   const legend = overlay.querySelector('.atlas-legend');
   for (const [tone, label] of LEGEND) {
     const item = node('span', 'atlas-legend-item');
-    item.append(node('i', 'tone-' + tone), node('span', label));
+    item.append(node('i', 'tone-' + tone), node('span', undefined, label));
     legend.append(item);
   }
 
@@ -334,10 +334,11 @@ export function mountTraceAtlas(options = {}) {
     overlay.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('atlas-open');
     setBackgroundInert(false);
-    if (previousFocus && typeof previousFocus.focus === 'function') {
-      requestAnimationFrame(() => previousFocus.focus());
-    }
+    const returnFocus = previousFocus;
     previousFocus = null;
+    if (returnFocus && typeof returnFocus.focus === 'function') {
+      requestAnimationFrame(() => returnFocus.focus());
+    }
   }
 
   function measure() {

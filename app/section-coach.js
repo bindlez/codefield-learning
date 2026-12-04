@@ -1,6 +1,6 @@
-import {initCoach} from './ai.js';
+import {lazyCoach} from './lazy-coach.js';
 
-initCoach({context:()=>({
+lazyCoach({context:()=>({
   mode:'playground',
   language:document.querySelector('#language')?.value || (location.pathname.endsWith('ruby-trail.html')?'ruby':''),
   code:document.querySelector('#editor textarea')?.value || '',

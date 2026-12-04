@@ -7,6 +7,7 @@ import {tokenizeCpp} from '../src/languages/cpp.js';
 import {rustProgram} from './rust-snippet.js';
 import {cppProgram} from './cpp-snippet.js';
 import {tokenizeGo,tokenizeElixir} from '../src/languages/go-elixir.js';
+import {runLocalProgram} from './local-execution.js';
 
 export const languages = {javascript:'JavaScript', ruby:'Ruby', python:'Python', go:'Go', rust:'Rust', c:'C', cpp:'C++', csharp:'C#',java:'Java',crystal:'Crystal',elixir:'Elixir'};
 export const tokenizers = {javascript:tokenizeJavaScript, ruby:tokenizeRuby, python:tokenizePython, rust:tokenizeRust, c:tokenizeCpp, cpp:tokenizeCpp, csharp:tokenizeCpp,java:tokenizeCpp,crystal:tokenizeRuby,go:tokenizeGo,elixir:tokenizeElixir};
@@ -43,6 +44,12 @@ export async function runProgram(language, code, {signal} = {}) {
   }
   if (language === 'elixir') return {ok:false, output:'', error:'Elixir execution is unavailable. Export your .exs file to run locally.'};
   if (!['rust','c','cpp','csharp','java','crystal','go'].includes(language)) return {ok:false,error:'Unsupported language.',output:''};
+  const preparedCode = language === 'rust' ? rustProgram(code).code : language === 'cpp' ? cppProgram(code).code : code;
+  if (['rust', 'c', 'cpp', 'go'].includes(language)) {
+    const local = await runLocalProgram(language, preparedCode, {signal});
+    if (local) return local;
+    if (signal?.aborted) return {ok:false,error:'Cancelled.',output:''};
+  }
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener('abort', abort, {once:true});
@@ -52,11 +59,11 @@ export async function runProgram(language, code, {signal} = {}) {
     let response;
     if (language === 'rust') response = await fetch('https://play.rust-lang.org/execute', {
       method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
-      body:JSON.stringify({channel:'stable',mode:'debug',edition:'2021',crateType:'bin',tests:false,code:rustProgram(code).code,backtrace:false})
+      body:JSON.stringify({channel:'stable',mode:'debug',edition:'2021',crateType:'bin',tests:false,code:preparedCode,backtrace:false})
     });
     else response = await fetch('https://godbolt.org/api/compiler/' + ({csharp:'dotnet100csharpcoreclr',c:'cg132',cpp:'g132',java:'java26021',crystal:'crystal192',go:'gl1260'}[language]) + '/compile', {
       method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},signal:controller.signal,
-      body:JSON.stringify({source:language === 'cpp' ? cppProgram(code).code : code,options:{userArguments:language === 'cpp' ? '-std=c++20' : language==='c' ? '-std=c17' : '',compilerOptions:{executorRequest:true},filters:{execute:true},tools:[],libraries:[]},lang:language === 'cpp' ? 'c++' : language,allowStoreCodeDebug:false})
+      body:JSON.stringify({source:language === 'cpp' ? preparedCode : code,options:{userArguments:language === 'cpp' ? '-std=c++20' : language==='c' ? '-std=c17' : '',compilerOptions:{executorRequest:true},filters:{execute:true},tools:[],libraries:[]},lang:language === 'cpp' ? 'c++' : language,allowStoreCodeDebug:false})
     });
     if (!response.ok) throw Error('Execution service returned HTTP ' + response.status);
     const result = await response.json();

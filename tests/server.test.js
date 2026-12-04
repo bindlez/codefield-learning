@@ -34,6 +34,21 @@ test('extracts published input and output pairs', () => {
   assert.equal(decodeEntities('a &lt; b &amp; c'), 'a < b & c');
 });
 
+test('extracts paragraph-form examples used by current LeetCode pages', () => {
+  const html = `<p>Return the answer <strong>in any order</strong>.</p>
+<p><strong>Example 1:</strong></p>
+<div><p><strong>Input:</strong> <span>nums = [1,1,1,2,2,3], k = 2</span></p>
+<p><strong>Output:</strong> <span>[1,2]</span></p></div>
+<p><strong>Example 2:</strong></p>
+<div><p><strong>Input:</strong> <span>nums = [1], k = 1</span></p>
+<p><strong>Output:</strong> <span>[1]</span></p></div>
+<p><strong>Constraints:</strong></p><ul><li>1 &lt;= k</li></ul>`;
+  assert.deepEqual(examplesFromContent(html), [
+    { input: 'nums = [1,1,1,2,2,3], k = 2', output: '[1,2]' },
+    { input: 'nums = [1], k = 1', output: '[1]' }
+  ]);
+});
+
 test('only loopback and private-network model servers are allowed', () => {
   assert.equal(normalizeBase('http://127.0.0.1:8080/v1/'), 'http://127.0.0.1:8080/v1');
   assert.equal(normalizeBase('http://10.0.0.157:47832/v1'), 'http://10.0.0.157:47832/v1');

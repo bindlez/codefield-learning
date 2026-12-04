@@ -1,16 +1,29 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { dirname, extname, join, resolve, sep } from 'node:path';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleApi } from './server/api.js';
-import { gzip } from 'node:zlib';
+import { lanAddresses } from './server/display-sessions.js';
+import { warmExecution } from './server/execution.js';
+import { brotliCompress, constants, gzip } from 'node:zlib';
 import { promisify } from 'node:util';
-const compress=promisify(gzip);
+const compressGzip=promisify(gzip);
+const compressBrotli=promisify(brotliCompress);
 const compressed=new Map();
+const BROTLI_OPTIONS={params:{[constants.BROTLI_PARAM_QUALITY]:5}};
+// Route output is content-addressed by the build. These files can live in the
+// browser cache forever; HTML and unversioned source files still revalidate.
+const IMMUTABLE_ROUTE = /^(?:route-chunk-[A-Z0-9]+\.js|route-asset-[A-Z0-9]+\.[A-Za-z0-9]+|route-[\w-]+\.[A-Z0-9]+\.(?:bundle\.)?(?:js|css|svg|png|webp|woff2|wasm))$/;
 
 const root = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.CODEFIELD_PORT || process.env.PORT) || 8765;
-const host = process.env.HOST || '127.0.0.1';
+const lanArg = process.argv.includes('--lan') || process.env.CODEFIELD_LAN === '1';
+const requestedHost = process.env.HOST || '';
+const lanMode = lanArg || (requestedHost && requestedHost !== '127.0.0.1' && requestedHost !== 'localhost' && requestedHost !== '::1');
+if (lanMode) process.env.CODEFIELD_LAN = '1';
+const host = lanMode
+  ? (requestedHost && requestedHost !== '127.0.0.1' && requestedHost !== 'localhost' && requestedHost !== '::1' ? requestedHost : '0.0.0.0')
+  : '127.0.0.1';
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -36,35 +49,43 @@ async function serveStatic(req, res, pathname) {
     res.writeHead(404).end('Not found');
     return;
   }
+  let info;
   try {
-    const info = await stat(path);
-    if (info.isDirectory()) path = join(path, 'index.html');
+    info = await stat(path);
+    if (info.isDirectory()) {
+      path = join(path, 'index.html');
+      info = await stat(path);
+    }
   } catch {
     res.writeHead(404).end('Not found');
     return;
   }
   try {
-    const info=await stat(path);
-    const packed=info.size>=2048 && /\.(css|html|js|json|svg)$/.test(path) && /\bgzip\b(?!\s*;\s*q=0(?:\.0*)?(?:,|$))/.test(req.headers['accept-encoding']||'');
-    const etag='W/"'+info.size+'-'+info.mtimeMs+'-'+Number(packed)+'"';
+    const accepts=req.headers['accept-encoding']||'';
+    const acceptsEncoding=name=>new RegExp('\\b'+name+'\\b(?![^,;]*;\\s*q=0(?:\\.0*)?(?:,|$))','i').test(accepts);
+    const compressible=info.size>=2048 && /\.(css|html|js|json|svg)$/.test(path);
+    const encoding=compressible&&acceptsEncoding('br')?'br':compressible&&acceptsEncoding('gzip')?'gzip':null;
+    const etag='W/"'+info.size+'-'+info.mtimeMs+'"';
     res.setHeader('Vary','Accept-Encoding');
     res.setHeader('ETag',etag);
     if(req.headers['if-none-match']===etag){res.writeHead(304).end();return;}
     let data;
-    if(packed){
-      let cached=compressed.get(path);
+    if(encoding){
+      const key=path+'\n'+encoding;
+      let cached=compressed.get(key);
       if(cached?.etag!==etag){
-        if(compressed.size>=80)compressed.delete(compressed.keys().next().value);
-        cached={etag,bytes:readFile(path).then(raw=>compress(raw,{level:4}))};
-        compressed.set(path,cached);
+        if(compressed.size>=400)compressed.delete(compressed.keys().next().value);
+        cached={etag,bytes:readFile(path).then(raw=>encoding==='br'?compressBrotli(raw,BROTLI_OPTIONS):compressGzip(raw,{level:4}))};
+        compressed.set(key,cached);
       }
-      try{data=await cached.bytes;}catch(error){compressed.delete(path);throw error;}
-      res.setHeader('Content-Encoding','gzip');
+      try{data=await cached.bytes;}catch(error){compressed.delete(key);throw error;}
+      res.setHeader('Content-Encoding',encoding);
     }else data=await readFile(path);
+    const extension = extname(path).toLowerCase();
     res.writeHead(200, {
-      'Content-Type': types[extname(path).toLowerCase()] || 'application/octet-stream',
+      'Content-Type': types[extension] || 'application/octet-stream',
       'Content-Length': data.length,
-      'Cache-Control': ['.html', '.js', '.css'].includes(extname(path).toLowerCase()) ? 'no-cache' : 'public, max-age=60',
+      'Cache-Control': IMMUTABLE_ROUTE.test(basename(path)) ? 'public, max-age=31536000, immutable' : ['.html', '.js', '.css'].includes(extension) ? 'no-cache' : 'public, max-age=60',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer'
     });
@@ -74,7 +95,7 @@ async function serveStatic(req, res, pathname) {
   }
 }
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   let url;
   try {
     url = new URL(req.url, 'http://localhost');
@@ -96,8 +117,28 @@ createServer(async (req, res) => {
     return;
   }
   await serveStatic(req, res, url.pathname);
-}).listen(port, host, () => {
+});
+
+server.listen(port, host, () => {
+  const actual = server.address();
+  const boundAddress = typeof actual === 'object' && actual ? actual.address : '';
+  process.env.CODEFIELD_BOUND_ADDRESS = boundAddress;
+  const loopbackBound = boundAddress === '127.0.0.1' || boundAddress === '::1' || boundAddress === '::ffff:127.0.0.1';
   console.log(`Codefield running at http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}/`);
-  if (host === '0.0.0.0') console.log('Listening on all interfaces; only use this on a trusted network.');
+  if (lanMode && loopbackBound) {
+    console.warn('LAN companion mode is blocked by this Node launcher: the server is still bound to 127.0.0.1.');
+    console.warn('Run npm run start:lan from a regular terminal that can bind your network interface.');
+  } else if (lanMode) {
+    const addresses = lanAddresses().map(item => item.address);
+    console.log('LAN companion mode: ' + (addresses.length ? addresses.map(address => `http://${address}:${port}/app/`).join(' · ') : 'no LAN address found'));
+    console.log('Listening on the local network; only use this on a trusted network.');
+  }
   console.log('Local models: Ollama :11434 · Strata Desktop :47831/v1 (terminal :8080/v1) · LM Studio :1234/v1');
+  setTimeout(() => {
+    warmExecution().then(result => {
+      if (result.skipped) return;
+      const ready = result.warmed.filter(item => item.ok).map(item => item.language);
+      if (ready.length) console.log(`Warm execution cache: ${ready.join(', ')} (${result.durationMs} ms)`);
+    }).catch(() => {});
+  }, 2500).unref();
 });

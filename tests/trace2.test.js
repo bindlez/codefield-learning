@@ -191,6 +191,19 @@ test('buildTrace preserves a returned null', () => {
   validateTrace(trace);
 });
 
+test('buildTrace keeps the value produced by an iteration', () => {
+  const trace = buildTrace({
+    language: 'ruby',
+    source: 'numbers = [1, 2]\nnumbers.map { |number| number * 2 }',
+    rawSteps: [{line: 2, event: 'iteration', variables: {number: '1'}, result: '2'}]
+  });
+  const iteration = trace.steps.find(step => step.event === 'iteration');
+  assert.equal(iteration.result.type, 'Integer');
+  assert.equal(iteration.result.display, '2');
+  assert.equal(iteration.story, 'Line 2: iteration produced 2.');
+  validateTrace(trace);
+});
+
 test('buildTrace keeps prior steps on error and omits the end step', () => {
   const trace = buildTrace({
     language: 'python',

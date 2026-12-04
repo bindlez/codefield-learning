@@ -22,9 +22,9 @@
   border: 0;
   border-radius: inherit;
   background:
-    radial-gradient(ellipse at 70% -10%, rgba(139, 255, 218, .08), transparent 42%),
-    #0b151b;
-  color: #e9fff7;
+    radial-gradient(ellipse at 70% -10%, rgba(201, 182, 255, .08), transparent 42%),
+    #120c21;
+  color: #f8f3ff;
 }
 
 .compact-runner-head {
@@ -34,7 +34,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 10px 12px 9px;
-  border-bottom: 1px solid rgba(139, 255, 218, .12);
+  border-bottom: 1px solid rgba(201, 182, 255, .12);
 }
 
 .compact-runner-title {
@@ -47,14 +47,14 @@
 
 .compact-runner-title > span:first-child {
   flex-basis: 100%;
-  color: #8bffda;
+  color: #c9b6ff;
   font: 750 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   letter-spacing: .16em;
 }
 
 .compact-runner-title strong {
   overflow: hidden;
-  color: #effff9;
+  color: #f8f3ff;
   font-size: 12px;
   font-weight: 650;
   text-overflow: ellipsis;
@@ -63,10 +63,10 @@
 
 .compact-runner-title .run-stage-chip {
   padding: 2px 5px;
-  border: 1px solid #40665a;
+  border: 1px solid #4b376b;
   border-radius: 4px;
-  color: #bfe9d8;
-  background: #14261f;
+  color: #d8c5ff;
+  background: #1b1230;
   font: 600 9px/1.2 ui-monospace, monospace;
 }
 
@@ -86,10 +86,10 @@
 
 .compact-runner-state {
   padding: 3px 5px;
-  border: 1px solid #35594d;
+  border: 1px solid #4b376b;
   border-radius: 4px;
-  color: #9ec8b8;
-  background: #10211d;
+  color: #b7aacb;
+  background: #171025;
   font: 700 7.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   letter-spacing: .08em;
 }
@@ -101,9 +101,9 @@
 }
 
 .compact-runner-state[data-state="pass"] {
-  border-color: #8bffda;
-  color: #b8ffe8;
-  background: #12382c;
+  border-color: #c9b6ff;
+  color: #e4d7ff;
+  background: #241737;
 }
 
 .compact-runner-state[data-state="fail"] {
@@ -118,12 +118,20 @@
   white-space: nowrap;
 }
 
+.compact-runner-panes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
 .compact-runner-tabs {
   display: flex;
   flex: none;
   gap: 2px;
   padding: 6px 10px 0;
-  border-bottom: 1px solid rgba(139, 255, 218, .1);
+  border-bottom: 1px solid rgba(201, 182, 255, .1);
 }
 
 .compact-runner-tabs button {
@@ -132,17 +140,17 @@
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 5px 5px 0 0;
-  color: #9fbeb5;
+  color: #b7aacb;
   background: transparent;
   font: 650 10px/1 system-ui, sans-serif;
   cursor: pointer;
 }
 
-.compact-runner-tabs button:hover { color: #e9fff7; background: rgba(139, 255, 218, .06); }
+.compact-runner-tabs button:hover { color: #f8f3ff; background: rgba(201, 182, 255, .06); }
 .compact-runner-tabs button[aria-selected="true"] {
-  border-bottom-color: #8bffda;
-  color: #effff9;
-  background: rgba(139, 255, 218, .07);
+  border-bottom-color: #c9b6ff;
+  color: #f8f3ff;
+  background: rgba(201, 182, 255, .07);
 }
 
 .compact-runner-pane {
@@ -162,13 +170,39 @@
   min-height: 0;
 }
 
+.compact-runner-run-output {
+  flex: none;
+  max-height: 92px;
+  overflow: auto;
+  padding: 6px 10px 8px;
+  border-top: 1px solid rgba(201, 182, 255, .1);
+  background: rgba(15, 10, 28, .72);
+  scrollbar-gutter: stable;
+}
+
+.compact-runner-run-output[hidden] { display: none; }
+
+.compact-runner-run-output strong {
+  color: #b7aacb;
+  font: 700 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .1em;
+}
+
+.compact-runner-run-output pre {
+  margin: 4px 0 0;
+  color: #d8fff0;
+  font: 500 10.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .runner-scene {
   flex: 1;
   min-width: 0;
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: #071118;
+  background: #0f0a1c;
   box-shadow: none;
 }
 
@@ -204,6 +238,12 @@
 .runner-scene .xscene-line { display: none; }
 .runner-scene .xscene-range { grid-column: 1/-1; grid-row: 2; width: 100%; flex: none; }
 
+.runner-scene.has-caption .xscene-foot { grid-template-rows: auto auto auto; }
+.runner-scene.has-caption .xscene-caption { grid-column: 1/-1; grid-row: 1; min-height: 1.4em; }
+.runner-scene.has-caption .xscene-transport { grid-row: 2; }
+.runner-scene.has-caption .xscene-meta { grid-row: 2; }
+.runner-scene.has-caption .xscene-range { grid-row: 3; }
+
 .compact-runner-output {
   padding: 8px 10px 0;
 }
@@ -215,7 +255,7 @@
   justify-content: space-between;
   gap: 6px;
   padding-bottom: 5px;
-  color: #9fbeb5;
+  color: #b7aacb;
   font: 700 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   letter-spacing: .1em;
 }
@@ -239,7 +279,7 @@
   flex: none;
   margin: 0;
   padding: 7px 0 9px;
-  border-top: 1px solid rgba(139, 255, 218, .1);
+  border-top: 1px solid rgba(201, 182, 255, .1);
   font-size: 10px;
   line-height: 1.4;
 }
@@ -256,7 +296,22 @@
 @media (max-width: 620px) {
   .compact-runner-panel { height: auto !important; min-height: 0; }
   .compact-runner-panel .compact-runner { height: 390px; }
+  .compact-runner-run-output { max-height: 72px; }
   .compact-runner-head { align-items: flex-start; flex-direction: column; }
+  .compact-runner-actions { width: 100%; justify-content: flex-start; }
+  .compact-runner-run { margin-left: auto; }
+}
+
+/* In the three-column workspace the execution map is only about 230px wide.
+   Keep its actions on their own row so Run code is never clipped off the
+   right edge of the rail. */
+@media (min-width: 1100px) {
+  .compact-runner-head {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 10px;
+  }
   .compact-runner-actions { width: 100%; justify-content: flex-start; }
   .compact-runner-run { margin-left: auto; }
 }

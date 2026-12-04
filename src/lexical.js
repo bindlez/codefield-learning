@@ -39,6 +39,42 @@ function rustLifetime(source, index) {
   return !/^'(?:\\.|[^'\\])'/.test(source.slice(index, index + 4));
 }
 
+function heredocMarkers(source, index) {
+  const openingEnd = source.indexOf('\n', index);
+  const line = source.slice(index, openingEnd < 0 ? source.length : openingEnd);
+  const markers = [];
+  const pattern = /<<([~-]?)(?:(["'])([A-Za-z_]\w*)\2|([A-Za-z_]\w*))/g;
+  for (const match of line.matchAll(pattern)) {
+    const before = source[index + match.index - 1];
+    if (before && /[\w$]/.test(before)) continue;
+    markers.push({indented: Boolean(match[1]), marker: match[3] || match[4]});
+  }
+  return markers;
+}
+
+function heredocEnd(source, index, heredoc) {
+  const openingEnd = source.indexOf('\n', index);
+  if (openingEnd < 0) return -1;
+  let cursor = openingEnd + 1;
+  while (cursor <= source.length) {
+    const lineEnd = source.indexOf('\n', cursor);
+    const stop = lineEnd < 0 ? source.length : lineEnd;
+    const line = source.slice(cursor, stop).replace(/\r$/, '');
+    const candidate = heredoc.indented ? line.trim() : line.trimEnd();
+    if (candidate === heredoc.marker) return stop - 1;
+    if (lineEnd < 0) break;
+    cursor = lineEnd + 1;
+  }
+  return -1;
+}
+
+function heredocEndForLine(source, index) {
+  const markers = heredocMarkers(source, index);
+  let end = -1;
+  for (const marker of markers) end = Math.max(end, heredocEnd(source, index, marker));
+  return end;
+}
+
 /** Return a mask where 1 marks a character that is code. */
 export function codeMask(source, language = 'ruby') {
   const mask = new Uint8Array(source.length);
@@ -58,6 +94,14 @@ export function codeMask(source, language = 'ruby') {
       if (char === '\\') { escaped = true; continue; }
       if (char === quote) quote = '';
       continue;
+    }
+    if ((language === 'ruby' || language === 'crystal') && char === '<' && source[index + 1] === '<') {
+      const end = heredocEndForLine(source, index);
+      if (end >= 0) {
+        index = end;
+        continue;
+      }
+      if (heredocMarkers(source, index).length) break;
     }
     if (language === 'python') {
       const triple = source.startsWith('"""', index) ? '"""' : source.startsWith("'''", index) ? "'''" : '';

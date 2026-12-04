@@ -28,10 +28,18 @@ self.onmessage = async event => {
     return;
   }
   const lines=[];
-  const format = v => {if(typeof v==='string') return v;if(v===undefined)return 'undefined';try{return JSON.stringify(v,null,2) ?? String(v)}catch{return String(v)}};
+  const outputLimit=200000;
+  let outputBytes=0,outputLimited=false;
+  const write=message=>{
+    if(outputBytes>=outputLimit){outputLimited=true;return}
+    const room=outputLimit-outputBytes;const line=message.length>room?message.slice(0,room):message;
+    lines.push(line);outputBytes+=line.length;if(message.length>room)outputLimited=true;
+  };
+  const format = v => {if(typeof v==='string') return v.slice(0,50000);if(v===undefined)return 'undefined';try{return JSON.stringify(v,null,2) ?? String(v)}catch{return String(v).slice(0,50000)}};
+  const outputText=()=>{const joined=lines.join('\n');if(joined.length>outputLimit){outputLimited=true;return joined.slice(0,outputLimit)}return joined};
   const code=/^\s*p[ \t]+\S/m.test(event.data.code) ? (await import('../src/debug-print.js')).debugSource('javascript',event.data.code) : event.data.code;
-  const old=console.log; console.log=(...args)=>{lines.push(args.map(format).join(' '))};
-  try { const value=(0,eval)(code); self.postMessage({type:'result',result:{ok:true,value:format(value),type:value===null?'null':typeof value,output:lines.join('\n'),methods:value == null?[]:Object.getOwnPropertyNames(Object.getPrototypeOf(value)).sort()}}); }
-  catch(error){self.postMessage({type:'result',result:{ok:false,error:`${error.name}: ${error.message}`,output:lines.join('\n')}})} finally {console.log=old}
+  const old=console.log; console.log=(...args)=>{write(args.map(format).join(' '))};
+  try { const value=(0,eval)(code); self.postMessage({type:'result',result:{ok:true,value:format(value).slice(0,200000),type:value===null?'null':typeof value,output:outputText(),outputLimited,methods:value == null?[]:Object.getOwnPropertyNames(Object.getPrototypeOf(value)).sort().slice(0,400)}}); }
+  catch(error){self.postMessage({type:'result',result:{ok:false,error:`${error.name}: ${error.message}`,output:outputText(),outputLimited}})} finally {console.log=old}
 };
 self.postMessage({type:'ready'});

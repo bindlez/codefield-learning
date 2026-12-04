@@ -77,12 +77,13 @@ Add the pack in `app/content/index.js`:
 ```js
 import { myPack } from './my-path.js';
 import { rustPack } from './rust-path.js';
+import { rustMasteryPack } from './rust-mastery-path.js';
 import { goPack } from './go-path.js';
 
-export const contentPacks = [rubyPack, railsPack, rustPack, goPack, myPack];
+export const contentPacks = [rubyPack, railsPack, rustPack, rustMasteryPack, goPack, myPack];
 ```
 
-The Learn sidebar, tutorial renderer, practice lookup, and content validator pick it up automatically.
+The Learn sidebar, tutorial renderer, practice lookup, and content validator pick it up automatically. After adding or renaming a problem, run `node tools/build-content-index.js` so the Practice resolver's lightweight ID index matches the packs; the content test fails when the two drift.
 
 ## Problems
 
@@ -139,12 +140,16 @@ Backtick code becomes `<code>`, and blank lines become paragraphs. If you need m
 { type: 'code', code: 'puts 2 + 3', caption: 'Prints 5.', language: 'ruby', runnable: true }
 { type: 'callout', tone: 'tip', title: 'Try it', text: 'Change one value.' }
 { type: 'quiz', question: 'What prints?', options: ['2', '5'], answer: 1, explain: 'Ruby adds first.' }
+{ type: 'retrieval', prompt: 'Why does 7 / 2 return 3?', answer: 'Both operands are integers.', hint: 'Think about the receiver.' }
+{ type: 'lab', title: 'Book Lab · Print 5', task: 'Print `5`.', starter: 'puts 0', expected: '5', hints: ['Use 5.'], solution: 'puts 5', loot: '`puts` adds a newline.' }
 ```
 
 - `code` is runnable by default. Set `runnable: false` for shell, ERB, or anything the browser cannot execute.
 - `label` can name a read-only snippet (`{ label: 'ERB' }`) when `language` is a runnable label used only for syntax colouring.
 - `callout` tones are `tip`, `warn`, and `note`.
 - `quiz.answer` is the zero-based index of the correct option. A letter such as `'B'` is also accepted.
+- `retrieval` is a free-recall card: the learner writes an answer, reveals a model answer, and self-rates. The answer is rendered as prose; the draft is saved locally by lesson id and section index.
+- `lab` is an editable mini-editor with a Run and Check button. `expected` is compared with trimmed stdout. A pass saves the draft, awards sparks, and reveals `loot`; the reference `solution` stays hidden in the data so it can be used by validation tools.
 
 ### Checkpoint
 
@@ -240,8 +245,10 @@ Rails code cannot execute in the browser worker. Keep Rails snippets `runnable: 
 The shipped paths are deliberately more than a list of syntax examples:
 
 - **Ruby** (`app/content/ruby-path.js`) moves from values and blocks through objects, tests, files, closures, lazy enumerables, error boundaries, JSON, metaprogramming, and queues.
+- **Ruby Mastery** (`app/content/ruby-mastery-path.js`) is a 30-mission, 40-hour course with a Book Lab, retrieval card, quizzes, checkpoint, and graded problem in every mission.
 - **Rails** (`app/content/rails-path.js`) follows one request through MVC, routing, ActiveRecord, forms, validations, associations, authentication, tests, jobs, storage, and deployment.
 - **Rust** (`app/content/rust-path.js`) starts with the compiler and ownership, then covers structs, enums, matching, collections, iterators, `Result`, traits, generics, lifetimes, modules, tests, concurrency, and a capstone.
+- **Rust Mastery** (`app/content/rust-mastery-path.js`) is a 30-mission, 40-hour course: toolchain, ownership, borrowing, data modeling, iterators, closures, traits, generics, lifetimes, errors, smart pointers, tests, crates, I/O, CLI tools, threads, `Send`/`Sync`, async, macros, unsafe code, performance, architecture, and two capstones.
 - **Go** (`app/content/go-path.js`) starts with packages and errors, then covers slices, maps, structs, interfaces, pointers, strings, generics, testing, goroutines, context, HTTP JSON, and a CLI capstone.
 
 Each path has three or four stages, one matching problem per tutorial, and language-specific starters and reference solutions. Rust and Go examples that require a real project, a file, the network, or a framework are marked `runnable: false`; the prose and checkpoint still teach the idea with code that can run here.
@@ -250,17 +257,26 @@ The language-path checks compile and execute the Rust and Go checkpoints and pro
 
 ```bash
 node --test tests/content-language-paths.test.js
+node --test tests/rust-mastery.test.js
 ```
+
+The Rust Mastery check compiles every runnable example, checkpoint, and Book Lab, then runs every graded problem through the same harness the practice page uses. It takes about half a minute on a warm machine.
 
 ## Files
 
 - `app/content-sdk.js` — validation, normalization, pack reading, Learn mapping.
 - `app/content/ruby-path.js` — the Ruby path.
 - `app/content/rails-path.js` — the Rails path.
-- `app/content/rust-path.js` — the Rust path.
+- `app/content/rust-path.js` — the short Rust path.
+- `app/content/rust-mastery-path.js` — the 30-mission Rust Mastery course and its path.
+- `app/content/rust-mastery/` — mission lessons, Book Labs, and graded problems for Rust Mastery.
 - `app/content/go-path.js` — the Go path.
 - `app/content/building-blocks.js` — small authoring helpers shared by the language paths.
 - `app/content/index.js` — the list of shipped packs.
+- `app/content/problem-index.js` — generated IDs used by the Practice resolver without loading the curriculum.
+- `tools/build-content-index.js` — regenerates that index.
 - `tools/validate-content.js` — command-line validation.
 - `tests/content-sdk.test.js` — schema and reference tests.
 - `tests/content-language-paths.test.js` — optional Rust/Go compiler checks.
+- `tests/rust-mastery.test.js` — structure, compiler, checkpoint, lab, and problem checks for Rust Mastery.
+- `tests/practice-resolver.test.js` — bundled, catalog, and locally authored problem resolution.

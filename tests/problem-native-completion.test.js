@@ -11,7 +11,7 @@ const complete = (language,type,prefix='') => sharedCompletion(language,'value.'
 test('problem parameters offer language-native operations after one letter',()=>{
   for(const [language,type,insert] of [
     ['ruby','string','split'],['python','string','len(value)'],['go','string','strings.ToUpper(value)'],
-    ['cpp','integer[]','push_back'],['rust','integer[]','push'],['java','string','substring'],
+    ['cpp','integer[]','push_back()'],['rust','integer[]','push()'],['java','string','substring()'],
     ['csharp','integer[]','Length'],['javascript','integer[]','map()'],['crystal','string','chars'],
     ['elixir','string','String.graphemes(value)']
   ]){

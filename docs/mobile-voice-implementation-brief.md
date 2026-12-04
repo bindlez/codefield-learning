@@ -27,7 +27,7 @@ You are working on Codefield 0.4.0-alpha. Start from `release/codefield-0.4.0-al
 ## Current baseline, verified from the supplied build
 
 - `app/app.js`, `app/practice.js`, `app/learn.js`, `app/notebook.js` and `app/studio.js` already use the shared `src/editor.js`; feature integrations still differ.
-- Rust and C++ have explicit remote program execution; the playground disables live preview when switching to those languages. Source is sent to Rust Playground or Compiler Explorer on explicit Run.
+- Rust, C, C++ and Go have explicit program execution; the playground disables live preview when switching to those languages. A local toolchain is used when installed, otherwise source is sent to the Rust Playground or Compiler Explorer on explicit Run.
 - Practice Live Trace is JavaScript-only and currently instruments a limited set of assignments on the first example. Do not confuse it with the static Code Map.
 - Practice example checking has limited language and problem-shape support. General all-language tracing and verified constraints require additional harness work.
 - README documents local browser storage and warns that browser workers are not a security boundary. Preserve and accurately describe those limits.

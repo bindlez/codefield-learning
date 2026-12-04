@@ -1,10 +1,17 @@
 let rubyIndex;
-export async function officialGuide(language,type,name,owner){
-  if(language!=='ruby')return null;
+export function loadRubyOfficialIndex(){
   rubyIndex??=fetch(new URL('./ruby-official-docs.json',import.meta.url)).then(response=>{
     if(!response.ok)throw Error('Reference unavailable');
     return response.json();
   }).catch(()=>{rubyIndex=null;return {};});
-  const index=await rubyIndex;
-  return index[(owner || type)+'#'+name] || index[type+'#'+name] || index['Enumerable#'+name] || index['Object#'+name] || index['Kernel#'+name] || null;
+  return rubyIndex;
+}
+export async function officialGuide(language,type,name,owner){
+  if(language!=='ruby')return null;
+  const index=await loadRubyOfficialIndex();
+  for(const key of [(owner || type)+'#'+name,type+'#'+name,'Enumerable#'+name,'Object#'+name,'Kernel#'+name]){
+    const reference=index[key];
+    if(reference)return {...reference,owner:reference.owner||key.split('#')[0]};
+  }
+  return null;
 }

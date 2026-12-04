@@ -5,20 +5,20 @@
 // along the bottom. It is deliberately data-driven so Practice, LeetCode and
 // the editor can all light the same canvas from the same steps.
 
-import {buildSceneModel, sceneSummary} from './execution-scene-model.js';
+import {buildSceneModel, sceneCaption, sceneSummary} from './execution-scene-model.js';
 
 const TAU = Math.PI * 2;
 const COLORS = Object.freeze({
-  bg: '#071118',
-  ink: '#e9fff7',
-  muted: '#8aa6a2',
-  faint: '#526a70',
-  mint: '#8bffda',
-  violet: '#b7a7ff',
-  gold: '#ffd28a',
-  coral: '#ff8f9e',
-  blue: '#8ccfff',
-  line: '#263d43'
+  bg: '#0f0a1c',
+  ink: '#f8f3ff',
+  muted: '#b7aacb',
+  faint: '#7d6d96',
+  mint: '#a8f0d4',
+  violet: '#c9b6ff',
+  gold: '#ffd79a',
+  coral: '#ff9dba',
+  blue: '#a8c8ff',
+  line: '#32254a'
 });
 
 const TONE_COLORS = Object.freeze({
@@ -29,6 +29,12 @@ const TONE_COLORS = Object.freeze({
   coral: COLORS.coral,
   slate: '#a7bfc3'
 });
+
+// Short enough to read as a morph, not a scene transition. Each step replaces
+// the previous tween so scrubbing and playback never queue animations.
+// Data-type motion grammar: one short, replaceable transition per trace beat.
+// Number displays tween, collections cascade by cell, and loops hand off focus.
+const MOTION = Object.freeze({duration: 0.34, stagger: 0.032});
 
 let stylesheet = false;
 
@@ -101,17 +107,17 @@ function seedFor(text) {
 
 function drawBackdrop(context, width, height, time) {
   const wash = context.createLinearGradient(0, 0, width, height);
-  wash.addColorStop(0, '#08131b');
+  wash.addColorStop(0, '#171025');
   wash.addColorStop(0.5, COLORS.bg);
-  wash.addColorStop(1, '#0a171d');
+  wash.addColorStop(1, '#0d0819');
   context.fillStyle = wash;
   context.fillRect(0, 0, width, height);
 
   context.save();
   context.globalCompositeOperation = 'screen';
   const aurora = context.createRadialGradient(width * 0.74, height * 0.28, 0, width * 0.74, height * 0.28, Math.max(width, height) * 0.58);
-  aurora.addColorStop(0, 'rgba(96, 170, 150, .13)');
-  aurora.addColorStop(0.45, 'rgba(72, 104, 160, .05)');
+  aurora.addColorStop(0, 'rgba(159, 120, 255, .14)');
+  aurora.addColorStop(0.45, 'rgba(255, 178, 226, .05)');
   aurora.addColorStop(1, 'rgba(0, 0, 0, 0)');
   context.fillStyle = aurora;
   context.fillRect(0, 0, width, height);
@@ -209,6 +215,142 @@ function drawOrbit(context, centerX, centerY, radius, time, color = COLORS.mint)
   context.restore();
 }
 
+function compactSourceWindow(lines) {
+  const list = Array.isArray(lines) ? lines : [];
+  const active = list.findIndex(line => line.active);
+  const start = Math.max(0, Math.min(Math.max(0, list.length - 3), active < 0 ? 0 : active - 1));
+  return {lines: list.slice(start, start + 3), start};
+}
+
+function inlineGhostValues(context, model, maxWidth) {
+  const activeText = String(model.code.lines.find(line => line.active)?.text || '');
+  const tokens = new Set(activeText.split(/[^A-Za-z0-9_$]+/).filter(Boolean));
+  const all = [
+    ...(model.iteration ? [model.iteration.item, model.iteration.parent] : []),
+    ...(model.variables || [])
+  ];
+  const seen = new Set();
+  const values = [];
+  const add = value => {
+    if (!value || value.missing || !value.name || seen.has(value.name)) return;
+    seen.add(value.name);
+    values.push(value);
+  };
+  const mentioned = all.filter(value => tokens.has(String(value.name || '')));
+  mentioned.filter(value => value.changed).forEach(add);
+  mentioned.forEach(add);
+  (model.variables || []).filter(value => value.changed).forEach(add);
+  if (model.iteration) {
+    add(model.iteration.item);
+    add(model.iteration.parent);
+  }
+  (model.variables || []).forEach(add);
+
+  if (!values.length || maxWidth < 70) return {chips: [], width: 0};
+  context.save();
+  context.font = '600 7px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  const maxChips = maxWidth >= 300 ? 3 : 2;
+  const chipBudget = Math.max(64, Math.floor(maxWidth * 0.58));
+  const gap = 4;
+  const chips = [];
+  let used = 0;
+  for (const value of values) {
+    if (chips.length >= maxChips) break;
+    const raw = String(value.name) + ' ' + String(value.display ?? '').replace(/\s+/g, ' ');
+    const label = fitText(context, raw, Math.min(62, Math.max(26, maxWidth * 0.28)));
+    const width = Math.min(maxWidth * 0.38, context.measureText(label).width + 9);
+    const extra = chips.length ? gap : 0;
+    if (used + extra + width > chipBudget) continue;
+    chips.push({name: String(value.name), label, width, color: TONE_COLORS[valueTone(value)] || COLORS.muted});
+    used += extra + width;
+  }
+  context.restore();
+  return {chips, width: used};
+}
+
+function drawCompactSource(context, model, box, time) {
+  const lines = model.code.lines || [];
+  const visible = compactSourceWindow(lines);
+  const activeLine = visible.lines.find(line => line.active) || null;
+  const ghost = activeLine ? inlineGhostValues(context, model, Math.max(0, box.w - 16)) : {chips: [], width: 0};
+  const rowHeight = 12;
+  const firstRow = box.y + 21;
+
+  context.save();
+  roundedRect(context, box.x, box.y, box.w, box.h, 9);
+  context.fillStyle = 'rgba(7, 20, 24, .82)';
+  context.fill();
+  context.strokeStyle = alpha(COLORS.mint, .14);
+  context.lineWidth = 1;
+  context.stroke();
+
+  context.font = '750 7px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(COLORS.mint, .68);
+  context.fillText('SOURCE', box.x + 9, box.y + 10);
+  context.textAlign = 'right';
+  context.font = '600 7px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  context.fillStyle = alpha(COLORS.muted, .65);
+  context.fillText(model.empty ? 'WAITING' : 'LINE ' + model.activeLine + ' / ' + model.code.total, box.x + box.w - 9, box.y + 10);
+  context.textAlign = 'left';
+  context.strokeStyle = alpha(COLORS.mint, .08);
+  context.beginPath();
+  context.moveTo(box.x + 8, box.y + 15.5);
+  context.lineTo(box.x + box.w - 8, box.y + 15.5);
+  context.stroke();
+
+  if (!visible.lines.length) {
+    context.font = '500 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    context.fillStyle = alpha(COLORS.muted, .64);
+    context.fillText('Source appears after a run.', box.x + 9, firstRow + 8);
+    context.restore();
+    return {active: null, chips: []};
+  }
+
+  let activeRect = null;
+  const activeChips = [];
+  visible.lines.forEach((line, index) => {
+    const y = firstRow + index * rowHeight;
+    if (line.active) {
+      activeRect = {x: box.x + 5, y: y - 2, w: box.w - 10, h: rowHeight};
+      context.fillStyle = alpha(COLORS.mint, .055 + .02 * Math.sin(time * 2.6));
+      roundedRect(context, box.x + 5, y - 2, box.w - 10, rowHeight, 3);
+      context.fill();
+      context.fillStyle = alpha(COLORS.mint, .8);
+      context.fillRect(box.x + 5, y - 1, 2, rowHeight - 2);
+    }
+
+    context.font = '500 7.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    context.fillStyle = line.active ? alpha(COLORS.mint, .85) : alpha(COLORS.faint, .8);
+    context.fillText(String(line.number).padStart(2, '0'), box.x + 10, y + 7.5);
+    context.font = '500 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    context.fillStyle = line.active ? COLORS.ink : alpha(COLORS.muted, .78);
+    const textX = box.x + 32;
+    const codeWidth = Math.max(24, box.x + box.w - 8 - textX - (line.active ? ghost.width + 5 : 0));
+    context.fillText(fitText(context, line.text || ' ', codeWidth), textX, y + 7.5);
+
+    if (line.active && ghost.chips.length) {
+      let chipX = box.x + box.w - 8 - ghost.width;
+      for (const chip of ghost.chips) {
+        roundedRect(context, chipX, y - 1, chip.width, 11, 3);
+        context.fillStyle = alpha(chip.color, .1);
+        context.fill();
+        context.strokeStyle = alpha(chip.color, .28);
+        context.lineWidth = 1;
+        context.stroke();
+        context.font = '600 7px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        context.fillStyle = alpha(chip.color, .8);
+        context.textAlign = 'center';
+        context.fillText(fitText(context, chip.label, chip.width - 6), chipX + chip.width / 2, y + 7);
+        context.textAlign = 'left';
+        activeChips.push({name: chip.name, x: chipX + chip.width / 2, y: y + 5, radius: Math.max(7, Math.min(12, chip.width * .34))});
+        chipX += chip.width + 4;
+      }
+    }
+  });
+  context.restore();
+  return {active: activeRect, chips: activeChips};
+}
+
 function drawCodePane(context, model, box, time) {
   roundedRect(context, box.x, box.y, box.w, box.h, 10);
   context.fillStyle = 'rgba(6, 17, 22, .78)';
@@ -244,9 +386,11 @@ function drawCodePane(context, model, box, time) {
     lines = lines.slice(from, from + available);
   }
   const active = lines.find(line => line.active);
+  let activeRect = null;
   if (active) {
     const row = lines.indexOf(active);
     const activeY = box.y + 31 + row * lineHeight;
+    activeRect = {x: box.x + 7, y: activeY - 2, w: box.w - 14, h: lineHeight - 1};
     const breathe = 0.055 + 0.025 * Math.sin(time * 2.6);
     context.fillStyle = alpha(COLORS.mint, breathe);
     roundedRect(context, box.x + 7, activeY - 2, box.w - 14, lineHeight - 1, 4);
@@ -279,6 +423,7 @@ function drawCodePane(context, model, box, time) {
     context.fillText('Source appears here after a run.', box.x + 11, box.y + 44);
   }
   context.restore();
+  return {active: activeRect};
 }
 
 function valueTone(value) {
@@ -288,6 +433,104 @@ function valueTone(value) {
   if (value.kind === 'number') return 'gold';
   if (value.kind === 'array') return 'blue';
   return 'slate';
+}
+
+function clamp01(value) {
+  return Math.max(0, Math.min(1, Number(value) || 0));
+}
+
+function easeOutCubic(value) {
+  const t = clamp01(value);
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function smoothstep(edge0, edge1, value) {
+  const t = clamp01((value - edge0) / Math.max(0.0001, edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+function localProgress(progress, index = 0) {
+  const delay = Math.min(0.18, Math.max(0, index) * MOTION.stagger);
+  return easeOutCubic((progress - delay) / Math.max(0.01, 1 - delay));
+}
+
+function valueInModel(model, name) {
+  if (!model) return null;
+  const direct = model.variables?.find(value => value.name === name);
+  if (direct) return direct;
+  if (model.iteration?.parent?.name === name) return model.iteration.parent;
+  if (model.iteration?.item?.name === name) return model.iteration.item;
+  return null;
+}
+
+function decimalPlaces(text) {
+  const match = String(text ?? '').match(/^-?\d+\.(\d+)/);
+  return Math.min(2, match?.[1].length || 0);
+}
+
+function morphNumber(value, from, progress) {
+  if (from?.kind !== 'number' || value.kind !== 'number') return value;
+  const start = Number(from.number);
+  const end = Number(value.number);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return value;
+  const eased = easeOutCubic(progress);
+  const current = start + (end - start) * eased;
+  const places = Math.max(decimalPlaces(from.display), decimalPlaces(value.display));
+  const display = places
+    ? current.toFixed(places).replace(/\.?0+$/, '') || '0'
+    : String(Math.round(current));
+  return {
+    ...value,
+    display,
+    magnitude: (from.magnitude ?? 0) + ((value.magnitude ?? 0) - (from.magnitude ?? 0)) * eased
+  };
+}
+
+function drawArrayCells(context, cells, box, visualTop, innerWidth, color, progress = 1, ghost = false) {
+  if (!cells?.length) return;
+  const gap = 3;
+  const size = Math.max(8, Math.min(20, (innerWidth - (cells.length - 1) * gap) / cells.length));
+  cells.forEach((cell, index) => {
+    const local = ghost ? 1 - easeOutCubic(progress) : localProgress(progress, index);
+    if (local <= 0) return;
+    context.save();
+    context.globalAlpha *= local * (ghost ? .42 : 1);
+    const x = box.x + 9 + index * (size + gap) + (ghost ? 0 : (1 - local) * 4);
+    roundedRect(context, x, visualTop + 1, size, 17, 3.5);
+    context.fillStyle = alpha(color, index % 2 ? .09 : .15);
+    context.fill();
+    context.strokeStyle = alpha(color, .22);
+    context.lineWidth = 1;
+    context.stroke();
+    context.font = '600 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    context.fillStyle = alpha(COLORS.ink, .9);
+    context.textAlign = 'center';
+    context.fillText(fitText(context, cell, size - 3), x + size / 2, visualTop + 12);
+    context.textAlign = 'left';
+    context.restore();
+  });
+}
+
+function drawStringCells(context, characters, box, visualTop, innerWidth, progress = 1, ghost = false) {
+  if (!characters?.length) return;
+  const gap = 2;
+  const size = Math.max(8, Math.min(18, (innerWidth - (characters.length - 1) * gap) / characters.length));
+  characters.forEach((character, index) => {
+    const local = ghost ? 1 - easeOutCubic(progress) : localProgress(progress, index);
+    if (local <= 0) return;
+    context.save();
+    context.globalAlpha *= local * (ghost ? .4 : 1);
+    const x = box.x + 9 + index * (size + gap) + (ghost ? 0 : (1 - local) * 3);
+    roundedRect(context, x, visualTop + 2, size, 15, 3);
+    context.fillStyle = alpha(COLORS.violet, .1 + (index % 2) * .04);
+    context.fill();
+    context.font = '600 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    context.fillStyle = alpha(COLORS.ink, .88);
+    context.textAlign = 'center';
+    context.fillText(character === ' ' ? '·' : fitText(context, character, size - 2), x + size / 2, visualTop + 12);
+    context.textAlign = 'left';
+    context.restore();
+  });
 }
 
 function drawIterationCell(context, text, x, y, width, height, color, active, pulse = 0) {
@@ -309,9 +552,12 @@ function drawIterationCell(context, text, x, y, width, height, color, active, pu
   context.textAlign = 'left';
 }
 
-function drawIterationBlock(context, iteration, box, time, output = '') {
+function drawIterationBlock(context, iteration, box, time, output = '', motion = null) {
   const parent = iteration.parent;
   const item = iteration.item;
+  const from = motion?.from || null;
+  const progress = clamp01(motion?.progress ?? 1);
+  const entered = easeOutCubic(progress);
   const parentColor = parent.kind === 'string' ? COLORS.violet : COLORS.blue;
   const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
   const active = new Set(iteration.activeIndexes || []);
@@ -327,6 +573,10 @@ function drawIterationBlock(context, iteration, box, time, output = '') {
   const subCellTop = subY + (compact ? 17 : 19);
 
   context.save();
+  if (motion && !from) {
+    context.globalAlpha *= .35 + .65 * entered;
+    context.translate((1 - entered) * 6, 0);
+  }
   roundedRect(context, box.x, box.y, box.w, box.h, 9);
   context.fillStyle = 'rgba(8, 24, 28, .93)';
   context.fill();
@@ -356,9 +606,33 @@ function drawIterationBlock(context, iteration, box, time, output = '') {
     const gap = 3;
     const height = Math.max(12, Math.min(compact ? 14 : 20, subY - parentTop - (compact ? 4 : 8)));
     const width = Math.max(7, Math.min(22, (box.w - 20 - (parentText.length - 1) * gap) / parentText.length));
-    parentText.forEach((cell, index) => {
-      drawIterationCell(context, cell, box.x + 10 + index * (width + gap), parentTop, width, height, parentColor, active.has(index), pulse);
+    const positions = parentText.map((cell, index) => ({
+      cell,
+      index,
+      x: box.x + 10 + index * (width + gap),
+      y: parentTop,
+      width,
+      height
+    }));
+    positions.forEach(({cell, index, x, y, width: cellWidth, height: cellHeight}) => {
+      const local = from ? localProgress(progress, index) : 1;
+      context.save();
+      context.globalAlpha *= local;
+      drawIterationCell(context, cell, x, y, cellWidth, cellHeight, parentColor, active.has(index), pulse);
+      context.restore();
     });
+    // The previous loop focus fades out while the next index lights up.
+    const previousActive = new Set(from?.activeIndexes || []);
+    for (const position of positions) {
+      if (!previousActive.has(position.index) || active.has(position.index)) continue;
+      context.save();
+      context.globalAlpha *= (1 - entered) * .55;
+      roundedRect(context, position.x, position.y, position.width, position.height, 3.5);
+      context.strokeStyle = alpha(parentColor, .8);
+      context.lineWidth = 1.2;
+      context.stroke();
+      context.restore();
+    }
   }
 
   roundedRect(context, box.x + 8, subY, box.w - 16, subHeight, 6);
@@ -374,31 +648,70 @@ function drawIterationBlock(context, iteration, box, time, output = '') {
   context.textAlign = 'right';
   context.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   context.fillStyle = alpha(COLORS.ink, .66);
-  const body = iteration.expression ? 'BODY ' + iteration.expression : valueTransition(item);
+  const body = iteration.result
+    ? (iteration.expression ? 'BODY ' + iteration.expression + ' → ' + iteration.result : 'PRODUCED ' + iteration.result)
+    : iteration.expression ? 'BODY ' + iteration.expression : valueTransition(item);
   context.fillText(fitText(context, body, box.w * .46), box.x + box.w - 15, subLabelY);
   context.textAlign = 'left';
 
   const cellTop = subCellTop;
   const cellHeight = Math.max(10, Math.min(17, subHeight - 24));
+  const previousItem = from?.item || null;
+  if (from && previousItem?.display && previousItem.display !== item.display) {
+    const previousCells = previousItem.kind === 'array'
+      ? previousItem.cells
+      : previousItem.kind === 'string' ? previousItem.characters : null;
+    context.save();
+    context.globalAlpha *= (1 - entered) * .42;
+    if (previousCells?.length) {
+      const gap = 3;
+      const width = Math.max(7, Math.min(20, (box.w - 40 - (previousCells.length - 1) * gap) / previousCells.length));
+      previousCells.forEach((cell, index) => {
+        drawIterationCell(context, cell, box.x + 15 + index * (width + gap), cellTop, width, cellHeight, COLORS.gold, false, 0);
+      });
+    } else {
+      const width = Math.min(76, Math.max(20, context.measureText(previousItem.display).width + 14));
+      drawIterationCell(context, previousItem.display, box.x + 15, cellTop, width, cellHeight, COLORS.gold, false, 0);
+    }
+    context.restore();
+  }
   if (itemCells?.length) {
     const gap = 3;
     const width = Math.max(7, Math.min(20, (box.w - 40 - (itemCells.length - 1) * gap) / itemCells.length));
     itemCells.forEach((cell, index) => {
+      const local = from ? localProgress(progress, index) : 1;
+      context.save();
+      context.globalAlpha *= local;
       drawIterationCell(context, cell, box.x + 15 + index * (width + gap), cellTop, width, cellHeight, COLORS.gold, index === 0, 0);
+      context.restore();
     });
   } else if (item.display) {
     const width = Math.min(76, Math.max(20, context.measureText(item.display).width + 14));
+    context.save();
+    context.globalAlpha *= from ? easeOutCubic(progress) : 1;
     drawIterationCell(context, item.display, box.x + 15, cellTop, width, cellHeight, COLORS.gold, true, 0);
+    context.restore();
   }
   context.restore();
 }
 
-function drawValueCard(context, value, box, time) {
+function drawValueCard(context, value, box, time, motion = null) {
   const tone = valueTone(value);
   const color = TONE_COLORS[tone];
   const pulse = value.changed ? 0.5 + 0.5 * Math.sin(time * 4.2) : 0;
+  const from = motion?.from || null;
+  const progress = clamp01(motion?.progress ?? 1);
+  const eased = easeOutCubic(progress);
+  const entering = from ? (from.kind === value.kind ? 1 : .35 + .65 * eased) : .35 + .65 * eased;
   const contentTop = box.y + Math.max(0, (box.h - 58) / 2);
   context.save();
+  context.globalAlpha *= entering;
+  if (!from) {
+    const scale = .97 + .03 * eased;
+    context.translate(box.x + box.w / 2, box.y + box.h / 2);
+    context.scale(scale, scale);
+    context.translate(-(box.x + box.w / 2), -(box.y + box.h / 2));
+  }
   roundedRect(context, box.x, box.y, box.w, box.h, 8);
   context.fillStyle = 'rgba(8, 23, 27, .88)';
   context.fill();
@@ -424,41 +737,23 @@ function drawValueCard(context, value, box, time) {
 
   context.font = '500 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   context.fillStyle = value.missing ? alpha(COLORS.coral, .58) : alpha(COLORS.ink, .83);
-  context.fillText(fitText(context, valueTransition(value), box.w - 18), box.x + 9, contentTop + 31);
+  const transitionText = from && from.display !== value.display
+    ? String(from.display) + ' → ' + value.display
+    : valueTransition(value);
+  context.fillText(fitText(context, transitionText, box.w - 18), box.x + 9, contentTop + 31);
 
   const visualTop = contentTop + 39;
   const innerWidth = box.w - 18;
   if (value.kind === 'array' && value.cells.length) {
-    const cellGap = 3;
-    const cellSize = Math.max(8, Math.min(20, (innerWidth - (value.cells.length - 1) * cellGap) / value.cells.length));
-    value.cells.forEach((cell, index) => {
-      const x = box.x + 9 + index * (cellSize + cellGap);
-      roundedRect(context, x, visualTop + 1, cellSize, 17, 3.5);
-      context.fillStyle = alpha(COLORS.blue, index % 2 ? .09 : .15);
-      context.fill();
-      context.strokeStyle = alpha(COLORS.blue, .22);
-      context.lineWidth = 1;
-      context.stroke();
-      context.font = '600 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      context.fillStyle = alpha(COLORS.ink, .9);
-      context.textAlign = 'center';
-      context.fillText(fitText(context, cell, cellSize - 3), x + cellSize / 2, visualTop + 12);
-      context.textAlign = 'left';
-    });
+    if (from?.kind === 'array' && from.cells?.join('\u0000') !== value.cells.join('\u0000')) {
+      drawArrayCells(context, from.cells, box, visualTop, innerWidth, COLORS.blue, progress, true);
+    }
+    drawArrayCells(context, value.cells, box, visualTop, innerWidth, COLORS.blue, progress);
   } else if (value.kind === 'string' && value.characters.length) {
-    const cellGap = 2;
-    const cellSize = Math.max(8, Math.min(18, (innerWidth - (value.characters.length - 1) * cellGap) / value.characters.length));
-    value.characters.forEach((character, index) => {
-      const x = box.x + 9 + index * (cellSize + cellGap);
-      roundedRect(context, x, visualTop + 2, cellSize, 15, 3);
-      context.fillStyle = alpha(COLORS.violet, .1 + (index % 2) * .04);
-      context.fill();
-      context.font = '600 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      context.fillStyle = alpha(COLORS.ink, .88);
-      context.textAlign = 'center';
-      context.fillText(character === ' ' ? '·' : fitText(context, character, cellSize - 2), x + cellSize / 2, visualTop + 12);
-      context.textAlign = 'left';
-    });
+    if (from?.kind === 'string' && from.characters?.join('\u0000') !== value.characters.join('\u0000')) {
+      drawStringCells(context, from.characters, box, visualTop, innerWidth, progress, true);
+    }
+    drawStringCells(context, value.characters, box, visualTop, innerWidth, progress);
   } else if (value.kind === 'number') {
     const width = innerWidth * value.magnitude;
     context.fillStyle = alpha(COLORS.gold, .12);
@@ -470,18 +765,50 @@ function drawValueCard(context, value, box, time) {
       context.fill();
     }
   } else if (value.kind === 'boolean') {
-    roundedRect(context, box.x + 9, visualTop + 3, 48, 16, 8);
-    context.fillStyle = alpha(value.boolean ? COLORS.mint : COLORS.faint, .13);
+    const trackWidth = Math.min(46, Math.max(30, innerWidth * .62));
+    const trackHeight = 15;
+    const trackX = box.x + 9;
+    const trackY = visualTop + 3;
+    const fromOn = from?.kind === 'boolean' ? Number(Boolean(from.boolean)) : Number(Boolean(value.boolean));
+    const target = Number(Boolean(value.boolean));
+    const knob = fromOn + (target - fromOn) * (from ? eased : 1);
+    const live = knob >= .5;
+    roundedRect(context, trackX, trackY, trackWidth, trackHeight, 8);
+    context.fillStyle = alpha(live ? COLORS.mint : COLORS.faint, .12);
     context.fill();
-    context.strokeStyle = alpha(value.boolean ? COLORS.mint : COLORS.faint, .32);
+    context.strokeStyle = alpha(live ? COLORS.mint : COLORS.faint, .32);
+    context.lineWidth = 1;
     context.stroke();
+    context.beginPath();
+    context.arc(trackX + 4.5 + knob * (trackWidth - 13), trackY + trackHeight / 2, 4.5, 0, TAU);
+    context.fillStyle = live ? COLORS.mint : COLORS.muted;
+    context.fill();
     context.font = '650 8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-    context.fillStyle = value.boolean ? COLORS.mint : COLORS.muted;
-    context.fillText(value.boolean ? 'TRUE' : 'FALSE', box.x + 16, visualTop + 14);
+    context.fillStyle = live ? COLORS.mint : COLORS.muted;
+    context.fillText(live ? 'TRUE' : 'FALSE', trackX + trackWidth + 7, visualTop + 14);
   } else if (value.kind === 'collection') {
+    const count = Number.isInteger(value.size) ? Math.min(7, Math.max(0, value.size)) : 0;
+    const previousCount = from?.kind === 'collection' && Number.isInteger(from.size)
+      ? Math.min(7, Math.max(0, from.size))
+      : count;
+    const visibleDots = Math.max(count, previousCount);
+    const labelWidth = innerWidth - visibleDots * 7 - 6;
     context.font = '600 7.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     context.fillStyle = alpha(COLORS.muted, .7);
-    context.fillText(value.label || 'collection', box.x + 9, visualTop + 12);
+    context.fillText(fitText(context, value.label || 'collection', Math.max(24, labelWidth)), box.x + 9, visualTop + 12);
+    for (let index = 0; index < visibleDots; index += 1) {
+      const local = index < count
+        ? localProgress(progress, index)
+        : 1 - easeOutCubic(progress);
+      if (local <= 0) continue;
+      context.save();
+      context.globalAlpha *= local;
+      context.fillStyle = alpha(COLORS.violet, index < count ? .72 : .28);
+      context.beginPath();
+      context.arc(box.x + box.w - 9 - (visibleDots - index - 1) * 7, visualTop + 10, 2.3, 0, TAU);
+      context.fill();
+      context.restore();
+    }
   }
 
   if (value.changed) {
@@ -606,21 +933,208 @@ function drawEmpty(context, model, width, height, time, padding) {
   drawOrbit(context, centerX, centerY, Math.min(width, height) * 0.27, time, COLORS.mint);
 }
 
-function drawScene(context, model, width, height, time, padding, full = false) {
+function outcomeFrame(outcome, time, reduceMotion) {
+  if (!outcome || outcome.started < 0) return null;
+  const duration = Math.max(0.6, Number(outcome.duration) || 1.2);
+  const age = reduceMotion ? duration * 0.24 : Math.max(0, time - outcome.started);
+  if (!reduceMotion && age > duration) return null;
+  const progress = reduceMotion ? 0.24 : clamp01(age / duration);
+  return {
+    progress,
+    fade: reduceMotion ? 1 : 1 - smoothstep(0.62, 1, progress)
+  };
+}
+
+function drawOutcomeLabel(context, text, x, y, color, bounds) {
+  if (!text) return;
+  context.save();
+  context.font = '750 7px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  const label = String(text).slice(0, 18);
+  const labelWidth = Math.min(112, Math.ceil(context.measureText(label).width) + 12);
+  const top = Math.max(5, y - 10);
+  const left = Math.max(5, Math.min(bounds - labelWidth - 5, x - labelWidth / 2));
+  roundedRect(context, left, top, labelWidth, 14, 7);
+  context.fillStyle = alpha(color, .12);
+  context.fill();
+  context.strokeStyle = alpha(color, .42);
+  context.lineWidth = 1;
+  context.stroke();
+  context.fillStyle = color;
+  context.textAlign = 'center';
+  context.fillText(label, left + labelWidth / 2, top + 9.5);
+  context.textAlign = 'left';
+  context.restore();
+}
+
+function drawPassBloom(context, anchor, outcome, time, reduceMotion, bounds) {
+  const frame = outcomeFrame(outcome, time, reduceMotion);
+  if (!frame || !anchor) return;
+  const radius = Math.max(10, anchor.radius || 18);
+  const progress = frame.progress;
+  const grow = easeOutCubic(progress);
+  const fade = frame.fade;
+  const color = COLORS.mint;
+  const milestone = Boolean(outcome.milestone);
+
+  context.save();
+  context.globalCompositeOperation = 'screen';
+  const glowRadius = radius * (milestone ? 2.7 : 1.8);
+  const glow = context.createRadialGradient(anchor.x, anchor.y, 0, anchor.x, anchor.y, glowRadius);
+  glow.addColorStop(0, alpha(color, (milestone ? .34 : .24) * fade));
+  glow.addColorStop(0.42, alpha(color, (milestone ? .12 : .08) * fade));
+  glow.addColorStop(1, alpha(color, 0));
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(anchor.x, anchor.y, glowRadius, 0, TAU);
+  context.fill();
+
+  const rings = milestone ? 3 : 1;
+  for (let index = 0; index < rings; index += 1) {
+    const local = clamp01(progress * 1.1 - index * 0.12);
+    const ringRadius = radius * (.5 + grow * .9 + index * .2);
+    context.beginPath();
+    context.arc(anchor.x, anchor.y, ringRadius, 0, TAU);
+    context.strokeStyle = alpha(color, Math.max(0, (.62 - local * .38)) * fade);
+    context.lineWidth = milestone ? 1.35 : 1;
+    context.stroke();
+  }
+
+  context.fillStyle = alpha(color, .58 * fade);
+  context.beginPath();
+  context.arc(anchor.x, anchor.y, 2 + (1 - progress) * 1.5, 0, TAU);
+  context.fill();
+
+  if (milestone) {
+    const sparks = 7;
+    for (let index = 0; index < sparks; index += 1) {
+      const angle = (index / sparks) * TAU + progress * .7;
+      const distance = radius * (1.15 + grow * .9 + (index % 3) * .12);
+      context.fillStyle = alpha(index % 3 === 0 ? COLORS.violet : color, .48 * fade);
+      context.beginPath();
+      context.arc(anchor.x + Math.cos(angle) * distance, anchor.y + Math.sin(angle) * distance, 1.2 + (index % 2) * .5, 0, TAU);
+      context.fill();
+    }
+  }
+  context.restore();
+
+  if (milestone) {
+    const label = outcome.milestone === 'recovered' ? 'BUG FIXED' : 'FIRST PASS';
+    drawOutcomeLabel(context, label, anchor.x, anchor.y - radius - 5, color, bounds);
+  }
+}
+
+function drawFailureLine(context, anchor, outcome, time, reduceMotion) {
+  const frame = outcomeFrame(outcome, time, reduceMotion);
+  if (!frame || !anchor) return;
+  const progress = frame.progress;
+  const fade = frame.fade;
+  const color = COLORS.coral;
+
+  if (anchor.rect) {
+    const rect = anchor.rect;
+    roundedRect(context, rect.x, rect.y, rect.w, rect.h, 3);
+    context.fillStyle = alpha(color, .1 * fade);
+    context.fill();
+    context.strokeStyle = alpha(color, .38 * fade);
+    context.lineWidth = 1;
+    context.stroke();
+    context.fillStyle = alpha(color, .9 * fade);
+    context.fillRect(rect.x, rect.y, 2, rect.h);
+  }
+
+  context.save();
+  const glowRadius = Math.max(20, anchor.radius || 20) * 1.9;
+  const glow = context.createRadialGradient(anchor.x, anchor.y, 0, anchor.x, anchor.y, glowRadius);
+  glow.addColorStop(0, alpha(color, .26 * fade));
+  glow.addColorStop(.48, alpha(color, .08 * fade));
+  glow.addColorStop(1, alpha(color, 0));
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(anchor.x, anchor.y, glowRadius, 0, TAU);
+  context.fill();
+
+  for (let index = 0; index < 2; index += 1) {
+    const local = clamp01(progress * 1.15 - index * .14);
+    const ringRadius = Math.max(8, anchor.radius || 20) * (.42 + local * 1.15 + index * .32);
+    context.beginPath();
+    context.arc(anchor.x, anchor.y, ringRadius, 0, TAU);
+    context.strokeStyle = alpha(color, Math.max(0, .66 - local * .4) * fade);
+    context.lineWidth = index === 0 ? 1.4 : 1;
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawFailureValue(context, anchor, outcome, time, reduceMotion) {
+  const frame = outcomeFrame(outcome, time, reduceMotion);
+  if (!frame || !anchor) return;
+  const progress = frame.progress;
+  const fade = frame.fade;
+  const color = COLORS.coral;
+  const radius = Math.max(10, anchor.radius || 16);
+
+  context.save();
+  const glowRadius = radius * 2.6;
+  const glow = context.createRadialGradient(anchor.x, anchor.y, 0, anchor.x, anchor.y, glowRadius);
+  glow.addColorStop(0, alpha(color, .3 * fade));
+  glow.addColorStop(.48, alpha(color, .09 * fade));
+  glow.addColorStop(1, alpha(color, 0));
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(anchor.x, anchor.y, glowRadius, 0, TAU);
+  context.fill();
+
+  for (let index = 0; index < 2; index += 1) {
+    const local = clamp01(progress * 1.1 - index * .16);
+    const ringRadius = radius * (.55 + local * .85 + index * .35);
+    context.beginPath();
+    context.arc(anchor.x, anchor.y, ringRadius, 0, TAU);
+    context.strokeStyle = alpha(color, Math.max(0, .72 - local * .42) * fade);
+    context.lineWidth = index === 0 ? 1.5 : 1;
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawRunOutcome(context, outcome, anchors, time, reduceMotion, bounds) {
+  if (!outcomeFrame(outcome, time, reduceMotion)) return;
+  if (outcome.ok) {
+    drawPassBloom(context, anchors.value || anchors.line || anchors.stage, outcome, time, reduceMotion, bounds);
+    return;
+  }
+  if (anchors.line) drawFailureLine(context, anchors.line, outcome, time, reduceMotion);
+  if (anchors.value) drawFailureValue(context, anchors.value, outcome, time, reduceMotion);
+  if (!anchors.line && !anchors.value && anchors.stage) drawFailureValue(context, anchors.stage, outcome, time, reduceMotion);
+}
+
+function drawScene(context, model, width, height, time, padding, full = false, motion = null, hud = false, reduceMotion = false, outcome = null) {
   drawBackdrop(context, width, height, time);
   const compact = width < 560;
   const codeWidth = compact ? 0 : full
     ? Math.min(520, Math.max(300, width * 0.38))
     : Math.min(326, Math.max(190, width * 0.31));
-  const paneTop = padding;
-  const paneHeight = height - padding * 2 - 28;
+  const compactSourceHeight = hud && compact ? Math.min(66, Math.max(58, height * 0.22)) : 0;
+  const compactSourceGap = compactSourceHeight ? 6 : 0;
+  const paneTop = padding + compactSourceHeight + compactSourceGap;
+  const paneHeight = height - padding * 2 - 28 - compactSourceHeight - compactSourceGap;
+  let sourceAnchor = null;
+  let compactChips = [];
 
   if (model.empty) {
+    if (compactSourceHeight) {
+      drawCompactSource(context, model, {x: padding, y: padding, w: width - padding * 2, h: compactSourceHeight}, time);
+    }
     if (codeWidth) {
       drawCodePane(context, model, {x: padding, y: paneTop, w: codeWidth, h: paneHeight}, time);
     }
     drawEmpty(context, model, width, height, time, padding);
     return;
+  }
+
+  if (compactSourceHeight) {
+    const sourceState = drawCompactSource(context, model, {x: padding, y: padding, w: width - padding * 2, h: compactSourceHeight}, time);
+    sourceAnchor = sourceState?.active || null;
+    compactChips = sourceState?.chips || [];
   }
 
   const valuesX = codeWidth ? padding + codeWidth + 14 : padding;
@@ -672,7 +1186,7 @@ function drawScene(context, model, width, height, time, padding, full = false) {
   const blockX = valuesX + Math.max(0, (valuesWidth - blockWidth) / 2);
 
   if (codeWidth) {
-    drawCodePane(context, model, {x: padding, y: paneTop, w: codeWidth, h: paneHeight}, time);
+    sourceAnchor = drawCodePane(context, model, {x: padding, y: paneTop, w: codeWidth, h: paneHeight}, time)?.active || null;
     const available = Math.max(2, Math.floor((paneHeight - 38) / 16));
     let activeRow = model.code.lines.findIndex(line => line.active);
     if (model.code.lines.length > available) {
@@ -733,7 +1247,16 @@ function drawScene(context, model, width, height, time, padding, full = false) {
   }
 
   if (iteration) {
-    drawIterationBlock(context, iteration, {x: blockX, y: contentTop, w: blockWidth, h: iterationHeight}, time, output);
+    const previousIteration = motion?.from?.iteration || null;
+    const indexChanged = JSON.stringify(previousIteration?.activeIndexes || []) !== JSON.stringify(iteration.activeIndexes || []);
+    const iterationChanged = !previousIteration
+      || previousIteration.parent?.display !== iteration.parent.display
+      || previousIteration.item?.display !== iteration.item.display
+      || indexChanged;
+    const iterationMotion = motion && iterationChanged
+      ? {from: previousIteration, progress: localProgress(clamp01(motion.progress), 0)}
+      : null;
+    drawIterationBlock(context, iteration, {x: blockX, y: contentTop, w: blockWidth, h: iterationHeight}, time, output, iterationMotion);
   } else if (!shown.length) {
     context.save();
     context.textAlign = 'center';
@@ -742,16 +1265,63 @@ function drawScene(context, model, width, height, time, padding, full = false) {
     context.fillText('No local values at this beat.', valuesX + valuesWidth / 2, cardsTop + cardsHeight / 2);
     context.restore();
   }
-  for (const card of cards) drawValueCard(context, card.value, card, time);
+  const transitionProgress = motion ? clamp01(motion.progress) : 1;
+  for (let cardIndex = 0; cardIndex < cards.length; cardIndex += 1) {
+    const card = cards[cardIndex];
+    const from = motion?.from ? valueInModel(motion.from, card.value.name) : null;
+    const valueChanged = !from
+      || from.kind !== card.value.kind
+      || from.display !== card.value.display;
+    const local = motion && valueChanged ? localProgress(transitionProgress, cardIndex) : 1;
+    const value = motion && valueChanged ? morphNumber(card.value, from, local) : card.value;
+    drawValueCard(context, value, card, time, motion && valueChanged ? {from, progress: local} : null);
+  }
   drawTrail(context, model, width, height, padding, time);
+
+  const lineAnchor = sourceAnchor
+    ? {
+      x: sourceAnchor.x + Math.max(18, sourceAnchor.w * .72),
+      y: sourceAnchor.y + sourceAnchor.h / 2,
+      radius: Math.max(16, Math.min(44, sourceAnchor.h * 2.6)),
+      rect: sourceAnchor
+    }
+    : null;
+  let valueAnchor = null;
+  if (outcome?.valueName) {
+    const card = cards.find(candidate => candidate.value.name === outcome.valueName);
+    if (card) {
+      valueAnchor = {
+        x: card.x + card.w / 2,
+        y: card.y + card.h / 2,
+        radius: Math.max(10, Math.min(46, Math.min(card.w, card.h) * .42))
+      };
+    } else if (iteration && [iteration.parent?.name, iteration.item?.name].includes(outcome.valueName)) {
+      valueAnchor = {
+        x: blockX + blockWidth / 2,
+        y: contentTop + iterationHeight * .62,
+        radius: Math.max(14, Math.min(36, blockWidth * .12))
+      };
+    } else {
+      const chip = compactChips.find(candidate => candidate.name === outcome.valueName);
+      if (chip) valueAnchor = {x: chip.x, y: chip.y, radius: chip.radius || 9};
+    }
+  }
+  const stageAnchor = {
+    x: valuesX + valuesWidth / 2,
+    y: cardsTop + cardsHeight / 2,
+    radius: Math.max(18, Math.min(52, valuesWidth * .18))
+  };
+  drawRunOutcome(context, outcome, {line: lineAnchor, value: valueAnchor, stage: stageAnchor}, time, reduceMotion, width);
 }
 
 export function mountExecutionScene(host, options = {}) {
   if (!host) throw new Error('An execution scene needs a host element.');
   ensureStyles();
   const modal = Boolean(options.modal);
-  const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+  const hud = Boolean(options.hud || options.captions);
   const listeners = new AbortController();
+  const motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let reduceMotion = Boolean(motionPreference?.matches);
   const wrapper = modal ? element('div', 'xscene-overlay') : null;
   if (wrapper) {
     wrapper.hidden = true;
@@ -798,6 +1368,8 @@ export function mountExecutionScene(host, options = {}) {
   stage.append(canvas, empty, cornerTop, cornerBottom);
 
   const foot = element('footer', 'xscene-foot');
+  const caption = options.captions ? element('p', 'xscene-caption') : null;
+  if (caption) section.classList.add('has-caption');
   const transport = element('div', 'xscene-transport');
   const previousButton = button('←', 'xscene-icon', () => setIndex(index - 1));
   previousButton.setAttribute('aria-label', 'Previous execution step');
@@ -813,11 +1385,16 @@ export function mountExecutionScene(host, options = {}) {
   range.value = '0';
   range.className = 'xscene-range';
   range.setAttribute('aria-label', 'Execution step');
-  range.oninput = () => setIndex(Number(range.value));
+  range.oninput = () => {
+    const target = Number(range.value);
+    if (playing) stopPlayback();
+    setIndex(target);
+  };
   const meta = element('div', 'xscene-meta');
   const stepLabel = element('span', 'xscene-step', 'Step 0 / 0');
   const lineLabel = element('span', 'xscene-line', 'Waiting for a run');
   meta.append(stepLabel, lineLabel);
+  if (caption) foot.append(caption);
   foot.append(transport, range, meta);
   const live = element('p', 'sr-only');
   live.setAttribute('aria-live', 'polite');
@@ -830,6 +1407,9 @@ export function mountExecutionScene(host, options = {}) {
   let source = String(options.source || '');
   let index = 0;
   let model = buildSceneModel({source, steps, index});
+  let motion = null;
+  let outcome = null;
+  let outcomeTimer = 0;
   let pending = false;
   let pendingMessage = '';
   let emptyMessage = '';
@@ -878,6 +1458,13 @@ export function mountExecutionScene(host, options = {}) {
     const summary = pending ? pendingMessage || 'Tracing this run.' : sceneSummary(model);
     canvas.setAttribute('aria-label', summary);
     if (live.textContent !== summary) live.textContent = summary;
+    if (caption) {
+      const text = emptyState
+        ? (pending ? pendingMessage || 'Tracing this run…' : emptyMessage || 'Run the code to see each step.')
+        : sceneCaption(model);
+      if (caption.textContent !== text) caption.textContent = text;
+      caption.title = text;
+    }
   }
 
   function measure() {
@@ -896,10 +1483,25 @@ export function mountExecutionScene(host, options = {}) {
     paint();
   }
 
+  function resetOutcome() {
+    outcome = null;
+    if (outcomeTimer) clearTimeout(outcomeTimer);
+    outcomeTimer = 0;
+    delete section.dataset.outcome;
+    delete section.dataset.milestone;
+    delete section.dataset.outcomeLine;
+    delete section.dataset.outcomeValue;
+  }
+
   function paint() {
     if (destroyed || width < 2 || height < 2) return;
+    if (outcome && outcome.started >= 0 && !reduceMotion && time - outcome.started > outcome.duration) resetOutcome();
     context.clearRect(0, 0, width, height);
-    drawScene(context, model, width, height, time, Math.max(10, Math.min(18, width * 0.025)), expanded || modal);
+    const transition = motion
+      ? {from: motion.from, progress: clamp01((time - motion.start) / motion.duration)}
+      : null;
+    drawScene(context, model, width, height, time, Math.max(10, Math.min(18, width * 0.025)), expanded || modal, transition, hud, reduceMotion, outcome);
+    if (transition && transition.progress >= 1) motion = null;
   }
 
   function loop(now) {
@@ -923,8 +1525,57 @@ export function mountExecutionScene(host, options = {}) {
     last = 0;
   }
 
-  function rebuild() {
+  function beginMotion(fromModel, toModel) {
+    if (reduceMotion || !fromModel || fromModel.empty || !toModel || toModel.empty || fromModel.index === toModel.index) {
+      motion = null;
+      return;
+    }
+    motion = {from: fromModel, start: time, duration: MOTION.duration};
+  }
+
+  function beginOutcome() {
+    if (!outcome || outcome.started >= 0) return;
+    outcome.started = time;
+    section.dataset.outcome = outcome.ok ? 'pass' : 'fail';
+    section.dataset.milestone = outcome.milestone || '';
+    section.dataset.outcomeLine = outcome.line === null ? '' : String(outcome.line);
+    section.dataset.outcomeValue = outcome.valueName || '';
+    const started = outcome.started;
+    outcomeTimer = setTimeout(() => {
+      if (destroyed || !outcome || outcome.started !== started) return;
+      resetOutcome();
+      paint();
+    }, outcome.duration * 1000 + 80);
+    if (!reduceMotion) startAnimation();
+  }
+
+  function setOutcome(next) {
+    if (!next || !steps.length) {
+      resetOutcome();
+      paint();
+      return;
+    }
+    resetOutcome();
+    const target = Math.max(0, Math.min(steps.length - 1, Number.isInteger(next.target) ? next.target : chooseInitialIndex(steps)));
+    const milestone = next.milestone === 'first-pass' || next.milestone === 'recovered' ? next.milestone : '';
+    outcome = {
+      ok: Boolean(next.ok),
+      line: Number.isInteger(next.line) ? next.line : null,
+      valueName: typeof next.valueName === 'string' ? next.valueName : '',
+      error: String(next.error || '').slice(0, 180),
+      milestone,
+      target,
+      started: -1,
+      duration: next.ok ? (milestone ? 1.8 : 1.05) : 1.3
+    };
+    if (index >= target) beginOutcome();
+    paint();
+  }
+
+  function rebuild(previousModel = null) {
     model = buildSceneModel({source, steps, index});
+    if (previousModel) beginMotion(previousModel, model);
+    else motion = null;
     syncUI();
     measure();
     paint();
@@ -942,8 +1593,10 @@ export function mountExecutionScene(host, options = {}) {
       syncUI();
       return;
     }
+    const previousModel = model;
     index = target;
-    rebuild();
+    if (outcome && outcome.started < 0 && target >= outcome.target) beginOutcome();
+    rebuild(previousModel);
     if (!silent) notify();
   }
 
@@ -953,11 +1606,13 @@ export function mountExecutionScene(host, options = {}) {
 
   function setSteps(nextSteps, nextSource = source, nextIndex = null) {
     stopPlayback();
+    resetOutcome();
     steps = Array.isArray(nextSteps) ? nextSteps.filter(step => step && typeof step === 'object') : [];
     source = String(nextSource || '');
     pending = false;
     pendingMessage = '';
     emptyMessage = '';
+    motion = null;
     index = nextIndex === null || nextIndex === undefined ? chooseInitialIndex(steps) : Math.max(0, Math.min(Math.max(0, steps.length - 1), Math.floor(Number(nextIndex) || 0)));
     rebuild();
   }
@@ -973,12 +1628,14 @@ export function mountExecutionScene(host, options = {}) {
 
   function clear(message = 'Run the code to wake the scene.', nextSource = source) {
     stopPlayback();
+    resetOutcome();
     steps = [];
     source = String(nextSource || '');
     index = 0;
     pending = false;
     pendingMessage = '';
     emptyMessage = message;
+    motion = null;
     model = buildSceneModel({source, steps: [], index: 0});
     syncUI();
     measure();
@@ -987,12 +1644,14 @@ export function mountExecutionScene(host, options = {}) {
 
   function setPending(message = 'Tracing this run…', nextSource = source) {
     stopPlayback();
+    resetOutcome();
     steps = [];
     source = String(nextSource || '');
     index = 0;
     pending = true;
     pendingMessage = message;
     emptyMessage = '';
+    motion = null;
     model = buildSceneModel({source, steps: [], index: 0});
     syncUI();
     measure();
@@ -1105,6 +1764,7 @@ export function mountExecutionScene(host, options = {}) {
   function destroy() {
     destroyed = true;
     stopPlayback();
+    resetOutcome();
     stopAnimation();
     document.removeEventListener('keydown', onKeydown);
     document.body.classList.remove('xscene-expanded', 'xscene-modal-open');
@@ -1123,6 +1783,16 @@ export function mountExecutionScene(host, options = {}) {
     observer.observe(canvas);
   }
   globalThis.addEventListener?.('resize', measure, {signal: listeners.signal});
+  motionPreference?.addEventListener?.('change', event => {
+    reduceMotion = Boolean(event.matches);
+    if (reduceMotion) {
+      motion = null;
+      stopAnimation();
+      paint();
+    } else {
+      startAnimation();
+    }
+  }, {signal: listeners.signal});
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     measure();
@@ -1149,6 +1819,7 @@ export function mountExecutionScene(host, options = {}) {
     setIndex,
     syncIndex,
     setPending,
+    setOutcome,
     clear,
     setEmptyMessage,
     refresh: rebuild,

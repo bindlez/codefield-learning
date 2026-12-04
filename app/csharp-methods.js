@@ -14,7 +14,7 @@ export const csharpMethods = {
 };
 
 export const csharpProperties = {
-  String: ['Length', 'Chars'],
+  String: ['Length'],
   Array: ['Length', 'LongLength', 'Rank'],
   List: ['Count', 'Capacity'],
   Dictionary: ['Count', 'Keys', 'Values'],

@@ -60,6 +60,9 @@ export function themeEditor(host){
     mode.onchange=()=>{palette.mode=mode.value;palette.theme='custom';persist();sync();};
     function sync(){
       mode.value=palette.mode;syncInks();
+      const floor=window.matchMedia('(max-width: 759px)').matches?16:12;
+      if(palette.size<floor){palette.size=floor;paint();}
+      size.min=String(floor);
       preset.value=palette.theme;size.value=palette.size;q('output').textContent=palette.size+' px';
       for(const field of form.querySelectorAll('[data-color]'))field.value=palette[field.dataset.color];
     }

@@ -2,10 +2,12 @@ import { contentCurriculum, mergeContentPacks } from '../content-sdk.js';
 import { rubyPack } from './ruby-path.js';
 import { railsPack } from './rails-path.js';
 import { rustPack } from './rust-path.js';
+import { rustMasteryPack } from './rust-mastery-path.js';
 import { goPack } from './go-path.js';
+import { rubyMasteryPack } from './ruby-mastery-path.js';
 
 /** Every shipped pack. Add a new pack here and it appears in Learn and practice. */
-export const contentPacks = [rubyPack, railsPack, rustPack, goPack];
+export const contentPacks = [rubyPack, rubyMasteryPack, railsPack, rustPack, rustMasteryPack, goPack];
 
 /** One validated pack for the app to consume. */
 export const bundledContent = mergeContentPacks(contentPacks);

@@ -6,6 +6,7 @@ const stringOnly = ['as_mut_str', 'as_str', 'capacity', 'clear', 'clone', 'drain
 const sliceMethods = ['binary_search', 'binary_search_by', 'chunks', 'chunks_exact', 'concat', 'contains', 'ends_with', 'first', 'get', 'is_empty', 'iter', 'iter_mut', 'join', 'last', 'len', 'repeat', 'rposition', 'sort', 'sort_by', 'sort_by_key', 'sort_unstable', 'split', 'split_at', 'split_first', 'split_last', 'starts_with', 'to_vec', 'windows'];
 const vecOnly = ['append', 'as_mut_slice', 'as_slice', 'capacity', 'clear', 'dedup', 'dedup_by', 'drain', 'extend', 'extend_from_slice', 'insert', 'into_iter', 'pop', 'push', 'remove', 'reserve', 'resize', 'retain', 'set_len', 'shrink_to_fit', 'sort_by_key', 'split_off', 'swap', 'swap_remove', 'truncate'];
 const integerMethods = ['abs', 'checked_add', 'checked_div', 'checked_mul', 'checked_sub', 'clamp', 'count_ones', 'count_zeros', 'div_euclid', 'is_negative', 'leading_zeros', 'max', 'min', 'pow', 'rem_euclid', 'saturating_add', 'saturating_mul', 'saturating_sub', 'to_string', 'trailing_zeros', 'wrapping_add', 'wrapping_sub'];
+const unsignedMethods = integerMethods.filter(name => name !== 'abs' && name !== 'is_negative');
 const floatMethods = ['abs', 'ceil', 'clamp', 'exp', 'floor', 'fract', 'is_finite', 'is_infinite', 'is_nan', 'ln', 'log10', 'max', 'min', 'powf', 'powi', 'round', 'sqrt', 'to_string', 'trunc'];
 
 export const rustMethods = {
@@ -20,8 +21,8 @@ export const rustMethods = {
   HashMap: ['capacity', 'clear', 'contains_key', 'drain', 'entry', 'extend', 'get', 'get_key_value', 'get_mut', 'hasher', 'insert', 'into_keys', 'into_values', 'is_empty', 'iter', 'iter_mut', 'keys', 'len', 'remove', 'remove_entry', 'reserve', 'retain', 'shrink_to_fit', 'try_reserve', 'values', 'values_mut'],
   HashSet: ['capacity', 'clear', 'contains', 'difference', 'drain', 'get', 'insert', 'intersection', 'is_disjoint', 'is_empty', 'is_subset', 'is_superset', 'iter', 'len', 'remove', 'replace', 'reserve', 'retain', 'symmetric_difference', 'take', 'union'],
   char: ['is_alphabetic', 'is_alphanumeric', 'is_ascii', 'is_ascii_alphabetic', 'is_ascii_digit', 'is_control', 'is_digit', 'is_lowercase', 'is_numeric', 'is_uppercase', 'is_whitespace', 'to_ascii_lowercase', 'to_ascii_uppercase', 'to_digit', 'to_lowercase', 'to_string', 'to_uppercase'],
-  usize: integerMethods,
-  u32: integerMethods,
+  usize: unsignedMethods,
+  u32: unsignedMethods,
   i32: integerMethods,
   i64: integerMethods,
   f64: floatMethods,

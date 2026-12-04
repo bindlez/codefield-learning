@@ -2,15 +2,37 @@ import {makeProblemPack, readProblemPack} from '../app/problem-sdk.js';
 import {roomAction} from './rooms.js';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {brotliCompress, constants, gzip} from 'node:zlib';
+const compressGzip=promisify(gzip);
+const compressBrotli=promisify(brotliCompress);
+const BROTLI_OPTIONS={params:{[constants.BROTLI_PARAM_QUALITY]:5}};
 import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
 import { AiError, listModels, readChatRequest, streamChat } from './ai.js';
 import { LeetCodeError, getProblem, resolveProblem, searchProblems, getPublicProgress } from './leetcode.js';
 import { publicProviders } from './providers.js';
+import { docsErrorPage, isAllowedDocsUrl, readDocsPage } from './docs.js';
+import { executionCapabilities, runLocal } from './execution.js';
+import {
+  bootstrapDisplaySession,
+  closeDisplaySession,
+  connectDisplaySession,
+  createDisplaySession,
+  findDisplaySession,
+  joinDisplaySession,
+  sendDisplayMessage
+} from './display-sessions.js';
 
 const runFile = promisify(execFile);
 const floatingHelper = fileURLToPath(new URL('./floating-window.ps1', import.meta.url));
+const packageInfo = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 const MAX_BODY = 1024 * 1024;
+
+function isLoopbackRequest(req) {
+  const address = req.socket?.remoteAddress || '';
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
 
 function json(res, status, value) {
   const body = JSON.stringify(value);
@@ -20,6 +42,28 @@ function json(res, status, value) {
     'X-Content-Type-Options': 'nosniff'
   });
   res.end(body);
+}
+
+async function sendHtml(req, res, status, html, {cache = 'no-store'} = {}) {
+  const accepts = req.headers['accept-encoding'] || '';
+  const takes = name => new RegExp('\\b' + name + '\\b(?![^,;]*;\\s*q=0(?:\\.0*)?(?:,|$))', 'i').test(accepts);
+  let data = Buffer.from(String(html), 'utf8');
+  let encoding = '';
+  if (data.length >= 1024 && (takes('br') || takes('gzip'))) {
+    encoding = takes('br') ? 'br' : 'gzip';
+    data = encoding === 'br' ? await compressBrotli(data, BROTLI_OPTIONS) : await compressGzip(data, {level: 4});
+  }
+  const headers = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': cache,
+    'Content-Length': data.length,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    Vary: 'Accept-Encoding'
+  };
+  if (encoding) headers['Content-Encoding'] = encoding;
+  res.writeHead(status, headers);
+  res.end(req.method === 'HEAD' ? undefined : data);
 }
 
 function readBody(req) {
@@ -98,19 +142,65 @@ export async function handleApi(req, res, url) {
   const path = url.pathname;
   try {
     if(path==='/api/rooms' && req.method==='POST')return json(res,200,roomAction(await readBody(req)));
+    if (path === '/api/display-sessions' && req.method === 'POST') {
+      const result = await createDisplaySession(req, await readBody(req));
+      return json(res, result.ok ? 200 : result.status || 500, result);
+    }
+    if (path === '/api/display-sessions/join' && req.method === 'POST') {
+      const result = joinDisplaySession(req, await readBody(req));
+      return json(res, result.ok ? 200 : result.status || 400, result);
+    }
+    const displaySessionRoute = path.match(/^\/api\/display-sessions\/([a-f0-9]{12,64})\/(events|bootstrap|message|close)$/);
+    if (displaySessionRoute) {
+      const session = findDisplaySession(displaySessionRoute[1]);
+      if (!session) return json(res, 404, {error: 'That display session has ended.'});
+      if (displaySessionRoute[2] === 'events' && req.method === 'GET') {
+        connectDisplaySession(req, res, session, url.searchParams.get('token'));
+        return;
+      }
+      if (displaySessionRoute[2] === 'bootstrap' && req.method === 'GET') {
+        const result = bootstrapDisplaySession(session, url.searchParams.get('token'));
+        return json(res, result.ok ? 200 : result.status || 403, result);
+      }
+      if (displaySessionRoute[2] === 'message' && req.method === 'POST') {
+        const body = await readBody(req);
+        const result = sendDisplayMessage(session, body.token, body.message);
+        return json(res, result.ok ? 200 : result.status || 403, result);
+      }
+      if (displaySessionRoute[2] === 'close' && req.method === 'POST') {
+        const body = await readBody(req);
+        if (body.token !== session.hostToken) return json(res, 403, {error: 'Only the workspace can end this pairing.'});
+        return json(res, 200, closeDisplaySession(session));
+      }
+      return json(res, 405, {error: 'Unsupported display-session request.'});
+    }
     if (path === '/api/floating-window' && req.method === 'POST') {
-      if (process.platform !== 'win32') return json(res, 501, {error:'Borderless windows are available on Windows.'});
+      if (process.platform !== 'win32') return json(res, 501, {error:'Window placement is available on Windows with the local server.'});
       const body = await readBody(req);
-      if (!/^[0-9a-f-]{36}$/.test(body.token || '') || !['attach','move'].includes(body.action))
+      const action = body.action;
+      if (!/^[0-9a-f-]{36}$/.test(body.token || '') || !['move','place'].includes(action))
         return json(res, 400, {error:'Invalid window request.'});
-      const dx = Number(body.dx || 0), dy = Number(body.dy || 0);
-      if (![dx,dy].every(value => Number.isInteger(value) && Math.abs(value) <= 10000))
-        return json(res, 400, {error:'Invalid window position.'});
+      const args = ['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',floatingHelper,'-Token',body.token,'-Action',action];
+      if (action === 'place') {
+        const x = Number(body.x), y = Number(body.y), width = Number(body.width), height = Number(body.height);
+        if (![x,y].every(value => Number.isInteger(value) && Math.abs(value) <= 32000))
+          return json(res, 400, {error:'Invalid window position.'});
+        if (!Number.isInteger(width) || !Number.isInteger(height) || width < 320 || width > 8000 || height < 240 || height > 8000)
+          return json(res, 400, {error:'Invalid window size.'});
+        args.push('-X',String(x),'-Y',String(y),'-Width',String(width),'-Height',String(height));
+        if (body.borderless === true) args.push('-Borderless');
+        if (body.topmost === true) args.push('-Topmost');
+      } else {
+        const dx = Number(body.dx || 0), dy = Number(body.dy || 0);
+        if (![dx,dy].every(value => Number.isInteger(value) && Math.abs(value) <= 10000))
+          return json(res, 400, {error:'Invalid window position.'});
+        args.push('-Dx',String(dx),'-Dy',String(dy));
+      }
       try {
-        await runFile('powershell.exe', ['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',floatingHelper,'-Token',body.token,'-Action',body.action,'-Dx',String(dx),'-Dy',String(dy)], {windowsHide:true, timeout:18000});
+        await runFile('powershell.exe', args, {windowsHide:true, timeout:18000});
         return json(res, 200, {ok:true});
       } catch {
-        return json(res, 503, {error:'Could not configure the floating window.'});
+        return json(res, 503, {error:'Could not position the second display window.'});
       }
     }
     if (path === '/api/problem-packs/validate' && req.method === 'POST') {
@@ -121,8 +211,39 @@ export async function handleApi(req, res, url) {
       const body = await readBody(req);
       try { return json(res, 200, makeProblemPack(body.problems)); } catch (error) { return json(res, 400, {error:error.message}); }
     }
+    if (path === '/api/docs' && (req.method === 'GET' || req.method === 'HEAD')) {
+      const target = url.searchParams.get('url') || '';
+      if (!isAllowedDocsUrl(target)) {
+        await sendHtml(req, res, 400, docsErrorPage(target, 'Only official documentation pages from the reference list can be opened in this reader.'));
+        return;
+      }
+      if (req.method === 'HEAD') {
+        await sendHtml(req, res, 200, '', {cache: 'no-store'});
+        return;
+      }
+      try {
+        const page = await readDocsPage(target);
+        await sendHtml(req, res, 200, page.html, {cache: 'public, max-age=300'});
+      } catch (error) {
+        await sendHtml(req, res, 502, docsErrorPage(target, error.message || 'The documentation site did not answer.'));
+      }
+      return;
+    }
     if (path === '/api/health' && req.method === 'GET') {
-      return json(res, 200, { ok: true, name: 'codefield', version: '0.6.0-alpha', providers: publicProviders().map(item => item.id) });
+      return json(res, 200, { ok: true, name: 'codefield', version: packageInfo.version, providers: publicProviders().map(item => item.id) });
+    }
+    if (path === '/api/execution/capabilities' && req.method === 'GET') {
+      if (!isLoopbackRequest(req)) return json(res, 403, { error: 'Local execution is available only on this computer.' });
+      return json(res, 200, await executionCapabilities());
+    }
+    if (path === '/api/execution/run' && req.method === 'POST') {
+      if (!isLoopbackRequest(req)) return json(res, 403, { error: 'Local execution is available only on this computer.' });
+      const body = await readBody(req);
+      try {
+        return json(res, 200, await runLocal(body));
+      } catch (error) {
+        return json(res, Number.isInteger(error.status) ? error.status : 500, { error: error.message || 'Local execution failed.' });
+      }
     }
     if (path === '/api/ai/providers' && req.method === 'GET') {
       return json(res, 200, { providers: publicProviders() });

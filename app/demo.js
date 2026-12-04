@@ -402,7 +402,7 @@ function resetDemo() {
 }
 
 function initEditor() {
-  editor = createEditor('#demo-editor', {
+  editor = createEditor('#demo-editor', {ctrlEnter:'run',
     language: 'javascript',
     source: DEMO.code,
     value: DEMO.code,

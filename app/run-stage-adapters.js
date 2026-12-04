@@ -22,6 +22,105 @@ function languageName(select) {
   return select?.selectedOptions?.[0]?.textContent?.trim() || select?.value || '';
 }
 
+const FIRST_PASS_KEY = 'codefield.playground.firstPass.v1';
+
+function firstPassSeen() {
+  try { return globalThis.localStorage?.getItem(FIRST_PASS_KEY) === '1'; }
+  catch { return false; }
+}
+
+function rememberFirstPass() {
+  try { globalThis.localStorage?.setItem(FIRST_PASS_KEY, '1'); }
+  catch {}
+}
+
+function stepVariables(step) {
+  const vars = Array.isArray(step?.snapshot?.vars)
+    ? step.snapshot.vars
+    : Array.isArray(step?.variables) ? step.variables : [];
+  return vars.filter(variable => variable && typeof variable.name === 'string' && !variable.name.startsWith('__'));
+}
+
+function bindingName(path) {
+  const name = String(path || '').split(/[.[\]]/)[0];
+  return name && !['Return', 'Condition', 'Iteration'].includes(name) ? name : '';
+}
+
+function lastMeaningfulIndex(steps) {
+  let index = steps.length - 1;
+  while (index > 0 && steps[index]?.event === 'end') index--;
+  return Math.max(0, index);
+}
+
+function changedBinding(steps, target) {
+  for (let index = Math.min(target, steps.length - 1); index >= 0; index -= 1) {
+    for (const change of steps[index]?.changes || []) {
+      const name = bindingName(change?.path);
+      if (name) return name;
+    }
+  }
+  return '';
+}
+
+function snapshotChangedBinding(steps, target) {
+  const displays = step => new Map(stepVariables(step).map(variable => [variable.name, String(variable.display ?? variable.value ?? '')]));
+  for (let index = Math.min(target, steps.length - 1); index > 0; index -= 1) {
+    const current = displays(steps[index]);
+    const previous = displays(steps[index - 1]);
+    for (const [name, display] of current) {
+      if (!previous.has(name) || previous.get(name) !== display) return name;
+    }
+  }
+  return '';
+}
+
+function failingStep(trace) {
+  const steps = trace?.steps || [];
+  for (let index = steps.length - 1; index >= 0; index -= 1) {
+    if (steps[index]?.event === 'exception' || steps[index]?.error) return steps[index];
+  }
+  return steps[lastMeaningfulIndex(steps)] || null;
+}
+
+function failureLine(trace, step) {
+  if (Number.isInteger(trace?.error?.line)) return trace.error.line;
+  return Number.isInteger(step?.line) ? step.line : null;
+}
+
+function failingBinding(trace, line, step, source = '') {
+  if (!Number.isInteger(line)) return '';
+  const lines = String(source || trace?.source || '').replace(/\r\n?/g, '\n').split('\n');
+  const sourceLine = lines[line - 1] || '';
+  const tokens = new Set(sourceLine.split(/[^A-Za-z0-9_$]+/).filter(Boolean));
+  return stepVariables(step).find(variable => tokens.has(variable.name))?.name || '';
+}
+
+function runOutcome(trace, ok, source = '') {
+  const steps = Array.isArray(trace?.steps) ? trace.steps : [];
+  if (!steps.length) return null;
+  const target = lastMeaningfulIndex(steps);
+  if (ok) {
+    return {
+      ok: true,
+      target,
+      line: Number.isInteger(steps[target]?.line) ? steps[target].line : null,
+      valueName: changedBinding(steps, target) || snapshotChangedBinding(steps, target),
+      error: '',
+      milestone: ''
+    };
+  }
+  const step = failingStep(trace);
+  const line = failureLine(trace, step);
+  return {
+    ok: false,
+    target,
+    line,
+    valueName: failingBinding(trace, line, step, source),
+    error: [trace?.error?.type, trace?.error?.message].filter(Boolean).join(': ').slice(0, 180),
+    milestone: ''
+  };
+}
+
 export function mountPlaygroundStage(options = {}) {
   const panel = document.querySelector('.output-panel');
   const output = document.querySelector('#output');
@@ -70,8 +169,10 @@ export function mountPlaygroundStage(options = {}) {
   full.textContent = 'Full scene';
   full.onclick = () => options.onFullScene?.();
   if (!options.onFullScene) full.hidden = true;
+  // Run lives with the editor controls, not inside the atlas. Moving it out
+  // keeps the atlas header quiet and leaves the runner body for the trace.
   run.classList.add('compact-runner-run');
-  actions.append(state, methods, full, run);
+  actions.append(state, methods, full);
   head.append(titleWrap, actions);
 
   const tabs = document.createElement('div');
@@ -96,7 +197,14 @@ export function mountPlaygroundStage(options = {}) {
   atlasPane.dataset.pane = 'atlas';
   const sceneHost = document.createElement('div');
   sceneHost.className = 'compact-runner-scene';
-  atlasPane.append(sceneHost);
+  const runOutput = document.createElement('div');
+  runOutput.className = 'compact-runner-run-output';
+  runOutput.hidden = true;
+  const runOutputLabel = document.createElement('strong');
+  runOutputLabel.textContent = 'RUN OUTPUT';
+  const runOutputText = document.createElement('pre');
+  runOutput.append(runOutputLabel, runOutputText);
+  atlasPane.append(sceneHost, runOutput);
 
   const outputPane = document.createElement('div');
   outputPane.className = 'compact-runner-pane compact-runner-output';
@@ -110,7 +218,10 @@ export function mountPlaygroundStage(options = {}) {
   outputHead.append(outputLabel, clear);
   outputPane.append(outputHead, output, note || document.createElement('p'));
 
-  runner.append(head, tabs, atlasPane, outputPane);
+  const panes = document.createElement('div');
+  panes.className = 'compact-runner-panes';
+  panes.append(atlasPane, outputPane);
+  runner.append(head, tabs, panes);
   panel.append(runner);
   if (status) {
     status.hidden = true;
@@ -122,13 +233,21 @@ export function mountPlaygroundStage(options = {}) {
     label: 'Run atlas',
     title: 'Run atlas',
     subtitle: 'The current item and its parent stay together.',
+    hud: true,
+    captions: true,
     traceLabel: 'Run this program',
-    onTrace: () => run.click()
+    onTrace: () => run.click(),
+    // Keep the rail's transport canonical: stepping it must move the editor's
+    // selected trace step, not just this canvas copy.
+    onSelect: index => options.getEditor?.()?.selectTraceStep?.(index)
   });
 
   let selected = 'atlas';
+  let firstPass = firstPassSeen();
+  let previousRun = null;
   function selectPane(id) {
     selected = id === 'output' ? 'output' : 'atlas';
+    kicker.textContent = selected === 'output' ? 'RUN OUTPUT' : 'RUN ATLAS';
     for (const [name, tab] of Object.entries(tabButtons)) {
       const active = name === selected;
       tab.setAttribute('aria-selected', String(active));
@@ -159,6 +278,12 @@ export function mountPlaygroundStage(options = {}) {
     const sync = () => {
       if (session.steps.length) scene.setSteps(session.steps, session.source, session.stepIndex);
       else scene.clear(session.trace ? 'This run has no recorded steps.' : 'Run once to map this program.', session.source);
+      const printed = String(session.trace?.output || '').trim()
+        || session.steps.map(step => String(step?.outputDelta || '').trim()).filter(Boolean).join('\n');
+      const failure = String(session.trace?.error || '').trim();
+      const text = [printed, failure].filter(Boolean).join('\n');
+      runOutput.hidden = !text;
+      runOutputText.textContent = text;
     };
     unsubscribe = session.subscribe(reason => {
       if (reason === 'step') scene.syncIndex(session.stepIndex);
@@ -168,9 +293,15 @@ export function mountPlaygroundStage(options = {}) {
   }
   attach();
 
+  function clearOutput() {
+    runOutput.hidden = true;
+    runOutputText.textContent = '';
+  }
+
   function paint(next, text) {
     state.dataset.state = next;
     state.textContent = {idle: 'IDLE', running: 'RUNNING', pass: 'PASS', fail: 'ERROR', done: 'READY'}[next] || 'IDLE';
+    runner.classList.toggle('is-failed', next === 'fail');
     if (text) state.title = text;
   }
 
@@ -183,13 +314,75 @@ export function mountPlaygroundStage(options = {}) {
       paint('running', 'Running your program');
       scene.setPending('Mapping this run…', options.getEditor?.()?.getValue?.() || '');
     },
-    settle(next = 'done', text = '') { paint(next, text); },
-    fail(text = 'Did not finish') { paint('fail', text); },
-    reset(text = 'Ready') { paint('idle', text); scene.clear('Run once to map this program.', options.getEditor?.()?.getValue?.() || ''); },
-    traceStarted() { paint('running', 'Mapping this run'); scene.setPending('Mapping this run…', options.getEditor?.()?.getValue?.() || ''); },
-    traceSettled(text = 'Run mapped') { paint('done', text); scene.play({restart: true}); },
-    traceFailed(text = 'Could not map this run.') { paint('done', text); scene.clear(text, options.getEditor?.()?.getValue?.() || ''); },
-    clearAtlas(text = 'Run once to map this program.') { scene.clear(text, options.getEditor?.()?.getValue?.() || ''); },
+    settle(next = 'done', text = '') {
+      paint(next, text);
+      // A failed run needs its message, not the map. Keep the atlas available,
+      // but bring the diagnostic into view as soon as execution stops.
+      // A successful run returns to the map, where the values are useful again.
+      selectPane(next === 'fail' ? 'output' : 'atlas');
+    },
+    fail(text = 'Did not finish') {
+      paint('fail', text);
+      selectPane('output');
+    },
+    showOutput() {
+      selectPane('output');
+      // On phones the diagnostic was a full-width row; once it clears, the
+      // output can land above the current scroll position. Bring the run
+      // result back into view for the person who asked to run it.
+      if (window.matchMedia?.('(max-width: 760px)').matches) {
+        // The diagnostic row has just collapsed. Bring the run result back
+        // into view after that reflow, without depending on animation frames
+        // (background tabs pause those).
+        const reveal = () => {
+          const rect = runner.getBoundingClientRect();
+          if (rect.top >= 0 && rect.bottom <= window.innerHeight) return;
+          window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - 8), behavior: 'instant' });
+        };
+        reveal();
+        setTimeout(reveal, 60);
+      }
+    },
+    reset(text = 'Ready') {
+      paint('idle', text);
+      previousRun = null;
+      clearOutput();
+      scene.clear('Run once to map this program.', options.getEditor?.()?.getValue?.() || '');
+    },
+    traceStarted() {
+      // A trace can run after a failed execution; do not let mapping a failed
+      // run reveal the atlas or erase its error state in the meantime.
+      if (state.dataset.state !== 'fail') paint('running', 'Mapping this run');
+      scene.setPending('Mapping this run…', options.getEditor?.()?.getValue?.() || '');
+    },
+    traceSettled(text = 'Run mapped', next = 'done') {
+      paint(state.dataset.state === 'fail' ? 'fail' : next, text);
+      const session = options.getEditor?.()?.model;
+      const trace = session?.trace;
+      const source = String(session?.source || options.getEditor?.()?.getValue?.() || '');
+      const ok = next !== 'fail' && trace?.status !== 'error';
+      scene.play({restart: true});
+      const outcome = runOutcome(trace, ok, source);
+      if (!outcome) return;
+      if (ok) {
+        if (previousRun && previousRun.ok === false && previousRun.code !== source) outcome.milestone = 'recovered';
+        else if (!firstPass) outcome.milestone = 'first-pass';
+        firstPass = true;
+        rememberFirstPass();
+      }
+      previousRun = {ok, code: source};
+      scene.setOutcome(outcome);
+    },
+    traceFailed(text = 'Could not map this run.') {
+      if (state.dataset.state !== 'fail') paint('done', text);
+      clearOutput();
+      scene.clear(text, options.getEditor?.()?.getValue?.() || '');
+    },
+    clearAtlas(text = 'Run once to map this program.') {
+      previousRun = null;
+      clearOutput();
+      scene.clear(text, options.getEditor?.()?.getValue?.() || '');
+    },
     isRunning: () => state.dataset.state === 'running',
     setStatus: text => { if (text) state.title = text; },
     destroy() { unsubscribe?.(); scene.destroy(); runner.remove(); panel.classList.remove('compact-runner-panel'); }

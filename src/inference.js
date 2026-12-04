@@ -181,7 +181,7 @@ export function inferVariables(source,caret=source.length,language='ruby',bindin
     const postArray=line.match(/^\s*(?:final\s+)?(?:string|String|int|long|short|byte|char|float|double|bool|boolean)\s+([A-Za-z_]\w*)\s*\[\s*\]\s*(?:[;=]|$)/);
     if(postArray){vars.set(postArray[1],'Array');continue;}
    }
-   const declaration=line.match(/^\s*(?:final\s+|const\s+)?(?:std::)?(string|String|int|double|float|bool|boolean|vector|List|Map|Set|Dictionary|HashSet)(?:<[^;=]+?>)?\s+(\w+)\s*(?:[;={]|$)/);
+   const declaration=line.match(/^\s*(?:final\s+|const\s+)?(?:std::)?(string|String|int|Integer|long|Long|double|Double|float|Float|bool|boolean|Boolean|char|Character|short|Short|byte|Byte|vector|List|Map|Set|Dictionary|HashSet)(?:<[^;=]+?>)?\s+(\w+)\s*(?:[;={]|$)/);
    if(declaration){const [,type,name]=declaration;vars.set(name,language==='cpp'?({string:'CppString',vector:'CppVector'}[type] || type):type==='string'?'String':type);continue;}
   }
   if(language==='go'){

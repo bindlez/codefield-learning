@@ -63,7 +63,7 @@ export function mountTypeActions(host,lang,editor,getObserved){
   panel.querySelector('strong').textContent='Expression explorer';
   panel.querySelector('select').setAttribute('aria-label','Explore a variable, sample type or expression group');
   const select=panel.querySelector('select'),search=panel.querySelector('input'),toggle=panel.querySelector('button'),more=panel.querySelector('.ta-more'),example=panel.querySelector('code');
-  let vars=new Map(),items=[],last='',timer,revision=0,selected=null,selectedPrevious=null;
+  let vars=new Map(),items=[],last='',timer,revision=0,selected=null,selectedPrevious=null,hydrated=false;
   const detail=panel.querySelector('.ta-detail'),description=panel.querySelector('.ta-description'),visual=panel.querySelector('.ta-visual'),copy=panel.querySelector('.ta-copy');
   const insert=document.createElement('button');
   insert.type='button';insert.textContent='Insert at cursor';
@@ -158,7 +158,7 @@ export function mountTypeActions(host,lang,editor,getObserved){
     detail.hidden=true;selected=null;selectedPrevious=null;search.value='';
     buttons(panel.querySelector('.ta-choices'),items.slice(0,4));if(more.hidden)return;
     filter();
-    if(!group && (lang==='ruby'||lang==='python'))try{
+    if(hydrated && !group && (lang==='ruby'||lang==='python'))try{
       const names=lang==='ruby'?await rubyMethods(type):Object.keys(await pythonDocs(type));
       if(current!==revision || more.hidden)return;
       const seen=new Set(items.map(i=>i.label));
@@ -186,7 +186,9 @@ export function mountTypeActions(host,lang,editor,getObserved){
   }
   function schedule(){clearTimeout(timer);timer=setTimeout(refresh,100);}
   let manual=false;
-  select.onchange=()=>{manual=true;choose();};search.oninput=filter;toggle.onclick=()=>{more.hidden=!more.hidden;toggle.setAttribute('aria-expanded',String(!more.hidden));choose();};
-  const input=host.querySelector('textarea');input.addEventListener('keyup',schedule);input.addEventListener('click',schedule);schedule();
-  return {schedule,destroy(){revision++;clearTimeout(timer);input.removeEventListener('keyup',schedule);input.removeEventListener('click',schedule);panel.remove();}};
+  select.onchange=()=>{hydrated=true;manual=true;choose();};search.oninput=()=>{hydrated=true;filter();};toggle.onclick=()=>{hydrated=true;more.hidden=!more.hidden;toggle.setAttribute('aria-expanded',String(!more.hidden));choose();};
+  const input=host.querySelector('textarea');
+  const wake=()=>{hydrated=true;schedule();};
+  input.addEventListener('keyup',wake);input.addEventListener('click',wake);schedule();
+  return {schedule,destroy(){revision++;clearTimeout(timer);input.removeEventListener('keyup',wake);input.removeEventListener('click',wake);panel.remove();}};
 }
