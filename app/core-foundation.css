@@ -998,7 +998,7 @@ html.coach-side body.coach-open { margin-right: var(--coach-dock); overflow-x: c
 html.coach-side :is(#coach, .coach) { width: var(--coach-dock); }
 html.coach-side.coach-narrow { --coach-dock: clamp(300px, 23vw, 344px); }
 html.coach-sheet :is(#coach, .coach) {
-  top: auto; height: var(--coach-sheet); width: 100vw;
+  top: auto; left: 0; right: 0; width: auto; height: var(--coach-sheet);
   border-top: 1px solid #2b3446; border-left: 0; border-radius: 14px 14px 0 0;
   box-shadow: 0 -18px 50px rgba(0, 0, 0, .42);
 }
@@ -1006,6 +1006,8 @@ html.coach-sheet body.coach-open { padding-bottom: var(--coach-sheet); }
 /* On phones the app viewport is fixed; let the page move so the revealed
    editor can actually clear the sheet. */
 html.coach-sheet, html.coach-sheet body { overflow-y: auto; }
+/* Room to move: without it a fixed-height workbench cannot clear the sheet. */
+html.coach-sheet body { min-height: calc(100dvh + var(--coach-sheet)); }
 html.coach-sheet { scroll-padding-bottom: var(--coach-sheet); }
 /* Keep the thing being discussed above the sheet, even after the auto-scroll. */
 html.coach-sheet :is(.editor-panel, .practice-pad-column, .learn-workbench, .code-editor, #practice-editor) {

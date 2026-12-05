@@ -134,14 +134,18 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   let docked = true;
   try { docked = localStorage.getItem('codefield.coach.dock') !== 'overlay'; } catch {}
   let sheetMode = false;
+  let sheetScroll = null;
   const applyDock = () => {
     // A side dock needs a genuinely wide page and a layout that can give up
     // width. The practice/learn workbenches keep all their columns, so they
     // get a slimmer dock on desktop and a bottom sheet on narrow screens.
-    const workbench = document.body.classList.contains('practice-page') || document.body.classList.contains('learn-page');
+    const learn = document.body.classList.contains('learn-page');
+    const workbench = document.body.classList.contains('practice-page') || learn;
     // Workbenches need more room for their three columns, so they only split
-    // on genuinely wide screens and use the sheet below that.
-    const sheet = !docked || window.innerWidth < (workbench ? 1024 : 1200);
+    // on genuinely wide screens; the lesson bench needs a little more than the
+    // problem bench before its editor would drop below a readable width.
+    const minSide = workbench ? (learn ? 1200 : 1024) : 1200;
+    const sheet = !docked || window.innerWidth < minSide;
     sheetMode = docked && sheet;
     document.documentElement.classList.toggle('coach-docked', docked);
     document.documentElement.classList.toggle('coach-side', docked && !sheet);
@@ -161,9 +165,22 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     if (!target) return;
     const panel = document.querySelector('.coach');
     const sheetHeight = panel && getComputedStyle(panel).position === 'fixed' ? panel.getBoundingClientRect().height : 0;
-    const top = window.innerHeight - sheetHeight;
-    const rect = target.getBoundingClientRect();
+    let top = window.innerHeight - sheetHeight;
+    let rect = target.getBoundingClientRect();
+    // A fixed-height workbench cannot scroll, so a tall sheet would sit on top
+    // of its editor. On those pages the sheet gives back exactly the height the
+    // code needs, down to a still-usable minimum.
+    if (document.documentElement.scrollHeight <= window.innerHeight + 8) {
+      const want = Math.max(240, Math.round(window.innerHeight - rect.bottom - 10));
+      if (want < sheetHeight) {
+        document.documentElement.style.setProperty('--coach-sheet', `${want}px`);
+        top = window.innerHeight - want;
+        rect = target.getBoundingClientRect();
+      }
+    }
     if (rect.bottom <= top - 12) return;
+    // Remember where the page was so closing the tutor puts the reader back.
+    if (sheetScroll === null) sheetScroll = window.scrollY;
     // scroll-margin (below the sticky header, above the sheet) does the work;
     // scrollIntoView also finds the right nested scroller on phone layouts.
     target.scrollIntoView({ block: 'start' });
@@ -705,6 +722,12 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   }
 
   function close() {
+    document.documentElement.style.removeProperty('--coach-sheet');
+    if (sheetScroll !== null) {
+      const back = sheetScroll;
+      sheetScroll = null;
+      requestAnimationFrame(() => window.scrollTo({ top: back }));
+    }
     toggle?.setAttribute('aria-expanded','false');
     recognition?.abort();
     aside.classList.remove('open');

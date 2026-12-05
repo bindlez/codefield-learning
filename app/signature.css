@@ -527,7 +527,7 @@ body.playground-page .editor-panel .code-editor:focus-within { outline: none !im
 body.playground-page .code-input,
 body.playground-page .code-highlight,
 body.playground-page .code-gutter {
-  font-size: 13px !important;
+  font-size: var(--editor-font-size, 13px) !important;
   line-height: 1.72 !important;
 }
 body.playground-page .code-input { color: var(--editor-foreground, #e9e1f7) !important; caret-color: var(--editor-caret, #ffd58b) !important; }

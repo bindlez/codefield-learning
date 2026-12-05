@@ -313,7 +313,7 @@ for (const [width, height] of [[1024, 768], [390, 844]]) {
     const coach = document.querySelector('.coach')?.getBoundingClientRect();
     const editor = document.querySelector('.code-editor')?.getBoundingClientRect();
     return coach ? {
-      top: Math.round(coach.top), h: Math.round(coach.height), w: Math.round(coach.width), vw: innerWidth, vh: innerHeight,
+      top: Math.round(coach.top), left: Math.round(coach.left), h: Math.round(coach.height), w: Math.round(coach.width), vw: innerWidth, vh: innerHeight,
       editorBottom: editor ? Math.round(editor.bottom) : null,
       above: editor ? (editor.bottom <= coach.top + 1 || (editor.top >= 0 && editor.top <= coach.top - 120)) : null,
       scrollY: Math.round(scrollY), scrollH: document.documentElement.scrollHeight,
@@ -321,11 +321,13 @@ for (const [width, height] of [[1024, 768], [390, 844]]) {
       layout: document.documentElement.className
     } : { missing: true };
   })()`);
-  check(`at ${width}px the tutor docks below the code instead of covering it`, sheet.missing !== true && sheet.top > 200 && sheet.w === sheet.vw && sheet.above === true && sheet.backdropHidden === true && /coach-sheet/.test(sheet.layout || ''), JSON.stringify(sheet));
+  check(`at ${width}px the tutor docks below the code instead of covering it`, sheet.missing !== true && sheet.top > 200 && sheet.left >= 0 && sheet.w >= sheet.vw - 16 && sheet.above === true && sheet.backdropHidden === true && /coach-sheet/.test(sheet.layout || ''), JSON.stringify(sheet));
 }
 await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
 await ev(`window.codefieldCoach?.close?.()`);
 await sleep(500);
+const afterClose = await ev(`({ y: Math.round(scrollY), headerTop: Math.round(document.querySelector('body > header')?.getBoundingClientRect().top ?? 0) })`);
+check('closing the sheet restores the page position', afterClose.y <= 8, JSON.stringify(afterClose));
 // Leave the editor in the state the next section expects.
 await ev(`(() => { window.codefieldEditors.activeEditor().replaceAll('console.log("kb run");'); return true; })()`);
 

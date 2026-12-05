@@ -666,7 +666,7 @@ function showLiveRubyError(result,code,options={}){
       code, language: 'ruby', phase: 'run'
     });
     const ladder = renderDebugLadder(report, {
-      onGoToLine: goToErrorLine,
+      // The Ruby card already has its own Go-to-line button.
       excludeTitle: card.querySelector('.ruby-error-title, h3, h4, strong')?.textContent || ''
     });
     if (ladder) card.append(ladder);

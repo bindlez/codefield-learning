@@ -206,8 +206,9 @@ export function renderNextMoveCard(context = {}, handlers = {}) {
       card.dataset.reportCode = report.code;
       card.append(ladder);
       ladderLine = report.line || null;
-      // The analyzer often finds an exact line the summary could not.
-      if (report.line && !/line \d+/i.test(where.textContent)) {
+      // The analyzer finds the user frame even when the summary string only
+      // carries an interpreter line (Pyodide tracebacks), so its line wins.
+      if (report.line) {
         where.replaceChildren(whereLabel, document.createTextNode(`Line ${report.line} is the first place to look.`));
       }
     }
