@@ -36,67 +36,27 @@ function same(a, b) {
   return false;
 }
 
-const stringMethods = new Map([
-  ['touppercase', 'upper'], ['upcase', 'upper'], ['upper', 'upper'], ['to_upper', 'upper'],
-  ['tolowercase', 'lower'], ['downcase', 'lower'], ['lower', 'lower'], ['to_lower', 'lower'],
-  ['capitalize', 'capitalize'], ['swapcase', 'swapcase'], ['title', 'title'],
-  ['trim', 'strip'], ['strip', 'strip'], ['trimstart', 'lstrip'], ['lstrip', 'lstrip'],
-  ['trimend', 'rstrip'], ['rstrip', 'rstrip'], ['chomp', 'chomp'],
-  ['split', 'split'], ['splitlines', 'lines'], ['lines', 'lines'], ['join', 'join'],
-  ['tostring', 'toString'], ['to_s', 'toString'], ['to_str', 'toString'], ['chars', 'chars'], ['to_a', 'chars'],
-  ['touppercase!', 'upper'], ['downcase!', 'lower']
-]);
-
-const arrayMethods = new Map([
-  ['length', 'length'], ['size', 'length'], ['count', 'count'],
-  ['first', 'first'], ['last', 'last'], ['at', 'at'],
-  ['join', 'join'], ['reverse', 'reverse'], ['sort', 'sort'], ['sorted', 'sort'],
-  ['uniq', 'uniq'], ['unique', 'uniq'], ['compact', 'compact'], ['flatten', 'flatten'],
-  ['sum', 'sum'], ['min', 'min'], ['max', 'max'],
-  ['includes', 'includes'], ['include?', 'includes'], ['contains', 'includes'],
-  ['indexof', 'indexOf'], ['find_index', 'indexOf'], ['index', 'indexOf'],
-  ['map', 'map'], ['collect', 'map'], ['filter', 'filter'], ['select', 'filter'],
-  ['reject', 'reject'], ['each', 'each'], ['flat_map', 'flatMap'],
-  ['reduce', 'reduce'], ['inject', 'reduce'], ['fold', 'reduce'],
-  ['find', 'find'], ['detect', 'find'], ['some', 'some'], ['any?', 'some'], ['any', 'some'],
-  ['every', 'every'], ['all?', 'every'], ['all', 'every'], ['none?', 'none'],
-  ['slice', 'slice'], ['take', 'take'], ['drop', 'drop'], ['concat', 'concat'],
-  ['keys', 'keys'], ['values', 'values'], ['entries', 'entries'], ['items', 'entries'],
-  ['to_a', 'toArray'], ['toarray', 'toArray'], ['to_h', 'toObject'], ['toobject', 'toObject'],
-  ['empty?', 'empty'], ['isempty', 'empty'], ['is_empty', 'empty'],
-  ['starts_with?', 'startsWith'], ['start_with?', 'startsWith'], ['startswith', 'startsWith'],
-  ['ends_with?', 'endsWith'], ['end_with?', 'endsWith'], ['endswith', 'endsWith'],
-  ['even?', 'even'], ['odd?', 'odd'], ['positive?', 'positive'], ['negative?', 'negative'],
-  ['zero?', 'zero'], ['abs', 'abs'], ['round', 'round'], ['floor', 'floor'], ['ceil', 'ceil'],
-  ['to_i', 'toInt'], ['to_f', 'toFloat'], ['to_s', 'toString']
-]);
-
-const mutators = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'sort!', 'reverse!', 'append',
-  'extend', 'insert', 'clear', 'update', 'delete', 'delete_at', 'concat!', 'fill', 'remove', 'popitem',
-  'setdefault', 'reverse_each', 'each!', 'upcase!', 'downcase!', 'strip!', 'gsub!', 'sub!', 'map!',
-  'select!', 'reject!', 'replace', 'shift!']);
-
-// Only operations that exist in the selected language are allowed. The method
-// tables below contain the union of three languages; this gate keeps a Ruby
-// shortcut such as `.sum` from being reported as a JavaScript value.
-const ALLOWED = {
+// Resolve a language's method name to one canonical operation. A method only
+// exists here if it is implemented here; anything else is left unknown.
+const ops = entries => new Map(entries);
+const METHOD_MAP = {
   javascript: {
-    string: new Set(['touppercase', 'tolowercase', 'trim', 'trimstart', 'trimend', 'split', 'slice', 'includes', 'startswith', 'endswith', 'indexof', 'tostring', 'at']),
-    array: new Set(['length', 'join', 'reverse', 'sort', 'slice', 'map', 'filter', 'reduce', 'find', 'some', 'every', 'includes', 'indexof', 'concat', 'flatmap', 'at']),
-    object: new Set(), number: new Set()
+    string: ops([['touppercase', 'upper'], ['tolowercase', 'lower'], ['trim', 'strip'], ['trimstart', 'lstrip'], ['trimend', 'rstrip'], ['split', 'split'], ['slice', 'slice'], ['includes', 'includes'], ['startswith', 'startsWith'], ['endswith', 'endsWith'], ['indexof', 'indexOf'], ['at', 'at'], ['tostring', 'toString']]),
+    array: ops([['join', 'join'], ['reverse', 'reverse'], ['sort', 'sort'], ['slice', 'slice'], ['map', 'map'], ['filter', 'filter'], ['reduce', 'reduce'], ['find', 'find'], ['some', 'some'], ['every', 'every'], ['includes', 'includes'], ['indexof', 'indexOf'], ['concat', 'concat'], ['flatmap', 'flatMap'], ['at', 'at']]),
+    object: new Map(), number: new Map()
   },
   python: {
-    string: new Set(['upper', 'lower', 'capitalize', 'title', 'strip', 'lstrip', 'rstrip', 'split', 'splitlines', 'join', 'startswith', 'endswith', 'index', 'find', 'count', 'slice', 'tostring']),
-    array: new Set(['count', 'index']),
-    object: new Set(['keys', 'values', 'items']), number: new Set()
+    string: ops([['upper', 'upper'], ['lower', 'lower'], ['capitalize', 'capitalize'], ['title', 'title'], ['strip', 'strip'], ['lstrip', 'lstrip'], ['rstrip', 'rstrip'], ['split', 'split'], ['splitlines', 'lines'], ['join', 'join'], ['startswith', 'startsWith'], ['endswith', 'endsWith'], ['index', 'indexOf'], ['find', 'indexOf'], ['slice', 'slice']]),
+    array: ops([['count', 'count'], ['index', 'indexOf']]),
+    object: ops([['keys', 'keys'], ['values', 'values'], ['items', 'entries']]), number: new Map()
   },
   ruby: {
-    string: new Set(['upcase', 'downcase', 'capitalize', 'swapcase', 'title', 'strip', 'lstrip', 'rstrip', 'chomp', 'split', 'lines', 'chars', 'join', 'include?', 'start_with?', 'end_with?', 'index', 'slice', 'reverse', 'to_i', 'to_f', 'to_s', 'bytes', 'length', 'size', 'empty?', 'upcase!', 'downcase!']),
-    array: new Set(['length', 'size', 'count', 'first', 'last', 'at', 'join', 'reverse', 'sort', 'uniq', 'compact', 'flatten', 'sum', 'min', 'max', 'include?', 'index', 'map', 'collect', 'filter', 'select', 'reject', 'each', 'flat_map', 'reduce', 'inject', 'find', 'detect', 'some', 'any?', 'every', 'all?', 'none?', 'slice', 'take', 'drop', 'concat', 'to_a', 'empty?', 'push', 'pop', 'shift', 'unshift', 'clear', 'sort!', 'reverse!']),
-    object: new Set(['keys', 'values', 'entries', 'length', 'empty', 'includes', 'toarray', 'toobject']), number: new Set(['abs', 'round', 'floor', 'ceil', 'even', 'odd', 'positive', 'negative', 'zero', 'toint', 'tofloat', 'tostring'])
+    string: ops([['upcase', 'upper'], ['downcase', 'lower'], ['capitalize', 'capitalize'], ['swapcase', 'swapcase'], ['title', 'title'], ['strip', 'strip'], ['lstrip', 'lstrip'], ['rstrip', 'rstrip'], ['chomp', 'chomp'], ['split', 'split'], ['lines', 'lines'], ['chars', 'chars'], ['include?', 'includes'], ['start_with?', 'startsWith'], ['end_with?', 'endsWith'], ['index', 'indexOf'], ['slice', 'slice'], ['reverse', 'reverse'], ['to_i', 'toInt'], ['to_f', 'toFloat'], ['to_s', 'toString'], ['bytes', 'bytes'], ['length', 'length'], ['size', 'length'], ['empty?', 'empty']]),
+    array: ops([['length', 'length'], ['size', 'length'], ['count', 'count'], ['first', 'first'], ['last', 'last'], ['at', 'at'], ['join', 'join'], ['reverse', 'reverse'], ['sort', 'sort'], ['uniq', 'uniq'], ['compact', 'compact'], ['flatten', 'flatten'], ['sum', 'sum'], ['min', 'min'], ['max', 'max'], ['include?', 'includes'], ['index', 'indexOf'], ['map', 'map'], ['collect', 'map'], ['filter', 'filter'], ['select', 'filter'], ['reject', 'reject'], ['each', 'each'], ['flat_map', 'flatMap'], ['reduce', 'reduce'], ['inject', 'reduce'], ['find', 'find'], ['detect', 'find'], ['some', 'some'], ['any?', 'some'], ['every', 'every'], ['all?', 'every'], ['none?', 'none'], ['slice', 'slice'], ['take', 'take'], ['drop', 'drop'], ['concat', 'concat'], ['to_a', 'toArray'], ['empty?', 'empty']]),
+    object: ops([['keys', 'keys'], ['values', 'values'], ['entries', 'entries'], ['to_a', 'entries'], ['to_h', 'toObject'], ['length', 'length'], ['size', 'length'], ['empty?', 'empty'], ['include?', 'includes'], ['key?', 'includes'], ['has_key?', 'includes']]),
+    number: ops([['abs', 'abs'], ['round', 'round'], ['floor', 'floor'], ['ceil', 'ceil'], ['even?', 'even'], ['odd?', 'odd'], ['positive?', 'positive'], ['negative?', 'negative'], ['zero?', 'zero'], ['to_i', 'toInt'], ['to_f', 'toFloat'], ['to_s', 'toString']])
   }
 };
-function allowedFor(language, kind) { return (ALLOWED[language] || ALLOWED.ruby)[kind]; }
 
 function identifierStart(ch) { return Boolean(ch) && /[A-Za-z_$]/.test(ch); }
 function identifierPart(ch) { return Boolean(ch) && /[A-Za-z0-9_$]/.test(ch); }
@@ -249,7 +209,10 @@ class Reader {
   equal(a, b) {
     if (this.language === 'javascript') {
       if (a === b) return true;
-      if ((a && typeof a === 'object') || (b && typeof b === 'object')) return false;
+      if (typeof a === 'boolean') return this.equal(a ? 1 : 0, b);
+      if (typeof b === 'boolean') return this.equal(a, b ? 1 : 0);
+      if (a === null || b === null || a === undefined || b === undefined) return false;
+      if (typeof a === 'object' || typeof b === 'object') fail();
       if (typeof a === 'number' && typeof b === 'string') return a === Number(b);
       if (typeof a === 'string' && typeof b === 'number') return Number(a) === b;
       return false;
@@ -551,7 +514,7 @@ class Reader {
     }
     if (name === 'Math' && this.language === 'javascript') return { __namespace: 'Math' };
     if (this.bindings.has(name)) return this.bindings.get(name);
-    if (name === 'Infinity') return Number.POSITIVE_INFINITY;
+    if (name === 'Infinity') fail();
     fail();
   }
 
@@ -735,12 +698,13 @@ class Reader {
   property(value, name) {
     if (value && value.__namespace === 'Math') fail();
     if (this.language === 'javascript') {
-      if (typeof value === 'string' && name === 'length') return [...value].length;
+      if (typeof value === 'string' && name === 'length') return value.length;
       if (Array.isArray(value) && name === 'length') return value.length;
       if (value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(value, name)) return value[name];
       fail();
     }
     if (this.language === 'ruby') {
+      if ((value === null || value === undefined) && name === 'to_s') return '';
       if (value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(value, name)) return value[name];
       return this.method(value, name, []);
     }
@@ -750,33 +714,16 @@ class Reader {
   method(value, name, args) {
     if (value && value.__namespace === 'Math') return this.math(name, args);
     const key = name.toLowerCase();
-    if (typeof value === 'string') {
-      if (!allowedFor(this.language, 'string').has(key)) fail();
-      if (key === 'bytes' && this.language === 'ruby') return new TextEncoder().encode(value).length;
-      if (mutators.has(key)) fail();
-      const op = stringMethods.get(key);
-      if (op) return this.stringOp(value, op, args);
-      fail();
+    const kind = typeof value === 'string' ? 'string' : Array.isArray(value) ? 'array' : value && typeof value === 'object' ? 'object' : typeof value === 'number' ? 'number' : '';
+    const op = METHOD_MAP[this.language]?.[kind]?.get(key);
+    if (!op) fail();
+    if (kind === 'string') {
+      if (op === 'bytes') return new TextEncoder().encode(value).length;
+      return this.stringOp(value, op, args);
     }
-    if (Array.isArray(value)) {
-      if (!allowedFor(this.language, 'array').has(key)) fail();
-      if (mutators.has(key) || (this.language === 'python' && ['sort', 'reverse', 'append', 'extend', 'insert', 'remove', 'pop', 'clear'].includes(key))) fail();
-      const op = arrayMethods.get(key);
-      if (op) return this.arrayOp(value, op, args, name);
-      fail();
-    }
-    if (value && typeof value === 'object') {
-      if (!allowedFor(this.language, 'object').has(key)) fail();
-      const op = arrayMethods.get(key) || stringMethods.get(key);
-      if (op) return this.objectOp(value, op, args, name);
-      fail();
-    }
-    if (typeof value === 'number') {
-      if (!allowedFor(this.language, 'number').has(key)) fail();
-      const op = arrayMethods.get(key) || stringMethods.get(key);
-      if (op) return this.numberOp(value, op, args);
-    }
-    fail();
+    if (kind === 'array') return this.arrayOp(value, op, args, name);
+    if (kind === 'object') return this.objectOp(value, op, args, name);
+    return this.numberOp(value, op, args);
   }
 
   math(name, args) {
@@ -800,8 +747,9 @@ class Reader {
 
   toString(value) {
     if (typeof value === 'string') return value;
-    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-    if (value === null) return this.language === 'javascript' ? 'null' : '';
+    if (typeof value === 'number') return String(value);
+    if (typeof value === 'boolean') return this.language === 'python' ? (value ? 'True' : 'False') : this.language === 'ruby' ? (value ? 'true' : 'false') : String(value);
+    if (value === null) return this.language === 'python' ? 'None' : this.language === 'ruby' ? '' : 'null';
     fail();
   }
 
@@ -897,7 +845,14 @@ class Reader {
     if (op === 'indexOf') { if (args.length !== 1) fail(); return value.indexOf(args[0]); }
     if (op === 'slice') return this.slice(value, args);
     if (op === 'reverse') return [...value].reverse().join('');
-    if (op === 'at') { if (args.length !== 1) fail(); const index = Number(args[0]); return [...value].at(index) ?? null; }
+    if (op === 'at') {
+      if (args.length !== 1) fail();
+      const index = Number(args[0]);
+      if (!Number.isInteger(index)) fail();
+      const list = [...value], real = index < 0 ? list.length + index : index;
+      if (real < 0 || real >= list.length) fail();
+      return list[real];
+    }
     if (op === 'take') { if (args.length !== 1) fail(); return [...value].slice(0, Math.max(0, Number(args[0]))); }
     fail();
   }
@@ -922,7 +877,14 @@ class Reader {
     }
     if (op === 'first') { if (args.length) fail(); return list[0] ?? null; }
     if (op === 'last') { if (args.length) fail(); return list.at(-1) ?? null; }
-    if (op === 'at') { if (args.length !== 1) fail(); return list.at(Number(args[0])) ?? null; }
+    if (op === 'at') {
+      if (args.length !== 1) fail();
+      const index = Number(args[0]);
+      if (!Number.isInteger(index)) fail();
+      const real = index < 0 ? list.length + index : index;
+      if (real < 0 || real >= list.length) fail();
+      return list[real];
+    }
     if (op === 'join') {
       const separator = args.length ? args[0] : (this.language === 'ruby' ? '' : ',');
       if (typeof separator !== 'string') fail();
@@ -1008,7 +970,7 @@ class Reader {
 
   minMax(args, op) {
     const values = args.length === 1 && Array.isArray(args[0]) ? args[0] : args;
-    if (!values.length) return null;
+    if (!values.length) fail();
     if (!values.every(item => typeof item === 'number')) fail();
     return op === 'min' ? Math.min(...values) : Math.max(...values);
   }
@@ -1100,13 +1062,15 @@ class Reader {
       const list = typeof value === 'string' ? [...value] : value;
       const index = Number(start);
       if (!Number.isInteger(index)) fail();
-      if (index < 0 && this.language === 'javascript') fail();
-      const item = list.at(index);
-      return item === undefined ? null : item;
+      const real = index < 0 ? list.length + index : index;
+      if (real < 0 || real >= list.length) fail();
+      return list[real];
     }
     if (value && typeof value === 'object') {
       const key = String(start);
-      return Object.hasOwn(value, key) ? value[key] : null;
+      if (Object.hasOwn(value, key)) return value[key];
+      if (this.language === 'ruby') return null;
+      fail();
     }
     fail();
   }
@@ -1158,11 +1122,6 @@ function prepareRhs(rhs, language) {
   return text;
 }
 
-function isMutatorLine(line) {
-  const match = line.match(/^\s*([A-Za-z_$][\w$]*)\s*(?:<<|\.(?:push|pop|shift|unshift|splice|sort!?|reverse!?|append|extend|insert|clear|update|delete|delete_at|remove|fill|popitem|add|discard)\b)/);
-  return match ? match[1] : null;
-}
-
 function scopeOf(bindings) {
   const scope = new Map();
   for (const [name, entry] of bindings) if (entry?.known) scope.set(name, entry.value);
@@ -1187,6 +1146,29 @@ function mutatingNames(text, language) {
     if (suffix === '<<') { if (language === 'ruby') names.add(match[1]); continue; }
     if (MUTATORS.has(suffix)) names.add(match[1]);
     else if (['sort', 'reverse'].includes(suffix) && language !== 'ruby') names.add(match[1]);
+  }
+  return names;
+}
+
+function updatedNames(text) {
+  const names = new Set();
+  for (const match of text.matchAll(/\b([A-Za-z_$][\w$]*)\s*(?:\+\+|--|\|\|=|&&=|\?\?=)/g)) names.add(match[1]);
+  return names;
+}
+
+// A bare call we do not understand may mutate its arguments. Console/output
+// calls and the pure helpers we implement are exempt; everything else is
+// treated as a possible mutation of the identifiers passed to it.
+const PURE_CALLS = new Set(['print', 'puts', 'p', 'printf', 'warn', 'len', 'str', 'int', 'float', 'bool', 'list', 'sum', 'sorted', 'min', 'max', 'abs', 'round', 'range', 'Integer', 'Float', 'Array', 'Number', 'String', 'Boolean', 'type', 'isinstance']);
+function callMutatedNames(text) {
+  const names = new Set();
+  const assign = text.match(/^\s*Object\.assign\s*\(\s*([A-Za-z_$][\w$]*)/);
+  if (assign) names.add(assign[1]);
+  const call = text.match(/^\s*([A-Za-z_$][\w$]*)\s*\(([\s\S]*)\)\s*;?\s*$/);
+  if (!call || PURE_CALLS.has(call[1]) || call[1] === 'Object') return names;
+  for (const arg of call[2].split(',')) {
+    const id = arg.trim().match(/^([A-Za-z_$][\w$]*)$/);
+    if (id) names.add(id[1]);
   }
   return names;
 }
@@ -1234,6 +1216,7 @@ function braceBlockNames(lines, start, language) {
     }
     for (const name of assignedNames(clean)) names.add(name);
     for (const name of mutatingNames(clean, language)) names.add(name);
+    for (const name of updatedNames(clean)) names.add(name);
     depth += delta;
     if (depth <= 0) break;
   }
@@ -1251,6 +1234,7 @@ function pythonBlockNames(lines, start, language) {
     if (clean.match(/^\s*/)[0].length <= indent) break;
     for (const name of assignedNames(clean)) names.add(name);
     for (const name of mutatingNames(clean, language)) names.add(name);
+    for (const name of updatedNames(clean)) names.add(name);
   }
   return names;
 }
@@ -1273,6 +1257,7 @@ function rubyBlockNames(lines, start, language) {
     if (/^\s*end\b/.test(clean)) { depth -= 1; if (depth <= 0) break; continue; }
     for (const name of assignedNames(clean)) names.add(name);
     for (const name of mutatingNames(clean, language)) names.add(name);
+    for (const name of updatedNames(clean)) names.add(name);
     if (rubyOpens(clean)) depth += 1;
   }
   return names;
@@ -1316,7 +1301,7 @@ export function liveBindings(source, language = 'ruby') {
       if (language === 'ruby' && rubyOpens(clean)) rubyDepth += 1;
       continue;
     }
-    for (const name of mutatingNames(clean, language)) {
+    for (const name of [...mutatingNames(clean, language), ...updatedNames(clean), ...callMutatedNames(clean)]) {
       const before = bindings.get(name);
       if (before?.known && before.value && typeof before.value === 'object') {
         mutatedRefs.push(before.value);

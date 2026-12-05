@@ -70,7 +70,8 @@ test('control flow invalidates bindings it touches', () => {
 });
 
 test('language-specific rules fail closed instead of borrowing another language', () => {
-  assert.deepEqual(value('[1,2] == [1,2]'), { known: true, value: false });
+  assert.equal(value('[1,2] == [1,2]').known, false);
+  assert.deepEqual(value('0 == false'), { known: true, value: true });
   assert.deepEqual(value('0 in [10]'), { known: true, value: true });
   assert.deepEqual(value('[{a:1}].includes({a:1})'), { known: true, value: false });
   assert.equal(value('[1,2,3].sum()').known, false);
@@ -78,14 +79,30 @@ test('language-specific rules fail closed instead of borrowing another language'
   assert.equal(value('" hi ".trim').known, false);
   assert.equal(value('"\\u0041"').value, 'A');
   assert.deepEqual(value('Math.round(-2.5)'), { known: true, value: -2 });
+  assert.equal(value('[1,2].length()').known, false);
+  assert.deepEqual(value('"😀".length'), { known: true, value: 2 });
+  assert.equal(value('[][0]').known, false);
+  assert.equal(value('[1,2][9]').known, false);
+  assert.equal(value('"abc"[9]').known, false);
   assert.deepEqual(value('round(2.5)', 'python'), { known: true, value: 2 });
   assert.deepEqual(value('[] and 5', 'python'), { known: true, value: [] });
   assert.equal(value('"\\d"', 'python').value, '\\d');
   assert.equal(value('[3,1,2].sort()', 'python').known, false);
   assert.equal(value('[1,2].first', 'python').known, false);
+  assert.equal(value('[1,2][9]', 'python').known, false);
+  assert.equal(value('min([])', 'python').known, false);
+  assert.deepEqual(value('str(True)', 'python'), { known: true, value: 'True' });
+  assert.deepEqual(value('str(None)', 'python'), { known: true, value: 'None' });
   assert.equal(value(':a == "a"', 'ruby').known, false);
   assert.equal(value('[1,2].includes(1)', 'ruby').known, false);
+  assert.equal(value('"-".join(["a","b"])', 'ruby').known, false);
   assert.deepEqual(value('(-2.5).round', 'ruby'), { known: true, value: -3 });
+  assert.deepEqual(value('"hello".length', 'ruby'), { known: true, value: 5 });
+  assert.deepEqual(value('"hello".size', 'ruby'), { known: true, value: 5 });
+  assert.deepEqual(value('"42".to_i', 'ruby'), { known: true, value: 42 });
+  assert.deepEqual(value('42.even?', 'ruby'), { known: true, value: true });
+  assert.deepEqual(value('42.to_s', 'ruby'), { known: true, value: '42' });
+  assert.deepEqual(value('nil.to_s', 'ruby'), { known: true, value: '' });
   assert.equal(value('"\\u0041"', 'ruby').value, 'A');
 });
 
@@ -110,6 +127,16 @@ test('mutations, aliases and index writes invalidate dependents', () => {
   const ruby = liveBindings('s = "hi"\ns.upcase!\nt = s', 'ruby');
   assert.equal(ruby.get('s').known, false);
   assert.equal(ruby.get('t').known, false);
+  const update = liveBindings('let total = 0;\ntotal++;\nconst next = total + 1;', 'javascript');
+  assert.equal(update.get('total').known, false);
+  assert.equal(update.get('next').known, false);
+  const orAssign = liveBindings('let total = 5;\ntotal ||= 2;\nconst next = total;', 'javascript');
+  assert.equal(orAssign.get('total').known, false);
+  const called = liveBindings('const nums = [1, 2];\nfunction mutate(a) { a.push(3); }\nmutate(nums);\nconst len = nums.length;', 'javascript');
+  assert.equal(called.get('nums').known, false);
+  assert.equal(called.get('len').known, false);
+  const assigned = liveBindings('const nums = [1, 2];\nObject.assign(nums, {a: 1});\nconst len = nums.length;', 'javascript');
+  assert.equal(assigned.get('nums').known, false);
 });
 
 test('an unfinished multi-line chain stays unknown', () => {

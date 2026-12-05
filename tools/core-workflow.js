@@ -214,7 +214,10 @@ const typeLive = async (language, code, wait = 220) => {
 };
 const liveJs = await typeLive('javascript', 'const prices = [12, 5, 20];\nconst budget = 30;\nconst affordable = prices.filter(p => p <= 20);\nconst total = prices.reduce((sum, p) => sum + p, 0);');
 check('live values resolve a computed binding before a run', liveJs?.live === 'typing' && /total = 37/.test(liveJs.current) && /Typing preview/.test(liveJs.current), JSON.stringify(liveJs));
-check('the code map shows live values, not only names', /prices/.test(liveJs.map) && /\[12,5,20\]/.test(liveJs.map) && /affordable/.test(liveJs.map), liveJs.map);
+check('the code map shows live values, not only names', /prices/.test(liveJs.map) && /affordable/.test(liveJs.map) && /total · Number/.test(liveJs.map) && /37/.test(liveJs.map), liveJs.map);
+const mapFit = await ev(`(() => [...document.querySelectorAll('.code-map-chips')].map(el => ({ sw: el.scrollWidth, cw: el.clientWidth })))()`);
+const mapBox = await ev(`(() => { const r = document.querySelector('.code-map')?.getBoundingClientRect(); return { h: Math.round(r?.height || 0), w: Math.round(r?.width || 0) }; })()`);
+check('the code map fits and stays compact with four bindings', Array.isArray(mapFit) && mapFit.every(x => x.sw <= x.cw + 2) && mapBox.h <= 50, JSON.stringify({ mapFit, mapBox }));
 const liveBare = await typeLive('javascript', 'const prices = [12, 5, 20];\n\nprices.filter(p => p > 5).map(p => p * 10)');
 check('a bare line previews its own result while typing', /prices\.filter/.test(liveBare.current) && /\[120,200\]/.test(liveBare.current) && /Typing preview/.test(liveBare.current), JSON.stringify(liveBare));
 const caretMove = await ev(`(() => new Promise(resolve => {

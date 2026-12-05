@@ -105,6 +105,7 @@ export function createEditor(target,options) {
     target.title=JSON.stringify(value)??'';
   }
   let userEngaged=false;
+  const runObserves=['ruby','c'].includes(language);
   function valueTypeName(value){
     if(Array.isArray(value))return'Array';
     if(value===null)return'null';
@@ -144,7 +145,7 @@ export function createEditor(target,options) {
       const row=document.createElement('button');row.type='button';row.className='editor-value-row';
       const key=document.createElement('strong');key.textContent=itemName;
       const value=document.createElement('code');value.textContent=item.known?(JSON.stringify(item.value) ?? String(item.value)):'Awaiting observation';
-      const origin=document.createElement('small');origin.textContent=item.known?item.origin:'Run to observe';
+      const origin=document.createElement('small');origin.textContent=item.known?item.origin:(runObserves?'Run to observe':'Typing preview only');
       row.append(key,value,origin);
       row.onclick=()=>{editor.find(itemName);editor.exploreValue(itemName)};
       allList.append(row);
@@ -176,10 +177,10 @@ export function createEditor(target,options) {
     }else{
       currentText.textContent=name+' = '+(binding.known?(JSON.stringify(binding.value) ?? String(binding.value)):'unknown');
       currentText.title=currentText.textContent;
-      currentOrigin.textContent=(binding.known?binding.origin:'Run to observe')+' · '+type;
+      currentOrigin.textContent=(binding.known?binding.origin:(runObserves?'Run to observe':'Typing preview only'))+' · '+type;
       currentValue.dataset.live=binding.known&&binding.origin==='Typing preview'?'typing':'';
     }
-    valueCaption.textContent=binding.known?binding.origin+(Array.isArray(binding.value)?' · '+binding.value.length+' items':''):'Value available after execution';
+    valueCaption.textContent=binding.known?binding.origin+(Array.isArray(binding.value)?' · '+binding.value.length+' items':''):(runObserves?'Value available after execution':'No certain value yet');
     if(binding.known)showValue(valueDisplay,binding.value);else valueDisplay.replaceChildren();
     browseContext=current?.receiver===name?current:{receiver:name,chain:[],prefix:''};
     if(userEngaged || force)listMethods(name,browseContext);
