@@ -253,10 +253,78 @@ const offered = await ev(`(() => {
   };
 })()`);
 check('the help offer is a visible pill that leaves the result untouched', offered.found === true && offered.insideResult === false && offered.inViewport === true && offered.overlapsOutput === false && offered.panelH === quietRun.panelH && offered.errorText.length > 20 && offered.tall <= 160, JSON.stringify({ offered, before: quietRun.panelH }));
+// Local guidance comes first: a Rust-style frame, help and one question before
+// any model is offered.
+const ladder = await ev(`(() => {
+  const cards = [...document.querySelectorAll('.next-move')];
+  const block = cards[cards.length - 1]?.querySelector('.debug-ladder');
+  if (!block) return { found: false, cards: cards.length };
+  block.querySelector('.dl-reveal')?.click();
+  return {
+    found: true,
+    code: block.dataset.code,
+    frame: Boolean(block.querySelector('.dl-frame')),
+    help: Boolean(block.querySelector('.dl-help')),
+    ask: Boolean(block.querySelector('.dl-ask')),
+    hintShown: block.querySelector('.dl-hint') ? !block.querySelector('.dl-hint').hidden : false,
+    habit: Boolean(block.querySelector('.dl-habit'))
+  };
+})()`);
+check('a failure gets a local Rust-style frame and a hint before AI', ladder.found === true && /^(CF|E)\d+/.test(ladder.code || '') && ladder.frame === true && ladder.help === true && ladder.ask === true && ladder.hintShown === true && ladder.habit === true, JSON.stringify(ladder));
 await ev(`document.querySelector('.brain-nudge[data-brain-live] .brain-dismiss')?.click()`);
 await sleep(300);
 const dismissed = await ev(`document.querySelectorAll('.brain-nudge[data-brain-live]').length`);
 check('the help offer can be dismissed', dismissed === 0, String(dismissed));
+
+// Friction notes appear only after typing and stay local.
+await ev(`(() => {
+  const ed = window.codefieldEditors.activeEditor();
+  ed.replaceAll('const spareValue = 1;');
+  document.querySelector('.code-input')?.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+})()`);
+await sleep(2400);
+const friction = await ev(`(() => { const strip = document.querySelector('#codefield-friction'); return strip ? { hidden: strip.hidden, text: (strip.textContent || '').trim().replace(/ +/g, ' ').slice(0, 140) } : { missing: true }; })()`);
+check('small friction is named quietly after typing', friction.hidden === false && /spareValue/.test(friction.text || '') && /never used/.test(friction.text || ''), JSON.stringify(friction));
+await ev(`document.querySelector('#codefield-friction .friction-dismiss')?.click()`);
+
+// Split tutor: opening the chat must leave the editor visible, not behind it.
+await ev(`window.codefieldCoach?.open?.()`);
+await sleep(1400);
+const splitWide = await ev(`(() => {
+  const coach = document.querySelector('.coach')?.getBoundingClientRect();
+  const editor = document.querySelector('.code-editor')?.getBoundingClientRect();
+  const backdrop = document.querySelector('.coach-backdrop');
+  return {
+    docked: document.documentElement.classList.contains('coach-docked'),
+    open: document.querySelector('.coach')?.classList.contains('open') === true,
+    coach: coach ? [Math.round(coach.left), Math.round(coach.width)] : null,
+    editor: editor ? [Math.round(editor.left), Math.round(editor.right), Math.round(editor.width)] : null,
+    overlap: coach && editor ? Math.max(0, Math.min(coach.right, editor.right) - Math.max(coach.left, editor.left)) : null,
+    backdropHidden: backdrop ? backdrop.hidden && getComputedStyle(backdrop).display === 'none' : false,
+    layout: document.documentElement.className
+  };
+})()`);
+check('opening the tutor shifts the page instead of covering the code', splitWide.open === true && splitWide.docked === true && /coach-side/.test(splitWide.layout || '') && splitWide.overlap === 0 && splitWide.editor?.[2] > 260 && splitWide.backdropHidden === true, JSON.stringify(splitWide));
+for (const [width, height] of [[1024, 768], [390, 844]]) {
+  await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+  await sleep(500);
+  const sheet = await ev(`(() => {
+    const coach = document.querySelector('.coach')?.getBoundingClientRect();
+    const editor = document.querySelector('.code-editor')?.getBoundingClientRect();
+    return coach ? {
+      top: Math.round(coach.top), h: Math.round(coach.height), w: Math.round(coach.width), vw: innerWidth, vh: innerHeight,
+      editorBottom: editor ? Math.round(editor.bottom) : null,
+      above: editor ? editor.bottom <= coach.top + 1 : null,
+      backdropHidden: document.querySelector('.coach-backdrop')?.hidden === true,
+      layout: document.documentElement.className
+    } : { missing: true };
+  })()`);
+  check(`at ${width}px the tutor docks below the code instead of covering it`, sheet.missing !== true && sheet.top > 200 && sheet.w === sheet.vw && sheet.backdropHidden === true && /coach-sheet/.test(sheet.layout || ''), JSON.stringify(sheet));
+}
+await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+await ev(`window.codefieldCoach?.close?.()`);
+await sleep(500);
 // Leave the editor in the state the next section expects.
 await ev(`(() => { window.codefieldEditors.activeEditor().replaceAll('console.log("kb run");'); return true; })()`);
 

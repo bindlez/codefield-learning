@@ -11,18 +11,22 @@ html body .code-highlight { background: transparent !important; }
 html body .code-token-keyword { color: var(--editor-keyword, #d5a6ff) !important; }
 html body .code-token-string { color: var(--editor-string, #94f0ba) !important; }
 html body .code-token-number { color: var(--editor-number, #ffcc86) !important; }
-html body .code-token-symbol { color: #ffb6df !important; }
+html body .code-token-symbol { color: var(--editor-symbol, #ffb6df) !important; }
 html body .code-token-comment { color: var(--editor-comment, #a9b4ce) !important; font-style: italic; }
-html body .code-token-method-string { color: #70e6dd !important; }
-html body .code-token-method-array { color: #8ebfff !important; }
-html body .code-token-method-hash { color: #ff9ee0 !important; }
-html body .code-token-method-integer { color: #ffd38a !important; }
-html body .code-token-method-enumerator { color: #cbb0ff !important; }
-html body .code-token-method-generic { color: var(--editor-method, #8bd9ff) !important; }
-html body .code-token-identifier { color: var(--editor-foreground, #dbe8ff) !important; }
-html body .code-token-constant { color: var(--editor-number, #ffd38a) !important; }
-html body .code-token-operator { color: var(--editor-method, #ff9ec8) !important; }
-html body .code-token-punctuation { color: var(--editor-method, #bcb0e8) !important; }
+html body [class*="code-token-method-"] { color: var(--editor-method, #8bd9ff) !important; }
+html body .code-token-method-string { color: var(--editor-methodString, #70e6dd) !important; }
+html body .code-token-method-array { color: var(--editor-methodArray, #8ebfff) !important; }
+html body .code-token-method-hash { color: var(--editor-methodHash, #ff9ee0) !important; }
+html body .code-token-method-integer { color: var(--editor-methodInteger, #ffd38a) !important; }
+html body .code-token-method-enumerator { color: var(--editor-methodEnumerator, #cbb0ff) !important; }
+html body .code-token-method-generic { color: var(--editor-methodGeneric, #8bd9ff) !important; }
+html body .code-token-type { color: var(--editor-type, #7fd1c8) !important; }
+html body .code-token-function { color: var(--editor-function, #a5c8ff) !important; }
+html body .code-token-property { color: var(--editor-property, #c9d6e8) !important; }
+html body .code-token-identifier { color: var(--editor-identifier, #dbe8ff) !important; }
+html body .code-token-constant { color: var(--editor-constant, #f0b7ff) !important; }
+html body .code-token-operator { color: var(--editor-operator, #ff9ec8) !important; }
+html body .code-token-punctuation { color: var(--editor-punctuation, #bcb0e8) !important; }
 @media (forced-colors: active) {
   html body .code-editor.code-editor--highlighted textarea.code-input { color: CanvasText !important; -webkit-text-fill-color: CanvasText !important; }
   html body .code-highlight { display: none !important; }
@@ -986,3 +990,51 @@ html body.playground-page .method-rail .selected-method-description {
 }
 
 } /* @layer core-visibility */
+
+/* ── Split tutor: the code stays visible next to the conversation ───────── */
+/* ai.js sets one of coach-side / coach-sheet, so JS owns the decision. */
+:root { --coach-dock: clamp(340px, 30vw, 432px); }
+html.coach-side body.coach-open { margin-right: var(--coach-dock); overflow-x: clip; }
+html.coach-side :is(#coach, .coach) { width: var(--coach-dock); }
+html.coach-side.coach-narrow { --coach-dock: clamp(300px, 23vw, 344px); }
+html.coach-sheet :is(#coach, .coach) {
+  top: auto; height: min(55dvh, 520px); width: 100vw;
+  border-top: 1px solid #2b3446; border-left: 0; border-radius: 14px 14px 0 0;
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, .42);
+}
+html.coach-sheet body.coach-open { padding-bottom: min(55dvh, 520px); }
+html[class*="coach-"] :is(#coach-backdrop, .coach-backdrop) { display: none !important; }
+html.coach-side .coach-dock[aria-pressed="true"] { color: #b5f2d8; border-color: #3f6b58; }
+
+/* ── Debug ladder: Rust-style frame, help, note, then a nudge ───────────── */
+.debug-ladder { display: grid; gap: 6px; margin-top: 2px; padding-top: 8px; border-top: 1px dashed rgba(255, 159, 183, .22); min-width: 0; }
+.debug-ladder--warn { border-top-color: rgba(255, 213, 139, .24); }
+.dl-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.dl-code { font: 700 11px/1.2 ui-monospace, monospace; color: #ffb3c3; letter-spacing: .02em; }
+.debug-ladder--warn .dl-code { color: #ffd58b; }
+.dl-tag { padding: 2px 6px; border: 1px solid rgba(255, 159, 183, .25); border-radius: 999px; color: #ffdce5; font: 700 10px/1.3 ui-monospace, monospace; letter-spacing: .08em; }
+.dl-title { margin: 0; color: #fff4f7; font-size: 12px; font-weight: 650; line-height: 1.35; }
+.dl-frame { margin: 0; padding: 7px 9px; border-radius: 8px; background: rgba(0, 0, 0, .3); border-left: 2px solid rgba(255, 159, 183, .45); color: #e9dbe2; font: 11px/1.55 ui-monospace, monospace; white-space: pre; overflow-x: auto; }
+.dl-loc { color: #9fb3c8; }
+.dl-active { color: #fff; background: rgba(255, 159, 183, .09); }
+.dl-help, .dl-note, .dl-ask, .dl-hint, .dl-habit { margin: 0; color: #e6cfd8; font-size: 11.5px; line-height: 1.45; }
+.dl-help b { color: #b5f2d8; }
+.dl-note { color: #c9bccd; }
+.dl-note b { color: #d9c3e8; }
+.dl-ladder { display: grid; gap: 6px; justify-items: start; }
+.dl-ask b { color: #ffd58b; }
+.dl-hint { padding: 6px 8px; border-radius: 7px; background: rgba(181, 242, 216, .07); border-left: 2px solid #b5f2d8; color: #dff7ee; }
+.dl-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.dl-reveal, .dl-go, .dl-ai { min-height: 28px; padding: 4px 9px; border: 1px solid rgba(255, 159, 183, .3); border-radius: 7px; background: rgba(255, 159, 183, .08); color: #ffe9ef; font-size: 11.5px; cursor: pointer; }
+.dl-reveal:hover, .dl-go:hover, .dl-ai:hover { border-color: rgba(255, 159, 183, .62); }
+.dl-ai { border-color: rgba(181, 242, 216, .3); background: rgba(181, 242, 216, .07); color: #dff7ee; }
+.dl-habit { color: #b9aec4; font-size: 11px; }
+
+/* ── Friction: quiet, local, only after typing ──────────────────────────── */
+.friction-strip { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 10px; border-top: 1px solid rgba(255, 213, 139, .16); background: rgba(255, 213, 139, .05); color: #d8cbb5; font-size: 11.5px; line-height: 1.35; }
+.friction-strip[hidden] { display: none; }
+.friction-icon { color: #e8c07d; font-size: 12px; flex: none; }
+.friction-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friction-next, .friction-dismiss { min-height: 24px; min-width: 24px; padding: 2px 7px; border: 1px solid rgba(255, 213, 139, .25); border-radius: 6px; background: transparent; color: #e8d7b8; font: inherit; font-size: 11px; cursor: pointer; }
+.friction-dismiss { border-color: transparent; color: #9f9482; font-size: 14px; }
+.friction-next[hidden] { display: none; }

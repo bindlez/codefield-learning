@@ -1,6 +1,7 @@
 // Turn a failed run into the next concrete move. This is deliberately free of
 // DOM dependencies in the analysis half so it can be tested and reused by the
 // playground, practice runner and future surfaces.
+import { debugReport, renderDebugLadder } from './debug-ladder.js';
 
 const clean = value => String(value ?? '').replace(/\r\n?/g, '\n').trim();
 
@@ -184,6 +185,31 @@ export function renderNextMoveCard(context = {}, handlers = {}) {
   next.append(nextLabel, document.createTextNode(move.next));
 
   card.append(head, title, where, next);
+
+  // Rust-style frame, help and the two-rung nudge ladder. Pure local analysis:
+  // no model is consulted and nothing is sent anywhere.
+  if (context.code) {
+    const report = debugReport({
+      ...context,
+      difference: context.difference || (context.expected !== undefined && context.actual !== undefined ? firstDifference(context.actual, context.expected) : undefined)
+    });
+    if (move.line && !report.line) report.line = move.line;
+    const ladder = renderDebugLadder(report, {
+      onGoToLine: handlers.onGoToLine,
+      onAskAi: handlers.onAskAi,
+      onReveal: handlers.onReveal,
+      excludeTitle: move.title
+    });
+    if (ladder) {
+      ladder.dataset.moveTag = move.tag;
+      card.dataset.reportCode = report.code;
+      card.append(ladder);
+      // The analyzer often finds an exact line the summary could not.
+      if (report.line && !/line \d+/i.test(where.textContent)) {
+        where.replaceChildren(whereLabel, document.createTextNode(`Line ${report.line} is the first place to look.`));
+      }
+    }
+  }
 
   const actions = document.createElement('div');
   actions.className = 'next-move-actions';

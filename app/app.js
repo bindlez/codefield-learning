@@ -632,7 +632,7 @@ function showLiveGuidance(result,code){
   const error=[result.error,result.stderr].filter(Boolean).join('\n');
   if(!error)return;
   const wrap=$('.live-output-wrap');if(!wrap)return;
-  const card=renderNextMoveCard({error,phase:/compile|compiler|build/i.test(error)?'compile':'run'},{onGoToLine:goToErrorLine});
+  const card=renderNextMoveCard({error,code,language:state.language,phase:/compile|compiler|build/i.test(error)?'compile':'run'},{onGoToLine:goToErrorLine,onAskAi:report=>window.codefieldCoach?.ask?.(`${report.code}: ${report.title}. Ask me questions about it first.`)});
   card.id='live-preview-guidance';
   wrap.append(card);
 }
@@ -692,7 +692,7 @@ function appendEntry(code,result){
   output.textContent=diagnostics?[result.output,diagnostics].filter(Boolean).join('\n'):raw;
   if(output.textContent||!rubyError)div.append(output);
   if(!result.ok && !rubyError){
-    const card=renderNextMoveCard({error:result.error||diagnostics||result.stderr||'',phase:diagnostics?'compile':'run'},{onGoToLine:goToErrorLine});
+    const card=renderNextMoveCard({error:result.error||diagnostics||result.stderr||'',code,language:state.language,phase:diagnostics?'compile':'run'},{onGoToLine:goToErrorLine});
     if(card)div.append(card);
   }
   if(rubyError){

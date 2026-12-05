@@ -1385,12 +1385,15 @@ function renderResults(report, results) {
       error: report.loadError || failedRow?.error || '',
       expected: failedRow?.expected,
       actual: failedRow?.actual,
+      code: editor?.getValue?.() || '',
+      language: languageSelect.value,
       unordered: state.plan?.unordered === true,
       phase: report.loadError ? 'compile' : 'run'
     }, {
       onGoToLine: line => { editor?.revealLine?.(line); editor?.focus?.(); },
       onHint: () => { showResultPane('tests'); showHints(); },
-      onTrace: () => showResultPane('trace')
+      onTrace: () => showResultPane('trace'),
+      onAskAi: item => window.codefieldCoach?.ask?.(`${item.code}: ${item.title}. Ask me questions about it first.`)
     });
     container.append(move);
     // The explanation is only useful if it is in front of the learner. Put

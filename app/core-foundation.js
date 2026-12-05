@@ -1,9 +1,11 @@
 import { activeEditor } from '../src/editor.js';
 import { spokenApi } from './voice-core-bridge.js';
+// Quiet, model-free friction notes under the editor (loaded on every route).
+import './friction-strip.js';
 
 const sheet = document.createElement('link');
 sheet.rel = 'stylesheet';
-sheet.href = new URL('./core-foundation.css?v=20261204-34', import.meta.url).href;
+sheet.href = new URL('./core-foundation.css?v=20261204-37', import.meta.url).href;
 document.head.append(sheet);
 
 // A small, stable command surface for the forthcoming voice client. All edits

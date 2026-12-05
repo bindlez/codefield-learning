@@ -229,14 +229,31 @@ export function createEditor(target, options = {}) {
     // Add structure to otherwise unclassified source while preserving every
     // character. Language tokenizers still own strings, comments and keywords.
     if (!type && !decoration) {
-      for (const part of text.split(/([A-Za-z_$][\w$]*|[+*/%=!<>|&^~?:-]+|[(){}\[\],.;])/g)) {
-        if (!part) continue;
-        const kind = /^[A-Za-z_$]/.test(part) ? (/^[A-Z][A-Z_0-9]+$/.test(part) ? 'constant' : 'identifier')
-          : /^[+*/%=!<>|&^~?:-]+$/.test(part) ? 'operator'
-          : /^[(){}\[\],.;]$/.test(part) ? 'punctuation' : '';
+      // One visual map for the whole app: data types, calls, fields, constants
+      // and structure each get a stable class, so the palette can colour them
+      // everywhere the same way.
+      const pattern = /([A-Za-z_$][\w$]*)|([+*/%=!<>|&^~?:-]+)|([(){}\[\],.;])/g;
+      let cursor = 0;
+      for (const match of text.matchAll(pattern)) {
+        if (match.index > cursor) fragment.append(document.createTextNode(text.slice(cursor, match.index)));
+        const part = match[0];
+        const before = text.slice(0, match.index).match(/(\S)\s*$/)?.[1] || '';
+        const after = text.slice(match.index + part.length).match(/^\s*(\S)/)?.[1] || '';
+        let kind = '';
+        if (/^[A-Za-z_$]/.test(part)) {
+          if (part.length > 1 && /^[A-Z][A-Z0-9_]*$/.test(part)) kind = 'constant';
+          else if (before === '.' && after === '(') kind = 'function';
+          else if (before === '.') kind = 'property';
+          else if (after === '(') kind = 'function';
+          else if (/^[A-Z]/.test(part)) kind = 'type';
+          else kind = 'identifier';
+        } else if (/^[+*/%=!<>|&^~?:-]+$/.test(part)) kind = 'operator';
+        else if (/^[(){}\[\],.;]$/.test(part)) kind = 'punctuation';
         if (!kind) fragment.append(document.createTextNode(part));
         else { const token = document.createElement('span'); token.className = 'code-token-' + kind; token.textContent = part; fragment.append(token); }
+        cursor = match.index + part.length;
       }
+      if (cursor < text.length) fragment.append(document.createTextNode(text.slice(cursor)));
       return;
     }
     if (!decoration && !(type && /^[a-z-]+$/.test(type))) { fragment.append(document.createTextNode(text)); return; }

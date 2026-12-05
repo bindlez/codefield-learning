@@ -3,7 +3,10 @@ export const coachPanel = `
     <div class="coach-heading"><span class="coach-spark" aria-hidden="true">✦</span><div>
       <strong>Codefield tutor</strong><small id="coach-status" role="status">Checking connection…</small>
     </div></div>
-    <button type="button" class="coach-icon" id="coach-close" aria-label="Close tutor">×</button>
+    <div class="coach-head-actions">
+      <button type="button" class="coach-icon coach-dock" id="coach-dock" aria-label="Split view: keep the code visible" aria-pressed="true" title="Overlay the page instead">◫</button>
+      <button type="button" class="coach-icon" id="coach-close" aria-label="Close tutor">×</button>
+    </div>
   </div>
   <div class="coach-view-switch" role="group" aria-label="Tutor views">
     <button type="button" data-view="chat">Conversation</button>

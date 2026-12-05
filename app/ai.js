@@ -8,6 +8,7 @@ import { drills } from './ai-drills.js';
 import { CHAT_KEY, SUMMARY_KEY, compactHistory, summaryText } from './chat-history.js';
 import { LOCAL_PROVIDERS, probeLocalModels, describeLocal } from './local-models.js';
 import { renderMarkdown } from './markdown.js';
+import { highlightCode } from './code-tokens.js';
 import { apiBase, modelCandidates, STRATA_DESKTOP, STRATA_TERMINAL } from './provider-utils.js';
 
 const settingsKey = 'codefield.ai.settings.v1';
@@ -126,6 +127,41 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   document.body.append(backdrop);
 
   const $ = selector => aside.querySelector(selector);
+  // Split view by default: opening the tutor narrows the page by the panel
+  // width instead of covering the code being discussed. Overlay stays one
+  // click away (and is remembered).
+  const dockButton = $('#coach-dock');
+  let docked = true;
+  try { docked = localStorage.getItem('codefield.coach.dock') !== 'overlay'; } catch {}
+  const applyDock = () => {
+    // A side dock needs a genuinely wide page and a layout that can give up
+    // width. The practice/learn workbenches keep all their columns, so they
+    // get a slimmer dock on desktop and a bottom sheet on narrow screens.
+    const workbench = document.body.classList.contains('practice-page') || document.body.classList.contains('learn-page');
+    // Workbenches need more room for their three columns, so they only split
+    // on genuinely wide screens and use the sheet below that.
+    const sheet = !docked || window.innerWidth < (workbench ? 1440 : 1200);
+    document.documentElement.classList.toggle('coach-docked', docked);
+    document.documentElement.classList.toggle('coach-side', docked && !sheet);
+    document.documentElement.classList.toggle('coach-sheet', docked && sheet);
+    document.documentElement.classList.toggle('coach-narrow', docked && !sheet && workbench);
+    dockButton?.setAttribute('aria-pressed', String(docked));
+    if (dockButton) {
+      dockButton.setAttribute('aria-label', docked ? 'Overlay the page instead' : 'Split view: keep the code visible');
+      dockButton.title = docked ? 'Overlay the page instead' : 'Split view: keep the code visible';
+    }
+  };
+  applyDock();
+  dockButton?.addEventListener('click', () => {
+    docked = !docked;
+    try { localStorage.setItem('codefield.coach.dock', docked ? 'split' : 'overlay'); } catch {}
+    applyDock();
+    backdrop.hidden = docked || window.innerWidth > 1100;
+  });
+  window.addEventListener('resize', () => {
+    applyDock();
+    if (aside.classList.contains('open')) backdrop.hidden = docked || window.innerWidth > 1100;
+  });
   const status = $('#coach-status');
   const log = $('#coach-log');
   const input = $('#coach-input');
@@ -272,6 +308,12 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     for (const pre of root.querySelectorAll('pre.md-code')) {
       if (pre.dataset.ready) continue;
       pre.dataset.ready = '1';
+      const code = pre.querySelector('code');
+      if (code && !code.dataset.tokens) {
+        code.dataset.tokens = '1';
+        const painted = highlightCode(code.textContent, pre.dataset.language || '');
+        if (painted) code.innerHTML = painted;
+      }
       const bar = document.createElement('div');
       bar.className = 'md-code-bar';
       const label = document.createElement('span');
@@ -631,7 +673,8 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     aside.classList.add('open');
     document.body.classList.add('coach-open');
     aside.removeAttribute('aria-hidden');
-    backdrop.hidden = window.innerWidth > 1100;
+    applyDock();
+    backdrop.hidden = docked || window.innerWidth > 1100;
     renderQuick();
     if (!settings.messages.length) renderHistory();
     toggle?.setAttribute('aria-expanded','true');
