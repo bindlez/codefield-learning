@@ -121,89 +121,58 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   aside.innerHTML = coachPanel;
   aside.querySelector('.coach-heading strong').textContent = 'Codefield Brain';
   document.body.append(aside);
-  const backdrop = document.createElement('div');
-  backdrop.className = 'coach-backdrop';
-  backdrop.hidden = true;
-  document.body.append(backdrop);
 
   const $ = selector => aside.querySelector(selector);
-  // Split view by default: opening the tutor narrows the page by the panel
-  // width instead of covering the code being discussed. Overlay stays one
-  // click away (and is remembered).
+  // The tutor never reflows the page: it floats over the layout like a glass
+  // tile that slots into the corner. The dock button only picks the edge.
   const dockButton = $('#coach-dock');
-  let docked = true;
-  try { docked = localStorage.getItem('codefield.coach.dock') !== 'overlay'; } catch {}
-  let sheetMode = false;
-  let sheetScroll = null;
+  const peekButton = $('#coach-peek');
+  let side = 'right';
+  let chosenSide = false;
+  try {
+    const savedSide = localStorage.getItem('codefield.coach.side');
+    if (savedSide === 'left' || savedSide === 'right') { side = savedSide; chosenSide = true; }
+  } catch {}
+  let peek = false;
   const applyDock = () => {
-    // The adaptive sheet height is decided per open/resize; a stale inline
-    // value must not leak into the next width.
-    document.documentElement.style.removeProperty('--coach-sheet');
-    // A side dock needs a genuinely wide page and a layout that can give up
-    // width. The practice/learn workbenches keep all their columns, so they
-    // get a slimmer dock on desktop and a bottom sheet on narrow screens.
-    const learn = document.body.classList.contains('learn-page');
-    const workbench = document.body.classList.contains('practice-page') || learn;
-    // Workbenches need more room for their three columns, so they only split
-    // on genuinely wide screens; the lesson bench needs a little more than the
-    // problem bench before its editor would drop below a readable width.
-    const minSide = workbench ? (learn ? 1200 : 1024) : 1200;
-    const sheet = !docked || window.innerWidth < minSide;
-    sheetMode = docked && sheet;
-    document.documentElement.classList.toggle('coach-docked', docked);
-    document.documentElement.classList.toggle('coach-side', docked && !sheet);
-    document.documentElement.classList.toggle('coach-sheet', docked && sheet);
-    document.documentElement.classList.toggle('coach-narrow', docked && !sheet && workbench);
-    dockButton?.setAttribute('aria-pressed', String(docked));
+    // Slot the panel in at the top of the workspace itself, so it shares an
+    // edge with the editor instead of cutting through the toolbar.
+    const lessonBench = document.querySelector('.learn-workbench');
+    const anchor = lessonBench
+      || document.querySelector('.editor-panel')
+      || document.querySelector('.practice-display');
+    const box = anchor?.getBoundingClientRect();
+    const top = box ? Math.max(64, Math.round(box.top)) : 92;
+    document.documentElement.style.setProperty('--coach-top', `${top}px`);
+    // A lesson puts its workbench alone on the right; until the reader picks a
+    // side, the panel slots into the reading half so the code stays clear.
+    if (!chosenSide && lessonBench && window.innerWidth > 760) side = 'left';
+    document.documentElement.classList.toggle('coach-left', side === 'left');
+    document.documentElement.classList.toggle('coach-right', side === 'right');
+    document.documentElement.classList.toggle('coach-peek', peek);
     if (dockButton) {
-      dockButton.setAttribute('aria-label', docked ? 'Overlay the page instead' : 'Split view: keep the code visible');
-      dockButton.title = docked ? 'Overlay the page instead' : 'Split view: keep the code visible';
+      const label = side === 'left' ? 'Move the tutor to the right' : 'Move the tutor to the left';
+      dockButton.setAttribute('aria-label', label);
+      dockButton.title = label;
+      dockButton.textContent = side === 'left' ? '⇥' : '⇤';
+      dockButton.setAttribute('aria-pressed', String(side === 'left'));
+    }
+    if (peekButton) {
+      const label = peek ? 'Show the tutor fully' : 'See the code behind';
+      peekButton.setAttribute('aria-pressed', String(peek));
+      peekButton.setAttribute('aria-label', label);
+      peekButton.title = label;
     }
   };
-  // The sheet is fixed over the bottom of the page. Lift the editor just clear
-  // of it, on open and whenever a resize or dock toggle turns the sheet on.
-  function revealForSheet() {
-    if (!sheetMode) return;
-    const target = document.querySelector('#practice-editor, .editor-panel .code-editor, .code-editor');
-    if (!target) return;
-    const panel = document.querySelector('.coach');
-    const sheetHeight = panel && getComputedStyle(panel).position === 'fixed' ? panel.getBoundingClientRect().height : 0;
-    let top = window.innerHeight - sheetHeight;
-    let rect = target.getBoundingClientRect();
-    // A fixed-height workbench cannot scroll, so a tall sheet would sit on top
-    // of its editor. On those pages the sheet gives back exactly the height the
-    // code needs, down to a still-usable minimum.
-    if (document.documentElement.scrollHeight <= window.innerHeight + 8) {
-      const want = Math.max(240, Math.round(window.innerHeight - rect.bottom - 10));
-      if (want < sheetHeight) {
-        document.documentElement.style.setProperty('--coach-sheet', `${want}px`);
-        top = window.innerHeight - want;
-        rect = target.getBoundingClientRect();
-      }
-    }
-    if (rect.bottom <= top - 12) return;
-    // Remember where the page was so closing the tutor puts the reader back.
-    if (sheetScroll === null) sheetScroll = window.scrollY;
-    // scroll-margin (below the sticky header, above the sheet) does the work;
-    // scrollIntoView also finds the right nested scroller on phone layouts.
-    target.scrollIntoView({ block: 'start' });
-  }
-
   applyDock();
   dockButton?.addEventListener('click', () => {
-    docked = !docked;
-    try { localStorage.setItem('codefield.coach.dock', docked ? 'split' : 'overlay'); } catch {}
+    side = side === 'left' ? 'right' : 'left';
+    chosenSide = true;
+    try { localStorage.setItem('codefield.coach.side', side); } catch {}
     applyDock();
-    backdrop.hidden = docked || window.innerWidth > 1100;
-    requestAnimationFrame(revealForSheet);
   });
-  window.addEventListener('resize', () => {
-    applyDock();
-    if (aside.classList.contains('open')) {
-      backdrop.hidden = docked || window.innerWidth > 1100;
-      requestAnimationFrame(revealForSheet);
-    }
-  });
+  peekButton?.addEventListener('click', () => { peek = !peek; applyDock(); });
+
   const status = $('#coach-status');
   const log = $('#coach-log');
   const input = $('#coach-input');
@@ -716,8 +685,6 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     document.body.classList.add('coach-open');
     aside.removeAttribute('aria-hidden');
     applyDock();
-    backdrop.hidden = docked || window.innerWidth > 1100;
-    requestAnimationFrame(revealForSheet);
     renderQuick();
     if (!settings.messages.length) renderHistory();
     toggle?.setAttribute('aria-expanded','true');
@@ -725,22 +692,15 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   }
 
   function close() {
-    document.documentElement.style.removeProperty('--coach-sheet');
-    if (sheetScroll !== null) {
-      const back = sheetScroll;
-      sheetScroll = null;
-      requestAnimationFrame(() => window.scrollTo({ top: back }));
-    }
+    if (peek) { peek = false; applyDock(); }
     toggle?.setAttribute('aria-expanded','false');
     recognition?.abort();
     aside.classList.remove('open');
     document.body.classList.remove('coach-open');
     aside.setAttribute('aria-hidden', 'true');
-    backdrop.hidden = true;
   }
 
   aside.querySelector('#coach-close').onclick = close;
-  backdrop.onclick = close;
   $('#coach-new').onclick = () => {
     if (streaming) return;
     settings.messages = [];
@@ -899,7 +859,9 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       if (aside.classList.contains('open')) close();
       else open();
     }
-    if (event.key === 'Escape' && aside.classList.contains('open')) close();
+    if (event.key === 'Escape' && aside.classList.contains('open')) {
+      if (peek) { peek = false; applyDock(); } else close();
+    }
   });
 
   settings.messages = Array.isArray(settings.messages) ? settings.messages.slice(-16) : [];

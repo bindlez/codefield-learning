@@ -708,7 +708,9 @@ function appendEntry(code,result){
   output.textContent=diagnostics?[result.output,diagnostics].filter(Boolean).join('\n'):raw;
   if(output.textContent||!rubyError)div.append(output);
   if(!result.ok && !rubyError){
-    const card=renderNextMoveCard({error:result.error||diagnostics||result.stderr||'',code,language:state.language,phase:diagnostics?'compile':'run'},{onGoToLine:goToErrorLine});
+    // History keeps the summary, not the full teaching ladder: five past
+    // failures should not mean five frames open at once.
+    const card=renderNextMoveCard({error:result.error||diagnostics||result.stderr||'',language:state.language,phase:diagnostics?'compile':'run'},{onGoToLine:goToErrorLine});
     if(card)div.append(card);
   }
   if(rubyError){

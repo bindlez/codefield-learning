@@ -4,7 +4,8 @@ export const coachPanel = `
       <strong>Codefield tutor</strong><small id="coach-status" role="status">Checking connection…</small>
     </div></div>
     <div class="coach-head-actions">
-      <button type="button" class="coach-icon coach-dock" id="coach-dock" aria-label="Split view: keep the code visible" aria-pressed="true" title="Overlay the page instead">◫</button>
+      <button type="button" class="coach-icon coach-peek" id="coach-peek" aria-label="See the code behind" aria-pressed="false" title="See the code behind">◍</button>
+      <button type="button" class="coach-icon coach-dock" id="coach-dock" aria-label="Move the tutor to the left" aria-pressed="false" title="Move the tutor to the left">⇤</button>
       <button type="button" class="coach-icon" id="coach-close" aria-label="Close tutor">×</button>
     </div>
   </div>

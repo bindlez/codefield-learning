@@ -288,46 +288,95 @@ const friction = await ev(`(() => { const strip = document.querySelector('#codef
 check('small friction is named quietly after typing', friction.hidden === false && /spareValue/.test(friction.text || '') && /never used/.test(friction.text || ''), JSON.stringify(friction));
 await ev(`document.querySelector('#codefield-friction .friction-dismiss')?.click()`);
 
-// Split tutor: opening the chat must leave the editor visible, not behind it.
-await ev(`window.codefieldCoach?.open?.()`);
-await sleep(1400);
-const splitWide = await ev(`(() => {
-  const coach = document.querySelector('.coach')?.getBoundingClientRect();
-  const editor = document.querySelector('.code-editor')?.getBoundingClientRect();
-  const backdrop = document.querySelector('.coach-backdrop');
+// Floating tutor: opening the chat must not move the page at all.
+const pageBefore = await ev(`(() => {
+  const rect = s => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
   return {
-    docked: document.documentElement.classList.contains('coach-docked'),
-    open: document.querySelector('.coach')?.classList.contains('open') === true,
-    coach: coach ? [Math.round(coach.left), Math.round(coach.width)] : null,
-    editor: editor ? [Math.round(editor.left), Math.round(editor.right), Math.round(editor.width)] : null,
-    overlap: coach && editor ? Math.max(0, Math.min(coach.right, editor.right) - Math.max(coach.left, editor.left)) : null,
-    backdropHidden: backdrop ? backdrop.hidden && getComputedStyle(backdrop).display === 'none' : false,
-    layout: document.documentElement.className
+    editor: rect('.code-editor'),
+    statement: rect('.statement'),
+    chrome: [getComputedStyle(document.body).marginRight, getComputedStyle(document.body).paddingBottom],
+    scroll: [Math.round(scrollX), Math.round(scrollY)]
   };
 })()`);
-check('opening the tutor shifts the page instead of covering the code', splitWide.open === true && splitWide.docked === true && /coach-side/.test(splitWide.layout || '') && splitWide.overlap === 0 && splitWide.editor?.[2] > 260 && splitWide.backdropHidden === true, JSON.stringify(splitWide));
+await ev(`window.codefieldCoach?.open?.()`);
+await sleep(1400);
+const glass = await ev(`(() => {
+  const rect = s => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+  const panel = document.querySelector('.coach');
+  const style = getComputedStyle(panel);
+  const bg = style.backgroundColor;
+  const slash = /\\/\\s*([0-9.]+)\\s*\\)/.exec(bg);
+  const comma = /rgba\\([^)]*,\\s*([0-9.]+)\\s*\\)/.exec(bg);
+  const parts = slash ? [null, null, null, slash[1]] : comma ? [null, null, null, comma[1]] : [];
+  const box = panel.getBoundingClientRect();
+  return {
+    open: panel.classList.contains('open'),
+    side: /coach-(left|right)/.test(document.documentElement.className),
+    editor: rect('.code-editor'),
+    statement: rect('.statement'),
+    chrome: [getComputedStyle(document.body).marginRight, getComputedStyle(document.body).paddingBottom],
+    scroll: [Math.round(scrollX), Math.round(scrollY)],
+    alpha: parts.length === 4 ? Number(parts[3]) : 1,
+    bg,
+    blur: style.backdropFilter || style.webkitBackdropFilter || '',
+    inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight,
+    headerTop: Math.round(document.querySelector('body > header')?.getBoundingClientRect().top ?? 0)
+  };
+})()`);
+check('opening the tutor leaves the page exactly where it was', glass.open === true && glass.side === true && JSON.stringify(glass.editor) === JSON.stringify(pageBefore.editor) && JSON.stringify(glass.statement) === JSON.stringify(pageBefore.statement) && JSON.stringify(glass.chrome) === JSON.stringify(pageBefore.chrome) && JSON.stringify(glass.scroll) === JSON.stringify(pageBefore.scroll) && glass.headerTop === 0, JSON.stringify({ before: pageBefore, after: glass }));
+check('the tutor is see-through glass', glass.alpha < 0.95 && /blur/.test(glass.blur) && glass.inside === true, JSON.stringify({ alpha: glass.alpha, blur: glass.blur, inside: glass.inside }));
+await ev(`document.querySelector('#coach-peek')?.click()`);
+// The glass alpha animates; finish the transition before measuring it.
+await sleep(400);
+const peeked = await ev(`(() => {
+  const style = getComputedStyle(document.querySelector('.coach'));
+  const bg = style.backgroundColor;
+  const slash = /\\/\\s*([0-9.]+)\\s*\\)/.exec(bg);
+  const comma = /rgba\\([^)]*,\\s*([0-9.]+)\\s*\\)/.exec(bg);
+  const parts = slash ? [null, null, null, slash[1]] : comma ? [null, null, null, comma[1]] : [];
+  const editor = document.querySelector('.code-editor')?.getBoundingClientRect();
+  const under = editor ? document.elementFromPoint(editor.left + editor.width / 2, editor.top + 30) : null;
+  return {
+    on: document.documentElement.classList.contains('coach-peek'),
+    bg,
+    alpha: parts.length === 4 ? Number(parts[3]) : 1,
+    log: getComputedStyle(document.querySelector('.coach-log')).pointerEvents,
+    head: getComputedStyle(document.querySelector('.coach-head')).pointerEvents,
+    passes: under ? !under.closest('.coach') : null
+  };
+})()`);
+check('peek turns the tutor nearly clear and lets the code take the pointer', peeked.on === true && peeked.alpha <= 0.4 && peeked.log === 'none' && peeked.head === 'auto' && peeked.passes === true, JSON.stringify(peeked));
+await ev(`document.querySelector('#coach-peek')?.click()`);
+await sleep(250);
 for (const [width, height] of [[1024, 768], [390, 844]]) {
   await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 });
   await sleep(500);
-  const sheet = await ev(`(() => {
-    const coach = document.querySelector('.coach')?.getBoundingClientRect();
-    const editor = document.querySelector('.code-editor')?.getBoundingClientRect();
-    return coach ? {
-      top: Math.round(coach.top), left: Math.round(coach.left), h: Math.round(coach.height), w: Math.round(coach.width), vw: innerWidth, vh: innerHeight,
-      editorBottom: editor ? Math.round(editor.bottom) : null,
-      above: editor ? (editor.bottom <= coach.top + 1 || (editor.top >= 0 && editor.top <= coach.top - 120)) : null,
-      scrollY: Math.round(scrollY), scrollH: document.documentElement.scrollHeight,
-      backdropHidden: document.querySelector('.coach-backdrop')?.hidden === true,
-      layout: document.documentElement.className
+  const narrow = await ev(`(() => {
+    const box = document.querySelector('.coach')?.getBoundingClientRect();
+    return box ? {
+      inside: box.left >= 0 && box.right <= innerWidth + 0.5 && box.top >= 0 && box.bottom <= innerHeight + 0.5,
+      margin: getComputedStyle(document.body).marginRight,
+      overflow: document.documentElement.scrollWidth <= innerWidth,
+      headerTop: Math.round(document.querySelector('body > header')?.getBoundingClientRect().top ?? 0)
     } : { missing: true };
   })()`);
-  check(`at ${width}px the tutor docks below the code instead of covering it`, sheet.missing !== true && sheet.top > 200 && sheet.left >= 0 && sheet.w >= sheet.vw - 16 && sheet.above === true && sheet.backdropHidden === true && /coach-sheet/.test(sheet.layout || ''), JSON.stringify(sheet));
+  check(`at ${width}px the tutor fits the screen without pushing the page`, narrow.missing !== true && narrow.inside === true && narrow.margin === '0px' && narrow.overflow === true && narrow.headerTop === 0, JSON.stringify(narrow));
 }
 await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+await sleep(400);
 await ev(`window.codefieldCoach?.close?.()`);
 await sleep(500);
-const afterClose = await ev(`({ y: Math.round(scrollY), headerTop: Math.round(document.querySelector('body > header')?.getBoundingClientRect().top ?? 0) })`);
-check('closing the sheet restores the page position', afterClose.y <= 8, JSON.stringify(afterClose));
+const afterClose = await ev(`(() => {
+  const rect = s => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+  return {
+    editor: rect('.code-editor'),
+    statement: rect('.statement'),
+    scroll: [Math.round(scrollX), Math.round(scrollY)],
+    open: document.body.classList.contains('coach-open'),
+    hidden: document.querySelector('.coach')?.getAttribute('aria-hidden')
+  };
+})()`);
+check('closing the tutor leaves the page untouched', JSON.stringify(afterClose.editor) === JSON.stringify(pageBefore.editor) && JSON.stringify(afterClose.statement) === JSON.stringify(pageBefore.statement) && JSON.stringify(afterClose.scroll) === JSON.stringify(pageBefore.scroll) && afterClose.open === false && afterClose.hidden === 'true', JSON.stringify(afterClose));
 // Leave the editor in the state the next section expects.
 await ev(`(() => { window.codefieldEditors.activeEditor().replaceAll('console.log("kb run");'); return true; })()`);
 
@@ -444,7 +493,15 @@ await sleep(400);
 const briefBack = await readBrief();
 check('the Problem toggle restores the statement', briefBack?.hidden === false && briefBack?.stored === '0' && briefBack?.w >= 300, JSON.stringify(briefBack));
 
-// An open coach narrows the canvas but must not delete a surface.
+// The floating coach must not resize the problem canvas.
+if (await ev(`document.body.classList.contains('coach-open')`)) {
+  await ev(`document.querySelector('#coach-toggle')?.click()`);
+  await sleep(500);
+}
+const practiceBefore = await ev(`(() => {
+  const box = s => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
+  return { editor: box('#practice-editor'), statement: box('.statement') };
+})()`);
 for (let i = 0; i < 3; i += 1) {
   const open = await ev(`document.body.classList.contains('coach-open')`);
   if (open) break;
@@ -463,6 +520,7 @@ const coach = await ev(`(() => {
 check('coach opens on the problem page', coach?.open === true, JSON.stringify(coach));
 check('coach leaves the editor usable', coach?.editor?.h >= 200 && coach?.editor?.w >= 300, JSON.stringify(coach));
 check('coach keeps the statement visible', coach?.statement?.h >= 240, JSON.stringify(coach));
+check('coach does not resize the problem canvas', coach?.editor?.w === practiceBefore.editor?.[0] && coach?.editor?.h === practiceBefore.editor?.[1] && coach?.statement?.w === practiceBefore.statement?.[0] && coach?.statement?.h === practiceBefore.statement?.[1], JSON.stringify({ before: practiceBefore, after: coach }));
 
 // The panel takes 430px; the nav must scroll, not land on the header actions.
 await page('Emulation.setDeviceMetricsOverride', { width: 1215, height: 900, deviceScaleFactor: 1, mobile: false });
