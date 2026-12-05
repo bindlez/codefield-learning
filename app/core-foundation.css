@@ -1014,6 +1014,13 @@ html.coach-right :is(#coach, .coach) { right: 12px; left: auto; }
 html.coach-left :is(#coach, .coach) { left: 12px; right: auto; transform: translateX(calc(-100% - 24px)); }
 html.coach-right :is(#coach, .coach).open,
 html.coach-left :is(#coach, .coach).open { transform: none; }
+/* No free column: the panel becomes a compact bottom sheet over the page. */
+html.coach-sheet :is(#coach, .coach) {
+  top: auto; left: 8px; right: 8px; bottom: 8px; width: auto;
+  height: min(50dvh, 440px); border-radius: 16px;
+  transform: translateY(105%);
+}
+html.coach-sheet :is(#coach, .coach).open { transform: none; }
 #coach .coach-heading { min-width: 0; }
 #coach .coach-heading > div { min-width: 0; }
 #coach .coach-heading small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1031,16 +1038,6 @@ html[class*="coach-"] :is(#coach, .coach) .coach-view-switch button {
 html.coach-peek :is(#coach, .coach) { pointer-events: none; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 html.coach-peek :is(#coach, .coach) .coach-head { pointer-events: auto; }
 html.coach-peek :is(#coach, .coach) :is(.coach-log, .coach-config, .coach-form, .coach-view-switch, .coach-prompts) { opacity: 0; }
-@media (max-width: 760px) {
-  html.coach-right :is(#coach, .coach),
-  html.coach-left :is(#coach, .coach) {
-    top: auto; left: 8px; right: 8px; bottom: 8px; width: auto;
-    height: min(55dvh, 520px); border-radius: 16px;
-  }
-  html.coach-left :is(#coach, .coach) { transform: translateY(105%); }
-  html.coach-right :is(#coach, .coach).open,
-  html.coach-left :is(#coach, .coach).open { transform: none; }
-}
 
 /* ── Debug ladder: Rust-style frame, help, note, then a nudge ───────────── */
 .debug-ladder { display: grid; gap: 6px; margin-top: 2px; padding-top: 8px; border-top: 1px dashed rgba(255, 159, 183, .22); min-width: 0; }

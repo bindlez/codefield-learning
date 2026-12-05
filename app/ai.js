@@ -162,23 +162,27 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     const gapLeft = code ? Math.round(code.left - 16) : 999;
     const fitsRight = !code || gapRight >= 240;
     const fitsLeft = !code || gapLeft >= 240;
+    // With no free column at all a side strip would sit on the code, so the
+    // panel becomes the compact bottom sheet instead (still an overlay).
+    const sheetMode = code ? !fitsRight && !fitsLeft : window.innerWidth <= 760;
     let width = 404;
-    if (code) {
+    if (code && !sheetMode) {
       if (chosenSide && ((side === 'right' && fitsRight) || (side === 'left' && fitsLeft))) {
         width = Math.min(404, side === 'right' ? gapRight : gapLeft);
       } else if (fitsRight && (!fitsLeft || gapRight >= gapLeft)) {
         side = 'right';
         width = Math.min(404, gapRight);
-      } else if (fitsLeft) {
+      } else {
         side = 'left';
         width = Math.min(404, gapLeft);
-      } else {
-        side = gapRight >= gapLeft ? 'right' : 'left';
-        width = 240;
       }
     }
+    document.documentElement.classList.toggle('coach-sheet', sheetMode);
     if (dockButton) {
-      const otherFits = side === 'right' ? fitsLeft : fitsRight;
+      const otherFits = !sheetMode && (side === 'right' ? fitsLeft : fitsRight);
+      // A switch with nowhere to go is not a control; hide it rather than
+      // showing a button that can never act.
+      dockButton.hidden = !otherFits;
       dockButton.disabled = !otherFits;
       dockButton.setAttribute('aria-disabled', String(!otherFits));
       if (!otherFits) dockButton.title = 'No room beside the code on that side';

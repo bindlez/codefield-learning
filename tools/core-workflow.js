@@ -353,7 +353,7 @@ const peeked = await ev(`(() => {
 check('peek turns the tutor nearly clear and lets the code take the pointer', peeked.on === true && peeked.alpha <= 0.4 && peeked.log === 'none' && peeked.head === 'auto' && peeked.passes === true, JSON.stringify(peeked));
 await ev(`document.querySelector('#coach-peek')?.click()`);
 await sleep(250);
-for (const [width, height] of [[1024, 768], [390, 844]]) {
+for (const [width, height] of [[1024, 768], [800, 900], [390, 844]]) {
   await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 });
   await sleep(500);
   const narrow = await ev(`(() => {
@@ -362,11 +362,13 @@ for (const [width, height] of [[1024, 768], [390, 844]]) {
       inside: box.left >= 0 && box.right <= innerWidth + 0.5 && box.top >= 0 && box.bottom <= innerHeight + 0.5,
       overlap: (() => { const e = document.querySelector('.code-input')?.getBoundingClientRect(); return e ? Math.max(0, Math.round(Math.min(box.right, e.right) - Math.max(box.left, e.left))) : null; })(),
       margin: getComputedStyle(document.body).marginRight,
+      sheet: document.documentElement.classList.contains('coach-sheet'),
       overflow: document.documentElement.scrollWidth <= innerWidth,
       headerTop: Math.round(document.querySelector('body > header')?.getBoundingClientRect().top ?? 0)
     } : { missing: true };
   })()`);
-  check(`at ${width}px the tutor fits the screen without pushing the page`, narrow.missing !== true && narrow.inside === true && narrow.margin === '0px' && narrow.overflow === true && narrow.headerTop === 0 && (width <= 500 || narrow.overlap === 0), JSON.stringify(narrow));
+  check(`at ${width}px the tutor fits the screen without pushing the page`, narrow.missing !== true && narrow.inside === true && narrow.margin === '0px' && narrow.overflow === true && narrow.headerTop === 0 && (narrow.sheet === true || narrow.overlap === 0), JSON.stringify(narrow));
+  if (width === 800) check('with no free column the tutor becomes a bottom sheet', narrow.sheet === true, JSON.stringify(narrow));
 }
 await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
 await sleep(400);
@@ -677,7 +679,7 @@ await ev(`document.querySelector('.brain-nudge[data-brain-live] .brain-dismiss')
 await sleep(200);
 
 // The pill is fixed: it must stay on screen at tablet and phone widths too.
-for (const [width, height] of [[1024, 768], [390, 844]]) {
+for (const [width, height] of [[1024, 768], [800, 900], [390, 844]]) {
   await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 });
   await sleep(400);
   await ev(`document.dispatchEvent(new CustomEvent('codefield:brain-state', { detail: { kind: 'error', code: 'probe-${width}', title: 'Placement probe', host: document.querySelector('.practice-result-pane') || document.querySelector('#results') } }))`);
