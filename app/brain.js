@@ -3,7 +3,7 @@ import {lazyCoach} from './lazy-coach.js';
 import {BRAIN_EVENT,brainActions,publishBrainState,proposalSource,changeSummary,applyReviewedProposal} from './brain-model.js';
 
 const style=document.createElement('link'); style.rel='stylesheet';
-style.href=new URL('./brain.css?v=20261204-5',import.meta.url).href; document.head.append(style);
+style.href=new URL('./brain.css?v=20261204-6',import.meta.url).href; document.head.append(style);
 let evidence=null;
 const mode=()=>location.pathname.includes('learn')?'lesson':location.pathname.includes('problem')||location.pathname.includes('practice')?'practice':'playground';
 function pageContext() {
@@ -88,6 +88,9 @@ function renderNudge(state) {
   const card = document.createElement('section');
   card.className = 'brain-nudge';
   card.setAttribute('aria-label', 'Brain next step');
+  // Appears seconds after the last action: announce it instead of showing up
+  // silently for a screen reader.
+  card.setAttribute('role', 'status');
   card.dataset.brainLive = '1';
   card.dataset.brainKind = state.kind;
   card.brainCode = state.code;

@@ -444,6 +444,11 @@ html body :is(.compact-runner-state, .live-output-label, .run-stage-chip,
   line-height: 1.35 !important;
 }
 html body :is(.compact-runner, .execution-rail) p { font-size: 11px !important; }
+/* The failure guidance's own labels were the smallest text on the page. */
+html body :is(.next-move-where b, .next-move-do b) { font-size: 10.5px !important; }
+html body .next-move .label, html body .practice-result-pane .label,
+html body .practice-result-pane .badge { font-size: 10.5px !important; }
+html body .next-move-quiet { min-height: 24px; }
 html body .compact-runner-title > span { font-size: 10.5px !important; }
 html body .workbench-head :is(span, small) { font-size: 10.5px !important; }
 html body .workbench-lesson span { font-size: 10.5px !important; }

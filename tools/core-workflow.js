@@ -512,6 +512,30 @@ check('practice help offer is a visible pill outside the result pane', practiceO
 await ev(`document.querySelector('.brain-nudge[data-brain-live] .brain-dismiss')?.click()`);
 await sleep(200);
 
+// The pill is fixed: it must stay on screen at tablet and phone widths too.
+for (const [width, height] of [[1024, 768], [390, 844]]) {
+  await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+  await sleep(400);
+  await ev(`document.dispatchEvent(new CustomEvent('codefield:brain-state', { detail: { kind: 'error', code: 'probe-${width}', title: 'Placement probe', host: document.querySelector('.practice-result-pane') || document.querySelector('#results') } }))`);
+  await sleep(13000);
+  const pill = await ev(`(() => {
+    const card = document.querySelector('.brain-nudge[data-brain-live]');
+    if (!card) return { found: false };
+    const r = card.getBoundingClientRect();
+    return {
+      found: true,
+      insideResult: Boolean(card.closest('.practice-result-pane, .output-panel, .checkpoint-result')),
+      inViewport: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5,
+      coversStatement: (() => { const s = document.querySelector('.statement')?.getBoundingClientRect(); return s ? !(r.right <= s.left || r.left >= s.right || r.bottom <= s.top || r.top >= s.bottom) : false; })(),
+      h: Math.round(r.height), w: Math.round(r.width)
+    };
+  })()`);
+  check(`practice help pill stays on screen at ${width}`, pill.found === true && pill.insideResult === false && pill.inViewport === true && pill.coversStatement === false && pill.h <= 160, JSON.stringify(pill));
+  await ev(`document.querySelector('.brain-nudge[data-brain-live] .brain-dismiss')?.click()`);
+  await sleep(200);
+}
+await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+
 // Learn must never stack a 2400px lesson above a locked viewport again.
 for (const [width, height] of [[900, 800], [430, 932]]) {
   await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
