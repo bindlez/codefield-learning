@@ -867,8 +867,9 @@ html body.playground-page .code-map .code-map-body {
   gap: 12px !important;
   margin: 0 !important;
 }
+html body.playground-page .code-map .code-map-body { flex-wrap: wrap !important; }
 html body.playground-page .code-map .code-map-body > div { display: flex !important; align-items: center !important; gap: 6px !important; min-width: 0; }
-html body.playground-page .code-map .code-map-body > div:first-child { flex: 0 0 auto; }
+html body.playground-page .code-map .code-map-body > div:first-child { flex: 1 1 auto; }
 html body.playground-page .code-map .code-map-body > div:last-child { flex: 1 1 auto; }
 html body.playground-page .code-map .selected-caption {
   flex: none;
@@ -879,11 +880,10 @@ html body.playground-page .code-map .selected-caption {
 }
 html body.playground-page .code-map .code-map-chips {
   display: flex !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
   gap: 4px !important;
   min-width: 0;
-  overflow-x: auto !important;
-  overflow-y: hidden !important;
+  overflow: visible !important;
 }
 html body.playground-page .code-map .map-chip {
   flex: none;

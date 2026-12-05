@@ -217,6 +217,15 @@ check('live values resolve a computed binding before a run', liveJs?.live === 't
 check('the code map shows live values, not only names', /prices/.test(liveJs.map) && /\[12,5,20\]/.test(liveJs.map) && /affordable/.test(liveJs.map), liveJs.map);
 const liveBare = await typeLive('javascript', 'const prices = [12, 5, 20];\n\nprices.filter(p => p > 5).map(p => p * 10)');
 check('a bare line previews its own result while typing', /prices\.filter/.test(liveBare.current) && /\[120,200\]/.test(liveBare.current) && /Typing preview/.test(liveBare.current), JSON.stringify(liveBare));
+const caretMove = await ev(`(() => new Promise(resolve => {
+  const ed = window.codefieldEditors.activeEditor();
+  ed.replaceAll('1 + 2');
+  const input = document.querySelector('#editor textarea');
+  input.focus(); input.setSelectionRange(1, 1);
+  input.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'ArrowLeft' }));
+  setTimeout(() => { const el = document.querySelector('.editor-current-value'); resolve({ text: el?.textContent?.replace(/\\s+/g, ' ').trim(), live: el?.dataset.live, caret: input.selectionStart }); }, 140);
+}))()`);
+check('the current value follows the caret within a line', caretMove?.caret === 1 && /1 → 1/.test(caretMove.text) && !/1 \+ 2 → 3/.test(caretMove.text), JSON.stringify(caretMove));
 const liveRuby = await typeLive('ruby', 'nums = [1, 2, 3]\nbig = nums.map { |n| n * 2 }\ntotal = nums.sum');
 check('live values resolve Ruby blocks before a run', /total = 6/.test(liveRuby.current) && /Typing preview/.test(liveRuby.current), JSON.stringify(liveRuby));
 const livePython = await typeLive('python', 'nums = [1, 2, 3]\ntotal = sum(nums)\nbig = total * 2');

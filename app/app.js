@@ -182,7 +182,7 @@ function updateCodeMap(){
  if(!editor)return;const source=editor.getValue(),vars=inferVariables(source,source.length,state.language),live=visibleBindings(source,state.language,editor.getObservedValues?.()),mount=$('#code-map-vars');mount.replaceChildren();
  const entries=new Map(vars);
  for(const [name,entry] of live)if(!entries.has(name)&&entry?.known)entries.set(name,liveTypeName(entry.value));
- for(const [name,type] of [...entries.entries()].slice(-24)){const button=document.createElement('button');button.type='button';button.className='map-chip';button.dataset.type=type;const label=document.createElement('span');label.textContent=`${name} · ${type}`;button.append(label);const known=live.get(name);if(known?.known){const raw=JSON.stringify(known.value)??String(known.value);const code=document.createElement('code');code.className='map-chip-live';code.textContent=raw.length>24?raw.slice(0,23)+'…':raw;code.title=`${name} = ${raw}`;button.append(code);button.title=`${name} = ${raw}`}else button.title=`Inspect ${name}`;button.onclick=()=>inspectSelection(name);const jump=document.createElement('button');jump.type='button';jump.className='map-chip';jump.textContent='↗';jump.setAttribute('aria-label','Select assignment for '+name);jump.onclick=()=>{const source=editor.getValue();const match=source.match(new RegExp('(?:^|\\n)\\s*(?:let\\s+(?:mut\\s+)?|const\\s+|var\\s+)?'+name+'\\s*(?::[^=]+)?='));if(match){const pos=match.index+match[0].indexOf(name);editor.focus();const input=document.querySelector('#editor textarea');input.setSelectionRange(pos,pos+name.length);inspectSelection(name)}};mount.append(button,jump)}
+ for(const [name,type] of [...entries.entries()].slice(-24)){const known=live.get(name);const shownType=known?.known?liveTypeName(known.value):type;const button=document.createElement('button');button.type='button';button.className='map-chip';button.dataset.type=shownType;const label=document.createElement('span');label.textContent=`${name} · ${shownType}`;button.append(label);if(known?.known){const raw=JSON.stringify(known.value)??String(known.value);const code=document.createElement('code');code.className='map-chip-live';code.textContent=raw.length>24?raw.slice(0,23)+'…':raw;code.title=`${name} = ${raw}`;button.append(code);button.title=`${name} = ${raw}`}else button.title=`Inspect ${name}`;button.onclick=()=>inspectSelection(name);const jump=document.createElement('button');jump.type='button';jump.className='map-chip';jump.textContent='↗';jump.setAttribute('aria-label','Select assignment for '+name);jump.onclick=()=>{const source=editor.getValue();const match=source.match(new RegExp('(?:^|\\n)\\s*(?:let\\s+(?:mut\\s+)?|const\\s+|var\\s+)?'+name+'\\s*(?::[^=]+)?='));if(match){const pos=match.index+match[0].indexOf(name);editor.focus();const input=document.querySelector('#editor textarea');input.setSelectionRange(pos,pos+name.length);inspectSelection(name)}};mount.append(button,jump)}
    if(!mount.childElementCount){const empty=document.createElement('span');empty.className='map-empty';empty.textContent='Variables appear as you write.';mount.append(empty)}
   syncExpressionPath();
 }
@@ -892,13 +892,14 @@ let previewController;
 const recentPreviews=new Map();
 function stopLivePreview(){liveTraceToken++;previewController?.abort();previewController=null;clearTimeout(previewTimer);clearTimeout(previewTimeout);if(previewWorker)previewWorker.terminate();previewWorker=null}
 function showRunValues(result) {
- if (!editor.valueHistory || !Array.isArray(result.observations)) return;
- editor.valueHistory.show(result.observations, result.observationsLimited);
+ if (!Array.isArray(result.observations)) return;
+ editor.valueHistory?.show(result.observations, result.observationsLimited);
  const latest = new Map();
  for (const entry of result.observations) {
    if (!['Result', 'Block result', 'Method result'].includes(entry.name)) latest.set(entry.name, entry);
  }
    editor.setObservedValues([...latest.values()], 'Last observed');
+  updateCodeMap();
   // If the selected value came from an older program, move the method dock to
   // a value that exists in the new one. A still-valid explicit selection is
   // left alone, so browsing methods is not interrupted by an auto-run.

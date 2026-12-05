@@ -135,7 +135,7 @@ export function createEditor(target,options) {
     // the caret still sits on a receiver in the right-hand side.
     const assignment=caret>=(lineEnd<0?source.length:lineEnd)?currentLine.match(/^\s*(?:(?:let|const|var|auto|final|int|long|short|byte|double|float|bool|boolean|string|String|char)\s+)?(?:mut\s+)?([A-Za-z_$][\w$]*)\b[^=]*?(?<![<>!])=(?!=|>)/)?.[1]:'';
     const name=force && values.has(valueName.value)?valueName.value:assignment && values.has(assignment)?assignment:current?.receiver && values.has(current.receiver)?current.receiver:names.at(-1);
-    const next=JSON.stringify([name,names,[...all],values.get(name),current?.chain,currentLine]);
+    const next=JSON.stringify([name,names,[...all],values.get(name),current?.chain,currentLine,preview?.expression,preview?.after,preview?.assignment]);
     if(next===snapshot&&!force)return;
     snapshot=next;latestBindings=values;
     allList.replaceChildren();
@@ -167,7 +167,7 @@ export function createEditor(target,options) {
     valueName.value=name;
     const binding=values.get(name);
     const inferredType=new Map(inferVariables(source,caret,language)).get(name);
-    const type=inferredType || (binding.known?valueTypeName(binding.value):'Unknown');
+    const type=binding.known?valueTypeName(binding.value):(inferredType || 'Unknown');
     valueType.textContent='Type · '+type;
     if(barePreview){
       const text=barePreview.expression+' → '+(JSON.stringify(barePreview.after)??String(barePreview.after));
@@ -348,7 +348,7 @@ export function createEditor(target,options) {
   }
   const wakeExpression=()=>{userEngaged=true;updateExpression();};
   if(has('preview')){
-    expressionCard=document.createElement('div');expressionCard.className='expression-preview';expressionCard.setAttribute('aria-live','polite');expressionCard.hidden=true;host.append(expressionCard);
+    expressionCard=document.createElement('div');expressionCard.className='expression-preview';expressionCard.setAttribute('aria-live','off');expressionCard.hidden=true;host.append(expressionCard);
     host.addEventListener('input',wakeExpression);host.addEventListener('keyup',wakeExpression);host.addEventListener('click',wakeExpression);
     queueMicrotask(updateExpression);
   }

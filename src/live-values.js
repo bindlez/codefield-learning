@@ -17,6 +17,7 @@ const ok = value => ({ known: true, value });
 
 function truthy(value, language) {
   if (language === 'ruby') return value !== false && value !== null && value !== undefined;
+  if (language === 'python') return !(value === false || value === null || value === undefined || value === 0 || value === '' || (Array.isArray(value) && value.length === 0) || (value && typeof value === 'object' && Object.keys(value).length === 0));
   return Boolean(value);
 }
 
@@ -72,7 +73,30 @@ const arrayMethods = new Map([
 
 const mutators = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'sort!', 'reverse!', 'append',
   'extend', 'insert', 'clear', 'update', 'delete', 'delete_at', 'concat!', 'fill', 'remove', 'popitem',
-  'setdefault', 'reverse_each', 'each!']);
+  'setdefault', 'reverse_each', 'each!', 'upcase!', 'downcase!', 'strip!', 'gsub!', 'sub!', 'map!',
+  'select!', 'reject!', 'replace', 'shift!']);
+
+// Only operations that exist in the selected language are allowed. The method
+// tables below contain the union of three languages; this gate keeps a Ruby
+// shortcut such as `.sum` from being reported as a JavaScript value.
+const ALLOWED = {
+  javascript: {
+    string: new Set(['touppercase', 'tolowercase', 'trim', 'trimstart', 'trimend', 'split', 'slice', 'includes', 'startswith', 'endswith', 'indexof', 'tostring', 'at']),
+    array: new Set(['length', 'join', 'reverse', 'sort', 'slice', 'map', 'filter', 'reduce', 'find', 'some', 'every', 'includes', 'indexof', 'concat', 'flatmap', 'at']),
+    object: new Set(), number: new Set()
+  },
+  python: {
+    string: new Set(['upper', 'lower', 'capitalize', 'title', 'strip', 'lstrip', 'rstrip', 'split', 'splitlines', 'join', 'startswith', 'endswith', 'index', 'find', 'count', 'slice', 'tostring']),
+    array: new Set(['count', 'index']),
+    object: new Set(['keys', 'values', 'items']), number: new Set()
+  },
+  ruby: {
+    string: new Set(['upcase', 'downcase', 'capitalize', 'swapcase', 'title', 'strip', 'lstrip', 'rstrip', 'chomp', 'split', 'lines', 'chars', 'join', 'include?', 'start_with?', 'end_with?', 'index', 'slice', 'reverse', 'to_i', 'to_f', 'to_s', 'bytes', 'length', 'size', 'empty?', 'upcase!', 'downcase!']),
+    array: new Set(['length', 'size', 'count', 'first', 'last', 'at', 'join', 'reverse', 'sort', 'uniq', 'compact', 'flatten', 'sum', 'min', 'max', 'include?', 'index', 'map', 'collect', 'filter', 'select', 'reject', 'each', 'flat_map', 'reduce', 'inject', 'find', 'detect', 'some', 'any?', 'every', 'all?', 'none?', 'slice', 'take', 'drop', 'concat', 'to_a', 'empty?', 'push', 'pop', 'shift', 'unshift', 'clear', 'sort!', 'reverse!']),
+    object: new Set(['keys', 'values', 'entries', 'length', 'empty', 'includes', 'toarray', 'toobject']), number: new Set(['abs', 'round', 'floor', 'ceil', 'even', 'odd', 'positive', 'negative', 'zero', 'toint', 'tofloat', 'tostring'])
+  }
+};
+function allowedFor(language, kind) { return (ALLOWED[language] || ALLOWED.ruby)[kind]; }
 
 function identifierStart(ch) { return Boolean(ch) && /[A-Za-z_$]/.test(ch); }
 function identifierPart(ch) { return Boolean(ch) && /[A-Za-z0-9_$]/.test(ch); }
@@ -101,14 +125,31 @@ function stringValue(raw, language) {
   const quote = raw[0], body = raw.slice(1, -1);
   if (quote === '`' && body.includes('${')) fail();
   if (body.includes('#{')) fail();
+  const escapes = { n: '\n', t: '\t', r: '\r', '\\': '\\', '"': '"', "'": "'", '`': '`', b: '\b', f: '\f', v: '\v', 0: '\0' };
   let out = '';
   for (let i = 0; i < body.length; i += 1) {
     const ch = body[i];
     if (ch !== '\\') { out += ch; continue; }
     const next = body[++i];
     if (next === undefined) fail();
-    if (language === 'ruby' && !['\\', "'", '"', 'n', 't', 'r'].includes(next)) { out += '\\' + next; continue; }
-    out += ({ n: '\n', t: '\t', r: '\r', '\\': '\\', '"': '"', "'": "'", '`': '`', b: '\b', f: '\f', v: '\v', 0: '\0' })[next] ?? next;
+    if (next === 'x' && ['python', 'javascript', 'ruby'].includes(language)) {
+      const hex = body.slice(i + 1, i + 3);
+      if (!/^[0-9a-fA-F]{2}$/.test(hex)) fail();
+      out += String.fromCharCode(parseInt(hex, 16)); i += 2; continue;
+    }
+    if (next === 'u' && ['python', 'javascript', 'ruby'].includes(language)) {
+      if (language === 'ruby' && body[i + 1] === '{') {
+        const close = body.indexOf('}', i + 2);
+        const hex = close < 0 ? '' : body.slice(i + 2, close);
+        if (!/^[0-9a-fA-F]{1,6}$/.test(hex)) fail();
+        out += String.fromCodePoint(parseInt(hex, 16)); i = close; continue;
+      }
+      const hex = body.slice(i + 1, i + 5);
+      if (!/^[0-9a-fA-F]{4}$/.test(hex)) fail();
+      out += String.fromCharCode(parseInt(hex, 16)); i += 4; continue;
+    }
+    if (language === 'python' && !(next in escapes)) { out += '\\' + next; continue; }
+    out += escapes[next] ?? next;
   }
   return out;
 }
@@ -168,8 +209,10 @@ class Reader {
     for (;;) {
       this.spend();
       this.skip();
-      if (this.match('||') || this.matchWord('or')) left = this.truthyValue(left) ? left : this.andExpression();
-      else break;
+      if (this.match('||') || this.matchWord('or')) {
+        const right = this.andExpression();
+        left = this.truthyValue(left) ? left : right;
+      } else break;
     }
     return left;
   }
@@ -181,8 +224,10 @@ class Reader {
     for (;;) {
       this.spend();
       this.skip();
-      if (this.match('&&') || this.matchWord('and')) left = this.truthyValue(left) ? this.equality() : left;
-      else break;
+      if (this.match('&&') || this.matchWord('and')) {
+        const right = this.equality();
+        left = this.truthyValue(left) ? right : left;
+      } else break;
     }
     return left;
   }
@@ -194,11 +239,22 @@ class Reader {
       this.skip();
       if (this.match('===')) left = this.strictEqual(left, this.comparison());
       else if (this.match('!==')) left = !this.strictEqual(left, this.comparison());
-      else if (this.match('==')) left = same(left, this.comparison());
-      else if (this.match('!=')) left = !same(left, this.comparison());
+      else if (this.match('==')) left = this.equal(left, this.comparison());
+      else if (this.match('!=')) left = !this.equal(left, this.comparison());
       else break;
     }
     return left;
+  }
+
+  equal(a, b) {
+    if (this.language === 'javascript') {
+      if (a === b) return true;
+      if ((a && typeof a === 'object') || (b && typeof b === 'object')) return false;
+      if (typeof a === 'number' && typeof b === 'string') return a === Number(b);
+      if (typeof a === 'string' && typeof b === 'number') return Number(a) === b;
+      return false;
+    }
+    return same(a, b);
   }
 
   comparison() {
@@ -219,13 +275,7 @@ class Reader {
     return left;
   }
 
-  strictEqual(a, b) {
-    if (Array.isArray(a) || (a && typeof a === 'object') || Array.isArray(b) || (b && typeof b === 'object')) {
-      if (Array.isArray(a) || Array.isArray(b)) fail();
-      return a === b;
-    }
-    return a === b;
-  }
+  strictEqual(a, b) { return a === b; }
 
   compare(a, b, op) {
     if (typeof a === 'number' && typeof b === 'number') return op === '<' ? a < b : op === '<=' ? a <= b : op === '>' ? a > b : a >= b;
@@ -234,6 +284,16 @@ class Reader {
   }
 
   includes(needle, haystack) {
+    if (this.language === 'ruby') fail();
+    if (this.language === 'javascript') {
+      if (Array.isArray(haystack)) {
+        const key = String(needle);
+        if (/^(?:0|[1-9]\d*)$/.test(key)) return Number(key) < haystack.length;
+        return key === 'length' || Object.hasOwn(haystack, key);
+      }
+      if (haystack && typeof haystack === 'object') return Object.hasOwn(haystack, String(needle));
+      fail();
+    }
     if (typeof haystack === 'string') return haystack.includes(String(needle));
     if (Array.isArray(haystack)) return haystack.some(item => same(item, needle));
     if (haystack && typeof haystack === 'object') return Object.hasOwn(haystack, String(needle));
@@ -341,16 +401,12 @@ class Reader {
         const name = this.identifierName();
         this.skip();
         if (this.peek() === '(') value = this.method(value, name, this.arguments());
-        else {
+        else if (this.language === 'ruby' && this.peek() === '{') {
           // Ruby lets a block follow a parenless call: nums.select { |n| ... }
-          let args = [];
-          if (this.language === 'ruby' && this.peek() === '{') {
-            const block = this.callback();
-            if (!block) fail();
-            args = [block];
-          }
-          value = this.method(value, name, args);
-        }
+          const block = this.callback();
+          if (!block) fail();
+          value = this.method(value, name, [block]);
+        } else value = this.property(value, name);
       } else if (this.match('[')) {
         value = this.index(value);
       } else break;
@@ -380,10 +436,7 @@ class Reader {
     if (ch === '[') return this.array();
     if (ch === '{') return this.object();
     if (ch === '"' || ch === "'" || ch === '`') return this.string();
-    if (this.language === 'ruby' && ch === ':' && identifierStart(this.peek(1))) {
-      this.i += 1;
-      return this.identifierName();
-    }
+    if (this.language === 'ruby' && ch === ':' && identifierStart(this.peek(1))) fail();
     if (this.language === 'ruby' && ch === '%' && this.peek(1) === 'w') return this.words();
     if (digit(ch) || (ch === '.' && digit(this.peek(1)))) return this.number();
     if (identifierStart(ch)) return this.identifier();
@@ -496,11 +549,7 @@ class Reader {
       const args = this.arguments();
       return this.call(name, args);
     }
-    if (name === 'Math' && this.language === 'javascript') {
-      this.skip();
-      this.expect('.');
-      return { __namespace: 'Math' };
-    }
+    if (name === 'Math' && this.language === 'javascript') return { __namespace: 'Math' };
     if (this.bindings.has(name)) return this.bindings.get(name);
     if (name === 'Infinity') return Number.POSITIVE_INFINITY;
     fail();
@@ -655,77 +704,76 @@ class Reader {
   }
 
   call(name, args) {
-    const language = this.language;
-    const method = name.toLowerCase();
     const first = args[0];
-    if (method === 'len' && language === 'python' && args.length === 1) return this.length(first);
-    if (method === 'abs' && args.length === 1 && typeof first === 'number') return Math.abs(first);
-    if (method === 'round' && args.length >= 1 && typeof first === 'number') return this.round(first, args[1]);
-    if (method === 'sum' && args.length === 1 && Array.isArray(first)) return this.arraySum(first);
-    if (method === 'sorted' && language === 'python' && args.length === 1) return this.sortArray(first, []);
-    if (method === 'min' && args.length) return this.minMax(args, 'min');
-    if (method === 'max' && args.length) return this.minMax(args, 'max');
-    if (method === 'str' && language === 'python' && args.length === 1) return this.toString(first);
-    if (method === 'int' && args.length === 1) return this.toInteger(first);
-    if (method === 'float' && args.length === 1) return this.toFloat(first);
-    if (method === 'integer' && language === 'ruby' && args.length === 1) return this.toInteger(first);
-    if (method === 'float' && language === 'ruby' && args.length === 1) return this.toFloat(first);
-    if (method === 'number' && language === 'javascript' && args.length === 1) return this.toFloat(first);
-    if (method === 'string' && language === 'javascript' && args.length === 1) return this.toString(first);
-    if (method === 'boolean' && language === 'javascript' && args.length === 1) return Boolean(first);
-    if (method === 'bool' && language === 'python' && args.length === 1) return Boolean(first);
-    if (method === 'list' && language === 'python' && args.length <= 1) return args.length ? this.toArray(first) : [];
-    if (method === 'reverse' && language === 'python' && args.length === 1) return this.reverse(args[0]);
-    if (method === 'sorted' && args.length === 1) return this.sortArray(first, []);
-    if (method === 'abs' && args.length === 1) return Math.abs(first);
+    if (this.language === 'python') {
+      if (name === 'len' && args.length === 1) return this.length(first);
+      if (name === 'abs' && args.length === 1 && typeof first === 'number') return Math.abs(first);
+      if (name === 'round' && args.length >= 1 && typeof first === 'number') return this.round(first, args[1]);
+      if (name === 'sum' && args.length === 1 && Array.isArray(first)) return this.arraySum(first);
+      if (name === 'sorted' && args.length === 1) return this.sortArray(first, []);
+      if (name === 'min' && args.length) return this.minMax(args, 'min');
+      if (name === 'max' && args.length) return this.minMax(args, 'max');
+      if (name === 'str' && args.length === 1) return this.toString(first);
+      if (name === 'int' && args.length === 1) return this.toInteger(first);
+      if (name === 'float' && args.length === 1) return this.toFloat(first);
+      if (name === 'bool' && args.length === 1) return truthy(first, 'python');
+      if (name === 'list' && args.length <= 1) return args.length ? this.toArray(first) : [];
+      fail();
+    }
+    if (this.language === 'ruby') {
+      if (name === 'Integer' && args.length === 1) return this.toInteger(first);
+      if (name === 'Float' && args.length === 1) return this.toFloat(first);
+      if (name === 'Array' && args.length === 1) return this.toArray(first);
+      fail();
+    }
+    if (name === 'Number' && args.length === 1) return this.toFloat(first);
+    if (name === 'String' && args.length === 1) return this.toString(first);
+    if (name === 'Boolean' && args.length === 1) return truthy(first, 'javascript');
     fail();
   }
 
   property(value, name) {
     if (value && value.__namespace === 'Math') fail();
-    if (typeof value === 'string' && name === 'length') return [...value].length;
-    if (Array.isArray(value) && name === 'length') return value.length;
-    if (value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(value, name)) return value[name];
-    const lower = name.toLowerCase();
-    if (typeof value === 'string') {
-      const op = stringMethods.get(lower);
-      if (op) return this.stringOp(value, op, []);
+    if (this.language === 'javascript') {
+      if (typeof value === 'string' && name === 'length') return [...value].length;
+      if (Array.isArray(value) && name === 'length') return value.length;
+      if (value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(value, name)) return value[name];
+      fail();
     }
-    if (Array.isArray(value)) {
-      const op = arrayMethods.get(lower);
-      if (op && !['sort', 'reverse'].includes(op)) return this.arrayOp(value, op, [], name);
-    }
-    if (typeof value === 'number') {
-      const op = arrayMethods.get(lower) || stringMethods.get(lower);
-      if (!op) fail();
-      if (['even', 'odd', 'positive', 'negative', 'zero', 'abs', 'round', 'floor', 'ceil', 'toString'].includes(op)) return this.numberOp(value, op, []);
+    if (this.language === 'ruby') {
+      if (value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(value, name)) return value[name];
+      return this.method(value, name, []);
     }
     fail();
   }
 
   method(value, name, args) {
     if (value && value.__namespace === 'Math') return this.math(name, args);
+    const key = name.toLowerCase();
     if (typeof value === 'string') {
-      const op = stringMethods.get(name.toLowerCase());
+      if (!allowedFor(this.language, 'string').has(key)) fail();
+      if (key === 'bytes' && this.language === 'ruby') return new TextEncoder().encode(value).length;
+      if (mutators.has(key)) fail();
+      const op = stringMethods.get(key);
       if (op) return this.stringOp(value, op, args);
-      if (name === 'bytes') return new TextEncoder().encode(value).length;
       fail();
     }
     if (Array.isArray(value)) {
-      const op = arrayMethods.get(name.toLowerCase());
-      if (op) {
-        if (mutators.has(name)) fail();
-        return this.arrayOp(value, op, args, name);
-      }
+      if (!allowedFor(this.language, 'array').has(key)) fail();
+      if (mutators.has(key) || (this.language === 'python' && ['sort', 'reverse', 'append', 'extend', 'insert', 'remove', 'pop', 'clear'].includes(key))) fail();
+      const op = arrayMethods.get(key);
+      if (op) return this.arrayOp(value, op, args, name);
       fail();
     }
     if (value && typeof value === 'object') {
-      const op = arrayMethods.get(name.toLowerCase()) || stringMethods.get(name.toLowerCase());
+      if (!allowedFor(this.language, 'object').has(key)) fail();
+      const op = arrayMethods.get(key) || stringMethods.get(key);
       if (op) return this.objectOp(value, op, args, name);
       fail();
     }
     if (typeof value === 'number') {
-      const op = arrayMethods.get(name.toLowerCase()) || stringMethods.get(name.toLowerCase());
+      if (!allowedFor(this.language, 'number').has(key)) fail();
+      const op = arrayMethods.get(key) || stringMethods.get(key);
       if (op) return this.numberOp(value, op, args);
     }
     fail();
@@ -776,10 +824,20 @@ class Reader {
   }
 
   round(value, precision) {
-    if (typeof value !== 'number') fail();
-    if (precision === undefined) return Math.round(value);
-    const factor = 10 ** Number(precision);
-    return Math.round(value * factor) / factor;
+    if (typeof value !== 'number' || !Number.isFinite(value)) fail();
+    const places = precision === undefined ? 0 : Number(precision);
+    if (!Number.isInteger(places) || places < 0 || places > 15) fail();
+    if (places > 0) {
+      const factor = 10 ** places;
+      return this.round(value * factor, 0) / factor;
+    }
+    if (this.language === 'python') {
+      const lower = Math.floor(value), upper = Math.ceil(value);
+      if (value - lower === 0.5) return lower % 2 === 0 ? lower : upper;
+      return Math.round(value);
+    }
+    if (this.language === 'ruby') return value < 0 ? -Math.floor(-value + 0.5) : Math.floor(value + 0.5);
+    return Math.round(value);
   }
 
   numberOp(value, op, args) {
@@ -816,9 +874,9 @@ class Reader {
     if (op === 'toFloat') return this.toFloat(value);
     if (op === 'even' || op === 'odd' || op === 'positive' || op === 'negative' || op === 'zero') fail();
     if (op === 'split') {
-      if (args.length === 0) return value.trim() ? value.trim().split(/\s+/) : [];
+      if (args.length === 0) return this.limitArray(value.trim() ? value.trim().split(/\s+/) : []);
       if (typeof args[0] !== 'string') fail();
-      return value.split(args[0]);
+      return this.limitArray(value.split(args[0]));
     }
     if (op === 'join') {
       if (args.length !== 1 || !Array.isArray(args[0])) fail();
@@ -828,8 +886,8 @@ class Reader {
       if (text.length > MAX_STRING) fail();
       return text;
     }
-    if (op === 'lines') return value.split(/\r?\n/);
-    if (op === 'chars') { if (args.length) fail(); return [...value]; }
+    if (op === 'lines') return this.limitArray(value.split(/\r?\n/));
+    if (op === 'chars') { if (args.length) fail(); return this.limitArray([...value]); }
     if (op === 'includes') {
       if (args.length !== 1) fail();
       return value.includes(args[0]);
@@ -900,8 +958,16 @@ class Reader {
       if (!list.every(item => typeof item === 'number' || typeof item === 'string')) fail();
       return op === 'min' ? list.reduce((a, b) => (a < b ? a : b)) : list.reduce((a, b) => (a > b ? a : b));
     }
-    if (op === 'includes') { if (args.length !== 1) fail(); return list.some(item => same(item, args[0])); }
-    if (op === 'indexOf') { if (args.length !== 1) fail(); return list.findIndex(item => same(item, args[0])); }
+    if (op === 'includes') {
+      if (args.length !== 1) fail();
+      if (this.language === 'javascript') return list.some(item => item === args[0] || (Number.isNaN(item) && Number.isNaN(args[0])));
+      return list.some(item => same(item, args[0]));
+    }
+    if (op === 'indexOf') {
+      if (args.length !== 1) fail();
+      if (this.language === 'javascript') return list.findIndex(item => item === args[0]);
+      return list.findIndex(item => same(item, args[0]));
+    }
     if (op === 'take') { if (args.length !== 1) fail(); return this.limitArray(list.slice(0, Math.max(0, Number(args[0])))); }
     if (op === 'drop') { if (args.length !== 1) fail(); return this.limitArray(list.slice(Math.max(0, Number(args[0])))); }
     if (op === 'concat') { if (args.length !== 1 || !Array.isArray(args[0])) fail(); return this.limitArray([...list, ...args[0]]); }
@@ -971,27 +1037,27 @@ class Reader {
     if (!callback?.__callback || callback.params.length < 1) fail();
     if (list.length > MAX_ITEMS) fail();
     const initial = args.length > 1 ? args[1] : undefined;
-    if (mode === 'map') return this.limitArray(list.map(item => this.runCallback(callback, [item])));
+    const callArgs = (item, index) => this.language === 'javascript' ? [item, index, list] : [item];
+    if (mode === 'map') return this.limitArray(list.map((item, index) => this.runCallback(callback, callArgs(item, index))));
     if (mode === 'flatMap') {
-      const mapped = list.map(item => this.runCallback(callback, [item]));
+      const mapped = list.map((item, index) => this.runCallback(callback, callArgs(item, index)));
       return this.limitArray(mapped.flat());
     }
-    if (mode === 'filter') return this.limitArray(list.filter(item => truthy(this.runCallback(callback, [item]), this.language)));
-    if (mode === 'reject') return this.limitArray(list.filter(item => !truthy(this.runCallback(callback, [item]), this.language)));
-    if (mode === 'each') { for (const item of list) this.runCallback(callback, [item]); return list; }
+    if (mode === 'filter') return this.limitArray(list.filter((item, index) => truthy(this.runCallback(callback, callArgs(item, index)), this.language)));
+    if (mode === 'reject') return this.limitArray(list.filter((item, index) => !truthy(this.runCallback(callback, callArgs(item, index)), this.language)));
+    if (mode === 'each') { for (let index = 0; index < list.length; index += 1) this.runCallback(callback, callArgs(list[index], index)); return list; }
     if (mode === 'find') {
-      for (const item of list) if (truthy(this.runCallback(callback, [item]), this.language)) return item;
+      for (let index = 0; index < list.length; index += 1) if (truthy(this.runCallback(callback, callArgs(list[index], index)), this.language)) return list[index];
       return null;
     }
-    if (mode === 'some') { for (const item of list) if (truthy(this.runCallback(callback, [item]), this.language)) return true; return false; }
-    if (mode === 'every') { for (const item of list) if (!truthy(this.runCallback(callback, [item]), this.language)) return false; return true; }
-    if (mode === 'none') { for (const item of list) if (truthy(this.runCallback(callback, [item]), this.language)) return false; return true; }
+    if (mode === 'some') { for (let index = 0; index < list.length; index += 1) if (truthy(this.runCallback(callback, callArgs(list[index], index)), this.language)) return true; return false; }
+    if (mode === 'every') { for (let index = 0; index < list.length; index += 1) if (!truthy(this.runCallback(callback, callArgs(list[index], index)), this.language)) return false; return true; }
+    if (mode === 'none') { for (let index = 0; index < list.length; index += 1) if (truthy(this.runCallback(callback, callArgs(list[index], index)), this.language)) return false; return true; }
     if (mode === 'reduce') {
       if (!list.length && initial === undefined) fail();
       let acc = initial === undefined ? list[0] : initial;
       let start = initial === undefined ? 1 : 0;
-      if (callback.params.length >= 2) for (let i = start; i < list.length; i += 1) acc = this.runCallback(callback, [acc, list[i]]);
-      else for (let i = start; i < list.length; i += 1) acc = this.runCallback(callback, [acc, list[i]]);
+      for (let i = start; i < list.length; i += 1) acc = this.runCallback(callback, this.language === 'javascript' ? [acc, list[i], i, list] : [acc, list[i]]);
       return acc;
     }
     fail();
@@ -1002,7 +1068,10 @@ class Reader {
     if (this.budget.calls > MAX_BUDGET) fail();
     if (!callback || !callback.__callback) fail();
     const bindings = new Map(this.bindings);
-    callback.params.forEach((name, index) => bindings.set(name, args[index]));
+    callback.params.forEach((name, index) => {
+      if (args[index] !== undefined) bindings.set(name, args[index]);
+      else bindings.delete(name);
+    });
     const reader = new Reader(callback.body, { language: this.language, bindings, budget: this.budget });
     return reader.parse();
   }
@@ -1100,6 +1169,115 @@ function scopeOf(bindings) {
   return scope;
 }
 
+const assignmentTarget = /\b([A-Za-z_$][\w$]*)\s*(?:\[[^\]]*\]|\.[A-Za-z_$][\w$]*)?\s*(?<![<>!+\-*/%])=(?!=|>)/g;
+const compoundTarget = /\b([A-Za-z_$][\w$]*)\s*(?:\+=|-=|\*=|\/=|%=|<<=)\s*/g;
+const MUTATORS = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'append', 'extend', 'insert', 'remove', 'clear', 'update', 'delete', 'delete_at', 'fill', 'concat', 'replace', 'sort!', 'reverse!', 'upcase!', 'downcase!', 'strip!', 'gsub!', 'sub!', 'map!', 'select!', 'reject!']);
+
+function assignedNames(text) {
+  const names = new Set();
+  for (const match of text.matchAll(assignmentTarget)) names.add(match[1]);
+  for (const match of text.matchAll(compoundTarget)) names.add(match[1]);
+  return names;
+}
+
+function mutatingNames(text, language) {
+  const names = new Set();
+  for (const match of text.matchAll(/\b([A-Za-z_$][\w$]*)\s*(<<|\.([A-Za-z_][\w$]*[!?]?))/g)) {
+    const suffix = match[2] === '<<' ? '<<' : match[3].toLowerCase();
+    if (suffix === '<<') { if (language === 'ruby') names.add(match[1]); continue; }
+    if (MUTATORS.has(suffix)) names.add(match[1]);
+    else if (['sort', 'reverse'].includes(suffix) && language !== 'ruby') names.add(match[1]);
+  }
+  return names;
+}
+
+function incompleteRhs(text) {
+  let depth = 0, quote = '', escaped = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+    else if (ch === ')' || ch === ']' || ch === '}') depth -= 1;
+  }
+  if (depth > 0) return true;
+  return /(?:[+\-*/%.,?:&|]|\b(?:and|or|not|in))\s*$/.test(text.trim()) || /[=!<>]\s*$/.test(text.trim());
+}
+
+function nextLineContinues(lines, index, language) {
+  for (let i = index + 1; i < lines.length; i += 1) {
+    const text = stripComment(lines[i], language).trim();
+    if (!text) continue;
+    return /^(?:[.?:+\-*/%&|]|&&|\|\|)/.test(text);
+  }
+  return false;
+}
+
+// A binding assigned in a control body may or may not happen, so it is unknown
+// from the moment the header is reached. Scanning the block up front also makes
+// later lines such as `next = total + 1` unknown instead of confidently wrong.
+function braceBlockNames(lines, start, language) {
+  const names = assignedNames(stripComment(lines[start], language));
+  let depth = 0;
+  for (let i = start; i < lines.length; i += 1) {
+    const clean = stripComment(lines[i], language);
+    const delta = braceDelta(clean);
+    if (i === start) {
+      depth += delta;
+      if (depth <= 0) return names;
+      continue;
+    }
+    for (const name of assignedNames(clean)) names.add(name);
+    for (const name of mutatingNames(clean, language)) names.add(name);
+    depth += delta;
+    if (depth <= 0) break;
+  }
+  return names;
+}
+
+function pythonBlockNames(lines, start, language) {
+  const header = stripComment(lines[start], language);
+  const indent = header.match(/^\s*/)[0].length;
+  const colon = header.lastIndexOf(':');
+  const names = assignedNames(colon >= 0 ? header.slice(colon + 1) : '');
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const clean = stripComment(lines[i], language);
+    if (!clean.trim()) continue;
+    if (clean.match(/^\s*/)[0].length <= indent) break;
+    for (const name of assignedNames(clean)) names.add(name);
+    for (const name of mutatingNames(clean, language)) names.add(name);
+  }
+  return names;
+}
+
+function rubyOpens(line) {
+  const text = line.trim();
+  if (!text) return false;
+  if (/^(?:if|unless|while|until|for|case|begin|def|class|module)\b/.test(text)) return !/\bend\b/.test(text);
+  return /\bdo\b(?:\s*\|[^|]*\|)?\s*$/.test(text);
+}
+
+function rubyBlockNames(lines, start, language) {
+  const header = stripComment(lines[start], language);
+  const names = assignedNames(header);
+  if (!rubyOpens(header)) return names;
+  let depth = 1;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const clean = stripComment(lines[i], language);
+    if (!clean.trim()) continue;
+    if (/^\s*end\b/.test(clean)) { depth -= 1; if (depth <= 0) break; continue; }
+    for (const name of assignedNames(clean)) names.add(name);
+    for (const name of mutatingNames(clean, language)) names.add(name);
+    if (rubyOpens(clean)) depth += 1;
+  }
+  return names;
+}
+
 // The panels ask for the same program several times per keystroke (map, strip,
 // preview). Cache the last few results; callers get a copy because observations
 // are layered onto the map afterwards.
@@ -1111,34 +1289,63 @@ export function liveBindings(source, language = 'ruby') {
   if (cached) { bindingCache.delete(cacheKey); bindingCache.set(cacheKey, cached); return new Map(cached); }
   const bindings = new Map();
   const text = source.slice(-MAX_TEXT);
-  let depth = 0;
-  for (const raw of text.split('\n')) {
-    const clean = stripComment(raw, language).trimEnd();
+  const lines = text.split('\n');
+  const mutatedRefs = [];
+  let depth = 0, rubyDepth = 0;
+  const pythonStack = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const clean = stripComment(lines[i], language).trimEnd();
     if (!clean.trim()) continue;
-    if (depth > 0) { depth += braceDelta(clean); continue; }
-    if (control.test(clean)) { depth += braceDelta(clean); continue; }
-    const mutator = isMutatorLine(clean);
-    if (mutator && bindings.has(mutator)) {
-      bindings.set(mutator, { known: false });
+    const indent = clean.match(/^\s*/)[0].length;
+    if (language === 'python') while (pythonStack.length && indent <= pythonStack.at(-1)) pythonStack.pop();
+    const inPython = language === 'python' && pythonStack.length > 0;
+    const rubyEnd = language === 'ruby' && /^\s*end\b/.test(clean);
+    if (rubyEnd) rubyDepth = Math.max(0, rubyDepth - 1);
+    const inRuby = language === 'ruby' && rubyDepth > 0;
+    if (depth > 0 || inPython || inRuby) {
+      if (depth > 0) depth += braceDelta(clean);
+      else if (inPython && control.test(clean) && /:\s*(?:#.*)?$/.test(clean)) pythonStack.push(indent);
+      else if (inRuby && !rubyEnd && rubyOpens(clean)) rubyDepth += 1;
+      continue;
+    }
+    if (control.test(clean)) {
+      const names = language === 'javascript' ? braceBlockNames(lines, i, language) : language === 'python' ? pythonBlockNames(lines, i, language) : rubyBlockNames(lines, i, language);
+      for (const name of names) bindings.set(name, { known: false });
+      if (language === 'javascript') depth += braceDelta(clean);
+      if (language === 'python' && /:\s*(?:#.*)?$/.test(clean)) pythonStack.push(indent);
+      if (language === 'ruby' && rubyOpens(clean)) rubyDepth += 1;
+      continue;
+    }
+    for (const name of mutatingNames(clean, language)) {
+      const before = bindings.get(name);
+      if (before?.known && before.value && typeof before.value === 'object') {
+        mutatedRefs.push(before.value);
+        // An alias shares the mutated object, so it is no longer trustworthy.
+        for (const [other, entry] of bindings) if (other !== name && entry?.known && entry.value === before.value) bindings.set(other, { known: false });
+      }
+      bindings.set(name, { known: false });
+    }
+    const match = clean.match(declaration);
+    if (!match) {
+      for (const name of assignedNames(clean)) bindings.set(name, { known: false });
       depth += braceDelta(clean);
       continue;
     }
-    const match = clean.match(declaration);
-    if (!match) { depth += braceDelta(clean); continue; }
     const [, name, operator, rawRhs] = match;
     if (control.test(rawRhs)) { depth += braceDelta(clean); continue; }
     if (operator === '=' || operator === ':=') {
+      if (incompleteRhs(rawRhs) || nextLineContinues(lines, i, language)) { bindings.set(name, { known: false }); depth += braceDelta(clean); continue; }
       const rhs = prepareRhs(rawRhs, language);
-      const literalOnly = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|-?\d+(?:\.\d+)?|true|false|nil|None|null|\[[\s\S]*\]|\{[\s\S]*\})$/i.test(rhs);
+      const literalOnly = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|-?\d+(?:\.\d+)?|true|false|nil|None|null|\[[\s\S]*\]|\{[\s\S]*\})$/i.test(rhs)
+        && !/[=!<>+\-*/%&|?]/.test(rhs.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, ''));
       const result = evaluateExpression(rhs, scopeOf(bindings), language);
       bindings.set(name, result.known
         ? { known: true, value: result.value, origin: literalOnly ? 'Assigned' : 'Typing preview' }
         : { known: false });
     } else {
       const current = bindings.get(name);
-      if (!current?.known) { bindings.set(name, { known: false }); depth += braceDelta(clean); continue; }
-      const operand = evaluateExpression(rawRhs, scopeOf(bindings), language);
-      if (!operand.known) { bindings.set(name, { known: false }); depth += braceDelta(clean); continue; }
+      const operand = current?.known ? evaluateExpression(rawRhs, scopeOf(bindings), language) : { known: false };
+      if (!current?.known || !operand.known) { bindings.set(name, { known: false }); depth += braceDelta(clean); continue; }
       const reader = new Reader('x', { language });
       let value;
       try {
@@ -1150,6 +1357,9 @@ export function liveBindings(source, language = 'ruby') {
       bindings.set(name, value === undefined ? { known: false } : { known: true, value, origin: 'Typing preview' });
     }
     depth += braceDelta(clean);
+  }
+  for (const variant of mutatedRefs) {
+    for (const [name, entry] of bindings) if (entry?.known && entry.value === variant) bindings.set(name, { known: false });
   }
   bindingCache.set(cacheKey, new Map(bindings));
   if (bindingCache.size > 8) bindingCache.delete(bindingCache.keys().next().value);

@@ -55,10 +55,68 @@ test('mutating calls invalidate a previously known binding', () => {
   assert.equal(bindings.get('total').known, false);
 });
 
-test('control flow bodies are not applied as unconditional values', () => {
-  const bindings = liveBindings('let total = 1;\nif (ready) {\ntotal = 99;\n}\nconst next = total + 1;', 'javascript');
-  assert.equal(bindings.get('total').value, 1);
-  assert.equal(bindings.get('next').value, 2);
+test('control flow invalidates bindings it touches', () => {
+  const js = liveBindings('let total = 1;\nif (ready) {\ntotal = 99;\n}\nconst next = total + 1;', 'javascript');
+  assert.equal(js.get('total').known, false);
+  assert.equal(js.get('next').known, false);
+  const python = liveBindings('x = 0\nif x:\n  x = 2\ny = x + 1', 'python');
+  assert.equal(python.get('x').known, false);
+  assert.equal(python.get('y').known, false);
+  const ruby = liveBindings('total = 1\nif ready\n  total = 99\nend\nnext = total + 1', 'ruby');
+  assert.equal(ruby.get('total').known, false);
+  assert.equal(ruby.get('next').known, false);
+  const after = liveBindings('let total = 1;\nif (ready) {\ntotal = 99;\n}\ntotal = 2;\nconst next = total + 1;', 'javascript');
+  assert.equal(after.get('next').value, 3);
+});
+
+test('language-specific rules fail closed instead of borrowing another language', () => {
+  assert.deepEqual(value('[1,2] == [1,2]'), { known: true, value: false });
+  assert.deepEqual(value('0 in [10]'), { known: true, value: true });
+  assert.deepEqual(value('[{a:1}].includes({a:1})'), { known: true, value: false });
+  assert.equal(value('[1,2,3].sum()').known, false);
+  assert.equal(value('[1,2].size').known, false);
+  assert.equal(value('" hi ".trim').known, false);
+  assert.equal(value('"\\u0041"').value, 'A');
+  assert.deepEqual(value('Math.round(-2.5)'), { known: true, value: -2 });
+  assert.deepEqual(value('round(2.5)', 'python'), { known: true, value: 2 });
+  assert.deepEqual(value('[] and 5', 'python'), { known: true, value: [] });
+  assert.equal(value('"\\d"', 'python').value, '\\d');
+  assert.equal(value('[3,1,2].sort()', 'python').known, false);
+  assert.equal(value('[1,2].first', 'python').known, false);
+  assert.equal(value(':a == "a"', 'ruby').known, false);
+  assert.equal(value('[1,2].includes(1)', 'ruby').known, false);
+  assert.deepEqual(value('(-2.5).round', 'ruby'), { known: true, value: -3 });
+  assert.equal(value('"\\u0041"', 'ruby').value, 'A');
+});
+
+test('callbacks receive their index and object properties stay readable', () => {
+  assert.deepEqual(value('[10,20].map((x, i) => i)'), { known: true, value: [0, 1] });
+  assert.deepEqual(value('[10,20].filter((x, i) => i === 0)'), { known: true, value: [10] });
+  assert.deepEqual(value('({name: "Ada"}).name'), { known: true, value: 'Ada' });
+  assert.equal(value('({name: "Ada"}).name.toUpperCase()').value, 'ADA');
+});
+
+test('mutations, aliases and index writes invalidate dependents', () => {
+  const shift = liveBindings('const arr = [1, 2];\nconst first = arr.shift();\nconst next = arr[0];', 'javascript');
+  assert.equal(shift.get('arr').known, false);
+  assert.equal(shift.get('first').known, false);
+  assert.equal(shift.get('next').known, false);
+  const index = liveBindings('const arr = [1, 2];\narr[0] = 9;\nconst first = arr[0];', 'javascript');
+  assert.equal(index.get('first').known, false);
+  const alias = liveBindings('const a = [1, 2];\nconst b = a;\na.push(3);\nconst len = b.length;', 'javascript');
+  assert.equal(alias.get('a').known, false);
+  assert.equal(alias.get('b').known, false);
+  assert.equal(alias.get('len').known, false);
+  const ruby = liveBindings('s = "hi"\ns.upcase!\nt = s', 'ruby');
+  assert.equal(ruby.get('s').known, false);
+  assert.equal(ruby.get('t').known, false);
+});
+
+test('an unfinished multi-line chain stays unknown', () => {
+  const chain = liveBindings('const prices = [12, 5, 20];\nconst total = prices\n  .filter(p => p > 5)\n  .map(p => p * 10);', 'javascript');
+  assert.equal(chain.get('total').known, false);
+  const partial = liveBindings('const total = [1, 2]\n  .map(n => n * 2);', 'javascript');
+  assert.equal(partial.get('total').known, false);
 });
 
 test('expression preview updates a computed line and keeps chain previews', () => {

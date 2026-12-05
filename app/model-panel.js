@@ -11,14 +11,15 @@ export function modelPanel(host,language,getEditor,onInspect,expanded=false,comp
     if(!node?.name || node.kind==='Call' || /Def/.test(node.kind))return null;
     const actual=observed.get(node.name);if(actual)return actual;
     const binding=assigned.get(node.name);
-    return binding?.known?{value:JSON.stringify(binding.value),type:node.type==='Unknown'?typeof binding.value:node.type,assigned:true}:null;
+    return binding?.known?{value:JSON.stringify(binding.value),type:node.type==='Unknown'?typeof binding.value:node.type,assigned:binding.origin!=='Typing preview',origin:binding.origin}:null;
   }
   function display(node) {
     if(!node)return;
     selected=node.name || node.source;
     const parents=graph.edges.filter(e=>e.to===node.id).map(e=>graph.nodes.find(n=>n.id===e.from)?.source);
     const actual=observation(node);
-    detail.textContent=[node.source,actual?(actual.assigned?'Assigned literal':observationLabel)+' · '+actual.type:[node.confidence,node.type,node.scope].filter(Boolean).join(' · '),actual?(actual.assigned?'Assigned value: ':'Observed value: ')+actual.value:node.value===undefined?'Value will appear after it is observed':JSON.stringify(node.value,null,2),parents.length?'From '+parents.join(' → '):''].filter(Boolean).join('\n');
+    const actualLabel=actual?.origin || (actual?.assigned?'Assigned literal':observationLabel);
+    detail.textContent=[node.source,actual?actualLabel+' · '+actual.type:[node.confidence,node.type,node.scope].filter(Boolean).join(' · '),actual?((actual.origin && actual.origin!=='Assigned') ? actual.origin+': ' : 'Assigned value: ')+actual.value:node.value===undefined?'Value will appear after it is observed':JSON.stringify(node.value,null,2),parents.length?'From '+parents.join(' → '):''].filter(Boolean).join('\n');
     transform.replaceChildren();
     if(node.transformation){
       const title=document.createElement('strong');title.textContent='Inferred transformation · '+node.transformation.expression;transform.append(title);
