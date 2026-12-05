@@ -1006,8 +1006,6 @@ html.coach-sheet body.coach-open { padding-bottom: var(--coach-sheet); }
 /* On phones the app viewport is fixed; let the page move so the revealed
    editor can actually clear the sheet. */
 html.coach-sheet, html.coach-sheet body { overflow-y: auto; }
-/* Room to move: without it a fixed-height workbench cannot clear the sheet. */
-html.coach-sheet body { min-height: calc(100dvh + var(--coach-sheet)); }
 html.coach-sheet { scroll-padding-bottom: var(--coach-sheet); }
 /* Keep the thing being discussed above the sheet, even after the auto-scroll. */
 html.coach-sheet :is(.editor-panel, .practice-pad-column, .learn-workbench, .code-editor, #practice-editor) {

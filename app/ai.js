@@ -136,6 +136,9 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   let sheetMode = false;
   let sheetScroll = null;
   const applyDock = () => {
+    // The adaptive sheet height is decided per open/resize; a stale inline
+    // value must not leak into the next width.
+    document.documentElement.style.removeProperty('--coach-sheet');
     // A side dock needs a genuinely wide page and a layout that can give up
     // width. The practice/learn workbenches keep all their columns, so they
     // get a slimmer dock on desktop and a bottom sheet on narrow screens.
