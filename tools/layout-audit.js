@@ -178,10 +178,14 @@ const probe = (route) => ev(`(() => {
     overlaps, clipped: clipped.slice(0, 12),
     // Legibility: controls a learner must hit, and labels that get cut off.
     tiny: [...document.querySelectorAll('button,[role="button"],a[href],summary,select')]
-      .filter(el => visible(el) && !el.closest('.statement, .lesson-main') && !el.closest('.unified-more'))
+      .filter(el => visible(el))
       .map(el => { const r = el.getBoundingClientRect(); return { el, r }; })
-      .filter(({ r }) => r.height < 24)
-      .map(({ el }) => ({ c: (el.className || '').toString().split(' ')[0] || el.tagName.toLowerCase(), h: Math.round(el.getBoundingClientRect().height), t: (el.textContent || '').trim().slice(0, 22) })).slice(0, 10),
+      .filter(({ el, r }) => {
+        // Inline prose links are exempt (WCAG target-size inline exception).
+        if (el.matches('a[href]') && getComputedStyle(el).display === 'inline') return false;
+        return r.height < 24 || r.width < 24;
+      })
+      .map(({ el }) => ({ c: (el.className || '').toString().split(' ')[0] || el.tagName.toLowerCase(), h: Math.round(el.getBoundingClientRect().height), w: Math.round(el.getBoundingClientRect().width), t: (el.textContent || '').trim().slice(0, 22) })).slice(0, 12),
     // Contrast of the reading surfaces against their real background.
     contrast: (() => {
       const parse = c => {
@@ -231,6 +235,9 @@ const probe = (route) => ev(`(() => {
       const g = s => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return null; return Math.round(parseFloat(getComputedStyle(el).fontSize) * 10) / 10; };
       return { statement: g('.statement-body p') || g('.statement-body'), lesson: g('.lesson-main p'), output: g('#output'), practice: g('.practice-result-pane'), editor: g('.code-input') };
     })(),
+    // Which reading surfaces are actually on screen. A null sample only counts
+    // as a pass when its surface is hidden; if it is visible we must measure it.
+    surfaces: Object.fromEntries(Object.entries({ statement: '.statement-body', lesson: '.lesson-main', output: '#output', practice: '.practice-result-pane', editor: '.code-input' }).map(([k, s]) => { const el = document.querySelector(s); return [k, !!el && el.getClientRects().length > 0]; })),
     truncated: [...document.querySelectorAll('button,a[href],summary')]
       .filter(el => visible(el) && !el.closest('.lesson-main, .statement'))
       .filter(el => { const c = getComputedStyle(el); return (c.overflow !== 'visible' || c.textOverflow === 'ellipsis') && el.clientWidth > 4 && el.scrollWidth > el.clientWidth + 2; })
@@ -338,6 +345,10 @@ for (const [width, height] of sizes) {
     check(`${label}: control labels are not truncated`, p.truncated.length === 0, JSON.stringify(p.truncated));
     const tooSmall = Object.entries(p.fonts || {}).filter(([, v]) => typeof v === 'number' && v < 11.5);
     check(`${label}: reading text is at least 11.5px`, tooSmall.length === 0, JSON.stringify(p.fonts));
+    // A sample that does not exist must not count as a pass: every reading
+    // surface that is on screen has to be measured.
+    const missing = Object.entries(p.surfaces || {}).filter(([k, on]) => on && typeof p.fonts?.[k] !== 'number').map(([k]) => k);
+    check(`${label}: every visible reading surface is measured`, missing.length === 0, JSON.stringify({ missing, fonts: p.fonts, surfaces: p.surfaces }));
     check(`${label}: rail labels are at least 10px`, p.micro.length === 0, JSON.stringify(p.micro));
     const lowContrast = Object.entries(p.contrast || {}).filter(([, v]) => typeof v === 'number' && v < 4.5);
     check(`${label}: reading text meets 4.5:1 contrast`, lowContrast.length === 0, JSON.stringify(p.contrast));

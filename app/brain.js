@@ -3,7 +3,7 @@ import {lazyCoach} from './lazy-coach.js';
 import {BRAIN_EVENT,brainActions,publishBrainState,proposalSource,changeSummary,applyReviewedProposal} from './brain-model.js';
 
 const style=document.createElement('link'); style.rel='stylesheet';
-style.href=new URL('./brain.css?v=20261204-4',import.meta.url).href; document.head.append(style);
+style.href=new URL('./brain.css?v=20261204-5',import.meta.url).href; document.head.append(style);
 let evidence=null;
 const mode=()=>location.pathname.includes('learn')?'lesson':location.pathname.includes('problem')||location.pathname.includes('practice')?'practice':'playground';
 function pageContext() {
@@ -62,9 +62,9 @@ function openBrain() {
 
 // The help card is an offer, not an interruption. A failed run gets NUDGE_DELAY
 // of quiet so the learner can read the message and think; writing in the editor
-// cancels the offer entirely. Nothing is inserted inside a result panel — the
-// card is placed after the surface it explains, in normal flow, so it can never
-// cover the error it is about.
+// cancels the offer entirely. The card is a fixed corner pill mounted on <body>:
+// it takes no height from a rail, so it cannot shrink or cover the result it is
+// about, and it cannot be born inside a hidden tab.
 const NUDGE_DELAY = 12000;
 let nudgeTimer = 0;
 let nudgeState = null;
@@ -80,25 +80,11 @@ function clearNudges() {
 }
 function nudgeHost(state) {
   const host = state.host;
-  if (!(host instanceof HTMLElement) || !host.isConnected) return null;
-  // Mount after the whole result surface, never inside it. A caller may hand us
-  // a row (`#results`) whose parent is the panel that draws the error; the card
-  // must not become a child of either. If the surface is in a hidden tab, fall
-  // back to a column the learner can actually see.
-  const surface = host.closest('.practice-result-pane, .practice-output-panel, .output-panel, .compact-runner-panel, .checkpoint-result, .learning-output, .live-preview, .result-panel') || host;
-  const visible = el => !!el && el.getClientRects().length > 0;
-  let target = surface;
-  if (!visible(target)) target = visible(document.querySelector('.practice-pad-column')) ? document.querySelector('.practice-pad-column')
-    : visible(document.querySelector('.workbench-scroll')) ? document.querySelector('.workbench-scroll')
-      : visible(document.querySelector('.execution-rail')) ? document.querySelector('.execution-rail') : host;
-  const parent = target.parentElement;
-  return parent && parent.isConnected ? { host: target, parent } : null;
+  return host instanceof HTMLElement && host.isConnected ? host : null;
 }
 function renderNudge(state) {
-  const target = nudgeHost(state);
-  if (!target) return;
-  const { host, parent } = target;
-  for (const old of parent.querySelectorAll(':scope > .brain-nudge')) old.remove();
+  if (!nudgeHost(state)) return;
+  for (const old of liveNudges()) old.remove();
   const card = document.createElement('section');
   card.className = 'brain-nudge';
   card.setAttribute('aria-label', 'Brain next step');
@@ -126,7 +112,7 @@ function renderNudge(state) {
   }
   const dismiss = button('Not now', () => card.remove(), 'brain-dismiss');
   card.append(title, copy, actions, dismiss);
-  host.after(card);
+  document.body.append(card);
 }
 function offerNudge(state) {
   cancelNudge();

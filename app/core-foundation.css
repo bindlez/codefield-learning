@@ -431,6 +431,11 @@ html body :is(.xscene-trace, .xscene-button, .brain-dismiss) {
 /* Micro-labels that structure a failure were 7-9px: the runner state, the
    OUTPUT tag, the execution-scene corners, the next-move kicker and the
    workbench badges. They are read, not decoration. */
+/* Tap targets that were under 24px: the recall decks' next link was a 10px
+   strip, and the board's step buttons were 21x21. */
+html body :is(.recall-next-link, .recall-small-link) { min-height: 24px; display: inline-flex; align-items: center; }
+html body .study-step-icon { min-width: 24px !important; min-height: 24px !important; }
+
 html body :is(.compact-runner-state, .live-output-label, .run-stage-chip,
   .section-label, .xscene-state, .xscene-corner, .xscene-step, .xscene-line,
   .xscene-button, .xscene-trace, .selected-message, .workbench-badge,

@@ -223,7 +223,7 @@ await ev(`(() => { document.querySelector('.compact-runner-tabs button[data-pane
 await sleep(400);
 await ev(`document.querySelector('#run').click()`);
 await sleep(2800);
-const quietRun = await ev(`({ nudges: document.querySelectorAll('.brain-nudge').length, h: Math.round(document.querySelector('#output')?.getBoundingClientRect().height || 0), output: document.querySelector('.compact-runner-output')?.innerText.slice(0, 120) || '' })`);
+const quietRun = await ev(`({ nudges: document.querySelectorAll('.brain-nudge').length, h: Math.round(document.querySelector('#output')?.getBoundingClientRect().height || 0), panelH: Math.round(document.querySelector('.output-panel')?.getBoundingClientRect().height || 0), output: document.querySelector('.compact-runner-output')?.innerText.slice(0, 120) || '' })`);
 check('a failed run does not pop help immediately', quietRun.nudges === 0 && quietRun.h >= 30 && quietRun.output.length > 20, JSON.stringify(quietRun));
 await page('Input.insertText', { text: ' ' });
 await sleep(11500);
@@ -246,10 +246,13 @@ const offered = await ev(`(() => {
     outputH: Math.round(outBox?.height || 0),
     errorText: (document.querySelector('.compact-runner-output')?.innerText || '').slice(0, 60),
     tall: Math.round(cardBox.height),
+    panelH: Math.round(document.querySelector('.output-panel')?.getBoundingClientRect().height || 0),
+    inViewport: cardBox.top >= 0 && cardBox.left >= 0 && cardBox.bottom <= innerHeight + 0.5 && cardBox.right <= innerWidth + 0.5,
+    overlapsOutput: (() => { const o = document.querySelector('.output-panel')?.getBoundingClientRect(); return o ? !(cardBox.right <= o.left || cardBox.left >= o.right || cardBox.bottom <= o.top || cardBox.top >= o.bottom) : false; })(),
     title: card.querySelector('strong')?.textContent || ''
   };
 })()`);
-check('the help offer waits 12s and sits below the result', offered.found === true && offered.insideResult === false && offered.belowResult === true && offered.errorText.length > 20 && offered.tall <= 200, JSON.stringify(offered));
+check('the help offer is a visible pill that leaves the result untouched', offered.found === true && offered.insideResult === false && offered.inViewport === true && offered.overlapsOutput === false && offered.panelH === quietRun.panelH && offered.errorText.length > 20 && offered.tall <= 160, JSON.stringify({ offered, before: quietRun.panelH }));
 await ev(`document.querySelector('.brain-nudge[data-brain-live] .brain-dismiss')?.click()`);
 await sleep(300);
 const dismissed = await ev(`document.querySelectorAll('.brain-nudge[data-brain-live]').length`);
@@ -501,10 +504,11 @@ const practiceOffer = await ev(`(() => {
     inRail: Boolean(card.closest('.practice-result-rail')),
     h: Math.round(card.getBoundingClientRect().height),
     w: Math.round(card.getBoundingClientRect().width),
+    inViewport: (() => { const r = card.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5; })(),
     title: card.querySelector('strong')?.textContent || ''
   };
 })()`);
-check('practice help offer mounts outside the result pane', practiceOffer.found === true && practiceOffer.insideResult === false && practiceOffer.h <= 200, JSON.stringify(practiceOffer));
+check('practice help offer is a visible pill outside the result pane', practiceOffer.found === true && practiceOffer.insideResult === false && practiceOffer.inViewport === true && practiceOffer.h <= 160, JSON.stringify(practiceOffer));
 await ev(`document.querySelector('.brain-nudge[data-brain-live] .brain-dismiss')?.click()`);
 await sleep(200);
 
