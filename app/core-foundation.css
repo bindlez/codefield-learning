@@ -900,7 +900,7 @@ html body.playground-page .code-map .map-empty { color: #8f80a7; font-size: 10.5
 /* Narrow desktops do not have 900px for three chip groups in one line. Let the
    groups and their chips wrap instead of clipping them behind a hidden bar:
    two rows here are cheaper than a chip nobody can read. */
-@media (min-width: 821px) and (max-width: 1099px) {
+@media (min-width: 761px) and (max-width: 1099px) {
   html body.playground-page .code-map .code-map-body { flex-wrap: wrap !important; row-gap: 4px !important; gap: 8px !important; }
   html body.playground-page .code-map .code-map-chips { flex-wrap: wrap !important; overflow: visible !important; gap: 3px !important; }
 }

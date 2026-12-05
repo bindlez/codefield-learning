@@ -105,21 +105,37 @@ export function createEditor(target,options) {
     target.title=JSON.stringify(value)??'';
   }
   let userEngaged=false;
+  function valueTypeName(value){
+    if(Array.isArray(value))return'Array';
+    if(value===null)return'null';
+    if(typeof value==='number')return['ruby','python'].includes(language)?(Number.isInteger(value)?'Integer':'Float'):'Number';
+    if(typeof value==='string')return'String';
+    if(typeof value==='boolean')return'Boolean';
+    if(typeof value==='object')return language==='ruby'?'Hash':'Object';
+    return'Unknown';
+  }
   function syncObservedLabel(){
     const tracePlaying=Boolean(session.steps?.length && !session.stale);
     currentLabel.textContent=tracePlaying?'LAST OBSERVED':'CURRENT VALUE';
     currentValue.setAttribute('aria-label',tracePlaying?'Last observed value':'Current value');
   }
-  function refreshBinding(force=false){
+  function refreshBinding(force=false,linePreview){
     if(!has('values'))return;
     syncObservedLabel();
     const source=editor.getValue(), caret=editor.getCaret();
     const current=completionContext(source,caret);
     const values=visibleBindings(source.slice(0,caret),language,observation());
     const all=visibleBindings(source,language,observation());
+    const preview=linePreview===undefined?expressionPreview(source,caret,language,observation()):linePreview;
+    const barePreview=!force&&preview&&preview.assignment===false?preview:null;
     const names=[...values.keys()];
-    const name=force && values.has(valueName.value)?valueName.value:current?.receiver && values.has(current.receiver)?current.receiver:names.at(-1);
-    const next=JSON.stringify([name,names,[...all],values.get(name),current?.chain]);
+    const lineStart=source.lastIndexOf('\n',Math.max(0,caret-1))+1,lineEnd=source.indexOf('\n',caret);
+    const currentLine=source.slice(lineStart,lineEnd<0?source.length:lineEnd);
+    // At the end of an assignment, show the variable being written even when
+    // the caret still sits on a receiver in the right-hand side.
+    const assignment=caret>=(lineEnd<0?source.length:lineEnd)?currentLine.match(/^\s*(?:(?:let|const|var|auto|final|int|long|short|byte|double|float|bool|boolean|string|String|char)\s+)?(?:mut\s+)?([A-Za-z_$][\w$]*)\b[^=]*?(?<![<>!])=(?!=|>)/)?.[1]:'';
+    const name=force && values.has(valueName.value)?valueName.value:assignment && values.has(assignment)?assignment:current?.receiver && values.has(current.receiver)?current.receiver:names.at(-1);
+    const next=JSON.stringify([name,names,[...all],values.get(name),current?.chain,currentLine]);
     if(next===snapshot&&!force)return;
     snapshot=next;latestBindings=values;
     allList.replaceChildren();
@@ -140,15 +156,29 @@ export function createEditor(target,options) {
     methodList.replaceChildren(new Option('Loading operations…',''));
     valueName.replaceChildren(...names.map(n=>new Option(n,n)));
     valueArea.hidden=!name;
-    if(!name){currentText.textContent='Select or define a value';currentOrigin.textContent='';return;}
+    if(!name){
+      // No binding on this line, but the line itself may still produce a value.
+      // Keeping it in the strip makes computed expressions visible while typing.
+      currentValue.dataset.live=barePreview?'typing':'';
+      if(barePreview){const text=barePreview.expression+' → '+(JSON.stringify(barePreview.after)??String(barePreview.after));currentText.textContent=text;currentText.title=text;currentOrigin.textContent=barePreview.label;}
+      else{currentText.textContent='Select or define a value';currentText.title='';currentOrigin.textContent='';}
+      return;
+    }
     valueName.value=name;
     const binding=values.get(name);
     const inferredType=new Map(inferVariables(source,caret,language)).get(name);
-    const type=inferredType || (binding.known?(Array.isArray(binding.value)?'Array':binding.value===null?'null':typeof binding.value):'Unknown');
+    const type=inferredType || (binding.known?valueTypeName(binding.value):'Unknown');
     valueType.textContent='Type · '+type;
-    currentText.textContent=name+' = '+(binding.known?(JSON.stringify(binding.value) ?? String(binding.value)):'unknown');
-    currentText.title=currentText.textContent;
-    currentOrigin.textContent=(binding.known?binding.origin:'Run to observe')+' · '+type;
+    if(barePreview){
+      const text=barePreview.expression+' → '+(JSON.stringify(barePreview.after)??String(barePreview.after));
+      currentText.textContent=text;currentText.title=text;currentOrigin.textContent=barePreview.label;
+      currentValue.dataset.live='typing';
+    }else{
+      currentText.textContent=name+' = '+(binding.known?(JSON.stringify(binding.value) ?? String(binding.value)):'unknown');
+      currentText.title=currentText.textContent;
+      currentOrigin.textContent=(binding.known?binding.origin:'Run to observe')+' · '+type;
+      currentValue.dataset.live=binding.known&&binding.origin==='Typing preview'?'typing':'';
+    }
     valueCaption.textContent=binding.known?binding.origin+(Array.isArray(binding.value)?' · '+binding.value.length+' items':''):'Value available after execution';
     if(binding.known)showValue(valueDisplay,binding.value);else valueDisplay.replaceChildren();
     browseContext=current?.receiver===name?current:{receiver:name,chain:[],prefix:''};
@@ -256,7 +286,7 @@ export function createEditor(target,options) {
     onCompletionHighlight:item=>{if(item?.label && has('values')){referenceType=item.receiverType || item.preview?.owner || referenceType;peek.hidden=false;inspect(item.label,item);}options.onCompletionHighlight?.(item);},
     onCompletionClose:()=>{options.onCompletionClose?.();},
     onSelection:(name,parent)=>{const context=parent || selectionContext(name) || {receiver:name,chain:[]};previewContext=context;const selected=parent?name:(context.chain?.at(-1) || name);inspect(selected);listMethods(name,context);model?.select(name);options.onSelection?.(name,parent);},
-    onChange:(value,info)=>{session.setSource(value,info);observedSnapshot=null;model?.clearObserved();typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();displayBridge?.sync();},
+    onChange:(value,info)=>{session.setSource(value,info);observedSnapshot=null;model?.clearObserved();typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();displayBridge?.sync();if(has('preview')) queueMicrotask(updateExpression);},
     onSetValue:value=>{session.setSource(value);observedSnapshot=null;model?.clearObserved();queueMicrotask(updateExpression);typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onSetValue?.(value);model?.schedule();displayBridge?.sync();}
   });
   if(options.surface!=='popout')displayBridge=connectDisplayHost({
@@ -304,10 +334,17 @@ export function createEditor(target,options) {
   let expressionCard;
   function updateExpression(){
     if(!expressionCard)return;
-    refreshBinding();
     const result=expressionPreview(editor.getValue(),editor.getCaret(),language,observation());
+    refreshBinding(false,result);
     expressionCard.hidden=!result;
-    if(result)expressionCard.textContent=result.expression+'  →  '+JSON.stringify(result.after)+'  ·  '+result.label;
+    if(!result)return;
+    expressionCard.replaceChildren();
+    const live=document.createElement('span');live.className='xp-live';live.textContent='LIVE';
+    const expression=document.createElement('code');expression.className='xp-expression';expression.textContent=result.expression;
+    const arrow=document.createElement('span');arrow.className='xp-arrow';arrow.textContent='→';
+    const value=document.createElement('span');value.className='xp-value';showValue(value,result.after);
+    expressionCard.append(live,expression,arrow,value);
+    expressionCard.title=result.label+' · updates as you type';
   }
   const wakeExpression=()=>{userEngaged=true;updateExpression();};
   if(has('preview')){

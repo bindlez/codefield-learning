@@ -1,4 +1,5 @@
 // Bounded, pure previews. Never evaluates learner code or calls its methods.
+import {liveBindings,evaluateLine} from './live-values.js';
 const missing=Symbol('unknown');
 function literal(text){
   text=text.trim();
@@ -105,33 +106,26 @@ export function methodPreview({source,caret=source.length,language,receiver,chai
 }
 export function previewText(result){return result.available?result.label+'\n'+JSON.stringify(result.before)+' → '+JSON.stringify(result.after):result.reason;}
 
-// Predict only a complete, simple standalone chain using the same bounded rules.
+// Preview a complete standalone expression or method chain with the same
+// bounded rules. The chain path keeps the richer before/after pair; everything
+// else uses the live evaluator so arithmetic and callbacks also preview while
+// the learner types. Neither path executes learner code.
 export function expressionPreview(source,caret,language,observed){
   const prefix=source.slice(0,caret),line=prefix.slice(prefix.lastIndexOf('\n')+1).trim();
-  if(!/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*[!?]?(?:\(\))?)+$/.test(line))return null;
-  const parts=line.replace(/\(\)/g,'').split('.'),receiver=parts.shift(),method=parts.pop();
-  const result=methodPreview({source,caret,language,receiver,chain:parts,method,observed});
-  return result.available?{...result,expression:line}:null;
-}
-// Read literal assignments for display without evaluating the program. Each entry
-// describes the written assignment unless a runtime snapshot supplies its value.
-export function visibleBindings(source, language, observed) {
-  const bindings = new Map();
-  for (const line of source.slice(-100000).split('\n')) {
-    const cString=language==='c' && line.trim().match(/^(?:const\s+)?char\s*(?:\*\s*(\w+)|\s+(\w+)\s*\[\s*\])\s*=\s*(".*")\s*;\s*$/);
-    if(cString){const value=literal(cString[3]);if(value!==missing)bindings.set(cString[1]||cString[2],{known:true,value,origin:'Assigned'});continue;}
-    const match = line.trim().match(/^(?:(?:let|const|var|auto|int|string|String|double|int\[\]|vector<int>)\s+(?:mut\s+)?)?([A-Za-z_]\w*)(?:\s*:\s*[\w<>\[\]]+)?\s*(?::=|=(?!=|>))\s*(.*?)\s*;?$/);
-    if (!match) continue;
-    const name = match[1];
-    let rhs = match[2].replace(/;$/, '').trim();
-    if (language === 'rust') rhs = rhs.replace(/^vec!\[/, '[');
-    if (['go','cpp','csharp','java','crystal'].includes(language)) {
-      const list = rhs.match(/^(?:\[\](?:int|string)|new\s+(?:int|string|String)?\[\]|)\s*\{([\d\s,-]*)\}$/);
-      if (list && (list[1].trim() || !['crystal'].includes(language))) rhs = '[' + list[1] + ']';
-    }
-    const value = literal(rhs);
-    bindings.set(name, value === missing ? {known:false} : {known:true,value,origin:'Assigned'});
+  if(!line)return null;
+  if(/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*[!?]?(?:\(\))?)+$/.test(line)){
+    const parts=line.replace(/\(\)/g,'').split('.'),receiver=parts.shift(),method=parts.pop();
+    const result=methodPreview({source,caret,language,receiver,chain:parts,method,observed});
+    if(result.available)return {...result,expression:line,assignment:false};
   }
+  const live=evaluateLine(source,caret,language,observed?.values);
+  if(!live)return null;
+  return {available:true,assignment:live.assignment,expression:live.expression,after:live.value,label:live.label};
+}
+// Values in the program as written, evaluated with the bounded live evaluator.
+// A runtime snapshot still wins, because observed values are the source of truth.
+export function visibleBindings(source, language, observed) {
+  const bindings = liveBindings(source, language);
   for (const [name,value] of Object.entries(observed?.values || {})) {
     bindings.set(name,{known:true,value,origin:observed.label || 'Observed'});
   }

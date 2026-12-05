@@ -19,13 +19,14 @@ export function lineOverview(editor, language, inferred, observation) {
   card.append(heading,code);
   if (preview) {
     const values = document.createElement('div');values.className = 'cf-preview-pair';
-    for (const [label,value] of [['Before',preview.before],['After',preview.after]]) {
+    const cells=preview.before===undefined?[['Value',preview.after]]:[['Before',preview.before],['After',preview.after]];
+    for (const [label,value] of cells) {
       const cell=document.createElement('div'),caption=document.createElement('small'),data=document.createElement('code');
       caption.textContent=label;data.textContent=JSON.stringify(value);cell.append(caption,data);values.append(cell);
     }
     const note=document.createElement('small');note.textContent=preview.label;
     card.append(values,note);
-    const chart=transformationChart(preview.before,preview.after);
+    const chart=preview.before===undefined?null:transformationChart(preview.before,preview.after);
     if(chart)card.append(chart);
   } else {
     const names=document.createElement('div');names.className='insights-items';

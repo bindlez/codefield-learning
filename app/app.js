@@ -5,7 +5,7 @@ import {debugSource,probePreview} from '../src/debug-print.js';
 import {estimateProgram} from '../src/fast-estimate.js';
 import {previewVerdict} from '../src/preview-verdict.js';
 import {initPlaygroundProblem} from './playground-problem.js';
-import {methodPreview,previewText} from '../src/method-preview.js';
+import {methodPreview,previewText,visibleBindings} from '../src/method-preview.js';
 import {sharedCompletion,memberMethods,methodInsert} from './shared-completion.js';
 import {cOperations} from './c-operations.js';
 import {elixirOperations} from './elixir-operations.js';
@@ -166,12 +166,23 @@ outputView.addEventListener('scroll', () => {
   latestButton.hidden = followOutput;
 });
 latestButton.onclick = () => { followOutput = true; outputView.scrollTop = outputView.scrollHeight; latestButton.hidden = true; };
+function liveTypeName(value){
+ if(Array.isArray(value))return'Array';
+ if(value===null)return'null';
+ if(typeof value==='number')return['ruby','python'].includes(state.language)?(Number.isInteger(value)?'Integer':'Float'):'Number';
+ if(typeof value==='string')return'String';
+ if(typeof value==='boolean')return'Boolean';
+ if(typeof value==='object')return state.language==='ruby'?'Hash':'Object';
+ return'Unknown';
+}
 function updateCodeMap(){
  // The map describes the program, not the caret position: reading bindings only
  // up to the caret left a freshly loaded starter showing "Variables appear as
  // you write" while the file already declared a variable.
- if(!editor)return;const source=editor.getValue(),vars=inferVariables(source,source.length,state.language),mount=$('#code-map-vars');mount.replaceChildren();
- for(const [name,type] of [...vars.entries()].slice(-24)){const button=document.createElement('button');button.type='button';button.className='map-chip';button.dataset.type=type;button.textContent=`${name} · ${type}`;button.title=`Inspect ${name}`;button.onclick=()=>inspectSelection(name);const jump=document.createElement('button');jump.type='button';jump.className='map-chip';jump.textContent='↗';jump.setAttribute('aria-label','Select assignment for '+name);jump.onclick=()=>{const source=editor.getValue();const match=source.match(new RegExp('(?:^|\\n)\\s*(?:let\\s+(?:mut\\s+)?|const\\s+|var\\s+)?'+name+'\\s*(?::[^=]+)?='));if(match){const pos=match.index+match[0].indexOf(name);editor.focus();const input=document.querySelector('#editor textarea');input.setSelectionRange(pos,pos+name.length);inspectSelection(name)}};mount.append(button,jump)}
+ if(!editor)return;const source=editor.getValue(),vars=inferVariables(source,source.length,state.language),live=visibleBindings(source,state.language,editor.getObservedValues?.()),mount=$('#code-map-vars');mount.replaceChildren();
+ const entries=new Map(vars);
+ for(const [name,entry] of live)if(!entries.has(name)&&entry?.known)entries.set(name,liveTypeName(entry.value));
+ for(const [name,type] of [...entries.entries()].slice(-24)){const button=document.createElement('button');button.type='button';button.className='map-chip';button.dataset.type=type;const label=document.createElement('span');label.textContent=`${name} · ${type}`;button.append(label);const known=live.get(name);if(known?.known){const raw=JSON.stringify(known.value)??String(known.value);const code=document.createElement('code');code.className='map-chip-live';code.textContent=raw.length>24?raw.slice(0,23)+'…':raw;code.title=`${name} = ${raw}`;button.append(code);button.title=`${name} = ${raw}`}else button.title=`Inspect ${name}`;button.onclick=()=>inspectSelection(name);const jump=document.createElement('button');jump.type='button';jump.className='map-chip';jump.textContent='↗';jump.setAttribute('aria-label','Select assignment for '+name);jump.onclick=()=>{const source=editor.getValue();const match=source.match(new RegExp('(?:^|\\n)\\s*(?:let\\s+(?:mut\\s+)?|const\\s+|var\\s+)?'+name+'\\s*(?::[^=]+)?='));if(match){const pos=match.index+match[0].indexOf(name);editor.focus();const input=document.querySelector('#editor textarea');input.setSelectionRange(pos,pos+name.length);inspectSelection(name)}};mount.append(button,jump)}
    if(!mount.childElementCount){const empty=document.createElement('span');empty.className='map-empty';empty.textContent='Variables appear as you write.';mount.append(empty)}
   syncExpressionPath();
 }

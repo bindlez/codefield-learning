@@ -200,6 +200,29 @@ const outputTab = await ev(`(() => {
 })()`);
 check('Run output tab shows the program output', outputTab?.found && !outputTab.hidden && outputTab.w > 40 && outputTab.h > 20, JSON.stringify(outputTab));
 
+// Live typing values: computed bindings must resolve before the auto-run
+// debounce, so the panels guide the next keystroke rather than the last run.
+const typeLive = async (language, code, wait = 220) => {
+  await ev(`(() => { const s = document.querySelector('#language'); s.value = ${JSON.stringify(language)}; s.dispatchEvent(new Event('change')); return true; })()`);
+  await sleep(600);
+  await ev(`(() => { const ed = window.codefieldEditors.activeEditor(); ed.replaceAll(${JSON.stringify(code)}); return true; })()`);
+  await sleep(wait);
+  return ev(`(() => {
+    const text = s => document.querySelector(s)?.textContent?.replace(/\\s+/g, ' ').trim() || '';
+    return { current: text('.editor-current-value'), live: document.querySelector('.editor-current-value')?.dataset.live, map: text('#code-map-vars'), expression: text('.expression-preview'), expressionHidden: document.querySelector('.expression-preview')?.hidden };
+  })()`);
+};
+const liveJs = await typeLive('javascript', 'const prices = [12, 5, 20];\nconst budget = 30;\nconst affordable = prices.filter(p => p <= 20);\nconst total = prices.reduce((sum, p) => sum + p, 0);');
+check('live values resolve a computed binding before a run', liveJs?.live === 'typing' && /total = 37/.test(liveJs.current) && /Typing preview/.test(liveJs.current), JSON.stringify(liveJs));
+check('the code map shows live values, not only names', /prices/.test(liveJs.map) && /\[12,5,20\]/.test(liveJs.map) && /affordable/.test(liveJs.map), liveJs.map);
+const liveBare = await typeLive('javascript', 'const prices = [12, 5, 20];\n\nprices.filter(p => p > 5).map(p => p * 10)');
+check('a bare line previews its own result while typing', /prices\.filter/.test(liveBare.current) && /\[120,200\]/.test(liveBare.current) && /Typing preview/.test(liveBare.current), JSON.stringify(liveBare));
+const liveRuby = await typeLive('ruby', 'nums = [1, 2, 3]\nbig = nums.map { |n| n * 2 }\ntotal = nums.sum');
+check('live values resolve Ruby blocks before a run', /total = 6/.test(liveRuby.current) && /Typing preview/.test(liveRuby.current), JSON.stringify(liveRuby));
+const livePython = await typeLive('python', 'nums = [1, 2, 3]\ntotal = sum(nums)\nbig = total * 2');
+check('live values resolve Python helpers before a run', /big = 12/.test(livePython.current) && /Typing preview/.test(livePython.current), JSON.stringify(livePython));
+check('live typing adds no console errors', consoleErrors().length === 0, consoleErrors().join('\n'));
+
 // Keyboard: Ctrl+Enter runs from the editor.
 await ev(`(() => {
   const s = document.querySelector('#language');
