@@ -53,6 +53,7 @@ export function lazyCoach(options = {}) {
     notify: (...args) => load().then(coach => coach?.notify?.(...args)),
     ask: (...args) => load().then(coach => coach?.ask?.(...args)),
     connection: () => real?.connection?.() ?? { provider: 'gemini', model: '', baseUrl: '', apiKey: '', level: 'guided', includeCode: true, think: false },
+    setSide: value => real?.setSide?.(value),
     ready: () => load()
   };
   window.codefieldCoach = api;

@@ -299,7 +299,8 @@ const pageBefore = await ev(`(() => {
   };
 })()`);
 await ev(`window.codefieldCoach?.open?.()`);
-await sleep(1400);
+// Long enough for late font/editor layout to settle, matching what a reader sees.
+await sleep(2400);
 const glass = await ev(`(() => {
   const rect = s => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
   const panel = document.querySelector('.coach');
@@ -321,12 +322,14 @@ const glass = await ev(`(() => {
     blur: style.backdropFilter || style.webkitBackdropFilter || '',
     inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight,
     overlap: (() => { const e = document.querySelector('.code-input')?.getBoundingClientRect(); return e ? Math.max(0, Math.round(Math.min(box.right, e.right) - Math.max(box.left, e.left))) : null; })(),
+    dockDisabled: document.querySelector('#coach-dock')?.disabled === true,
     headerTop: Math.round(document.querySelector('body > header')?.getBoundingClientRect().top ?? 0)
   };
 })()`);
 check('opening the tutor leaves the page exactly where it was', glass.open === true && glass.side === true && JSON.stringify(glass.editor) === JSON.stringify(pageBefore.editor) && JSON.stringify(glass.statement) === JSON.stringify(pageBefore.statement) && JSON.stringify(glass.chrome) === JSON.stringify(pageBefore.chrome) && JSON.stringify(glass.scroll) === JSON.stringify(pageBefore.scroll) && glass.headerTop === 0, JSON.stringify({ before: pageBefore, after: glass }));
 check('the tutor is see-through glass', glass.alpha < 0.95 && /blur/.test(glass.blur) && glass.inside === true, JSON.stringify({ alpha: glass.alpha, blur: glass.blur, inside: glass.inside }));
 check('the tutor sits beside the code, never on it', glass.overlap === 0, String(glass.overlap));
+check('the side switch refuses a side that would cover the code', glass.dockDisabled === true, String(glass.dockDisabled));
 await ev(`document.querySelector('#coach-peek')?.click()`);
 // The glass alpha animates; finish the transition before measuring it.
 await sleep(400);
@@ -542,6 +545,15 @@ const practiceNarrow = await ev(`(() => {
   } : null;
 })()`);
 check('at 1024 practice the tutor takes the reading side', practiceNarrow?.overlap === 0 && practiceNarrow?.inside === true, JSON.stringify(practiceNarrow));
+await ev(`window.codefieldCoach?.setSide?.('right'); true`);
+await sleep(700);
+const practiceForced = await ev(`(() => {
+  const c = document.querySelector('.coach')?.getBoundingClientRect();
+  const e = document.querySelector('#practice-editor')?.getBoundingClientRect();
+  return c && e ? Math.max(0, Math.round(Math.min(c.right, e.right) - Math.max(c.left, e.left))) : null;
+})()`);
+check('a chosen side that would cover the problem code is refitted', practiceForced === 0, String(practiceForced));
+await ev(`window.codefieldCoach?.setSide?.('left'); true`);
 await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
 await sleep(500);
 
@@ -711,6 +723,29 @@ for (const [width, height] of [[900, 800], [430, 932]]) {
   check(`learn is not a clipped stack at ${width}px`, learn.body[0] <= learn.body[1] + 4 || !/hidden/.test(learn.body[2]), JSON.stringify(learn));
   check(`learn keeps its code surface reachable at ${width}px`, Array.isArray(learn.editor) && learn.editor[1] >= 200 && (width >= 821 ? Array.isArray(learn.workbench) && learn.workbench[2] > 200 : learn.tabs === true), JSON.stringify(learn));
 }
+// The tutor fits the lesson, not its example snippets.
+await page('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+await sleep(500);
+await ev(`window.codefieldCoach?.open?.()`);
+await sleep(1300);
+const learnFit = await ev(`(() => {
+  const c = document.querySelector('.coach')?.getBoundingClientRect();
+  const w = document.querySelector('.learn-workbench')?.getBoundingClientRect();
+  const e = document.querySelector('.learn-workbench .code-editor')?.getBoundingClientRect();
+  const over = (a, b) => a && b ? Math.max(0, Math.round(Math.min(a.right, b.right) - Math.max(a.left, b.left))) : null;
+  return c ? { side: document.documentElement.className, coach: [Math.round(c.left), Math.round(c.width)], workbench: over(c, w), editor: over(c, e) } : null;
+})()`);
+check('on a lesson the tutor takes the reading half, not the workbench', learnFit?.workbench === 0 && learnFit?.editor === 0, JSON.stringify(learnFit));
+await ev(`window.codefieldCoach?.setSide?.('right'); true`);
+await sleep(700);
+const learnChosen = await ev(`(() => {
+  const c = document.querySelector('.coach')?.getBoundingClientRect();
+  const e = document.querySelector('.learn-workbench .code-editor')?.getBoundingClientRect();
+  return c && e ? Math.max(0, Math.round(Math.min(c.right, e.right) - Math.max(c.left, e.left))) : null;
+})()`);
+check('a chosen side that would cover the lesson code is refitted', learnChosen === 0, String(learnChosen));
+await ev(`window.codefieldCoach?.setSide?.('left'); window.codefieldCoach?.close?.(); true`);
+await sleep(400);
 await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
 await sleep(400);
 // A fresh load in the tab band must land on the statement, not behind it.

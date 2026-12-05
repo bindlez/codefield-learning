@@ -995,7 +995,7 @@ html body.playground-page .method-rail .selected-method-description {
 /* Opening the chat must not move anything. The panel floats in the corner and
    the page keeps its exact geometry; the glass is see-through so the code
    behind it stays legible, and peek clears it almost entirely. */
-:root { --coach-glass: 78%; --coach-rim: rgba(198, 178, 226, .3); --coach-top: 92px; }
+:root { --coach-glass: 68%; --coach-rim: rgba(198, 178, 226, .3); --coach-top: 92px; }
 html.coach-peek { --coach-glass: 18%; }
 html.coach-right :is(#coach, .coach),
 html.coach-left :is(#coach, .coach) {
@@ -1027,6 +1027,7 @@ html[class*="coach-"] :is(#coach, .coach) .coach-view-switch button {
 }
 /* Peek: nearly clear, and the pointer goes to the code underneath. The head
    stays solid so it can be turned back on. */
+#coach .coach-dock[disabled] { opacity: .38; cursor: not-allowed; }
 html.coach-peek :is(#coach, .coach) { pointer-events: none; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 html.coach-peek :is(#coach, .coach) .coach-head { pointer-events: auto; }
 html.coach-peek :is(#coach, .coach) :is(.coach-log, .coach-config, .coach-form, .coach-view-switch, .coach-prompts) { opacity: 0; }

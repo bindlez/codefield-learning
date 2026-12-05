@@ -7,7 +7,7 @@ try { applySavedPalette(); } catch {}
 
 const sheet = document.createElement('link');
 sheet.rel = 'stylesheet';
-sheet.href = new URL('./core-foundation.css?v=20261205-54', import.meta.url).href;
+sheet.href = new URL('./core-foundation.css?v=20261205-57', import.meta.url).href;
 document.head.append(sheet);
 
 // A small, stable command surface for the forthcoming voice client. All edits
