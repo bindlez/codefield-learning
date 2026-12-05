@@ -428,6 +428,21 @@ html body :is(.xscene-trace, .xscene-button, .brain-dismiss) {
   justify-content: center !important;
 }
 
+/* Micro-labels that structure a failure were 7-9px: the runner state, the
+   OUTPUT tag, the execution-scene corners, the next-move kicker and the
+   workbench badges. They are read, not decoration. */
+html body :is(.compact-runner-state, .live-output-label, .run-stage-chip,
+  .section-label, .xscene-state, .xscene-corner, .xscene-step, .xscene-line,
+  .xscene-button, .xscene-trace, .selected-message, .workbench-badge,
+  .next-move-kicker, .next-move-tag, .eyebrow) {
+  font-size: 10.5px !important;
+  line-height: 1.35 !important;
+}
+html body :is(.compact-runner, .execution-rail) p { font-size: 11px !important; }
+html body .compact-runner-title > span { font-size: 10.5px !important; }
+html body .workbench-head :is(span, small) { font-size: 10.5px !important; }
+html body .workbench-lesson span { font-size: 10.5px !important; }
+
 /* Scroll furniture: thin and quiet inside panels. Chip rows scroll without a
    visible bar; the editor keeps its own. */
 html body :is(.statement, .statement-body, .practice-result-rail,

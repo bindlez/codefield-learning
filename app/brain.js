@@ -3,7 +3,7 @@ import {lazyCoach} from './lazy-coach.js';
 import {BRAIN_EVENT,brainActions,publishBrainState,proposalSource,changeSummary,applyReviewedProposal} from './brain-model.js';
 
 const style=document.createElement('link'); style.rel='stylesheet';
-style.href=new URL('./brain.css?v=20261204-3',import.meta.url).href; document.head.append(style);
+style.href=new URL('./brain.css?v=20261204-4',import.meta.url).href; document.head.append(style);
 let evidence=null;
 const mode=()=>location.pathname.includes('learn')?'lesson':location.pathname.includes('problem')||location.pathname.includes('practice')?'practice':'playground';
 function pageContext() {
@@ -81,10 +81,18 @@ function clearNudges() {
 function nudgeHost(state) {
   const host = state.host;
   if (!(host instanceof HTMLElement) || !host.isConnected) return null;
-  // Insert after the panel, not into it: appending inside the results list (or
-  // the output panel) pushed the failing row out of view the moment it appeared.
-  const parent = host.parentElement;
-  return parent && parent.isConnected ? { host, parent } : null;
+  // Mount after the whole result surface, never inside it. A caller may hand us
+  // a row (`#results`) whose parent is the panel that draws the error; the card
+  // must not become a child of either. If the surface is in a hidden tab, fall
+  // back to a column the learner can actually see.
+  const surface = host.closest('.practice-result-pane, .practice-output-panel, .output-panel, .compact-runner-panel, .checkpoint-result, .learning-output, .live-preview, .result-panel') || host;
+  const visible = el => !!el && el.getClientRects().length > 0;
+  let target = surface;
+  if (!visible(target)) target = visible(document.querySelector('.practice-pad-column')) ? document.querySelector('.practice-pad-column')
+    : visible(document.querySelector('.workbench-scroll')) ? document.querySelector('.workbench-scroll')
+      : visible(document.querySelector('.execution-rail')) ? document.querySelector('.execution-rail') : host;
+  const parent = target.parentElement;
+  return parent && parent.isConnected ? { host: target, parent } : null;
 }
 function renderNudge(state) {
   const target = nudgeHost(state);
@@ -98,21 +106,21 @@ function renderNudge(state) {
   card.dataset.brainKind = state.kind;
   card.brainCode = state.code;
   const title = document.createElement('strong');
-  title.textContent = state.kind === 'error' ? '✦ Ready for a hand with that error?'
-    : state.kind === 'mismatch' ? '✦ Compare expected and actual when you want a second pair of eyes'
-      : state.kind === 'applied' ? '✦ Change applied. Check it next.'
-        : '✦ Start with a small plan';
+  title.textContent = state.kind === 'error' ? '✦ Walk through this error?'
+    : state.kind === 'mismatch' ? '✦ Compare expected and actual?'
+      : '✦ Change applied. Check it next.';
   const copy = document.createElement('p');
   copy.textContent = state.kind === 'error' || state.kind === 'mismatch'
-    ? 'Take your time with the message. When you want it, the Brain can walk through this exact result with you.'
-    : 'Choose the next useful step with your Brain.';
+    ? 'Read the result first. The walkthrough can wait.'
+    : 'Run it, then check the result.';
   const actions = document.createElement('div');
   if (state.kind === 'applied') actions.append(button('Run this change', () => { const run = [...document.querySelectorAll('#run,#test-run,[data-core-run]')].find(node => node.getClientRects().length && !node.disabled); if (run) run.click(); else copy.textContent = 'Use the Run action in your workspace when it is ready.'; }));
   if (typeof state.undo === 'function') {
     const undo = button('Undo AI change', () => { try { state.undo(); undo.disabled = true; title.textContent = '✦ AI change undone'; copy.textContent = 'Your previous code is restored. Run it whenever you’re ready.'; } catch (error) { copy.textContent = error.message; undo.disabled = true; } });
     actions.append(undo);
   }
-  for (const action of brainActions(mode(), state.kind).slice(0, 3)) {
+  // One action. A 400px-tall offer with three buttons is another interruption.
+  for (const action of (state.kind === 'applied' ? [] : brainActions(mode(), state.kind).slice(0, 1))) {
     const item = button(action.label, async () => { item.disabled = true; try { await askAction(action, '', state); } catch (e) { copy.textContent = e.message; } finally { item.disabled = false; } });
     actions.append(item);
   }
@@ -126,8 +134,9 @@ function offerNudge(state) {
   if (!nudgeHost(state)) return;
   // A failure waits for a full read; a plan offer after opening a problem or
   // applying a change is a confirmation, so it comes sooner.
-  const delay = state.kind === 'error' || state.kind === 'mismatch' ? NUDGE_DELAY
-    : state.kind === 'applied' ? 900 : 20000;
+  // No unprompted card on opening a problem; the Brain button stays available.
+  if (state.kind === 'start') return;
+  const delay = state.kind === 'error' || state.kind === 'mismatch' ? NUDGE_DELAY : 900;
   nudgeState = state;
   nudgeTimer = setTimeout(() => {
     nudgeTimer = 0;
@@ -137,8 +146,11 @@ function offerNudge(state) {
 // Typing is the learner working it out. Silence the pending offer instead of
 // interrupting a thought that is already in progress.
 document.addEventListener('input', event => {
-  if (!nudgeTimer) return;
-  if (event.target?.closest?.('.code-editor, textarea, input, [contenteditable]')) cancelNudge();
+  if (!event.target?.closest?.('.code-editor, textarea, input, [contenteditable]')) return;
+  cancelNudge();
+  // Also retract an offer that already appeared: writing is the learner taking
+  // over, and the card must not sit on top of the result while they do.
+  for (const card of liveNudges()) card.remove();
 }, true);
 
 document.addEventListener(BRAIN_EVENT,event=>{

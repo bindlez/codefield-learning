@@ -1,4 +1,4 @@
-import{a as ce}from"./route-chunk-K33LJPAR.js";import{a as se,b as re,c as Re,d as Oe,e as Pe}from"./route-chunk-AB6SNNSH.js";import{b as $e,d as Me,g as He}from"./route-chunk-ZU2HQKOV.js";import"./route-chunk-OISSLQ36.js";var Ke=`
+import{a as ce}from"./route-chunk-K33LJPAR.js";import{a as se,b as re,c as Re,d as Oe,e as Pe}from"./route-chunk-AB6SNNSH.js";import{b as $e,d as Me,g as He}from"./route-chunk-AITCRSK4.js";import"./route-chunk-OISSLQ36.js";var Ke=`
   <div class="coach-head">
     <div class="coach-heading"><span class="coach-spark" aria-hidden="true">\u2726</span><div>
       <strong>Codefield tutor</strong><small id="coach-status" role="status">Checking connection\u2026</small>

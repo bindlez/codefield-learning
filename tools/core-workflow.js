@@ -219,12 +219,12 @@ check('Ctrl+Enter runs the program', /kb run/.test(afterShortcut), afterShortcut
 // Brain help is an offer, not an interruption. A failed run must stay quiet
 // long enough to read the message, must appear below the result instead of
 // inside it, and must never interrupt someone who has started typing.
-await ev(`(() => { const ed = window.codefieldEditors.activeEditor(); ed.replaceAll('console.log(missing.value);'); ed.focus(); return true; })()`);
+await ev(`(() => { document.querySelector('.compact-runner-tabs button[data-pane="output"]')?.click(); const ed = window.codefieldEditors.activeEditor(); ed.replaceAll('console.log(missing.value);'); ed.focus(); return true; })()`);
 await sleep(400);
 await ev(`document.querySelector('#run').click()`);
-await sleep(1600);
-const quietRun = await ev(`({ nudges: document.querySelectorAll('.brain-nudge').length, output: document.querySelector('#output')?.innerText.slice(-90) || '' })`);
-check('a failed run does not pop help immediately', quietRun.nudges === 0, JSON.stringify(quietRun));
+await sleep(2800);
+const quietRun = await ev(`({ nudges: document.querySelectorAll('.brain-nudge').length, h: Math.round(document.querySelector('#output')?.getBoundingClientRect().height || 0), output: document.querySelector('.compact-runner-output')?.innerText.slice(0, 120) || '' })`);
+check('a failed run does not pop help immediately', quietRun.nudges === 0 && quietRun.h >= 30 && quietRun.output.length > 20, JSON.stringify(quietRun));
 await page('Input.insertText', { text: ' ' });
 await sleep(11500);
 const typedQuiet = await ev(`({ nudges: document.querySelectorAll('.brain-nudge').length })`);
@@ -240,13 +240,16 @@ const offered = await ev(`(() => {
   const cardBox = card.getBoundingClientRect();
   return {
     found: true,
-    insideOutput: Boolean(card.closest('.output-panel')),
+    insideResult: Boolean(card.closest('.output-panel, .practice-result-pane, .checkpoint-result, .learning-output')),
     afterPanel: Boolean(panel && (card.previousElementSibling === panel || card.previousElementSibling?.contains(panel) || card.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_PRECEDING)),
     belowResult: outBox && cardBox ? cardBox.top >= outBox.bottom - 2 : null,
+    outputH: Math.round(outBox?.height || 0),
+    errorText: (document.querySelector('.compact-runner-output')?.innerText || '').slice(0, 60),
+    tall: Math.round(cardBox.height),
     title: card.querySelector('strong')?.textContent || ''
   };
 })()`);
-check('the help offer waits 12s and sits below the result', offered.found === true && offered.insideOutput === false && offered.afterPanel === true, JSON.stringify(offered));
+check('the help offer waits 12s and sits below the result', offered.found === true && offered.insideResult === false && offered.belowResult === true && offered.errorText.length > 20 && offered.tall <= 200, JSON.stringify(offered));
 await ev(`document.querySelector('.brain-nudge[data-brain-live] .brain-dismiss')?.click()`);
 await sleep(300);
 const dismissed = await ev(`document.querySelectorAll('.brain-nudge[data-brain-live]').length`);
@@ -484,6 +487,26 @@ for (const [width, height] of [[430, 932], [700, 800], [900, 800], [1000, 800], 
     check(`practice toggle works in the split at ${width}px`, collapsed.statement === null && Array.isArray(restored.statement) && restored.statement[0] > 220 && Array.isArray(restored.editor) && restored.editor[0] > 300, JSON.stringify({ collapsed, restored }));
   }
 }
+
+// Practice result rail: the offer must not be born inside the results pane, and
+// it must stay small enough that the failing row keeps its space.
+await ev(`(() => { document.dispatchEvent(new CustomEvent('codefield:brain-state', { detail: { kind: 'error', code: 'synthetic-placement', title: 'Placement probe', host: document.querySelector('#results') || document.querySelector('.practice-result-pane') } })); return true; })()`);
+await sleep(13000);
+const practiceOffer = await ev(`(() => {
+  const card = document.querySelector('.brain-nudge[data-brain-live]');
+  if (!card) return { found: false };
+  return {
+    found: true,
+    insideResult: Boolean(card.closest('.practice-result-pane, .output-panel, .checkpoint-result')),
+    inRail: Boolean(card.closest('.practice-result-rail')),
+    h: Math.round(card.getBoundingClientRect().height),
+    w: Math.round(card.getBoundingClientRect().width),
+    title: card.querySelector('strong')?.textContent || ''
+  };
+})()`);
+check('practice help offer mounts outside the result pane', practiceOffer.found === true && practiceOffer.insideResult === false && practiceOffer.h <= 200, JSON.stringify(practiceOffer));
+await ev(`document.querySelector('.brain-nudge[data-brain-live] .brain-dismiss')?.click()`);
+await sleep(200);
 
 // Learn must never stack a 2400px lesson above a locked viewport again.
 for (const [width, height] of [[900, 800], [430, 932]]) {

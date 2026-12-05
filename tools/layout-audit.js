@@ -221,6 +221,12 @@ const probe = (route) => ev(`(() => {
       }
       return out;
     })(),
+    // Micro-labels inside the working surfaces: kickers and rail tags that
+    // structure a failure. Below 10px they stop being readable.
+    micro: [...document.querySelectorAll('.practice-result-pane *, .compact-runner *, .execution-rail *, .learn-workbench *')]
+      .filter(el => el.children.length === 0 && visible(el) && (el.textContent || '').trim())
+      .map(el => ({ c: (el.className || '').toString().split(' ')[0] || el.tagName.toLowerCase(), fs: Math.round(parseFloat(getComputedStyle(el).fontSize) * 10) / 10, t: el.textContent.trim().slice(0, 18) }))
+      .filter(x => x.fs < 10).slice(0, 12),
     fonts: (() => {
       const g = s => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return null; return Math.round(parseFloat(getComputedStyle(el).fontSize) * 10) / 10; };
       return { statement: g('.statement-body p') || g('.statement-body'), lesson: g('.lesson-main p'), output: g('#output'), practice: g('.practice-result-pane'), editor: g('.code-input') };
@@ -332,6 +338,7 @@ for (const [width, height] of sizes) {
     check(`${label}: control labels are not truncated`, p.truncated.length === 0, JSON.stringify(p.truncated));
     const tooSmall = Object.entries(p.fonts || {}).filter(([, v]) => typeof v === 'number' && v < 11.5);
     check(`${label}: reading text is at least 11.5px`, tooSmall.length === 0, JSON.stringify(p.fonts));
+    check(`${label}: rail labels are at least 10px`, p.micro.length === 0, JSON.stringify(p.micro));
     const lowContrast = Object.entries(p.contrast || {}).filter(([, v]) => typeof v === 'number' && v < 4.5);
     check(`${label}: reading text meets 4.5:1 contrast`, lowContrast.length === 0, JSON.stringify(p.contrast));
     if (route.id === 'playground' && p.styles?.map) {
