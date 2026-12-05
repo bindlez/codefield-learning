@@ -320,11 +320,13 @@ const glass = await ev(`(() => {
     bg,
     blur: style.backdropFilter || style.webkitBackdropFilter || '',
     inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight,
+    overlap: (() => { const e = document.querySelector('.code-input')?.getBoundingClientRect(); return e ? Math.max(0, Math.round(Math.min(box.right, e.right) - Math.max(box.left, e.left))) : null; })(),
     headerTop: Math.round(document.querySelector('body > header')?.getBoundingClientRect().top ?? 0)
   };
 })()`);
 check('opening the tutor leaves the page exactly where it was', glass.open === true && glass.side === true && JSON.stringify(glass.editor) === JSON.stringify(pageBefore.editor) && JSON.stringify(glass.statement) === JSON.stringify(pageBefore.statement) && JSON.stringify(glass.chrome) === JSON.stringify(pageBefore.chrome) && JSON.stringify(glass.scroll) === JSON.stringify(pageBefore.scroll) && glass.headerTop === 0, JSON.stringify({ before: pageBefore, after: glass }));
 check('the tutor is see-through glass', glass.alpha < 0.95 && /blur/.test(glass.blur) && glass.inside === true, JSON.stringify({ alpha: glass.alpha, blur: glass.blur, inside: glass.inside }));
+check('the tutor sits beside the code, never on it', glass.overlap === 0, String(glass.overlap));
 await ev(`document.querySelector('#coach-peek')?.click()`);
 // The glass alpha animates; finish the transition before measuring it.
 await sleep(400);
@@ -355,12 +357,13 @@ for (const [width, height] of [[1024, 768], [390, 844]]) {
     const box = document.querySelector('.coach')?.getBoundingClientRect();
     return box ? {
       inside: box.left >= 0 && box.right <= innerWidth + 0.5 && box.top >= 0 && box.bottom <= innerHeight + 0.5,
+      overlap: (() => { const e = document.querySelector('.code-input')?.getBoundingClientRect(); return e ? Math.max(0, Math.round(Math.min(box.right, e.right) - Math.max(box.left, e.left))) : null; })(),
       margin: getComputedStyle(document.body).marginRight,
       overflow: document.documentElement.scrollWidth <= innerWidth,
       headerTop: Math.round(document.querySelector('body > header')?.getBoundingClientRect().top ?? 0)
     } : { missing: true };
   })()`);
-  check(`at ${width}px the tutor fits the screen without pushing the page`, narrow.missing !== true && narrow.inside === true && narrow.margin === '0px' && narrow.overflow === true && narrow.headerTop === 0, JSON.stringify(narrow));
+  check(`at ${width}px the tutor fits the screen without pushing the page`, narrow.missing !== true && narrow.inside === true && narrow.margin === '0px' && narrow.overflow === true && narrow.headerTop === 0 && (width <= 500 || narrow.overlap === 0), JSON.stringify(narrow));
 }
 await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
 await sleep(400);
@@ -521,6 +524,26 @@ check('coach opens on the problem page', coach?.open === true, JSON.stringify(co
 check('coach leaves the editor usable', coach?.editor?.h >= 200 && coach?.editor?.w >= 300, JSON.stringify(coach));
 check('coach keeps the statement visible', coach?.statement?.h >= 240, JSON.stringify(coach));
 check('coach does not resize the problem canvas', coach?.editor?.w === practiceBefore.editor?.[0] && coach?.editor?.h === practiceBefore.editor?.[1] && coach?.statement?.w === practiceBefore.statement?.[0] && coach?.statement?.h === practiceBefore.statement?.[1], JSON.stringify({ before: practiceBefore, after: coach }));
+const practiceCover = await ev(`(() => {
+  const c = document.querySelector('.coach')?.getBoundingClientRect();
+  const e = document.querySelector('#practice-editor')?.getBoundingClientRect();
+  return c && e ? Math.max(0, Math.round(Math.min(c.right, e.right) - Math.max(c.left, e.left))) : null;
+})()`);
+check('the tutor leaves the practice editor uncovered', practiceCover === 0, String(practiceCover));
+await page('Emulation.setDeviceMetricsOverride', { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+await sleep(700);
+const practiceNarrow = await ev(`(() => {
+  const c = document.querySelector('.coach')?.getBoundingClientRect();
+  const e = document.querySelector('#practice-editor')?.getBoundingClientRect();
+  return c && e ? {
+    overlap: Math.max(0, Math.round(Math.min(c.right, e.right) - Math.max(c.left, e.left))),
+    inside: c.left >= 0 && c.right <= innerWidth && c.top >= 0,
+    width: Math.round(c.width)
+  } : null;
+})()`);
+check('at 1024 practice the tutor takes the reading side', practiceNarrow?.overlap === 0 && practiceNarrow?.inside === true, JSON.stringify(practiceNarrow));
+await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+await sleep(500);
 
 // The panel takes 430px; the nav must scroll, not land on the header actions.
 await page('Emulation.setDeviceMetricsOverride', { width: 1215, height: 900, deviceScaleFactor: 1, mobile: false });

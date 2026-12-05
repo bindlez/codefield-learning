@@ -129,8 +129,9 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   const peekButton = $('#coach-peek');
   let side = 'right';
   let chosenSide = false;
+  const sideKey = `codefield.coach.side.${pageMode}`;
   try {
-    const savedSide = localStorage.getItem('codefield.coach.side');
+    const savedSide = localStorage.getItem(sideKey);
     if (savedSide === 'left' || savedSide === 'right') { side = savedSide; chosenSide = true; }
   } catch {}
   let peek = false;
@@ -144,9 +145,34 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     const box = anchor?.getBoundingClientRect();
     const top = box ? Math.max(64, Math.round(box.top)) : 92;
     document.documentElement.style.setProperty('--coach-top', `${top}px`);
-    // A lesson puts its workbench alone on the right; until the reader picks a
-    // side, the panel slots into the reading half so the code stays clear.
-    if (!chosenSide && lessonBench && window.innerWidth > 760) side = 'left';
+    // Fit the panel into the gap beside the code, never across it: the results
+    // rail if it is wide enough, otherwise the reading half of the page.
+    // The input mirror can be wider than the painted editor; use their union.
+    const painted = ['#practice-editor', '.code-editor', '.code-input']
+      .map(selector => document.querySelector(selector))
+      .filter(Boolean);
+    const code = painted.length ? {
+      left: Math.min(...painted.map(el => el.getBoundingClientRect().left)),
+      right: Math.max(...painted.map(el => el.getBoundingClientRect().right))
+    } : null;
+    const gapRight = code ? Math.round(window.innerWidth - code.right - 16) : 0;
+    const gapLeft = code ? Math.round(code.left - 16) : 0;
+    let width = 404;
+    if (code) {
+      if (chosenSide) {
+        width = Math.max(260, Math.min(404, side === 'right' ? gapRight : gapLeft));
+      } else if (gapRight >= 240) {
+        side = 'right';
+        width = Math.min(404, gapRight);
+      } else if (gapLeft >= 404) {
+        side = 'left';
+        width = 404;
+      } else {
+        side = gapRight >= gapLeft ? 'right' : 'left';
+        width = Math.max(260, Math.min(404, side === 'right' ? gapRight : gapLeft));
+      }
+    }
+    document.documentElement.style.setProperty('--coach-width', `${width}px`);
     document.documentElement.classList.toggle('coach-left', side === 'left');
     document.documentElement.classList.toggle('coach-right', side === 'right');
     document.documentElement.classList.toggle('coach-peek', peek);
@@ -165,10 +191,13 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     }
   };
   applyDock();
+  // The editor settles after fonts and layout; refit when its box changes.
+  const pane = document.querySelector('.code-editor, #practice-editor');
+  if (pane && 'ResizeObserver' in window) new ResizeObserver(() => applyDock()).observe(pane);
   dockButton?.addEventListener('click', () => {
     side = side === 'left' ? 'right' : 'left';
     chosenSide = true;
-    try { localStorage.setItem('codefield.coach.side', side); } catch {}
+    try { localStorage.setItem(sideKey, side); } catch {}
     applyDock();
   });
   peekButton?.addEventListener('click', () => { peek = !peek; applyDock(); });
@@ -685,6 +714,8 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     document.body.classList.add('coach-open');
     aside.removeAttribute('aria-hidden');
     applyDock();
+    requestAnimationFrame(applyDock);
+    setTimeout(applyDock, 300);
     renderQuick();
     if (!settings.messages.length) renderHistory();
     toggle?.setAttribute('aria-expanded','true');

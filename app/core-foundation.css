@@ -1000,7 +1000,7 @@ html.coach-peek { --coach-glass: 18%; }
 html.coach-right :is(#coach, .coach),
 html.coach-left :is(#coach, .coach) {
   top: var(--coach-top); bottom: 12px; height: auto;
-  width: min(404px, calc(100vw - 24px));
+  width: min(var(--coach-width, 404px), calc(100vw - 24px));
   border: 1px solid var(--coach-rim);
   border-radius: 18px;
   overflow: hidden;

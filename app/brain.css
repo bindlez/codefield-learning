@@ -13,26 +13,10 @@ body.coach-open .brain-launch{display:none}
 @media (max-width:560px){.brain-nudge{left:8px;right:8px;width:auto;bottom:auto;top:calc(64px + env(safe-area-inset-top));max-height:40vh}}
 @keyframes brain-offer-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* Every route owns a tutor, including routes which have no editor stylesheet. */
-#coach{box-sizing:border-box;position:fixed;z-index:80;top:0;right:0;bottom:0;width:min(420px,100vw);height:100dvh;display:flex;flex-direction:column;color:#eee6fb;background:#161020;border-left:1px solid #634a78;font:14px/1.5 system-ui;visibility:hidden;transform:translateX(102%);transition:transform .2s;box-shadow:-18px 0 60px #0005}
+#coach{box-sizing:border-box;position:fixed;z-index:80;display:flex;flex-direction:column;color:#eee6fb;font:14px/1.5 system-ui;visibility:hidden;transform:translateX(102%);transition:transform .2s}
 #coach.open{visibility:visible;transform:none}#coach [hidden]{display:none!important}#coach .coach-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;padding:16px;border-bottom:1px solid #4b385d}#coach .coach-heading{display:flex;align-items:center;gap:10px}#coach .coach-heading strong,#coach .coach-heading small{display:block}#coach .coach-heading small{font-size:11px;color:#c4afd9}#coach .coach-head button{background:transparent;color:#ece1fa;border:0;padding:8px;cursor:pointer}#coach .coach-view-switch{display:flex;gap:8px;margin:12px}#coach .coach-view-switch button{flex:1;padding:9px;background:#2d203c;color:#e6d8f7;border:1px solid #614a76;border-radius:8px;cursor:pointer}#coach .coach-view-switch [aria-pressed=true]{background:#483257}#coach .coach-config{overflow:auto;padding:18px;display:grid;gap:12px;min-height:0;flex:1}#coach .coach-field{display:grid;gap:6px}#coach input,#coach select,#coach textarea{box-sizing:border-box;max-width:100%;font:inherit;background:#0f0b17;color:#f4eeff;border:1px solid #745b88;border-radius:8px;padding:10px}#coach .coach-field :is(input,select){width:100%;min-width:0}#coach #coach-conversation{display:flex;flex:1;min-height:0;flex-direction:column}#coach .coach-log{flex:1;min-height:0;overflow:auto;padding:16px;display:grid;align-content:start;gap:16px}#coach .coach-thread-tools{display:flex;justify-content:space-between;padding:8px 16px}#coach .coach-form{flex:none;padding:12px;display:grid;gap:8px;border-top:1px solid #4b385d}#coach .coach-form textarea{width:100%;resize:vertical;min-height:66px;max-height:30dvh}#coach .coach-send-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#coach .coach-send{margin-left:auto}#coach button{font:inherit;cursor:pointer}#coach .coach-message-body{overflow-wrap:anywhere;white-space:normal}#coach .coach-message-body pre{overflow:auto;max-width:100%}#coach .coach-message-meta{font-size:10px;color:#b8a3c9;text-transform:uppercase}#coach .coach-message--user .coach-message-body{padding:10px;background:#30213e;border-radius:10px}#coach .coach-message-actions{display:flex;gap:8px}#coach .coach-prompts{flex:none;max-height:20dvh;overflow:auto;margin:8px 16px}#coach .coach-quick{display:flex;gap:8px;flex-wrap:wrap}#coach .coach-check{display:flex;align-items:center;gap:5px;font-size:12px}#coach .coach-icon{font-size:20px}#coach .md-code-actions{display:flex;gap:6px;flex-wrap:wrap}#coach .md-code-action{font-size:12px;padding:6px 9px;border:1px solid #71558b;border-radius:6px;color:#e9dff7;background:#30203f}#coach .coach-message-body code{font-family:ui-monospace,monospace}
 #coach .coach-primary,#coach .coach-send{background:#c1f0da;color:#183128;border:0;border-radius:8px;padding:9px 14px;font-weight:700}#coach .coach-message-body p{margin:8px 0}#coach .coach-error{color:#ffb4c7}
-@media(max-width:1100px){#coach{width:min(460px,100vw)}.brain-dialog{padding:18px}.brain-action-grid,.brain-review-columns{grid-template-columns:1fr}.brain-launch{right:12px;bottom:12px;padding:11px 14px}}
+@media(max-width:1100px){.brain-dialog{padding:18px}.brain-action-grid,.brain-review-columns{grid-template-columns:1fr}.brain-launch{right:12px;bottom:12px;padding:11px 14px}}
 @media(prefers-reduced-motion:reduce){#coach{transition:none}}
 
 
-/* With the coach open the header loses the dock width to the panel. The nav used to
-   overflow straight over the action cluster (Attributes landed on Board and
-   Voice around 1200px); it now scrolls inside its own strip instead. */
-@media (min-width: 1101px) and (max-width: 1440px) {
-  html body.coach-open > header.unified-header > .unified-nav {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
-  }
-  html body.coach-open > header.unified-header > .unified-nav::-webkit-scrollbar { display: none; }
-  html body.coach-open > header.unified-header > .unified-nav .unified-links { flex-wrap: nowrap !important; }
-}
