@@ -12,12 +12,17 @@ let timer = 0;
 let issues = [];
 let index = 0;
 let seen = '';
+let lastInput = null;
 
 function language() {
   return document.querySelector('#language')?.value
     || document.querySelector('#practice-language')?.value
     || document.documentElement.dataset.language
     || 'ruby';
+}
+
+function hostNear(input) {
+  return input?.closest?.('.editor-panel, .practice-pad-column, .learn-workbench, .workbench, .practice-editor-host') || null;
 }
 
 function host() {
@@ -76,20 +81,24 @@ function build() {
 
 function scan() {
   if (off()) return;
+  // The event that scheduled this scan knows which editor was typed in; on a
+  // page with two editors the focused one is not always the right one.
+  const input = lastInput?.isConnected ? lastInput : null;
   const editor = window.codefieldEditors?.activeEditor?.();
-  const code = editor?.getValue?.() || document.querySelector('.code-input')?.value || '';
+  const code = input?.value || editor?.getValue?.() || document.querySelector('.code-input')?.value || '';
   if (!code || code === seen) return;
   seen = code;
   issues = frictionFor({ code, language: language() });
   index = 0;
-  const target = host();
+  const target = hostNear(input) || host();
   if (!target) return;
   const strip = build();
-  if (!strip.isConnected) {
-    const foot = target.querySelector('.editor-foot, .workbench-foot');
-    const editor = target.querySelector('.code-editor');
-    if (foot) foot.after(strip);
-    else if (editor) editor.after(strip);
+  const foot = target.querySelector('.editor-foot, .workbench-foot');
+  const anchorHost = foot ? foot.parentElement : target;
+  if (strip.parentElement !== anchorHost) {
+    const editorEl = target.querySelector('.code-editor');
+    if (foot) foot.before(strip);
+    else if (editorEl) editorEl.after(strip);
     else target.append(strip);
   }
   paint();
@@ -102,7 +111,9 @@ function schedule() {
 
 // Only after the learner has typed: the starter code is not friction.
 document.addEventListener('input', event => {
-  if (!event.target?.closest?.('.code-input, .code-editor')) return;
+  const input = event.target?.closest?.('.code-input');
+  if (!input && !event.target?.closest?.('.code-editor')) return;
+  if (input) lastInput = input;
   if (!off()) schedule();
 }, true);
 

@@ -133,6 +133,7 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   const dockButton = $('#coach-dock');
   let docked = true;
   try { docked = localStorage.getItem('codefield.coach.dock') !== 'overlay'; } catch {}
+  let sheetMode = false;
   const applyDock = () => {
     // A side dock needs a genuinely wide page and a layout that can give up
     // width. The practice/learn workbenches keep all their columns, so they
@@ -140,7 +141,8 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     const workbench = document.body.classList.contains('practice-page') || document.body.classList.contains('learn-page');
     // Workbenches need more room for their three columns, so they only split
     // on genuinely wide screens and use the sheet below that.
-    const sheet = !docked || window.innerWidth < (workbench ? 1440 : 1200);
+    const sheet = !docked || window.innerWidth < (workbench ? 1024 : 1200);
+    sheetMode = docked && sheet;
     document.documentElement.classList.toggle('coach-docked', docked);
     document.documentElement.classList.toggle('coach-side', docked && !sheet);
     document.documentElement.classList.toggle('coach-sheet', docked && sheet);
@@ -151,16 +153,36 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
       dockButton.title = docked ? 'Overlay the page instead' : 'Split view: keep the code visible';
     }
   };
+  // The sheet is fixed over the bottom of the page. Lift the editor just clear
+  // of it, on open and whenever a resize or dock toggle turns the sheet on.
+  function revealForSheet() {
+    if (!sheetMode) return;
+    const target = document.querySelector('#practice-editor, .editor-panel .code-editor, .code-editor');
+    if (!target) return;
+    const panel = document.querySelector('.coach');
+    const sheetHeight = panel && getComputedStyle(panel).position === 'fixed' ? panel.getBoundingClientRect().height : 0;
+    const top = window.innerHeight - sheetHeight;
+    const rect = target.getBoundingClientRect();
+    if (rect.bottom <= top - 12) return;
+    // scroll-margin (below the sticky header, above the sheet) does the work;
+    // scrollIntoView also finds the right nested scroller on phone layouts.
+    target.scrollIntoView({ block: 'start' });
+  }
+
   applyDock();
   dockButton?.addEventListener('click', () => {
     docked = !docked;
     try { localStorage.setItem('codefield.coach.dock', docked ? 'split' : 'overlay'); } catch {}
     applyDock();
     backdrop.hidden = docked || window.innerWidth > 1100;
+    requestAnimationFrame(revealForSheet);
   });
   window.addEventListener('resize', () => {
     applyDock();
-    if (aside.classList.contains('open')) backdrop.hidden = docked || window.innerWidth > 1100;
+    if (aside.classList.contains('open')) {
+      backdrop.hidden = docked || window.innerWidth > 1100;
+      requestAnimationFrame(revealForSheet);
+    }
   });
   const status = $('#coach-status');
   const log = $('#coach-log');
@@ -675,6 +697,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     aside.removeAttribute('aria-hidden');
     applyDock();
     backdrop.hidden = docked || window.innerWidth > 1100;
+    requestAnimationFrame(revealForSheet);
     renderQuick();
     if (!settings.messages.length) renderHistory();
     toggle?.setAttribute('aria-expanded','true');

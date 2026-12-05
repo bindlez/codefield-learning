@@ -188,6 +188,7 @@ export function renderNextMoveCard(context = {}, handlers = {}) {
 
   // Rust-style frame, help and the two-rung nudge ladder. Pure local analysis:
   // no model is consulted and nothing is sent anywhere.
+  let ladderLine = null;
   if (context.code) {
     const report = debugReport({
       ...context,
@@ -204,6 +205,7 @@ export function renderNextMoveCard(context = {}, handlers = {}) {
       ladder.dataset.moveTag = move.tag;
       card.dataset.reportCode = report.code;
       card.append(ladder);
+      ladderLine = report.line || null;
       // The analyzer often finds an exact line the summary could not.
       if (report.line && !/line \d+/i.test(where.textContent)) {
         where.replaceChildren(whereLabel, document.createTextNode(`Line ${report.line} is the first place to look.`));
@@ -213,7 +215,7 @@ export function renderNextMoveCard(context = {}, handlers = {}) {
 
   const actions = document.createElement('div');
   actions.className = 'next-move-actions';
-  if (handlers.onGoToLine && move.line) {
+  if (handlers.onGoToLine && move.line && !ladderLine) {
     const go = document.createElement('button');
     go.type = 'button';
     go.className = 'next-move-primary';

@@ -530,18 +530,7 @@ body.playground-page .code-gutter {
   font-size: 13px !important;
   line-height: 1.72 !important;
 }
-body.playground-page .code-input { color: #e9e1f7 !important; caret-color: #ffd58b !important; }
-body.playground-page .code-token-keyword { color: #ffd58b !important; }
-body.playground-page .code-token-string { color: #8ff0c3 !important; }
-body.playground-page .code-token-number,
-body.playground-page .code-token-symbol { color: #ffb18f !important; }
-body.playground-page .code-token-comment { color: #9184a7 !important; font-style: italic; }
-body.playground-page .code-token-method-string { color: #82e9e4 !important; }
-body.playground-page .code-token-method-array { color: #9cc7ff !important; }
-body.playground-page .code-token-method-hash { color: #ff9fe2 !important; }
-body.playground-page .code-token-method-integer { color: #ffc987 !important; }
-body.playground-page .code-token-method-enumerator { color: #c8b0ff !important; }
-body.playground-page .code-token-method-generic { color: #eee5ff !important; }
+body.playground-page .code-input { color: var(--editor-foreground, #e9e1f7) !important; caret-color: var(--editor-caret, #ffd58b) !important; }
 body.playground-page .editor-panel > .editor-foot {
   flex: none;
   min-height: 28px;

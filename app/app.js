@@ -39,6 +39,7 @@ import { clearLiveInsight, renderLiveInsight } from './live-insight.js';
 import {renderRubyErrorCard} from './ruby-error-card.js';
 import {openDocReader} from './doc-reader.js';
 import {renderNextMoveCard} from './error-guidance.js';
+import {debugReport, renderDebugLadder} from './debug-ladder.js';
 let traceRecorderPromise;
 const recordExecution = async (...args) => {
   traceRecorderPromise ??= import('./record-trace.js');
@@ -655,6 +656,21 @@ function showLiveRubyError(result,code,options={}){
   if(!host)return false;
   const card=renderRubyErrorCard(result.rubyError,{source:code,compact:true,onGoToLine:goToErrorLine,preview,onRun:preview?()=>{liveRunWantsOutput=true;stopLivePreview();$('#run')?.click();}:null});
   if(!card)return false;
+  // Ruby errors get the same Rust-style frame as every other language: the
+  // language card names the method, the ladder teaches the reading habit.
+  try {
+    const ruby = result.rubyError;
+    const detail = [ruby.message, ruby.detail].filter(Boolean).join('\n') || String(ruby.message || 'Ruby stopped');
+    const report = debugReport({
+      error: `${ruby.line ? `line ${ruby.line}: ` : ''}${detail}`,
+      code, language: 'ruby', phase: 'run'
+    });
+    const ladder = renderDebugLadder(report, {
+      onGoToLine: goToErrorLine,
+      excludeTitle: card.querySelector('.ruby-error-title, h3, h4, strong')?.textContent || ''
+    });
+    if (ladder) card.append(ladder);
+  } catch {}
   host.hidden=false;host.append(card);wrap?.classList.add('has-error');wrap?.closest('.live-preview')?.classList.add('has-error');
   const printed=[result.output,result.stderr].filter(Boolean).join('\n');
   const output=$('#live-preview-output');

@@ -51,6 +51,18 @@ function normalize(data, strict=false) {
   return result;
 }
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key)) ?? fallback;}catch{return fallback;}}
+// Paint the saved palette on every route at load, not only once the
+// Appearance panel has been opened. The same colours then reach the editor,
+// inline code and the tutor from the first frame.
+export function applySavedPalette(){
+  const palette=normalize(read(activeKey,{theme:'midnight'}));
+  const root=document.documentElement;
+  for(const key of colors)root.style.setProperty('--editor-'+key,palette[key]);
+  root.style.setProperty('--editor-font-size',palette.size+'px');
+  root.dataset.editorTheme=palette.theme;
+  root.dataset.editorMode=palette.mode;
+  window.codefieldPalette?.apply?.(palette);
+}
 function library(){const rows=read(libraryKey,[]);return Array.isArray(rows)?rows.filter(row=>typeof row?.name==='string' && row.palette):[];}
 export function themeEditor(host){
   let palette=normalize(read(activeKey,{theme:'midnight'}));

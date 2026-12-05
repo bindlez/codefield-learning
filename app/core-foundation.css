@@ -993,16 +993,24 @@ html body.playground-page .method-rail .selected-method-description {
 
 /* ── Split tutor: the code stays visible next to the conversation ───────── */
 /* ai.js sets one of coach-side / coach-sheet, so JS owns the decision. */
-:root { --coach-dock: clamp(340px, 30vw, 432px); }
+:root { --coach-dock: clamp(340px, 30vw, 432px); --coach-sheet: min(55dvh, 520px); }
 html.coach-side body.coach-open { margin-right: var(--coach-dock); overflow-x: clip; }
 html.coach-side :is(#coach, .coach) { width: var(--coach-dock); }
 html.coach-side.coach-narrow { --coach-dock: clamp(300px, 23vw, 344px); }
 html.coach-sheet :is(#coach, .coach) {
-  top: auto; height: min(55dvh, 520px); width: 100vw;
+  top: auto; height: var(--coach-sheet); width: 100vw;
   border-top: 1px solid #2b3446; border-left: 0; border-radius: 14px 14px 0 0;
   box-shadow: 0 -18px 50px rgba(0, 0, 0, .42);
 }
-html.coach-sheet body.coach-open { padding-bottom: min(55dvh, 520px); }
+html.coach-sheet body.coach-open { padding-bottom: var(--coach-sheet); }
+/* On phones the app viewport is fixed; let the page move so the revealed
+   editor can actually clear the sheet. */
+html.coach-sheet, html.coach-sheet body { overflow-y: auto; }
+html.coach-sheet { scroll-padding-bottom: var(--coach-sheet); }
+/* Keep the thing being discussed above the sheet, even after the auto-scroll. */
+html.coach-sheet :is(.editor-panel, .practice-pad-column, .learn-workbench, .code-editor, #practice-editor) {
+  scroll-margin-block: 70px calc(var(--coach-sheet) + 14px);
+}
 html[class*="coach-"] :is(#coach-backdrop, .coach-backdrop) { display: none !important; }
 html.coach-side .coach-dock[aria-pressed="true"] { color: #b5f2d8; border-color: #3f6b58; }
 
@@ -1031,7 +1039,7 @@ html.coach-side .coach-dock[aria-pressed="true"] { color: #b5f2d8; border-color:
 .dl-habit { color: #b9aec4; font-size: 11px; }
 
 /* ── Friction: quiet, local, only after typing ──────────────────────────── */
-.friction-strip { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 10px; border-top: 1px solid rgba(255, 213, 139, .16); background: rgba(255, 213, 139, .05); color: #d8cbb5; font-size: 11.5px; line-height: 1.35; }
+.friction-strip { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 10px; border-top: 1px solid rgba(255, 213, 139, .16); background: #191f29; color: #d8cbb5; font-size: 11.5px; line-height: 1.35; }
 .friction-strip[hidden] { display: none; }
 .friction-icon { color: #e8c07d; font-size: 12px; flex: none; }
 .friction-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

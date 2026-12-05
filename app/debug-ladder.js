@@ -52,6 +52,23 @@ function lineStart(code, line) {
 }
 
 function locate(text, code, word) {
+  // Python tracebacks list every frame, innermost last. The first `line N` may
+  // be inside the interpreter itself (Pyodide's _base.py), so prefer the user
+  // frame: <exec>/<string>/main, or the last frame when none is marked.
+  const pythonFrames = [...text.matchAll(/File\s+["']([^"']+)["'],\s*line\s+(\d+)/g)];
+  if (pythonFrames.length) {
+    const user = pythonFrames.reverse().find(frame => /<exec>|<string>|main|user|REPL/i.test(frame[1])) || pythonFrames[0];
+    const line = Number(user[2]);
+    if (Number.isInteger(line) && line > 0) {
+      let column = 1;
+      if (word) {
+        const { lines } = lineStart(code, line);
+        const at = (lines[line - 1] || '').indexOf(word);
+        if (at >= 0) column = at + 1;
+      }
+      return { line, column };
+    }
+  }
   const patterns = [];
   if (word) patterns.push(new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`));
   patterns.push(/:(\d+):(\d+)(?:\D|$)/, /\bline\s+(\d+)\b/i, /\bL(\d+)\b/, /\((\d+):(\d+)\)/, /:(\d+)\b/);
@@ -161,7 +178,9 @@ export function debugReport(input = {}) {
   const phase = input.phase || 'run';
   const hasMismatch = input.expected !== undefined && input.actual !== undefined;
   const name = unknownNameIn(error);
-  const source = error.split('\n').map(line => line.trim()).find(Boolean) || 'The program stopped.';
+  const errorLines = error.split('\n').map(line => line.trim()).filter(Boolean);
+  // A traceback's first line is just the header; the last line is the failure.
+  const source = (/Traceback \(most recent call last\)/i.test(error) ? errorLines[errorLines.length - 1] : errorLines[0]) || 'The program stopped.';
   const report = {
     tone: 'error', code: 'CF030', tag: 'RUN STOPPED', title: 'The program stopped with an error',
     message: source, line: null, column: null, length: 1, frame: null,
@@ -298,8 +317,8 @@ export function frictionFor({ code = '', language = 'ruby' } = {}) {
   }
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    if (/\bif\s*\([^=!<>]*[^=!<>]=[^=]/.test(line)) add(index + 1, 'assign', 'A single `=` assigns inside this condition', 'Use `==` or `===` to compare. As written, the condition is the assigned value.');
-    if (/\bwhile\s*\(\s*true\s*\)/.test(line) && !/break|return|throw/.test(lines.slice(index, index + 25).join('\n'))) add(index + 1, 'loop', '`while (true)` has no visible exit in the next 25 lines', 'Add the condition that ends the loop, or a `break` that is reachable.');
+    if (/\bif\s*\([^=!<>~]*[^=!<>~]=[^=~]/.test(line)) add(index + 1, 'assign', 'A single `=` assigns inside this condition', 'Use `==` or `===` to compare. As written, the condition is the assigned value.');
+    if (/\bwhile\s*\(\s*true\s*\)|\bwhile\s+true\b|\bwhile\s+True\s*:|\bloop\s+do\b/.test(line) && !/break|return|throw|raise/.test(lines.slice(index, index + 25).join('\n'))) add(index + 1, 'loop', 'This loop has no visible exit in the next 25 lines', 'Add the condition that ends the loop, or a `break` that is reachable.');
     if (/catch\s*\([^)]*\)\s*\{\s*\}|rescue\s*$/.test(line)) add(index + 1, 'swallow', 'This handler swallows the failure silently', 'Keep at least the message: an empty handler hides the clue you need.');
     if (line.length > 140) add(index + 1, 'long', `This line is ${line.length} characters`, 'Split it at a comma or operator. Long lines hide the value that is wrong.');
   }
@@ -327,7 +346,7 @@ export function renderDebugLadder(report, handlers = {}) {
   head.className = 'dl-head';
   const code = document.createElement('span');
   code.className = 'dl-code';
-  code.textContent = report.code.startsWith('E') ? `error[${report.code}]` : `error[${report.code}]`;
+  code.textContent = `error[${report.code}]`;
   const tag = document.createElement('span');
   tag.className = 'dl-tag';
   tag.textContent = report.tag;
@@ -393,6 +412,7 @@ export function renderDebugLadder(report, handlers = {}) {
   ask.append(askLabel, document.createTextNode(' ' + (report.ask || 'What did you expect this line to do?')));
   const hint = document.createElement('p');
   hint.className = 'dl-hint';
+  hint.tabIndex = -1;
   hint.hidden = true;
   hint.textContent = report.hint || '';
   const reveal = document.createElement('button');
