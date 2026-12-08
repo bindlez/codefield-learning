@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {access, readFile, readdir, stat} from 'node:fs/promises';
+import {uiCaptures} from '../tools/route-catalog.js';
 
 const ledger = JSON.parse(await readFile(new URL('../docs/ui-history.json', import.meta.url), 'utf8'));
 const {uiHistory} = await import('../app/ui-history-data.js');
@@ -57,6 +58,11 @@ test('snapshots are bounded and structurally complete', async () => {
   const latest = uiHistory.snapshots.at(-1);
   assert.equal(latest.routes, uiHistory.current.routes);
   assert.equal(latest.sourceFiles, uiHistory.current.sourceFiles);
+  const latestImages = latest.images || [];
+  assert.equal(latestImages.length, uiCaptures.length, 'the latest snapshot has every captured frame');
+  for (const capture of uiCaptures) {
+    assert.ok(latestImages.some(image => image.id === capture.id), `the latest snapshot includes the ${capture.id} frame`);
+  }
   for (const snapshot of uiHistory.snapshots) {
     for (const image of snapshot.images || []) {
       assert.match(image.src, /^\.\/ui-history\/\d{4}-\d{2}-\d{2}\/[a-z-]+\.png$/);

@@ -77,14 +77,51 @@
   ],
   "snapshots": [
     {
-      "id": "8e5dbe4f75c0",
+      "id": "aff86c9a212c",
       "capturedAt": "2026-12-08",
       "routes": 24,
       "surfaces": 10,
       "sourceFiles": 311,
-      "bytes": 4668612,
-      "fingerprint": "8e5dbe4f75c068216bbe3990304eedfa772ad3333a68cedb7c6ef95c148e7fec",
-      "images": []
+      "bytes": 4695414,
+      "fingerprint": "aff86c9a212c732fc1b7b8de2d463f77d8f906fc214a0c9388bd5e7c93ae30b0",
+      "images": [
+        {
+          "id": "playground",
+          "label": "Playground",
+          "src": "./ui-history/2026-12-08/playground.png",
+          "alt": "The editor, live run rail, and reference shelf.",
+          "bytes": 356891
+        },
+        {
+          "id": "practice",
+          "label": "Practice",
+          "src": "./ui-history/2026-12-08/practice.png",
+          "alt": "A problem, examples, and the run rail.",
+          "bytes": 451657
+        },
+        {
+          "id": "learn",
+          "label": "Learn",
+          "src": "./ui-history/2026-12-08/learn.png",
+          "alt": "A lesson with its workbench and study tools.",
+          "bytes": 397325
+        },
+        {
+          "id": "reference",
+          "label": "Language Reference",
+          "src": "./ui-history/2026-12-08/reference.png",
+          "alt": "Official docs beside a runnable editor.",
+          "bytes": 309203
+        },
+        {
+          "id": "ui-history",
+          "label": "UI History",
+          "src": "./ui-history/2026-12-08/ui-history.png",
+          "alt": "The living map itself.",
+          "bytes": 434901
+        }
+      ],
+      "visualFingerprint": "8e5dbe4f75c068216bbe3990304eedfa772ad3333a68cedb7c6ef95c148e7fec"
     }
   ]
 }
