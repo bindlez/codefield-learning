@@ -1,5 +1,5 @@
-server
-server.exe
+/server
+/server.exe
 *.test
 *.out
 coverage.html
