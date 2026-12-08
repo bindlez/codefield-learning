@@ -122,6 +122,7 @@ function normalizeSection(section, tutorial) {
       task: richText(section.task, 'lab.task'),
       starter: text(section.starter, 'lab.starter', false),
       expected: text(expected, 'lab.expected'),
+      match: section.match === 'contains' ? 'contains' : 'exact',
       hints: list(section.hints, 'lab.hints').map((hint, index) => text(hint, 'lab hint ' + (index + 1))),
       solution: text(section.solution, 'lab.solution', false),
       loot: richText(text(section.loot, 'lab.loot', false) || 'You cleared it. Explain the key line before moving on.', 'lab.loot', false)
@@ -226,6 +227,7 @@ export function definePath(input) {
     return {
       title: text(stage.title, 'path stage title') || 'Stage ' + (index + 1),
       summary: text(stage.summary, 'path stage summary', false),
+      goal: text(stage.goal, 'path stage goal', false),
       tutorials: ids(stage.tutorials || stage.lessons, 'stage tutorials'),
       problems: ids(stage.problems, 'stage problems')
     };
@@ -244,6 +246,11 @@ export function definePath(input) {
     summary: text(input.summary, 'path.summary'),
     language,
     level,
+    // Presentation hints for Learn and the skill-path browser. They default to
+    // false so existing packs keep their current behavior.
+    notesFirst: input.notesFirst === true,
+    catalog: input.catalog === true,
+    capstone: text(input.capstone, 'path.capstone', false),
     stages,
     tutorialIds,
     problemIds: [...new Set(stages.flatMap(stage => stage.problems))]
@@ -353,10 +360,14 @@ export function contentCurriculum(pack) {
     title: path.title,
     blurb: path.summary,
     language: path.language,
+    notesFirst: Boolean(path.notesFirst),
+    catalog: Boolean(path.catalog),
+    capstone: path.capstone,
     lessonIds: [...path.tutorialIds],
     stages: path.stages.map(stage => ({
       title: stage.title,
       summary: stage.summary,
+      goal: stage.goal,
       lessonIds: [...stage.tutorials],
       problemSlugs: [...stage.problems]
     }))

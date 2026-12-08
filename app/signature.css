@@ -262,8 +262,6 @@ body.playground-page .shell {
   display: flex !important;
 }
 @media (min-width: 700px) {
-  body.playground-page { overflow: hidden !important; }
-  body.playground-page .shell { height: calc(100dvh - 56px) !important; min-height: 0 !important; overflow: hidden; }
   body.playground-page .workspace { min-height: 0; padding-bottom: 8px !important; }
 }
 body.playground-page .rail { display: none !important; }
@@ -1481,8 +1479,6 @@ html[data-sig-tier="compact"] body.playground-page .editor-panel .actions .run {
 }
 
 @media (max-width: 699px) {
-  body.playground-page { overflow: hidden !important; }
-  body.playground-page .shell { height: calc(100dvh - 56px) !important; min-height: 0 !important; overflow: hidden; }
   html[data-sig-tier="compact"] body.playground-page .workspace { height: 100%; min-height: 0; padding-bottom: 8px !important; }
   html[data-sig-tier="compact"] body.playground-page .editor-area {
     height: calc(100dvh - 108px) !important;
@@ -1635,8 +1631,19 @@ body.playground-page .execution-rail .compact-runner-tabs {
   display: flex !important;
 }
 
-body.playground-page .execution-rail .compact-runner-panes {
+html body.playground-page .execution-rail .compact-runner .compact-runner-panes {
+  display: flex !important;
   flex-direction: column !important;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Without an explicit flex container the output pane grows to the height of
+   the whole history, escapes the rail clip, and cannot be scrolled to. Keep
+   the pane bounded so #output owns the scroll and lands on the newest run. */
+html body.playground-page .execution-rail .compact-runner .compact-runner-output {
+  min-height: 0;
+  overflow: auto !important;
 }
 
 body.playground-page .execution-rail .compact-runner-atlas {

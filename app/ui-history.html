@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="A living map of Codefield's interface: every workspace route, the milestones that changed it, and structural snapshots recorded by the build.">
+  <title>UI history — Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./route-ui-history.453A8FD40C.css" data-sources="./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./ui-system.css,./ui-history.css">
+  <script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script>
+  <script type="module" src="./route-ui-history.6E03CEDB72.bundle.js" data-modules="unified-nav.js,ui-history.js"></script>
+</head>
+<body class="ui-history-page">
+<header class="top">
+  <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
+  <nav class="modes" aria-label="Workspace modes"></nav>
+  <div class="top-right">
+    <span class="local">● &nbsp;Living map</span>
+    <a class="ui-history-top-link" href="./index.html">Back to workspace →</a>
+  </div>
+</header>
+
+<main class="uih-shell" id="main">
+  <section class="uih-hero" aria-labelledby="uih-title">
+    <div class="uih-hero-copy">
+      <p class="uih-eyebrow">UI HISTORY <span>/</span> LIVING MAP</p>
+      <h1 id="uih-title">Watch the workspace <span>change shape.</span></h1>
+      <p class="uih-lede">Every route, surface, and structural snapshot in one place. The map below is generated from the pages that actually ship; the timeline records what changed and why. Open a node to go straight to that workspace.</p>
+      <div class="uih-hero-actions">
+        <a class="uih-button primary" href="#ui-map">Explore the map</a>
+        <a class="uih-button" href="#ui-timeline">Read the timeline</a>
+      </div>
+    </div>
+    <aside class="uih-current" aria-label="Current UI snapshot">
+      <div class="uih-current-head">
+        <span class="uih-live-dot" aria-hidden="true"></span>
+        <span>Current shape</span>
+        <strong id="uih-current-date">loading…</strong>
+      </div>
+      <div class="uih-stat-grid" id="uih-stats"></div>
+      <p class="uih-current-note">Snapshots are recorded by <code>npm run build</code> whenever the UI source changes. No analytics, no tracking: this is a local, committed map.</p>
+    </aside>
+  </section>
+
+  <section class="uih-section" id="ui-map" aria-labelledby="ui-map-title">
+    <header class="uih-section-head">
+      <div>
+        <p class="uih-eyebrow">THE CURRENT MAP</p>
+        <h2 id="ui-map-title">A route for every kind of attention</h2>
+      </div>
+      <p class="uih-section-note">Filter by surface, or select a milestone below to light up the surfaces it changed.</p>
+    </header>
+    <div class="uih-filter" id="uih-filter" role="group" aria-label="Filter UI map by surface"></div>
+    <div class="uih-map-grid" id="ui-map-grid" aria-live="polite"></div>
+    <p class="uih-map-status" id="uih-map-status" role="status"></p>
+  </section>
+
+  <section class="uih-section" id="ui-timeline" aria-labelledby="ui-timeline-title">
+    <header class="uih-section-head">
+      <div>
+        <p class="uih-eyebrow">THE LEDGER</p>
+        <h2 id="ui-timeline-title">A living, breathing record</h2>
+      </div>
+      <p class="uih-section-note">Curated milestones explain the intent. Structural snapshots prove the shape at each build.</p>
+    </header>
+    <div class="uih-timeline-layout">
+      <aside class="uih-snapshots" aria-labelledby="ui-snapshots-title">
+        <div class="uih-panel-head">
+          <div>
+            <p class="uih-eyebrow">STRUCTURE</p>
+            <h3 id="ui-snapshots-title">Build snapshots</h3>
+          </div>
+          <span class="uih-count" id="uih-snapshot-count">0</span>
+        </div>
+        <p class="uih-snapshots-copy">Each bar is a snapshot of the UI source. New bars appear only when the interface changes, not when content or compiled bundles change.</p>
+        <ol class="uih-snapshot-list" id="uih-snapshot-list"></ol>
+      </aside>
+      <div class="uih-milestones" aria-labelledby="ui-milestones-title">
+        <div class="uih-panel-head">
+          <div>
+            <p class="uih-eyebrow">STORY</p>
+            <h3 id="ui-milestones-title">Milestones</h3>
+          </div>
+          <button class="uih-clear" id="uih-clear-selection" type="button" hidden>Clear map highlight</button>
+        </div>
+        <ol class="uih-milestone-list" id="uih-milestone-list"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="uih-section" id="ui-gallery" aria-labelledby="ui-gallery-title">
+    <header class="uih-section-head">
+      <div>
+        <p class="uih-eyebrow">THE FRAME</p>
+        <h2 id="ui-gallery-title">See the shape, not just the count</h2>
+      </div>
+      <p class="uih-section-note" id="uih-gallery-note">Select a build snapshot to see the surfaces captured with it.</p>
+    </header>
+    <div class="uih-gallery-grid" id="uih-gallery-grid"></div>
+  </section>
+
+  <section class="uih-section uih-keep" aria-labelledby="ui-keep-title">
+    <div>
+      <p class="uih-eyebrow">KEEP IT ALIVE</p>
+      <h2 id="ui-keep-title">How the map stays current</h2>
+    </div>
+    <div class="uih-keep-grid">
+      <article>
+        <span class="uih-keep-number">01</span>
+        <h3>Build</h3>
+        <p><code>npm run build</code> fingerprints the UI source before bundling. A changed fingerprint appends one structural snapshot to <code>docs/ui-history.json</code>.</p>
+      </article>
+      <article>
+        <span class="uih-keep-number">02</span>
+        <h3>Explain</h3>
+        <p>Add a milestone to the same ledger when the intent matters: what changed, which surfaces it touched, and what a learner will notice.</p>
+      </article>
+      <article>
+        <span class="uih-keep-number">03</span>
+        <h3>Return</h3>
+        <p>Open this page after a release. The current map is always checked against the routes that exist; a missing route fails the build instead of drifting silently.</p>
+      </article>
+    </div>
+  </section>
+</main>
+</body>
+</html>

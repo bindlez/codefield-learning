@@ -1,0 +1,13 @@
+[package]
+name = "expr-capstone"
+version = "1.0.0"
+edition = "2021"
+description = "Shared expression service project for Rust: The Deep Path"
+
+[lib]
+name = "expr_capstone"
+path = "src/lib.rs"
+
+[[bin]]
+name = "expr"
+path = "src/main.rs"

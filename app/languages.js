@@ -8,6 +8,8 @@ import {rustProgram} from './rust-snippet.js';
 import {cppProgram} from './cpp-snippet.js';
 import {tokenizeGo,tokenizeElixir} from '../src/languages/go-elixir.js';
 import {runLocalProgram} from './local-execution.js';
+import {mapResultWithOfficial} from '../src/official-error.js';
+import {rustCompilerBaseline} from '../src/compiler-baseline.js';
 
 export const languages = {javascript:'JavaScript', ruby:'Ruby', python:'Python', go:'Go', rust:'Rust', c:'C', cpp:'C++', csharp:'C#',java:'Java',crystal:'Crystal',elixir:'Elixir'};
 export const tokenizers = {javascript:tokenizeJavaScript, ruby:tokenizeRuby, python:tokenizePython, rust:tokenizeRust, c:tokenizeCpp, cpp:tokenizeCpp, csharp:tokenizeCpp,java:tokenizeCpp,crystal:tokenizeRuby,go:tokenizeGo,elixir:tokenizeElixir};
@@ -22,12 +24,12 @@ export async function runProgram(language, code, {signal} = {}) {
   if (['javascript','ruby','python'].includes(language)) {
     return new Promise(resolve => {
       let worker;
-      try { worker = new Worker('./' + ({javascript:'javascript',ruby:'ruby',python:'python'}[language]) + '-worker.js', {type:'module'}); }
+      try { worker = new Worker('./' + ({javascript:'javascript',ruby:'ruby',python:'python'}[language]) + '-worker.js?v=20261207-17', {type:'module'}); }
       catch (error) { resolve({ok:false,error:error.message,output:''}); return; }
       let settled = false;
       let timer = setTimeout(() => finish({ok:false,error:'Runtime did not start in time.',output:''}), 60000);
       const abort = () => finish({ok:false,error:'Cancelled.',output:''});
-      function finish(result) { if (settled) return; settled = true; clearTimeout(timer); signal?.removeEventListener('abort', abort); worker.terminate(); resolve(result); }
+      function finish(result) { if (settled) return; settled = true; clearTimeout(timer); signal?.removeEventListener('abort', abort); worker.terminate(); resolve(result && typeof result === 'object' ? {provider:'browser-worker', tool:language, phase:'run', ...result} : result); }
       signal?.addEventListener('abort', abort, {once:true});
       if (signal?.aborted) { abort(); return; }
       worker.onerror = event => finish({ok:false,error:event.message || 'Runtime failed to load.',output:''});
@@ -44,10 +46,21 @@ export async function runProgram(language, code, {signal} = {}) {
   }
   if (language === 'elixir') return {ok:false, output:'', error:'Elixir execution is unavailable. Export your .exs file to run locally.'};
   if (!['rust','c','cpp','csharp','java','crystal','go'].includes(language)) return {ok:false,error:'Unsupported language.',output:''};
-  const preparedCode = language === 'rust' ? rustProgram(code).code : language === 'cpp' ? cppProgram(code).code : code;
+  const rust = language === 'rust' ? rustProgram(code) : null;
+  const preparedCode = rust ? rust.code : language === 'cpp' ? cppProgram(code).code : code;
+  // A snippet gets a generated `fn main`. rustc points at that file, so map
+  // every coordinate back before any surface can print it.
+  const lineOffset = rust?.lineOffset || 0;
+  // Once a run fails, its `error` field is the compiler's own text. Consumers
+  // that only know the old field still get rustc's diagnosis instead of a
+  // generic sentence, while `stderr` and the official fields stay intact.
+  const compilerFirst = result => {
+    const baseline = language === 'rust' ? rustCompilerBaseline(result, language) : null;
+    return baseline && baseline.text !== result.error ? {...result, error: baseline.text} : result;
+  };
   if (['rust', 'c', 'cpp', 'go'].includes(language)) {
     const local = await runLocalProgram(language, preparedCode, {signal});
-    if (local) return local;
+    if (local) return compilerFirst(lineOffset ? mapResultWithOfficial(local, lineOffset, language) : local);
     if (signal?.aborted) return {ok:false,error:'Cancelled.',output:''};
   }
   const controller = new AbortController();
@@ -67,13 +80,17 @@ export async function runProgram(language, code, {signal} = {}) {
     });
     if (!response.ok) throw Error('Execution service returned HTTP ' + response.status);
     const result = await response.json();
-    if (language === 'rust') return {ok:result.success === true,output:result.stdout || '',error:result.success ? '' : result.stderr || 'Execution failed.'};
+    if (language === 'rust') {
+      const rustResult = {ok:result.success === true,output:result.stdout || '',stderr:result.stderr || '',error:result.success ? '' : result.stderr || 'Execution failed.',provider:'play.rust-lang.org',tool:'rustc',phase:result.success === true ? 'run' : 'compile'};
+      return compilerFirst(lineOffset ? mapResultWithOfficial(rustResult, lineOffset, language) : rustResult);
+    }
     const lines = entries => (entries || []).map(item => item.text || '').join('\n').replace(/\x1b\[[0-9;]*[A-Za-z]/g,'');
     const output = lines(result.execResult?.stdout || result.stdout);
     const errors = [lines(result.buildResult?.stderr),lines(result.execResult?.stderr),lines(result.stderr)].filter(Boolean).join('\n');
     const exitCode = result.execResult?.code ?? (result.didExecute === true ? result.code : undefined);
-    if(typeof exitCode !== 'number')return {ok:false,output,error:errors || 'The compiler did not return an execution result.'};
-    return {ok:exitCode === 0,output,error:exitCode === 0 ? '' : errors || 'Compilation or execution failed.'};
+    const provenance = {provider:'godbolt.org',tool:({c:'gcc',cpp:'g++',csharp:'dotnet',java:'javac',crystal:'crystal',go:'go'})[language] || language,stderr:errors,phase:typeof exitCode === 'number' ? 'run' : 'compile'};
+    if(typeof exitCode !== 'number')return {ok:false,output,...provenance,error:errors || 'The compiler did not return an execution result.'};
+    return {ok:exitCode === 0,output,...provenance,exitCode,error:exitCode === 0 ? '' : errors || 'Compilation or execution failed.'};
   } catch(error) {
     return {ok:false,output:'',error:error.name === 'AbortError' ? 'Execution timed out.' : error.message};
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }

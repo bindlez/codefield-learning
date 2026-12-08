@@ -3,17 +3,19 @@ import {extraPaths} from './learning-paths-extra.js';
 import {stageLessons} from './path-stage-lessons.js';
 import {pathDepth} from './path-depth.js';
 import {paths as originalPaths} from './learning-paths-data.js';
-const paths=[...originalPaths,...extraPaths];
 import {languages,languageOptions} from './languages.js';
 import {mountStudyBoard} from './learning-board.js';
 import {mountRecallDeck} from './recall-deck.js';
 import {buildLedgerCards, completedLessonIds, loadRecallState} from './recall-model.js';
 import {mountLearningLoop} from './learning-loop.js';
 import {curriculumIndex} from './content/curriculum-index.js';
+import {contentPaths} from './content/path-index.js';
+import {recallCards} from './content/recall-index.js';
 import {catalogPathProblems,catalogDifficulty} from './catalog-summary.js';
 import {curriculum as coreCurriculum} from './curriculum.js';
 import {mountPanelDrawer} from './panel-drawer.js';
 
+const paths=[...originalPaths,...extraPaths,...contentPaths];
 const $=selector=>document.querySelector(selector);
 const pathDrawer = mountPanelDrawer({
   panel: '.paths-browser',
@@ -41,10 +43,20 @@ const pathFamilies = [
     id: 'specialized',
     title: 'Specialized',
     ids: ['sorting','intervals','heap','greedy','bitwise','matrix','trie','design']
+  },
+  {
+    id: 'guided',
+    title: 'Guided builds',
+    // Every content-pack path that opted into the catalog belongs here.
+    ids: contentPaths.map(path=>path.id)
   }
 ];
 const familyFor = id => pathFamilies.find(family=>family.ids.includes(id)) || pathFamilies[0];
 const stageNames = ['FOUNDATION','CORE','STRETCH'];
+const stageTierIndex = index => {
+  const stageCount = Math.max(1, selected?.stages?.length || 3);
+  return Math.min(stageNames.length - 1, Math.floor(index * stageNames.length / stageCount));
+};
 const stageChecks = [
   [
     'Restate the task in your own words and name the input, output, and one boundary.',
@@ -99,7 +111,7 @@ function renderStageMap({family,depth,activeIndex}){
   const section=node('section',undefined,'path-map');
   const top=node('div',undefined,'path-map-head');
   const copy=node('div');
-  copy.append(node('p','PATH MAP · '+family.title.toUpperCase(),'eyebrow'),node('h3','Three stages, one throughline'),node('p','Start with the model, apply it under constraints, then defend the tradeoff. Jump to any stage.','path-map-copy'));
+  copy.append(node('p','PATH MAP · '+family.title.toUpperCase(),'eyebrow'),node('h3',selected.stages.length+' stages, one throughline'),node('p','Start with the model, apply it under constraints, then defend the tradeoff. Jump to any stage.','path-map-copy'));
   top.append(copy);
   section.append(top);
   const list=node('ol',undefined,'path-map-stages');
@@ -113,7 +125,7 @@ function renderStageMap({family,depth,activeIndex}){
     if(index===activeIndex)jump.setAttribute('aria-current','step');
     const number=node('span',String(index+1).padStart(2,'0'),'path-map-number');
     const body=node('span',undefined,'path-map-body');
-    body.append(node('span',stageNames[index]+' · '+slugs.length+' problems','path-map-kicker'),node('strong',title),node('small',depth?.outcomes?.[index]||guide));
+    body.append(node('span',stageNames[stageTierIndex(index)]+' · '+slugs.length+(slugs.length===1?' problem':' problems'),'path-map-kicker'),node('strong',title),node('small',depth?.outcomes?.[index]||selected.outcomes?.[index]||guide));
     jump.append(number,body,node('span',state,'path-map-state'+(complete?' is-complete':index===activeIndex?' is-current':'')));
     item.append(jump);list.append(item);
   });
@@ -127,17 +139,20 @@ function renderStage(stage,index,depth){
   const state=count===slugs.length?'Complete':slugs.some(slug=>!completed(slug))?'In progress':'Up next';
   const top=node('div',undefined,'stage-heading');
   const overline=node('div',undefined,'stage-overline');
-  overline.append(node('span','STAGE '+(index+1)+' OF '+selected.stages.length,'eyebrow'),node('span',stageNames[index],'stage-tier'),node('span',count+' / '+slugs.length+' passed','stage-count'));
+  overline.append(node('span','STAGE '+(index+1)+' OF '+selected.stages.length,'eyebrow'),node('span',stageNames[stageTierIndex(index)],'stage-tier'),node('span',count+' / '+slugs.length+' passed','stage-count'));
   top.append(overline,node('h3',title),node('p',guide));
   const meter=document.createElement('progress');meter.max=slugs.length;meter.value=count;meter.setAttribute('aria-label',title+' progress');
   const progressRow=node('div',undefined,'stage-progress');
   progressRow.append(node('small',state),meter);
   top.append(progressRow);section.append(top);
+  const stageOutcome=depth?.outcomes?.[index] || selected.outcomes?.[index] || guide;
   const outcome=node('div',undefined,'stage-outcome');
-  outcome.append(node('span','BY THE END','eyebrow'),node('p',depth?.outcomes?.[index]||guide));
+  outcome.append(node('span','BY THE END','eyebrow'),node('p',stageOutcome));
   section.append(outcome);
   const lesson=node('section',undefined,'stage-lesson');
-  lesson.append(node('span','CONCEPT BRIEF · '+languages[language.value],'eyebrow'),node('h4','Understand the idea'),node('p',stageLessons[selected.id]?.[index]||guide));
+  lesson.append(node('span','CONCEPT BRIEF · '+languages[language.value],'eyebrow'),node('h4','Understand the idea'),node('p',selected.concepts?.[index]||stageLessons[selected.id]?.[index]||guide));
+  const stageLessonId=selected.lessons?.[index] || selected.lesson;
+  const stageLessonIds=selected.stageLessons?.[index] || [stageLessonId];
   const exercise=node('p',undefined,'stage-exercise');
   exercise.append(node('strong','Try it in the editor. '),document.createTextNode('Trace the smallest example, then change one boundary and explain what changes.'));
   lesson.append(exercise);
@@ -145,10 +160,19 @@ function renderStage(stage,index,depth){
   const lessonActions=node('div',undefined,'path-actions');
   lessonActions.append(
     link('Practice this stage →',problemLink(firstUnsolved),'path-button primary'),
-    link('Open concept lesson','./learn.html?'+new URLSearchParams({lesson:selected.lesson,language:language.value,path:selected.id}),'path-button'),
+    link('Open concept lesson','./learn.html?'+new URLSearchParams({lesson:stageLessonId,language:language.value,path:selected.id}),'path-button'),
     link('Language syntax','./documentation-lab.html?'+new URLSearchParams({language:language.value}),'path-button')
   );
   lesson.append(lessonActions);section.append(lesson);
+  if(stageLessonIds.length>1){
+    const missionLinks=node('div',undefined,'stage-lessons');
+    missionLinks.append(node('span','MISSIONS IN THIS STAGE','eyebrow'));
+    stageLessonIds.forEach((id,position)=>{
+      const title=selected.stageLessonTitles?.[index]?.[position] || id;
+      missionLinks.append(link(title,'./learn.html?'+new URLSearchParams({lesson:id,language:language.value,path:selected.id}),'stage-lesson-link'));
+    });
+    lesson.append(missionLinks);
+  }
   section.append(node('h4','Apply it to problems','stage-practice-title'));
   const list=node('div',undefined,'path-problems');
   for(const slug of slugs){
@@ -156,7 +180,7 @@ function renderStage(stage,index,depth){
     const row=link('',problemLink(slug),'path-problem');
     const icon=node('span',completed(slug)?'✓':'○','problem-check');
     const info=node('span',undefined,'problem-name');
-    const prompt=['Start here · trace the example and name the state.','Build on it · explain the invariant and test a boundary.','Stretch · compare approaches and analyze time and space.'][slugs.indexOf(slug)];
+    const prompt=['Start here · trace the example and name the state.','Build on it · explain the invariant and test a boundary.','Stretch · compare approaches and analyze time and space.'][slugs.indexOf(slug)] || 'Extend · connect this problem to the next mission and test one more boundary.';
     info.append(node('strong',problem?.title || slug.replaceAll('-',' ')),node('small',(problem?.difficulty || 'Practice problem')+' · '+prompt));
     row.append(icon,info,node('span','Open →','path-problem-open'));list.append(row);
   }
@@ -164,17 +188,18 @@ function renderStage(stage,index,depth){
   const checkpoint=node('section',undefined,'stage-checkpoint');
   checkpoint.append(node('p','CHECKPOINT','eyebrow'),node('h4',index===selected.stages.length-1?'Ready to leave the path?':'Ready for the next stage?'));
   const checks=node('ul');
-  if(depth?.outcomes?.[index]){
-    const outcome=depth.outcomes[index].replace(/\.$/,''),challenge=outcome.charAt(0).toLowerCase()+outcome.slice(1);
+  if(depth?.outcomes?.[index] || selected.outcomes?.[index]){
+    const outcome=stageOutcome.replace(/\.$/,''),challenge=outcome.charAt(0).toLowerCase()+outcome.slice(1);
     checks.append(node('li','Can you '+challenge+'?'));
   }
   const stageTitles=slugs.map(slug=>catalog.find(p=>p.slug===slug)?.title || slug.replaceAll('-',' '));
   if(stageTitles.length)checks.append(node('li','Can you solve '+stageTitles.join(', ')+' and explain the invariant they share?'));
-  for(const check of stageChecks[index])checks.append(node('li',check));
+  for(const check of stageChecks[stageTierIndex(index)])checks.append(node('li',check));
   checkpoint.append(checks);
-  if(index===selected.stages.length-1&&depth?.capstone){
+  const stageCapstone=depth?.capstone || selected.capstone;
+  if(index===selected.stages.length-1&&stageCapstone){
     const capstone=node('p',undefined,'stage-capstone');
-    capstone.append(node('strong','Capstone. '),document.createTextNode(depth.capstone));
+    capstone.append(node('strong','Capstone. '),document.createTextNode(stageCapstone));
     checkpoint.append(capstone);
   }
   section.append(checkpoint);
@@ -234,9 +259,10 @@ function render(){
   dashboard.append(ring,text);
   const side=node('div',undefined,'path-side');
   side.append(dashboard);
-  if(depth?.capstone){
+  const pathCapstone=depth?.capstone || selected.capstone;
+  if(pathCapstone){
     const outcome=node('div',undefined,'path-outcome');
-    outcome.append(node('span','PATH OUTCOME','eyebrow'),node('p',depth.capstone));
+    outcome.append(node('span','PATH OUTCOME','eyebrow'),node('p',pathCapstone));
     side.append(outcome);
   }
   heading.append(side);content.append(heading);
@@ -261,18 +287,19 @@ function render(){
   let learnProgress={completed:{}};
   try {learnProgress=JSON.parse(localStorage.getItem('codefield.learn.v1') || '{}') || {completed:{}};}catch{}
   const recallCompleted=completedLessonIds(learnProgress);
-  if(selected.lesson)recallCompleted.add(selected.lesson);
+  const priorityLessonId=selected.lessons?.[activeIndex>=0?activeIndex:selected.stages.length-1] || selected.lesson;
+  if(priorityLessonId)recallCompleted.add(priorityLessonId);
   const nextProblem=catalog.find(problem=>problem.slug===next);
   const lessons=[...coreCurriculum.lessons,...curriculumIndex.lessons];
   const tracks=[...coreCurriculum.tracks,...curriculumIndex.tracks];
-  const stageCards=[...(curriculumIndex.cards||[])];
+  const stageCards=[...recallCards];
   recallDeck=mountRecallDeck(recallHost,{
     lessons,
     cards:stageCards,
     tracks,
     scope:'completed',
     completedIds:recallCompleted,
-    priorityLessonId:selected.lesson,
+    priorityLessonId,
     language:language.value,
     contextLabel:selected.title,
     next:next?{href:problemLink(next),label:'Next: '+(nextProblem?.title||next.replaceAll('-',' '))}:null
@@ -280,7 +307,7 @@ function render(){
   const masteryStages=selected.stages.map((stage,index)=>({
     id:selected.id+'-'+(index+1),
     title:stage[0],
-    lessonIds:index===0&&selected.lesson?[selected.lesson]:[],
+    lessonIds:selected.lessons?.[index]?[selected.lessons[index]]:index===0&&selected.lesson?[selected.lesson]:[],
     problemSlugs:stage.slice(2),
     attempts:store.attempts,
     cards:stageCards

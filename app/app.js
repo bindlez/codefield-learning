@@ -28,12 +28,15 @@ import { documentationUrl } from './documentation.js';
 import { methodInfo } from './method-info.js';
 import { cppProgram } from './cpp-snippet.js';
 import { rustProgram } from './rust-snippet.js';
+import { displayErrorText, mapResultWithOfficial } from '../src/official-error.js';
+import { rustCompilerBaseline } from '../src/compiler-baseline.js';
+import { applyCompilerBaseline, clearCompilerBaseline } from './compiler-baseline-view.js';
 import { initStudio } from './studio.js';
 import { mountPanelDrawer } from './panel-drawer.js';
 import { initAI } from './ai-studio.js';
 import { runLocalProgram } from './local-execution.js';
 import { mountPlaygroundStage } from './run-stage-adapters.js';
-import {createRunGuard, formatDiagnostics, normalizeRunResult} from './run-pipeline.js';
+import {createRunGuard, formatDiagnostics, historyEntry, normalizeRunResult} from './run-pipeline.js';
 import {requestOpenDisplay} from './second-display.js';
 import { clearLiveInsight, renderLiveInsight } from './live-insight.js';
 import {renderRubyErrorCard} from './ruby-error-card.js';
@@ -50,6 +53,7 @@ const $ = selector => document.querySelector(selector);
 const storageKey = 'codefield.workspace.v2';
 let state = {language:'ruby',code:{},history:[],notes:''};
 try { const saved=JSON.parse(localStorage.getItem(storageKey)); if(saved && content[saved.language] && saved.code && typeof saved.code==='object') state={...state,...saved}; } catch {}
+state.history=Array.isArray(state.history)?state.history.slice(-50).map(historyEntry):[];
 // Start each page visit with the starter, but retain old drafts as recoverable versions.
 state.versions=Array.isArray(state.versions)?state.versions:[];
 for(const [language,code] of Object.entries(state.code))if(content[language]&&typeof code==='string'&&code!==content[language].starter&&!state.versions.some(v=>v.language===language&&v.code===code))state.versions.unshift({id:crypto.randomUUID(),language,code,name:'Previous draft',createdAt:new Date().toISOString()});
@@ -352,12 +356,89 @@ function renderParents(context){
  const parts=[context.receiver,...context.chain];let expression='';
  parts.forEach((part,index)=>{expression+=index?(part.startsWith('[')?part:'.'+part):part;const current=expression;const type=inferContext(editor.getValue(),editor.getCaret(),state.language,context.receiver,context.chain.slice(0,index));const blockArray=context.blockResult&&index===parts.length-1&&['map','collect'].includes(part) && index===context.chain.indexOf(context.blockMethod)+1;const label=part+(blockArray?' · Array (block)':type?.type?' · '+type.type:'');for(const target of [path,map]){const button=document.createElement('button');button.type='button';button.className='map-chip';button.dataset.type=blockArray?'Array':type?.type||'';button.textContent=label;button.title='Inspect '+current;button.onclick=()=>blockArray?inspectSelection(current,null,'Array'):inspectSelection(current);target.append(button)}});
 }
+// The right rail has one visible pane at a time. Reveal Methods whenever an
+// explicit inspection starts so deep-code exploration is never hidden behind
+// a live-result pane or below the fold.
+function revealRailPane(name){
+ const rail=methodRail?.closest('.execution-rail');
+ if(!rail)return;
+ if(typeof rail.sigSetActive==='function')rail.sigSetActive(name);
+ else{rail.dataset.sigActive=name;for(const tab of rail.querySelectorAll('.sig-rail-tab'))tab.setAttribute('aria-selected',String(tab.dataset.sigTarget===name))}
+ if(name==='methods')rail.querySelector('[data-sig-target="methods"]')?.classList.remove('has-update');
+}
+// Passive inference should not yank a learner away from a result they are
+// reading, but it should still announce that Methods changed while hidden.
+function latestCompilerFailure(language=state.language){
+ const entry=state.history.filter(item=>item.language===language).at(-1);
+ // Only reveal the saved diagnostic when it belongs to the code in the editor.
+ // Cross-tab storage or an abandoned draft can leave a newer valid program
+ // above a failure from a different program.
+ return entry?.result && entry.code===editor?.getValue?.() && rustCompilerBaseline(entry.result,language) ? entry : null;
+}
+// One reveal contract for rustc failures: select the outer Run pane, open the
+// inner Run-output pane, then scroll the history only after it has layout.
+// Selecting before measuring is what previously left the diagnostic off-screen.
+function revealCompilerOutput(result=null,language=state.language){
+ const target=result || latestCompilerFailure(language)?.result;
+ if(!target || !rustCompilerBaseline(target,language))return;
+ revealRailPane('run');
+ playgroundStage?.showOutput?.({reveal: false});
+ const scroll=()=>{
+  const entry=outputView.lastElementChild;if(!entry)return;
+  // The output rail is a bounded scroller on wide screens but grows with its
+  // content on compact ones. Scrolling a non-scrollable container is a no-op,
+  // which used to leave the diagnostic thousands of pixels below the editor.
+     const scrollable=outputView.scrollHeight>outputView.clientHeight+2;
+   if(scrollable){
+    outputView.scrollTop=Math.max(0,entry.offsetTop-outputView.offsetTop-2);
+    // The output can scroll internally while its whole panel is still below
+    // the fold on a phone. Bring the panel itself into view after the newest
+    // entry is positioned at the top of the scroller.
+    const pane=outputView.closest('.output-panel') || outputView;
+    const box=pane.getBoundingClientRect();
+    if(box.top<72 || box.bottom>innerHeight-12){
+     window.scrollTo({top:Math.max(0,box.top+scrollY-76),behavior:'auto'});
+    }
+   }else{
+    const box=entry.getBoundingClientRect();
+    if(box.top<72 || box.bottom>innerHeight-12){
+     window.scrollTo({top:Math.max(0,box.top+scrollY-76),behavior:'auto'});
+    }
+   }
+  latestButton.hidden=true;
+ };
+ // The Run panes are selected synchronously above; measure once they have
+ // layout, with a timer fallback for background tabs where rAF can pause.
+ scroll();requestAnimationFrame(scroll);setTimeout(scroll,0);
+}
+// Auto-run reports into the live Result pane, not the history Run pane. Its
+// compiler failure must select Result and bring that pane into view too.
+function revealLiveCompilerOutput(){
+ revealRailPane('result');
+ const pane=$('.live-preview');
+ const rect=pane?.getBoundingClientRect?.();
+ if(rect && (rect.top<0 || rect.bottom>innerHeight*.75))pane.scrollIntoView?.({block:'start'});
+}
+function markMethodsUpdated(){
+ const rail=methodRail?.closest('.execution-rail');
+ const tab=rail?.querySelector('[data-sig-target="methods"]');
+ if(!rail||!tab||rail.dataset.sigActive==='methods')return;
+ tab.classList.add('has-update');
+}
+function keepMethodRowVisible(button){
+ const pane=button?.closest('.method-dock-pane');
+ if(!button||!pane)return;
+ const row=button.getBoundingClientRect(),box=pane.getBoundingClientRect();
+ if(row.top<box.top)pane.scrollTop-=box.top-row.top+8;
+ else if(row.bottom>box.bottom)pane.scrollTop+=row.bottom-box.bottom+8;
+}
 function previewCompletion(item){
  if(!item?.explore||item.explore.language!==state.language)return;
- clearTimeout(inferTimer);const {context,result,inferred}=item.explore;const key=JSON.stringify([state.language,context.receiver,context.chain,result.receiverType]);
+ clearTimeout(inferTimer);
+ revealRailPane('methods');const {context,result,inferred}=item.explore;const key=JSON.stringify([state.language,context.receiver,context.chain,result.receiverType]);
  selectionId++;selectedIsInferred=false;selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||inferred?.type||'';
  selectedReceiver=context.receiver+context.chain.map(step=>step.startsWith('[')?step:'.'+step).join('');
- if(key!==explorationKey){explorationKey=key;selectedMethodName='';setMethodReaderOpen(false);$('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;$('#selected-message').textContent=`${inferred?.uncertain?'Tentative · ':''}${selectedType} · ${selectedItems.length} methods`;$('#search').value='';$('#selected-search').value='';renderSelectedMethods();renderParents(context)}
+ if(key!==explorationKey){explorationKey=key;selectedMethodName='';setMethodReaderOpen(false);$('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;$('#selected-message').textContent=`${selectedReceiver} · ${inferred?.uncertain?'Tentative · ':''}${selectedType} · ${selectedItems.length} methods`;$('#search').value='';$('#selected-search').value='';renderSelectedMethods();renderParents(context)}
  showMethodDetail(item.label,documentationFor(item.label,selectedType),false);
 }
 function visibleMethod(name){return $('#show-operators').checked || (/^[A-Za-z]/.test(name) && !name.startsWith('__'))}
@@ -370,24 +451,40 @@ function queueInference(value,caret){
   const range=editor?.getSelectionRange();
   if(range && range.start!==range.end)return;
   const inferred=inferCurrent(value,caret,language);
-  if(!inferred){
-   const line=value.slice(0,caret).split('\n').at(-1);
-   if(selectedIsInferred && line.trim()){$('#selected-message').textContent='No type can be determined here yet.';$('#selected-methods').replaceChildren();$('#selected-detail').hidden=true;selectedItems=[];selectionId++}
+  if(!inferred || inferred.unknown){
+   if(selectedIsInferred){
+    selectedReceiver='';selectedItems=[];
+    $('#selected-message').textContent='No type can be determined here yet.';
+    $('#selected-expression').textContent='';
+    $('#selected-methods').replaceChildren();$('#selected-detail').hidden=true;
+    renderParents(null);selectionId++;
+   }
    return;
   }
   const id=++selectionId;
   const result=await requestMethodsSoon({receiver:'',chain:[],staticType:inferred.type},inferred);
-  if(id!==selectionId || language!==state.language || !result.methods.length)return;
+  if(id!==selectionId || language!==state.language)return;
+  if(!result.methods.length){
+   if(selectedIsInferred){
+    selectedReceiver=inferred.label;selectedItems=[];selectedType=result.receiverType||inferred.type;
+    $('#selected-expression').textContent=selectedReceiver;
+    $('#selected-message').textContent=`${inferred.label} · ${selectedType} · No methods found`;
+    $('#selected-methods').replaceChildren();$('#selected-detail').hidden=true;
+    renderParents(selectionContext(inferred.known||''));
+   }
+   return;
+  }
   selectedIsInferred=true;selectedReceiver=inferred.label;selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||inferred.type;
   renderParents(selectionContext(inferred.known||''));
   $('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;
   $('#selected-detail').hidden=true;$('#search').value='';$('#selected-search').value='';
-  $('#selected-message').textContent=`${inferred.uncertain?'Tentative':'Inferred'} ${selectedType} · ${selectedItems.length} methods`;
-  renderSelectedMethods();
+  $('#selected-message').textContent=`${inferred.uncertain?'Tentative':'Inferred'} ${selectedReceiver} · ${selectedType} · ${selectedItems.length} methods`;
+  renderSelectedMethods();markMethodsUpdated();
  },220);
 }
 async function inspectSelection(value,parent=null,overrideType=null){
  clearTimeout(inferTimer);
+ revealRailPane('methods');
  const context=parent || selectionContext(value), id=++selectionId;
  selectedIsInferred=false;selectedMethodName='';setMethodReaderOpen(false);selectedReceiver=parent ? parent.receiver + parent.chain.map(step=>step.startsWith('[')?step:'.'+step).join('') : value.trim();selectedItems=[];selectedType='';
  $('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;
@@ -412,7 +509,7 @@ async function inspectSelection(value,parent=null,overrideType=null){
  const result=await requestMethodsSoon({...context,staticType:inferred?.type},inferred);
  if(id!==selectionId)return;
  selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||'';
- $('#selected-message').textContent=selectedItems.length ? `${inferred?.uncertain?'Tentative · ':inferred?'Inferred · ':''}${selectedType ? selectedType+' · ' : ''}${selectedItems.length} methods` : 'Could not determine methods. Run an assignment first, or select a supported value.';
+ $('#selected-message').textContent=selectedItems.length ? `${selectedReceiver} · ${inferred?.uncertain?'Tentative · ':inferred?'Inferred · ':''}${selectedType ? selectedType+' · ' : ''}${selectedItems.length} methods` : 'Could not determine methods. Run an assignment first, or select a supported value.';
  if(initializer)$('#selected-message').textContent='This literal initializes a std::string. Showing methods of the destination variable.';
  renderSelectedMethods();
  if(parent && selectedItems.includes(value))showMethodDetail(value,documentationFor(value,selectedType));
@@ -430,6 +527,7 @@ function renderSelectedMethods(){
   const desc=document.createElement('small');desc.className='selected-method-description';desc.textContent=info.description;button.append(desc);
   const active=name===selectedMethodName;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));button.onclick=()=>showMethodDetail(name,doc);button.onfocus=()=>showMethodDetail(name,doc,false);button.onkeydown=event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const buttons=[...list.querySelectorAll('button')],i=buttons.indexOf(button),next=buttons[(i+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length];next.focus()}};list.append(button)
  }
+ if(selectedMethodName)setTimeout(()=>keepMethodRowVisible(list.querySelector('.selected-method.is-active')),0);
 }
 /* Keep documentation in its own window instead of a modal that covers the
    editor. The window carries a working method explorer, so the learner can
@@ -525,7 +623,7 @@ async function hydrateSelectedMethodDescriptions(){
   if(official.some(name=>!selectedItems.includes(name))){
    selectedItems=[...new Set([...selectedItems,...official])];
    const message=$('#selected-message'), visible=selectedItems.filter(visibleMethod).length;
-   if(message)message.textContent=`${selectedIsInferred?'Inferred · ':''}${type} · ${visible} methods`;
+   if(message)message.textContent=`${selectedIsInferred?'Inferred · ':''}${selectedReceiver?selectedReceiver+' · ':''}${type} · ${visible} methods`;
    renderSelectedMethods();
    return;
   }
@@ -552,15 +650,16 @@ function setMethodReaderOpen(open){
 }
 function closeMethodReader(){
  setMethodReaderOpen(false);
- requestAnimationFrame(()=>{
+ setTimeout(()=>{
   const active=$('#selected-methods .is-active');
-  if(active){active.scrollIntoView({block:'nearest'});active.focus({preventScroll:true})}
+  if(active){keepMethodRowVisible(active);active.focus({preventScroll:true})}
   else $('#selected-search')?.focus({preventScroll:true});
   methodDock?.show('methods');
- });
+ },0);
 }
 function showMethodDetail(name,doc,scroll=true){
  selectedMethodName=name;
+ revealRailPane('methods');
  const detail=$('#selected-detail');detail.replaceChildren();detail.hidden=false;
  // Quick-reference entries open here too; make sure the compact selected-value
  // block is visible even when no editor selection has happened yet.
@@ -569,12 +668,11 @@ function showMethodDetail(name,doc,scroll=true){
  const methodButtons=[...$('#selected-methods').querySelectorAll('button')];
  for(const button of methodButtons){const active=button.dataset.method===name;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active))}
  const activeButton=methodButtons.find(button=>button.dataset.method===name);
- if(scroll){
-  setMethodReaderOpen(true);
-  // The reader changes the dock height. Wait for that layout before keeping
-  // the clicked row fully inside the method viewport.
-  requestAnimationFrame(()=>activeButton?.scrollIntoView({block:'nearest'}));
- }
+ if(scroll)setMethodReaderOpen(true);
+ // The reader changes the dock height. Wait for that layout before keeping
+ // the clicked or highlighted row inside the pane; scrolling the pane avoids
+ // moving the whole page away from the editor.
+ setTimeout(()=>keepMethodRowVisible(activeButton),0);
  const info=methodInfo(state.language,selectedType,name,doc,selectedOwners[name]);
  const methods=(selectedItems||[]).filter(visibleMethod).sort((a,b)=>a.localeCompare(b));
  const index=methods.indexOf(name);
@@ -614,7 +712,7 @@ function showMethodDetail(name,doc,scroll=true){
  const docsUrl=documentationUrl(state.language,selectedType,name,selectedOwners[name]||doc?.name?.split('#')[0]);
  if(docsUrl){const docs=document.createElement('button');docs.type='button';docs.className='method-docs-link';docs.textContent='Open docs';docs.onclick=()=>openDocReader({title:docsTitle,subtitle:[selectedLanguage,selectedReceiverType].filter(Boolean).join(' · '),url:docsUrl,signature:info.signature||'',summary:info.description||'',example:exampleText,source:info.source||'Official documentation'});actions.append(docs)}
  if(actions.children.length)detail.append(actions);
- if(scroll && methodDock)methodDock.show('methods',{scroll:true});
+ if(scroll && methodDock)methodDock.show('methods');
  if(scroll && methodReaderBody){
   // The method list stays put above; the reading window starts at the top of
   // the selected method instead of scrolling the whole page.
@@ -642,10 +740,13 @@ function clearLiveGuidance(){
 function showLiveGuidance(result,code){
   clearLiveGuidance();
   if(!result || result.ok || result.rubyError)return;
-  const error=[result.error,result.stderr].filter(Boolean).join('\n');
+  // A rustc diagnostic is already the lesson. Do not cover it with a synthetic
+  // card in the live surface; the saved run keeps the same compiler-first view.
+  if(rustCompilerBaseline(result,result.language||state.language))return;
+  const error=uniqueTextParts([result.error,result.stderr]).join('\n');
   if(!error)return;
   const wrap=$('.live-output-wrap');if(!wrap)return;
-  const card=renderNextMoveCard({error,code,language:state.language,phase:/compile|compiler|build/i.test(error)?'compile':'run'},{onGoToLine:goToErrorLine,onAskAi:report=>window.codefieldCoach?.ask?.(`${report.code}: ${report.title}. Ask me questions about it first.`)});
+  const card=renderNextMoveCard({error,code,language:state.language,phase:/compile|compiler|build/i.test(error)?'compile':'run',diagnostics:result.diagnostics,errorInfo:result.errorInfo},{onGoToLine:goToErrorLine,onAskAi:report=>window.codefieldCoach?.ask?.(`${report.code}: ${report.title}. Ask me questions about it first.`),onStrictReview:()=>window.codefieldStrictReview?.open?.()});
   card.id='live-preview-guidance';
   wrap.append(card);
 }
@@ -675,7 +776,8 @@ function showLiveRubyError(result,code,options={}){
     const detail = [ruby.message, ruby.detail].filter(Boolean).join('\n') || String(ruby.message || 'Ruby stopped');
     const report = debugReport({
       error: `${ruby.line ? `line ${ruby.line}: ` : ''}${detail}`,
-      code, language: 'ruby', phase: 'run'
+      code, language: 'ruby', phase: 'run',
+      errorInfo: {className: ruby.className, message: ruby.message, detail: ruby.detail, line: ruby.line, frames: ruby.frames}
     });
     const ladder = renderDebugLadder(report, {
       // The Ruby card already has its own Go-to-line button.
@@ -702,12 +804,26 @@ function markRunError(result,code){
   if(!editor || code!==editor.getValue())return;
   if(result?.rubyError?.line)editor.showErrorLine?.(result.rubyError.line);
   else if(result?.ok)editor.clearErrorLine?.();
+  else {
+    const baseline=rustCompilerBaseline(result,result.language||state.language);
+    if(baseline?.line)editor.showErrorLine?.(baseline.line);
+  }
 }
 // The Playground owns the page's bundled editor module. Exposing its factory
 // lets tooling and the Brain open editors in the same registry the page uses.
 window.codefieldEditors = {createEditor, activeEditor: findActiveEditor};
 
+function uniqueTextParts(values){const seen=new Set();return values.filter(value=>{if(!value||seen.has(value))return false;seen.add(value);return true})}
 function appendEntry(code,result){
+  // A history card belongs to the saved run, not whichever code is currently
+  // in the editor. Open that run before revealing a line or starting strict
+  // review, otherwise an old entry can inspect a newer program.
+  const activateSaved=()=>{
+    if(!editor || code===editor.getValue())return;
+    editor.setValue(code);state.code[state.language]=code;save();
+  };
+  const goToSavedLine=line=>{activateSaved();goToErrorLine(line)};
+  const openSavedStrict=()=>{activateSaved();window.codefieldStrictReview?.open?.()};
   const div=document.createElement('article');div.className='history-entry';
   const command=document.createElement('pre');command.className='history-code';command.textContent=code;
   const submitted=document.createElement('details'),caption=document.createElement('summary');
@@ -716,37 +832,43 @@ function appendEntry(code,result){
   const output=document.createElement('pre');output.className=result.ok?'history-result':rubyError?'history-output':'history-error';
   const shown=result.value && result.value!=='undefined'?result.value:'';
   const diagnostics=result.ok?'':formatDiagnostics(result.diagnostics);
-  const raw=[result.output,result.stderr,result.ok?(shown?'⇒ '+shown:''):rubyError?'':result.error].filter(Boolean).join('\n');
-  output.textContent=diagnostics?[result.output,diagnostics].filter(Boolean).join('\n'):raw;
-  if(output.textContent||!rubyError)div.append(output);
-  if(!result.ok && !rubyError){
+  const hasBaseline=Boolean(rustCompilerBaseline(result,result.language||state.language));
+  // A detached <pre> cannot receive its provenance row from insertBefore, so
+  // mount the compiler block in the entry before painting it.
+  if(hasBaseline)div.append(output);
+  const baseline=applyCompilerBaseline(output,result,result.language||state.language);
+  const raw=uniqueTextParts([result.output,result.stderr,result.ok?(shown?'⇒ '+shown:''):rubyError?'':result.error]).join('\n');
+  if(!baseline)output.textContent=diagnostics?[result.output,diagnostics].filter(Boolean).join('\n'):raw;
+  if(!hasBaseline && (output.textContent||!rubyError))div.append(output);
+  if(!result.ok && !rubyError && !baseline){
     // History keeps the summary, not the full teaching ladder: five past
     // failures should not mean five frames open at once.
-    const card=renderNextMoveCard({error:result.error||diagnostics||result.stderr||'',language:state.language,phase:diagnostics?'compile':'run'},{onGoToLine:goToErrorLine});
+    const card=renderNextMoveCard({error:displayErrorText(result)||diagnostics||'',language:state.language,phase:diagnostics?'compile':'run',diagnostics:result.diagnostics,errorInfo:result.errorInfo,code},{onGoToLine:goToSavedLine,onStrictReview:openSavedStrict});
     if(card)div.append(card);
   }
   if(rubyError){
-    const card=renderRubyErrorCard(rubyError,{source:code,onGoToLine:goToErrorLine});
+    const card=renderRubyErrorCard(rubyError,{source:code,onGoToLine:goToSavedLine});
     if(card){card.classList.add('history-error');div.append(card)}
   }
-  const compilerText=diagnostics?[result.stderr,result.error].filter(Boolean).join('\n'):'';
+  const compilerText=diagnostics&&!baseline?uniqueTextParts([result.stderr,result.error]).join('\n'):'';
   if(compilerText){const detail=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');summary.textContent='Full compiler output';pre.className='history-error';pre.textContent=compilerText;detail.append(summary,pre);div.append(detail)}
   if(result.ok && shown && result.type && result.type!=='undefined'){const type=document.createElement('button');type.type='button';type.className='type-chip';type.textContent=result.type+' · inspect methods';type.onclick=()=>inspect(result);div.append(type)}
   div.append(submitted);
-  div.dataset.resultSummary=rubyError?('Line '+(rubyError.line||'?')+': '+rubyError.message):(result.ok?(shown?'⇒ '+shown:''):(result.error||''));
+  div.dataset.resultSummary=rubyError?('Line '+(rubyError.line||'?')+': '+rubyError.message):baseline?baseline.headline:(result.ok?(shown?'⇒ '+shown:''):(result.error||''));
   markRunError(result,code);
   const atEnd = followOutput;
   outputView.append(div);
   if (atEnd) {
-    // A diagnostic card is taller than the compact output pane. Land on its
-    // heading, not its stack trace, so the class and line are visible first.
-    const top = rubyError ? Math.max(0, div.offsetTop - outputView.offsetTop - 2) : outputView.scrollHeight;
+    // A diagnostic card or a compiler message is taller than the compact output
+    // pane. Land on its heading, not its stack trace, so the first error is
+    // visible before the rest of the output.
+    const top = rubyError || baseline ? Math.max(0, div.offsetTop - outputView.offsetTop - 2) : outputView.scrollHeight;
     outputView.scrollTop = top;
-    requestAnimationFrame(() => { if (followOutput) outputView.scrollTop = rubyError ? top : outputView.scrollHeight; });
+    requestAnimationFrame(() => { if (followOutput) outputView.scrollTop = rubyError || baseline ? top : outputView.scrollHeight; });
   } else latestButton.hidden = false;
   // The Brain card belongs beside the run, never inside the program's output:
   // outputView is the log itself and its text is what the learner reads.
-  publishBrainState({kind:result.ok?'success':'error',code,language:state.language,output:result,title:result.ok?'Latest playground run completed':'Latest playground run failed',host:outputView.closest('.output-panel') || outputView.parentElement});
+  publishBrainState({kind:result.ok?'success':'error',code,language:state.language,output:result,title:result.ok?'Latest playground run completed':'Latest playground run failed',compilerFailure:Boolean(rustCompilerBaseline(result,result.language||state.language)),host:outputView.closest('.output-panel') || outputView.parentElement});
 }
 function inspect(result){currentMethods=result.methods||[];$('#inspection').hidden=false;$('#inspect-type').textContent=result.type;$('#inspect-value').textContent=result.value;renderMethods();}
 function renderMethods(){const query=$('#method-search').value.toLowerCase();const methods=currentMethods.filter(m=>m.toLowerCase().includes(query));const list=$('#methods');list.replaceChildren();for(const name of methods){const button=document.createElement('button');button.type='button';button.className='method-pill';button.textContent=name;button.onclick=()=>inspectSelection(name);list.append(button)}if(!methods.length)list.textContent='No matching methods.'}
@@ -771,7 +893,7 @@ function ensureWorker(){
   return;
  }
  booting=true;status('STARTING');$('#execution-note').textContent=state.language==='ruby'?'Loading Ruby into this browser. First load may take a moment.':state.language==='python'?'Loading Python into this browser…':'Starting JavaScript session…';
- try{worker=new Worker(state.language==='ruby'?'./ruby-worker.js':state.language==='python'?'./python-worker.js':'./javascript-worker.js',{type:'module'})}catch(e){booting=false;status('ERROR');setRunBusy(false);$('#execution-note').textContent=String(e);return}
+ try{worker=new Worker((state.language==='ruby'?'./ruby-worker.js':state.language==='python'?'./python-worker.js':'./javascript-worker.js')+'?v=20261207-17',{type:'module'})}catch(e){booting=false;status('ERROR');setRunBusy(false);$('#execution-note').textContent=String(e);return}
  const sessionWorker=worker;
  worker.onmessage=event=>{
   if(worker!==sessionWorker)return;
@@ -792,14 +914,14 @@ function ensureWorker(){
    if(!run || !runGuard.is(run.id))return;
    const id=run.id,code=run.code,language=run.language;
    if(!finishRun(id))return;
-   const result=normalizeRunResult(message.result);
+   const result=normalizeRunResult(message.result,{language});
    if(code===editor.getValue())showRunValues(result);
    if(language==='ruby'){
     showLiveRubyError(result,code);
    }
    showLiveGuidance(result,code);
    delete result.observations;delete result.observationsLimited;
-   appendEntry(code,result);state.history.push({language,code,result});state.history=state.history.slice(-50);save();
+   appendEntry(code,result);state.history.push(historyEntry({language,code,result}));state.history=state.history.slice(-50);save();
    if(result.ok && result.value && result.value!=='undefined' && result.type && result.type!=='undefined')inspect(result);
    status(result.ok?'READY':'ERROR');
    if(playgroundStage?.isRunning())playgroundStage.settle(result.ok?'done':'fail',result.ok?'Program finished':'Execution failed');
@@ -812,8 +934,8 @@ function ensureWorker(){
    if(!run || !runGuard.is(run.id))return;
    const id=run.id,code=run.code,language=run.language;
    if(!finishRun(id))return;
-   const result=normalizeRunResult({ok:false,error:'Runtime error: '+message.error});
-   appendEntry(code,result);state.history.push({language,code,result});state.history=state.history.slice(-50);save();
+   const result=normalizeRunResult({ok:false,error:'Runtime error: '+message.error},{language});
+   appendEntry(code,result);state.history.push(historyEntry({language,code,result}));state.history=state.history.slice(-50);save();
    if(language==='ruby'){clearLiveRubyError();editor?.clearErrorLine?.()}
    stop();status('ERROR');$('#execution-note').textContent='Runtime error: '+message.error+' Use Reset session to retry.';
    if(playgroundStage?.isRunning())playgroundStage.fail('Runtime error');
@@ -824,8 +946,8 @@ function ensureWorker(){
   clearLiveRubyError();editor?.clearErrorLine?.();
   const pendingRun=activeRun||queuedRun;
   if(pendingRun){
-   const result=normalizeRunResult({ok:false,error:'Could not load the runtime.'});
-   appendEntry(pendingRun.code,result);state.history.push({language:pendingRun.language,code:pendingRun.code,result});state.history=state.history.slice(-50);save();
+   const result=normalizeRunResult({ok:false,error:'Could not load the runtime.'},{language:pendingRun?.language||''});
+   appendEntry(pendingRun.code,result);state.history.push(historyEntry({language:pendingRun.language,code:pendingRun.code,result}));state.history=state.history.slice(-50);save();
   }
   stop();status('ERROR');$('#execution-note').textContent='Could not load the runtime. Check your network connection and retry.';
   if(playgroundStage?.isRunning())playgroundStage.fail('Could not load the runtime');
@@ -836,18 +958,30 @@ function ensureWorker(){
 async function compileProgram(language,code,signal){
  if(language==='c'){
   const instrumented=observeCIntegers(code);
-  const r=await runProgram(language,instrumented,{signal});
-  return {...r,...(instrumented===code?{observations:[]}:splitCObservations(r.output||''))};
+  const traced=instrumented!==code;
+  let r=await runProgram(language,instrumented,{signal});
+  // The trace helper prepends two generated lines. If compilation fails,
+  // retry the learner's own source so the compiler's line numbers match the
+  // editor and the frame points at the real failing line.
+  if(!r.ok && traced)r=await runProgram(language,code,{signal});
+  return {...r,...(traced&&r.ok?splitCObservations(r.output||''):{observations:[]})};
  }
- if(language!=='rust'){const r=await runProgram(language,code,{signal}); return {...r,value:r.value ?? (r.ok?'Program finished':'')};}
+ if(language!=='rust'){
+  const r=await runProgram(language,code,{signal});
+  // Short C++ snippets get a generated main and includes. Map any diagnostic
+  // coordinates back to the snippet the learner can actually edit.
+  const offset=language==='cpp'&&cppProgram(code).wrapped?4:0;
+  return {...mapResultWithOfficial(r,offset,language),value:r.value ?? (r.ok?'Program finished':'')};
+ }
  if(language==='rust'){
   const program=rustProgram(debugSource(language,code),$('#rust-wrap-toggle').checked);
+  const offset=program.wrapped?1:0;
   const local=await runLocalProgram('rust',program.code,{signal});
-  if(local)return {...local,value:local.value||(local.ok?'Program finished':'')};
+  if(local)return {...mapResultWithOfficial(local,offset,'rust'),value:local.value||(local.ok?'Program finished':'')};
   const response=await fetch('https://play.rust-lang.org/execute',{method:'POST',headers:{'Content-Type':'application/json'},signal:signal,body:JSON.stringify({channel:'stable',mode:'debug',edition:'2021',crateType:'bin',tests:false,code:program.code,backtrace:false})});
   if(!response.ok)throw new Error(`Rust service returned HTTP ${response.status}`);
   const data=await response.json();
-  return {ok:!!data.success,output:data.stdout||'',stderr:data.stderr||'',value:data.success?'Program finished':'',error:data.success?'':(data.stderr?'Compilation or execution failed.':'Rust service reported a failure.')};
+  return mapResultWithOfficial({ok:!!data.success,output:data.stdout||'',stderr:data.stderr||'',value:data.success?'Program finished':'',error:data.success?'':(data.stderr||'Rust service reported a failure.'),provider:'play.rust-lang.org',tool:'rustc'},offset,'rust');
  }
   const isCsharp=language==='csharp';
   const response=await fetch('https://godbolt.org/api/compiler/'+(isCsharp?'dotnet100csharpcoreclr':'g132')+'/compile',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},signal:signal,body:JSON.stringify({source:isCsharp?code:cppProgram(code).code,options:{userArguments:isCsharp?'':'-std=c++20',compilerOptions:{executorRequest:true},filters:{execute:true},tools:[],libraries:[]},lang:isCsharp?'csharp':'c++',allowStoreCodeDebug:false})});
@@ -856,7 +990,7 @@ async function compileProgram(language,code,signal){
   const lines=items=>(items||[]).map(item=>item.text||'').join('\n').replace(/\x1b\[[0-9;]*[A-Za-z]/g,'');
   const ok=data.code===0 && (data.buildResult?.code??0)===0;
   const errors=[lines(data.buildResult?.stderr),lines(data.stderr)].filter(Boolean).join('\n');
-  return {ok,output:lines(data.stdout),stderr:errors,value:ok?'Program finished':'',error:ok?'':'Compilation or execution failed.'};
+  return {ok,output:lines(data.stdout),stderr:errors,value:ok?'Program finished':'',error:ok?'':'Compilation or execution failed.',provider:'godbolt.org',tool:isCsharp?'dotnet':'g++'};
 }
 async function runCompiled(code,language,runId){
  if(!runGuard.is(runId))return;
@@ -866,21 +1000,27 @@ async function runCompiled(code,language,runId){
  try{
   const raw=await compileProgram(language,code,controller.signal);
   if(!runGuard.is(runId) || rustAbort!==controller)return;
-  const result=normalizeRunResult(raw);
+  const result=normalizeRunResult(raw,{language});
   if(!finishRun(runId))return;
+  const compilerFailure=!result.ok && Boolean(rustCompilerBaseline(result,language));
   showRunValues(result);
-  appendEntry(code,result);state.history.push({language,code,result});state.history=state.history.slice(-50);save();
+  appendEntry(code,result);state.history.push(historyEntry({language,code,result}));state.history=state.history.slice(-50);save();
   status(result.ok?'READY':'ERROR');
   if(playgroundStage?.isRunning())playgroundStage.settle(result.ok?'done':'fail',result.ok?'Program finished':'Execution failed');
   playgroundStage?.clearAtlas?.('Run atlas supports Ruby and JavaScript runs.');
+  // The compiler diagnostic is the result. Reveal its pane and scroll after
+  // that pane has layout, otherwise the block is technically present but off
+  // screen (or hidden behind the Result tab).
+  if(compilerFailure)revealCompilerOutput(result,language);
  }catch(error){
   if(runGuard.is(runId) && rustAbort===controller){
    const timed=controller.signal.aborted;
-   const result=normalizeRunResult({ok:false,error:timed?'Compiler request timed out.':String(error?.message||error)});
+   const result=normalizeRunResult({ok:false,error:timed?'Compiler request timed out.':String(error?.message||error)},{language});
    if(finishRun(runId)){
-    appendEntry(code,result);state.history.push({language,code,result});state.history=state.history.slice(-50);save();
+    appendEntry(code,result);state.history.push(historyEntry({language,code,result}));state.history=state.history.slice(-50);save();
     status('ERROR');$('#execution-note').textContent=timed?'Compiler request timed out. Press Run to retry.':String(error?.message||error);
     if(playgroundStage?.isRunning())playgroundStage.fail(timed?'Compiler timed out':'Execution failed');
+    if(rustCompilerBaseline(result,language))revealCompilerOutput(result,language);
    }
   }
  }finally{
@@ -954,6 +1094,8 @@ function traceLivePreview(code, language) {
 }
 function queueLivePreview(){
  stopLivePreview();const output=$('#live-preview-output');
+ clearCompilerBaseline(output);
+ editor?.clearErrorLine?.();
  clearLiveRubyError();
  clearLiveInsight($('#live-preview-insight'));
  const previewStatus=$('#live-preview-status');
@@ -988,8 +1130,24 @@ function queueLivePreview(){
     const result=await compileProgram(language,code,controller.signal);
     if(previewController===controller){
      showRunValues(result);
+     // If rustc failed, its diagnostic is the result. Show it before (and
+     // instead of) any unverified estimate; the estimate must never lead a
+     // compiler failure.
+     const baseline=applyCompilerBaseline(output,result,language);
+     if(baseline){
+       if(code===editor.getValue()){
+         editor.showErrorLine?.(baseline.line);
+         revealLiveCompilerOutput();
+       }
+       delete output.dataset.verification;
+       return;
+     }
+     // A non-compiler auto-run failure still has to be visible on a phone. The
+     // compiler branch above owns its own Result reveal; this covers panics,
+     // timeouts and runner errors without inferring from stale rail classes.
+     if(!result.ok)revealRailPane('result');
      const verdict=previewVerdict(estimate,result);
-     const actual=[result.output,result.stderr,result.error].filter(Boolean).join('\n')||'Program finished without output.';
+     const actual=uniqueTextParts([result.output,result.stderr,result.error]).join('\n')||'Program finished without output.';
      delete output.dataset.verification;output.removeAttribute('aria-label');output.textContent=actual;
      if(verdict==='confirmed'){
       output.dataset.verification='confirmed';output.textContent+=' ✓';
@@ -1005,6 +1163,7 @@ function queueLivePreview(){
     if(previewController===controller){
      delete output.dataset.verification;output.removeAttribute('aria-label');
      output.textContent=[estimate?'Unverified estimate\n'+estimate.output:'',controller.signal.aborted?'Preview timed out.':error.message].filter(Boolean).join('\n\n');
+     revealRailPane('result');
     }
    }finally{if(previewController===controller){clearTimeout(previewTimeout);previewController=null;}}
   },1200);
@@ -1014,13 +1173,13 @@ function queueLivePreview(){
  const language=state.language,code=editor.getValue();output.textContent=hint || 'Waiting for you to pause…';
  previewTimer=setTimeout(()=>{
   output.textContent=hint || (language==='ruby'?'Starting a fresh Ruby preview…':'Running preview…');
-  let w;try{w=new Worker(language==='ruby'?'./ruby-worker.js':'./javascript-worker.js',{type:'module'});previewWorker=w}catch(error){output.textContent='Could not start preview: '+error.message;editor.valueHistory?.clear('Run unavailable');return}
+  let w;try{w=new Worker((language==='ruby'?'./ruby-worker.js':'./javascript-worker.js')+'?v=20261207-17',{type:'module'});previewWorker=w}catch(error){output.textContent='Could not start preview: '+error.message;editor.valueHistory?.clear('Run unavailable');return}
   const expire=()=>{if(previewWorker===w){w.terminate();previewWorker=null;output.textContent='Preview timed out.';editor.valueHistory?.clear('Run unavailable')}};
   previewTimeout=setTimeout(expire,60000);
   w.onmessage=event=>{if(previewWorker!==w)return;const message=event.data;
    if(message.type==='ready'){clearTimeout(previewTimeout);previewTimeout=setTimeout(expire,5000);w.postMessage({type:'run',code,observe:language==='ruby'});return}
-   if(message.type==='result'){clearTimeout(previewTimeout);const r=normalizeRunResult(message.result);const shown=r.value&&r.value!=='undefined'?r.value:'';const text=[r.output,r.stderr,r.ok?(shown?'⇒ '+shown:''):''].filter(Boolean).join('\n');if(language==='ruby')showLiveRubyError(r,code,{preview:true});if(!r.rubyError)output.textContent=text;if(!r.rubyError)mirrorAutoRunOutput(text);showLiveGuidance(r,code);showRunValues(r);traceLivePreview(code,language);w.terminate();previewWorker=null}
-   if(message.type==='failure'){clearTimeout(previewTimeout);clearLiveRubyError();editor?.clearErrorLine?.();output.textContent='Preview error: '+message.error;mirrorAutoRunOutput(output.textContent);editor.valueHistory?.clear('Run unavailable');w.terminate();previewWorker=null}
+   if(message.type==='result'){clearTimeout(previewTimeout);const r=normalizeRunResult(message.result,{language});const shown=r.value&&r.value!=='undefined'?r.value:'';const text=[r.output,r.stderr,r.ok?(shown?'⇒ '+shown:''):''].filter(Boolean).join('\n');if(language==='ruby')showLiveRubyError(r,code,{preview:true});if(!r.rubyError)output.textContent=text;if(!r.rubyError)mirrorAutoRunOutput(text);if(!r.ok)revealRailPane('result');showLiveGuidance(r,code);showRunValues(r);traceLivePreview(code,language);w.terminate();previewWorker=null}
+   if(message.type==='failure'){clearTimeout(previewTimeout);clearLiveRubyError();editor?.clearErrorLine?.();output.textContent='Preview error: '+message.error;mirrorAutoRunOutput(output.textContent);revealRailPane('result');editor.valueHistory?.clear('Run unavailable');w.terminate();previewWorker=null}
   };
   w.onerror=()=>{if(previewWorker===w){stopLivePreview();output.textContent='Could not load the preview runtime.';editor.valueHistory?.clear('Run unavailable')}};
   if(language==='ruby')w.postMessage({type:'init'});
@@ -1035,6 +1194,10 @@ function execute(){
  submittedCode=code;
  // A new run replaces whatever the last one said. Leaving the previous
  // diagnostic up points at lines this program may not even have.
+ // An explicit Run also cancels a queued auto-run; otherwise a late live
+ // preview could switch the rail back to Result after the compiler history
+ // was revealed and leave the diagnostic hidden again.
+ stopLivePreview();
  clearLiveRubyError();editor?.clearErrorLine?.();
  if(!ready){
   pending=true;queuedRun={code,language};setRunBusy(true,'Starting…');ensureWorker();return;
@@ -1066,13 +1229,13 @@ function timeoutRun(id){
  playgroundTraceVersion++;
  if(worker)worker.terminate();
  worker=null;ready=false;booting=false;liveRunWantsOutput=false;
- const result=normalizeRunResult({ok:false,error:'Execution timed out after 10 seconds.'});
- appendEntry(run.code,result);state.history.push({language:run.language,code:run.code,result});state.history=state.history.slice(-50);save();
+ const result=normalizeRunResult({ok:false,error:'Execution timed out after 10 seconds.'},{language:run.language});
+ appendEntry(run.code,result);state.history.push(historyEntry({language:run.language,code:run.code,result}));state.history=state.history.slice(-50);save();
   clearLiveRubyError();editor?.clearErrorLine?.();
  status('TIMEOUT');$('#execution-note').textContent='Execution stopped after 10 seconds. The runtime was reset; press Run to start a fresh session.';
  if(playgroundStage?.isRunning())playgroundStage.fail('Execution timed out');
 }
-function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();clearLiveRubyError();playgroundStage?.reset();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;selectedMethodName='';if(methodReaderTitle)methodReaderTitle.textContent='Method details';if(methodReaderMeta)methodReaderMeta.textContent='';if(methodReaderEmpty)methodReaderEmpty.hidden=false;setMethodReaderOpen(false);$('#method-list-empty').hidden=false;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,surface:'playground',playground:true,ctrlEnter:'run',value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onSelection:inspectSelection,onSetValue:()=>{problemControl?.onEdit();clearLiveRubyError();editor?.clearErrorLine?.();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:autoIndentEnabled(),formatOnEnter:formatOnEnterEnabled(),onChange:(value,info)=>{problemControl?.onEdit();editor?.clearErrorLine?.();state.code[state.language]=value;save();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});mountRunAtlasAfterEditor();mountInsightsInFlow();playgroundStage?.attach?.();refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · local rustc when available':language==='elixir'?'Elixir · execution unavailable':['c','cpp','go'].includes(language)?data.filename+' · local compiler when available':data.filename+' · run sends code to Compiler Explorer';$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#selected-search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result);showReference();save();
+function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();clearLiveRubyError();playgroundStage?.reset();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;selectedMethodName='';if(methodReaderTitle)methodReaderTitle.textContent='Method details';if(methodReaderMeta)methodReaderMeta.textContent='';if(methodReaderEmpty)methodReaderEmpty.hidden=false;setMethodReaderOpen(false);$('#method-list-empty').hidden=false;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,surface:'playground',playground:true,ctrlEnter:'run',value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onSelection:inspectSelection,onSetValue:()=>{problemControl?.onEdit();clearLiveRubyError();editor?.clearErrorLine?.();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:autoIndentEnabled(),formatOnEnter:formatOnEnterEnabled(),onChange:(value,info)=>{problemControl?.onEdit();editor?.clearErrorLine?.();state.code[state.language]=value;save();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});mountRunAtlasAfterEditor();mountInsightsInFlow();playgroundStage?.attach?.();refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · local rustc when available':language==='elixir'?'Elixir · execution unavailable':['c','cpp','go'].includes(language)?data.filename+' · local compiler when available':data.filename+' · run sends code to Compiler Explorer';$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#selected-search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result);showReference();save();setTimeout(()=>{if(latestCompilerFailure(language))revealCompilerOutput();},0);
  const previewHint=probePreview(editor.getValue());
  const previewOutput=$('#live-preview-output');
  if(previewOutput)previewOutput.textContent=previewHint||($('#live-preview-toggle').checked?'Press Run or start typing to preview.':'Auto-run is off');
@@ -1143,9 +1306,14 @@ function showMethods(){
     const values=editor?.model?.observation?.values;
     name=Array.isArray(values)?values.at(-1)?.name||'':'';
   }
-  methodDock?.show('methods',{scroll:true});
+  revealRailPane('methods');
+  methodDock?.show('methods');
   if(name)editor.exploreValue?.(name);
-  setTimeout(()=>$('#selected-search')?.focus({preventScroll:true}),0);
+  setTimeout(()=>{
+    const rect=methodRail.getBoundingClientRect();
+    if(rect.top<0||rect.bottom>innerHeight)methodRail.scrollIntoView({block:'nearest',behavior:'smooth'});
+    $('#selected-search')?.focus({preventScroll:true});
+  },0);
 }
 
 async function mapPlaygroundRun(code,language,ok=true){
@@ -1170,7 +1338,16 @@ async function mapPlaygroundRun(code,language,ok=true){
 
 selectLanguage(state.language);
 playgroundStage=mountPlaygroundStage({getEditor:()=>editor,onRun:execute,onMethods:showMethods,onFullScene:()=>{editor.openScene?.().catch(()=>{});}});
+setTimeout(()=>{if(latestCompilerFailure())revealCompilerOutput();},0);
 methodDock=mountMethodDock({host:methodRail,methods:learningPanel,inspector:$('#inspection')});
+const methodsToolbarButton=document.createElement('button');
+methodsToolbarButton.type='button';
+methodsToolbarButton.className='text-button methods-toggle';
+methodsToolbarButton.textContent='Methods';
+methodsToolbarButton.title='Open the method explorer for the selected value';
+methodsToolbarButton.onclick=showMethods;
+const editorTools=$('.editor-panel > .editor-tools');
+if(editorTools)editorTools.insertBefore(methodsToolbarButton,editorTools.querySelector('.tool-spacer')||null);
 // The method list stays above; the reading window below it shows the selected
 // method without covering the list or opening a separate browser window.
 const methodReader=document.createElement('section');methodReader.className='method-reader';methodReader.setAttribute('aria-label','Method learning material');

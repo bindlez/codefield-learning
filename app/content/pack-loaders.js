@@ -9,7 +9,13 @@ const loaders = {
   rails: () => import('./rails-path.js').then(pack => pack.railsPack),
   rust: () => import('./rust-path.js').then(pack => pack.rustPack),
   'rust-mastery': () => import('./rust-mastery-path.js').then(pack => pack.rustMasteryPack),
-  go: () => import('./go-path.js').then(pack => pack.goPack)
+  'rust-deep': () => import('./rust-deep-path.js').then(pack => pack.rustDeepPack),
+  go: () => import('./go-path.js').then(pack => pack.goPack),
+  'go-deep': () => import('./go-deep-path.js').then(pack => pack.goDeepPack),
+  'learning-to-learn': () => import('./learning-to-learn-path.js').then(pack => pack.learningToLearnPack),
+  'forge-line': () => import('./forge-path.js').then(pack => pack.forgePack),
+  'rustlings-rebuilt': () => import('./rustlings-path.js').then(pack => pack.rustlingsPack),
+  'rustlings-original': () => import('./rustlings-path.js').then(pack => pack.rustlingsPack)
 };
 
 export const contentPackTrackIds = Object.keys(loaders);

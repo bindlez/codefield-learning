@@ -1,0 +1,371 @@
+{
+  "format": "open-learning-pack",
+  "version": 1,
+  "id": "python-arrays",
+  "title": "Python Arrays: From Index to Invariant",
+  "description": "A short, complete learning pack that moves from reading one list element to writing a loop with a proven invariant.",
+  "language": "python",
+  "level": "beginner",
+  "tags": ["Python", "Arrays", "Algorithms"],
+  "authors": [{ "name": "Codefield Learning" }],
+  "license": "CC-BY-4.0",
+  "locale": "en",
+  "revision": 1,
+  "createdAt": "2026-12-05",
+  "updatedAt": "2026-12-05",
+  "metadata": {
+    "audience": "first-year programming students",
+    "estimatedHours": 2
+  },
+  "glossary": [
+    {
+      "term": "index",
+      "definition": "A zero-based position in a list. The first element is at index 0.",
+      "aliases": ["subscript"],
+      "seeAlso": ["slice"]
+    },
+    {
+      "term": "slice",
+      "definition": "A new list made from a start index up to, but not including, a stop index.",
+      "aliases": [],
+      "seeAlso": ["index"]
+    },
+    {
+      "term": "invariant",
+      "definition": "A statement that is true before and after every iteration of a loop.",
+      "aliases": [],
+      "seeAlso": []
+    }
+  ],
+  "tutorials": [
+    {
+      "id": "py-array-basics",
+      "title": "Read one value, then prove where it came from",
+      "summary": "Use indexes and bounds checks to make list access predictable before writing a loop.",
+      "language": "python",
+      "level": "beginner",
+      "minutes": 25,
+      "tags": ["Python", "Indexing", "Bounds"],
+      "objectives": [
+        "Read an element by index and explain the zero-based position.",
+        "Predict an IndexError before running the code.",
+        "Use a guard when an index may be outside the list."
+      ],
+      "prerequisites": [],
+      "sections": [
+        {
+          "type": "prose",
+          "text": "A list is ordered. The index is the distance from the front, so `values[0]` is the first element. When an index is not a valid position, Python raises `IndexError` instead of returning a default."
+        },
+        {
+          "type": "code",
+          "code": "values = [3, 1, 4, 1, 5]\nprint(values[0])\nprint(values[2])\nprint(values[-1])",
+          "language": "python",
+          "caption": "A negative index counts from the end. `-1` is the last element.",
+          "runnable": true
+        },
+        {
+          "type": "callout",
+          "tone": "warn",
+          "title": "A valid index is not the same as a valid value",
+          "text": "`values[2]` can be 0, an empty string, or `None`. Guard the position, then validate the value separately."
+        },
+        {
+          "type": "quiz",
+          "question": "What does `[10, 20, 30][-1]` return?",
+          "options": ["10", "20", "30", "IndexError"],
+          "answer": 2,
+          "explain": "Negative indexes count from the end, and -1 is the last element."
+        },
+        {
+          "type": "retrieval",
+          "prompt": "Why does `values[len(values)]` fail even though `len(values)` is a real number?",
+          "hint": "Compare the largest valid index with the length.",
+          "answer": "A list of length n has valid indexes 0 through n - 1. `len(values)` is n, which is one past the last position, so Python raises IndexError."
+        },
+        {
+          "type": "lab",
+          "title": "Book Lab · Safe first element",
+          "task": "Print the first element when the list is not empty, otherwise print `empty`.",
+          "language": "python",
+          "starter": "values = []\n# print the first value or empty\n",
+          "expected": "empty",
+          "hints": ["Test the list itself before indexing it.", "An empty list is falsy."],
+          "solution": "values = []\nif values:\n    print(values[0])\nelse:\n    print(\"empty\")",
+          "loot": "The guard and the index protect different failures: the guard protects the position, the value check protects the data."
+        },
+        {
+          "type": "prose",
+          "text": "An index is a contract. Before writing a loop, write the range of positions the loop may read. That range is the first invariant you will prove."
+        },
+        {
+          "type": "quiz",
+          "question": "Which position does `values[0]` read?",
+          "options": ["The first", "The last", "The length"],
+          "answer": 0,
+          "explain": "Index 0 is the first element; the last is -1 or len(values) - 1."
+        }
+      ],
+      "checkpoint": {
+        "prompt": "Print the middle element of `[2, 4, 6, 8]` using an index.",
+        "starter": "values = [2, 4, 6, 8]\n# print the middle element\n",
+        "expect": { "kind": "output", "value": "4" },
+        "hints": ["The middle is at index 1.", "Do not hard-code the value; use the index."],
+        "solution": "values = [2, 4, 6, 8]\nprint(values[1])",
+        "language": "python"
+      },
+      "problem": "py-index-of",
+      "problems": ["py-index-of"],
+      "references": [
+        {
+          "title": "Python Tutorial · Lists",
+          "url": "https://docs.python.org/3/tutorial/introduction.html#lists",
+          "note": "Official examples for indexing and slicing."
+        }
+      ],
+      "metadata": {}
+    },
+    {
+      "id": "py-array-invariants",
+      "title": "Build a loop with an invariant you can check",
+      "summary": "Turn a running total into a loop whose state is true at the start and after every step.",
+      "language": "python",
+      "level": "beginner",
+      "minutes": 30,
+      "tags": ["Python", "Loops", "Invariants"],
+      "objectives": [
+        "Write a loop that scans a list exactly once.",
+        "State the loop invariant in one sentence.",
+        "Test the empty-list and single-element boundaries."
+      ],
+      "prerequisites": ["py-array-basics"],
+      "sections": [
+        {
+          "type": "prose",
+          "text": "A running total is a state machine with one variable. The invariant is: before iteration `i`, `total` is the sum of the first `i` values. At `i = 0` the sum is 0, which makes the empty list a natural case rather than a special case."
+        },
+        {
+          "type": "code",
+          "code": "values = [3, 1, 4, 1, 5]\ntotal = 0\nfor value in values:\n    total += value\nprint(total)",
+          "language": "python",
+          "caption": "The loop reads each value once, so the work is linear in the list length.",
+          "runnable": true
+        },
+        {
+          "type": "callout",
+          "tone": "tip",
+          "title": "Write the invariant before the loop",
+          "text": "If you cannot say what is true after each step, the loop is still a guess. Name the variable, its range, and the relationship it preserves."
+        },
+        {
+          "type": "quiz",
+          "question": "After the first iteration of the running-total loop, what does `total` contain?",
+          "options": ["0", "the first value", "the sum of all values", "the list length"],
+          "answer": 1,
+          "explain": "The loop adds one value per iteration, so after the first iteration the total is the first value."
+        },
+        {
+          "type": "retrieval",
+          "prompt": "State the loop invariant for a running total, then explain why it makes the empty list safe.",
+          "hint": "Describe the state before the loop body runs.",
+          "answer": "Before iteration i, `total` is the sum of the first i values. Before the first iteration i is 0, so total is 0, which is also the correct sum of an empty list."
+        },
+        {
+          "type": "lab",
+          "title": "Book Lab · Count positive values",
+          "task": "Count how many values in the list are greater than zero and print the count.",
+          "language": "python",
+          "starter": "values = [-2, 3, 0, 5]\n# print the number of positive values\n",
+          "expected": "2",
+          "hints": ["Keep a count outside the loop.", "Compare each value with zero, not with the count."],
+          "solution": "values = [-2, 3, 0, 5]\ncount = 0\nfor value in values:\n    if value > 0:\n        count += 1\nprint(count)",
+          "loot": "A count is a running total of a Boolean condition. The same invariant pattern applies."
+        },
+        {
+          "type": "quiz",
+          "question": "What is `total` before the first iteration of the running-total loop?",
+          "options": ["0", "The first value", "The list length"],
+          "answer": 0,
+          "explain": "Before any value is added, the sum of zero values is 0. That is why the empty list needs no special case."
+        }
+      ],
+      "checkpoint": {
+        "prompt": "Print the running total of `[1, 2, 3]` after the loop.",
+        "starter": "values = [1, 2, 3]\ntotal = 0\n# add each value, then print the total\n",
+        "expect": { "kind": "output", "value": "6" },
+        "hints": ["Add inside the loop.", "Print after the loop, not inside it."],
+        "solution": "values = [1, 2, 3]\ntotal = 0\nfor value in values:\n    total += value\nprint(total)",
+        "language": "python"
+      },
+      "problem": "py-running-sum",
+      "problems": ["py-running-sum"],
+      "references": [
+        {
+          "title": "Python Tutorial · for statements",
+          "url": "https://docs.python.org/3/tutorial/controlflow.html#for-statements",
+          "note": "The official iteration model."
+        }
+      ],
+      "metadata": {}
+    }
+  ],
+  "problems": [
+    {
+      "id": "py-index-of",
+      "title": "Find the first index",
+      "statement": "Return the index of the first occurrence of target in values, or -1 when target is absent. Do not use list.index.",
+      "difficulty": "Easy",
+      "functionName": "index_of",
+      "params": [
+        { "name": "values", "type": "integer[]" },
+        { "name": "target", "type": "integer" }
+      ],
+      "returns": { "type": "integer" },
+      "tags": ["Arrays", "Search"],
+      "language": "python",
+      "examples": [
+        { "input": "values = [4, 7, 7], target = 7", "output": "1", "explanation": "The first 7 is at index 1." },
+        { "input": "values = [4, 7], target = 9", "output": "-1", "explanation": "The target is absent." }
+      ],
+      "constraints": ["0 <= len(values) <= 10000", "-10^9 <= values[i], target <= 10^9"],
+      "hints": ["Return from inside the loop as soon as you find a match.", "The fallback after the loop handles the absent case."],
+      "followUps": ["What changes if the list is sorted?", "How would you return every matching index?"],
+      "explanation": "Scan left to right. The first match is the smallest index, so returning immediately is correct. If the loop ends, no match exists.",
+      "starter": "def index_of(values, target):\n    # Return the first index, or -1.\n    pass\n",
+      "solution": "def index_of(values, target):\n    for index, value in enumerate(values):\n        if value == target:\n            return index\n    return -1\n",
+      "solutions": {
+        "python": "def index_of(values, target):\n    for index, value in enumerate(values):\n        if value == target:\n            return index\n    return -1\n"
+      },
+      "tests": [
+        { "args": [[4, 7, 7], 7], "expected": 1 },
+        { "args": [[4, 7], 9], "expected": -1 },
+        { "args": [[], 1], "expected": -1 },
+        { "args": [[1], 1], "expected": 0, "hidden": true },
+        { "args": [[-3, -3], -3], "expected": 0, "hidden": true },
+        { "args": [[-1, 0, 1], 1], "expected": 2 }
+      ],
+      "references": [],
+      "metadata": {}
+    },
+    {
+      "id": "py-running-sum",
+      "title": "Running sum",
+      "statement": "Return a new list where each position contains the sum of values from the start through that position.",
+      "difficulty": "Medium",
+      "functionName": "running_sum",
+      "params": [{ "name": "values", "type": "integer[]" }],
+      "returns": { "type": "integer[]" },
+      "tags": ["Arrays", "Prefix sums"],
+      "language": "python",
+      "examples": [
+        { "input": "values = [1, 2, 3]", "output": "[1, 3, 6]", "explanation": "Each output is the sum so far." }
+      ],
+      "constraints": ["0 <= len(values) <= 100000", "-1000 <= values[i] <= 1000"],
+      "hints": ["Keep a running total and append it after each addition.", "The output length always equals the input length."],
+      "followUps": ["Can you answer a range-sum query in constant time after this preprocessing?"],
+      "explanation": "The invariant is that total is the sum of the values seen so far. Appending total after each addition produces the prefix sums.",
+      "starter": "def running_sum(values):\n    # Return the prefix sums.\n    pass\n",
+      "solution": "def running_sum(values):\n    total = 0\n    result = []\n    for value in values:\n        total += value\n        result.append(total)\n    return result\n",
+      "solutions": {
+        "python": "def running_sum(values):\n    total = 0\n    result = []\n    for value in values:\n        total += value\n        result.append(total)\n    return result\n"
+      },
+      "tests": [
+        { "args": [[1, 2, 3]], "expected": [1, 3, 6] },
+        { "args": [[]], "expected": [] },
+        { "args": [[5]], "expected": [5] },
+        { "args": [[-1, 1, -1]], "expected": [-1, 0, -1], "hidden": true },
+        { "args": [[1000, -1000, 1000]], "expected": [1000, 0, 1000], "hidden": true },
+        { "args": [[7, -7]], "expected": [7, 0] }
+      ],
+      "references": [],
+      "metadata": {}
+    },
+    {
+      "id": "py-max-subarray",
+      "title": "Maximum subarray sum",
+      "statement": "Return the largest sum of any non-empty contiguous subarray of values.",
+      "difficulty": "Medium",
+      "functionName": "max_subarray",
+      "params": [{ "name": "values", "type": "integer[]" }],
+      "returns": { "type": "integer" },
+      "tags": ["Arrays", "Dynamic programming"],
+      "language": "python",
+      "examples": [
+        { "input": "values = [-2, 1, -3, 4, -1, 2, 1, -5, 4]", "output": "6", "explanation": "[4, -1, 2, 1] sums to 6." }
+      ],
+      "constraints": ["1 <= len(values) <= 100000", "-10000 <= values[i] <= 10000"],
+      "hints": ["For each position, decide whether to extend the previous subarray or start fresh.", "Keep the best sum seen so far separately from the current sum."],
+      "followUps": ["Return the subarray itself, not just its sum.", "What changes if the subarray may be empty?"],
+      "explanation": "Kadane's algorithm keeps the best sum ending at the current position. Starting fresh wins when the previous sum is negative.",
+      "starter": "def max_subarray(values):\n    # Return the largest contiguous sum.\n    pass\n",
+      "solution": "def max_subarray(values):\n    best = values[0]\n    current = values[0]\n    for value in values[1:]:\n        current = max(value, current + value)\n        best = max(best, current)\n    return best\n",
+      "solutions": {
+        "python": "def max_subarray(values):\n    best = values[0]\n    current = values[0]\n    for value in values[1:]:\n        current = max(value, current + value)\n        best = max(best, current)\n    return best\n"
+      },
+      "tests": [
+        { "args": [[-2, 1, -3, 4, -1, 2, 1, -5, 4]], "expected": 6 },
+        { "args": [[1]], "expected": 1 },
+        { "args": [[-3, -1, -2]], "expected": -1 },
+        { "args": [[0, 0, 0]], "expected": 0, "hidden": true },
+        { "args": [[-2, -1, -3]], "expected": -1, "hidden": true },
+        { "args": [[2, -1, 2]], "expected": 3 }
+      ],
+      "references": [],
+      "metadata": {}
+    }
+  ],
+  "problemSets": [
+    {
+      "id": "py-array-warmup",
+      "title": "Array warm-up",
+      "description": "Two short problems that practise the index contract and the prefix-sum invariant.",
+      "level": "beginner",
+      "tags": ["Python", "Arrays"],
+      "problemIds": ["py-index-of", "py-running-sum"],
+      "timeLimitMinutes": 30,
+      "passingScore": 70,
+      "order": "fixed",
+      "metadata": {}
+    },
+    {
+      "id": "py-array-challenge",
+      "title": "Array challenge set",
+      "description": "A timed mixed set: search, prefix sums, and Kadane's algorithm.",
+      "level": "intermediate",
+      "tags": ["Python", "Arrays", "Algorithms"],
+      "problemIds": ["py-index-of", "py-running-sum", "py-max-subarray"],
+      "timeLimitMinutes": 45,
+      "passingScore": 60,
+      "order": "random",
+      "metadata": {}
+    }
+  ],
+  "paths": [
+    {
+      "id": "py-arrays",
+      "title": "Python arrays, end to end",
+      "summary": "Read a value, guard an index, then write loops with invariants.",
+      "language": "python",
+      "level": "beginner",
+      "tags": ["Python", "Arrays"],
+      "stages": [
+        {
+          "id": "stage-1",
+          "title": "Indexes and bounds",
+          "summary": "Make one list access predictable.",
+          "tutorials": ["py-array-basics"],
+          "problems": [],
+          "problemSets": ["py-array-warmup"]
+        },
+        {
+          "id": "stage-2",
+          "title": "Loops and invariants",
+          "summary": "Scan a list exactly once and prove the state.",
+          "tutorials": ["py-array-invariants"],
+          "problems": [],
+          "problemSets": ["py-array-challenge"]
+        }
+      ]
+    }
+  ]
+}

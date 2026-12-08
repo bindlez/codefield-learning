@@ -2,6 +2,7 @@
 // DOM dependencies in the analysis half so it can be tested and reused by the
 // playground, practice runner and future surfaces.
 import { debugReport, renderDebugLadder } from './debug-ladder.js';
+import {renderStrictErrorLayer, strictErrorFindingsFor} from './strict-error-layer.js';
 
 const clean = value => String(value ?? '').replace(/\r\n?/g, '\n').trim();
 
@@ -25,7 +26,9 @@ export function firstDifference(actual, expected, path = '') {
 
 function errorLine(text) {
   const patterns = [
+    /-->\s*[^:\n]+:(\d+):(\d+)/,
     /:(\d+):(\d+)(?:\D|$)/,
+    /\((\d+),(\d+)\)/,
     /\bline\s+(\d+)\b/i,
     /\bL(\d+)\b/,
     /\((\d+):\d+\)/
@@ -109,7 +112,7 @@ export function nextMoveFor({error = '', expected, actual, unordered = false, ph
       line
     };
   }
-  if (/TypeError|NoMethodError/i.test(name)) {
+  if (/TypeError|NoMethodError|NoneType|NullPointerException|NullReferenceException|ClassCastException|InvalidCastException|AttributeError|undefined method|no implicit conversion|cannot read propert|is not a function|has no attribute/i.test(name)) {
     return {
       tone: 'error',
       tag: 'WRONG VALUE TYPE',
@@ -119,17 +122,17 @@ export function nextMoveFor({error = '', expected, actual, unordered = false, ph
       line
     };
   }
-  if (/RangeError|StackOverflow|SystemStack/i.test(name)) {
+  if (/IndexError|IndexOutOfBounds|ArgumentOutOfRange|IndexOutOfRange|index out of range|out of bounds/i.test(text)) {
     return {
       tone: 'error',
-      tag: 'RUNAWAY WORK',
-      title: 'The work is repeating without a stop',
+      tag: 'OUTSIDE THE COLLECTION',
+      title: 'The index is outside the collection',
       where,
-      next: 'Check the loop counter or the recursive base case. Every pass must move closer to the condition that ends it.',
+      next: 'Check the last valid index (length - 1) and test the empty collection before reading an item.',
       line
     };
   }
-  if (phase === 'compile' || /compile|compiler|build/i.test(text)) {
+  if (phase === 'compile' || /error\[E\d+\]|cannot compile|compiler|build failed|compilation failed|CS\d{4}\b|cannot find symbol|undefined:/i.test(text)) {
     return {
       tone: 'error',
       tag: 'BUILD FAILED',
@@ -189,8 +192,9 @@ export function renderNextMoveCard(context = {}, handlers = {}) {
   // Rust-style frame, help and the two-rung nudge ladder. Pure local analysis:
   // no model is consulted and nothing is sent anywhere.
   let ladderLine = null;
+  let report = null;
   if (context.code) {
-    const report = debugReport({
+    report = debugReport({
       ...context,
       difference: context.difference || (context.expected !== undefined && context.actual !== undefined ? firstDifference(context.actual, context.expected) : undefined)
     });
@@ -210,6 +214,25 @@ export function renderNextMoveCard(context = {}, handlers = {}) {
       // carries an interpreter line (Pyodide tracebacks), so its line wins.
       if (report.line) {
         where.replaceChildren(whereLabel, document.createTextNode(`Line ${report.line} is the first place to look.`));
+      }
+    }
+    // Phase two: Rust's compiler message stays the authority. This adds the
+    // local strict observations that sit beside the same source frame. Only a
+    // genuine standard error earns the layer; a wrong-output mismatch has no
+    // compiler message to stand beside and must not imply one.
+    if (report.tone === 'error') {
+      const strictFindings = strictErrorFindingsFor({
+        code: context.code,
+        language: context.language,
+        line: report.line
+      });
+      const strict = renderStrictErrorLayer(strictFindings, {
+        onGoToLine: handlers.onGoToLine,
+        onOpen: handlers.onStrictReview
+      });
+      if (strict) {
+        card.dataset.strictFindings = String(strictFindings.length);
+        card.append(strict);
       }
     }
   }

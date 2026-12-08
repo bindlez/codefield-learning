@@ -96,8 +96,9 @@ test('a compile failure reports the compiler text once and keeps diagnostics', a
     });
     const result = await runLocalProgram('rust', 'fn main() { missing }');
     assert.equal(result.ok, false);
-    assert.equal(result.stderr, '');
-    assert.equal(result.error.match(/E0425/g).length, 1, 'the compiler text is not repeated in the error');
+    assert.equal(result.stderr, 'error[E0425]: cannot find value `missing` in this scope\n --> main.rs:2:20\n');
+    assert.equal(result.error, 'Compilation failed.');
+    assert.doesNotMatch(result.error, /E0425/);
     assert.equal(result.phase, 'compile');
     assert.equal(result.diagnostics.length, 1);
     assert.equal(result.diagnostics[0].line, 2);

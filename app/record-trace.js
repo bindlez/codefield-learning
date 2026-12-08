@@ -3,6 +3,8 @@ import {runProgram} from './languages.js';
 import {instrumentRubyStructured, instrumentPracticeJavaScript} from './trace.js';
 import {buildTrace} from '../src/trace-normalize.js';
 import {inferVariables} from '../src/inference.js';
+import {displayErrorText} from '../src/official-error.js';
+import {rustCompilerBaseline} from '../src/compiler-baseline.js';
 
 function decoded(value) {
   if (typeof value !== 'string') return value;
@@ -99,22 +101,38 @@ export async function recordExecution(editor, language, sourceOverride) {
   if (language === 'javascript') code = instrumentPracticeJavaScript(source, true).code;
   if (language === 'ruby') code = instrumentRubyStructured(source);
   if (!['ruby', 'javascript'].includes(language)) code = instrumentScalars(language, source);
-  const result = await runProgram(language, code);
+  let result = await runProgram(language, code);
+  // Instrumentation inserts probe lines into the source. If compilation fails,
+  // retry the learner's own source so rustc's coordinates still point at the
+  // editor, not at generated probes.
+  const compileFailure = result.phase === 'compile'
+    || Boolean(result.diagnostics?.length)
+    || /(?:^|\n)error(?:\[[A-Z]\d{4}\])?:/.test(result.stderr || '')
+    || rustCompilerBaseline({...result, ok: false, language}, language) !== null;
+  if (!result.ok && code !== source && compileFailure) result = await runProgram(language, source);
   const parsed = parseRuntimeOutput(result.output || '', language);
   const inferred = [...inferVariables(source, source.length, language)];
+  const errorText = result.ok ? '' : displayErrorText(result) || result.error || '';
   const trace = buildTrace({
     language,
     source,
     rawSteps: parsed.steps,
     output: parsed.output,
-    error: result.error,
+    error: errorText,
     limits: {steps: 120}
   });
   return {
     trace,
     source,
     output: parsed.output,
-    error: result.error,
+    error: errorText,
+    stderr: result.stderr || '',
+    diagnostics: result.diagnostics,
+    errorInfo: result.errorInfo,
+    officialRaw: result.officialRaw,
+    officialMapped: result.officialMapped,
+    official: result.official,
+    compilerFailure: rustCompilerBaseline(result, language) !== null,
     inferred
   };
 }

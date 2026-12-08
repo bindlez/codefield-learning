@@ -1,0 +1,12 @@
+{
+  "name": "@codefield/problem-forge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Author runnable problems and guided learning trails for Codefield.",
+  "type": "module",
+  "exports": "./index.js",
+  "files": [
+    "index.js",
+    "README.md"
+  ]
+}

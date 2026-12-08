@@ -74,20 +74,26 @@ function runMetadata(data) {
   };
 }
 
-function normalized(data) {
-  const stderr = String(data?.stderr || '').trim();
+function normalized(data, language = '') {
+  const stderr = String(data?.stderr || '');
   const output = String(data?.output || '');
   const diagnostics = Array.isArray(data?.diagnostics) ? data.diagnostics : [];
   const metadata = runMetadata(data);
+  const exitCode = Number.isInteger(data?.exitCode) ? data.exitCode : null;
   if (data?.ok !== true) {
     return {
       ok: false,
       output,
-      stderr: '',
-      error: stderr || String(data?.error || 'Local execution failed.'),
+      // Keep both raw fields. The old failure path blanked stderr and replaced
+      // the server's error with compiler text, so one of the two was lost.
+      stderr,
+      error: String(data?.error || ''),
       diagnostics,
       provider: 'local',
+      language,
+      tool: String(data?.tool || ''),
       phase: data?.phase || '',
+      ...(exitCode === null ? {} : { exitCode }),
       ...metadata,
       ...(data?.errorLimited ? { errorLimited: true } : {})
     };
@@ -100,7 +106,10 @@ function normalized(data) {
     value: 'Program finished',
     diagnostics,
     provider: 'local',
+    language,
+    tool: String(data?.tool || ''),
     phase: data?.phase || 'run',
+    ...(exitCode === null ? {} : { exitCode }),
     ...metadata,
     ...(data?.outputLimited ? { outputLimited: true } : {})
   };
@@ -141,18 +150,9 @@ export async function runLocalProgram(language, code, { signal } = {}) {
   }
   if (!data || typeof data !== 'object') return null;
   if (data.unavailable) return null;
-  if (!response.ok) {
-    return {
-      ok: false,
-      output: '',
-      stderr: '',
-      error: String(data.error || 'Local execution failed.'),
-      diagnostics: Array.isArray(data.diagnostics) ? data.diagnostics : [],
-      ...runMetadata(data)
-    };
-  }
+  if (!response.ok) return normalized({...data, ok: false}, language);
   // A response the client cannot read is treated like a missing route, so the
   // remote provider still gets a chance to run the program.
   if (typeof data.ok !== 'boolean') return null;
-  return normalized(data);
+  return normalized(data, language);
 }

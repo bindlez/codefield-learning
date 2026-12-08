@@ -7,13 +7,13 @@
   <meta name="description" content="Read official language documentation beside a runnable Codefield editor. Click a documentation example and try it.">
   <title>Language reference — Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./route-language-reference.B374A7EB87.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./ui-system.css,./language-reference.css">
+  <link rel="stylesheet" href="./route-language-reference.B3A77C038C.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./ui-system.css,./language-reference.css">
   
   
   
   <script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script>
   
-  <script type="module" src="./route-language-reference.43A951BB09.bundle.js" data-modules="unified-nav.js,language-reference.js"></script>
+  <script type="module" src="./route-language-reference.A940D8C70C.bundle.js" data-modules="unified-nav.js,language-reference.js"></script>
   
   
   
@@ -29,7 +29,9 @@
 </header>
 
 <main class="lr-shell" id="lr-main-content" tabindex="-1">
-  <aside class="lr-rail" aria-label="Reference navigation">
+  <button type="button" class="lr-rail-backdrop" id="lr-rail-backdrop" tabindex="-1" hidden aria-label="Close reference navigation"></button>
+  <aside class="lr-rail" id="lr-rail" aria-label="Reference navigation">
+    <button type="button" class="lr-rail-close" id="lr-rail-close" aria-label="Close reference navigation">×</button>
     <p class="lr-eyebrow">LANGUAGE REFERENCE</p>
     <h1>Read it. Run it.</h1>
     <p class="lr-rail-copy">Official documentation and original Codefield field guides stay in the reader. The editor beside it is yours: load any example, then change and run it.</p>
@@ -51,6 +53,10 @@
   </aside>
 
   <section class="lr-main" aria-label="Documentation and editor">
+    <div class="lr-mobilebar">
+      <button type="button" class="lr-mobile-browse" id="lr-mobile-browse" aria-controls="lr-rail" aria-expanded="false"><span aria-hidden="true">☰</span> Browse pages</button>
+      <span class="lr-mobilebar-note" id="lr-mobile-lang">Rust</span>
+    </div>
     <header class="lr-toolbar">
       <div class="lr-toolbar-copy">
         <p class="lr-page-kicker" id="lr-page-kicker">OFFICIAL DOCUMENTATION</p>

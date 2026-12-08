@@ -10,6 +10,11 @@ export function publishBrainState(state) {
   if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent(BRAIN_EVENT, {detail:state}));
 }
 
+/** A compiler diagnostic is already the next step; do not time an offer over it. */
+export function nudgeEligible(state) {
+  return Boolean(state && state.kind !== 'start' && !state.compilerFailure);
+}
+
 const common = [
   ['unstick', 'Help me move forward', 'Find the most useful next step from the current page, code, and latest result. Name the obstacle plainly, then give ONE concrete action I can take now. If the goal is unclear, ask one focused question. Do not invent a successful run.'],
   ['explain', 'Explain what I’m looking at', 'Explain the selected code or current concept in plain language. Connect it to the current task and distinguish observed results from a reasoned example.'],

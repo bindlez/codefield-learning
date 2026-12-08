@@ -1,0 +1,9 @@
+error[E0502]: cannot borrow `values` as mutable because it is also borrowed as immutable
+ --> main.rs:6:5
+  |
+5 |     let first = &values[0];
+  |                  ------ immutable borrow occurs here
+6 |     values.push(1);
+  |     ^^^^^^ mutable borrow occurs here
+  |
+help: consider creating a new binding before the mutable borrow

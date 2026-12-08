@@ -1,0 +1,3 @@
+TypeError: Cannot read properties of undefined (reading 'name')
+    at greet (main.js:4:18)
+    at main.js:7:1

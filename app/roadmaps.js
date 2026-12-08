@@ -1,3 +1,5 @@
+import {contentPaths} from './content/path-index.js';
+
 export const roadmaps = {
   'Array':['contains-duplicate','two-sum','maximum-subarray','product-of-array-except-self','3sum','first-missing-positive'],
   'String':['valid-anagram','valid-palindrome','longest-common-prefix','group-anagrams','longest-substring-without-repeating-characters','minimum-window-substring'],
@@ -17,7 +19,7 @@ export const roadmaps = {
    why it is there, so a learner can stop staring at the full 4,000-problem
    catalog and just continue the track. Ordered from easiest transferable idea
    to the next one; every slug exists in the bundled LeetCode catalog. */
-export const structuredPaths = [
+const structuredPathsBase = [
   {
     id:'foundations',
     title:'Start here: coding foundations',
@@ -160,6 +162,25 @@ export const structuredPaths = [
     ]
   }
 ];
+
+// Paths authored as content packs appear in Practice without a second hand-
+// maintained step list. Titles, difficulty, and the stage rationale all come
+// from the same generated path index used by Learning Paths.
+const guidedPaths = contentPaths.map(path => ({
+  id: path.id,
+  title: path.title,
+  level: 'Intermediate',
+  estimate: '1.5–2 hours',
+  minimumSteps: path.stages.length,
+  summary: path.intro,
+  tags: ['Guided path', 'JavaScript'],
+  steps: path.stages.map(([title, summary, slug]) => {
+    const problem = path.problems.find(item => item.slug === slug);
+    return {slug, title: problem?.title || title, difficulty: problem?.difficulty || '', why: summary};
+  })
+}));
+
+export const structuredPaths = [...structuredPathsBase, ...guidedPaths];
 
 export function structuredPath(id) {
   return structuredPaths.find(path => path.id === id) || null;

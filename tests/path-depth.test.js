@@ -6,7 +6,9 @@ import {extraPaths} from '../app/learning-paths-extra.js';
 
 const allPaths = [...corePaths, ...extraPaths];
 
-test('every learning path has one outcome per stage and a written capstone', () => {
+// Content-pack paths carry their stage goals in the generated path index, so
+// their outcomes have one authored source instead of a second manual copy.
+test('every static learning path has one outcome per stage and a written capstone', () => {
   assert.deepEqual(
     Object.keys(pathDepth).sort(),
     allPaths.map(path => path.id).sort(),

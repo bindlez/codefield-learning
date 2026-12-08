@@ -1,0 +1,26 @@
+{
+  "name": "@codefield/open-learning-pack",
+  "version": "1.0.0",
+  "description": "Validate, normalize, import, and export portable Open Learning Packs (tutorials, problems, problem sets, and paths).",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./codefield": "./codefield.js",
+    "./schema": "./learning-pack.schema.json"
+  },
+  "files": [
+    "index.js",
+    "codefield.js",
+    "learning-pack.schema.json",
+    "README.md"
+  ],
+  "keywords": [
+    "learning",
+    "education",
+    "tutorial",
+    "problemset",
+    "leetcode",
+    "open-format"
+  ]
+}

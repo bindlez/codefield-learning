@@ -1,4 +1,33 @@
 // JavaScript sessions use a persistent worker. Use var or globalThis for persistent bindings.
+function errorDetails(error) {
+  const className = String(error?.name || 'Error');
+  const message = String(error?.message || error || 'JavaScript stopped.');
+  const detail = String(error?.stack || '');
+  const frames = [];
+  const seen = new Set();
+  for (const row of detail.split('\n')) {
+    const pairs = [...row.matchAll(/:(\d+):(\d+)/g)];
+    if (!pairs.length) continue;
+    const match = pairs[pairs.length - 1];
+    const readLine = Number(match[1]);
+    const column = Number(match[2]);
+    if (!Number.isInteger(readLine) || readLine < 1) continue;
+    let label = row.slice(0, match.index).replace(/^\s*at\s+/i, '').replace(/\($/, '').trim();
+    // An indirect eval stack contains both the worker frame and a synthetic
+    // `<anonymous>` frame. The synthetic frame's line is relative to the
+    // learner's source, so keep it even though the worker path is on the row.
+    const anonymous = /<anonymous>/.test(label);
+    if (/javascript-worker\.js|^node:/i.test(label) && !anonymous) continue;
+    if (anonymous) label = '<anonymous>';
+    const key = readLine + ':' + column + ':' + label;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    frames.push({line: readLine, column, label: label || 'eval'});
+    if (frames.length >= 16) break;
+  }
+  const own = frames[0] || null;
+  return {runtime: 'javascript', className, message, detail, ...(own?.line ? {line: own.line} : {}), ...(own?.column ? {column: own.column} : {}), frames};
+}
 self.onmessage = async event => {
   if (event.data.type === 'judge') {
     try {
@@ -40,6 +69,6 @@ self.onmessage = async event => {
   const code=/^\s*p[ \t]+\S/m.test(event.data.code) ? (await import('../src/debug-print.js')).debugSource('javascript',event.data.code) : event.data.code;
   const old=console.log; console.log=(...args)=>{write(args.map(format).join(' '))};
   try { const value=(0,eval)(code); self.postMessage({type:'result',result:{ok:true,value:format(value).slice(0,200000),type:value===null?'null':typeof value,output:outputText(),outputLimited,methods:value == null?[]:Object.getOwnPropertyNames(Object.getPrototypeOf(value)).sort().slice(0,400)}}); }
-  catch(error){self.postMessage({type:'result',result:{ok:false,error:`${error.name}: ${error.message}`,output:outputText(),outputLimited}})} finally {console.log=old}
+  catch(error){self.postMessage({type:'result',result:{ok:false,error:`${error.name}: ${error.message}`,errorInfo:errorDetails(error),output:outputText(),outputLimited}})} finally {console.log=old}
 };
 self.postMessage({type:'ready'});

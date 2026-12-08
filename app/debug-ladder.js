@@ -2,10 +2,29 @@
 // compiler/runtime message the way a Rust compiler teaches you to, points at
 // the exact source span, and walks the learner through a question before it
 // offers a hint. It is deliberately DOM-free except for renderDebugLadder().
+import {analyzeCode} from '../src/smart-errors.js';
 
 const KEYWORDS = new Set(('abstract alias and as assert async await begin break case catch class const continue crate def default defer del do else elsif end enum except export extends false final finally fn for from function global goto if impl import in instanceof interface is lambda let loop match module mut new nil none not null of or package pass private protected pub public raise readonly rescue return self static struct super switch then throw throws true try type typeof undefined unless until use var void volatile when where while with yield').split(' '));
 
 const clean = value => String(value ?? '').replace(/\r\n?/g, '\n').trim();
+
+const LANGUAGE_LABELS = Object.freeze({
+  javascript: 'JavaScript',
+  python: 'Python',
+  ruby: 'Ruby',
+  rust: 'Rust',
+  go: 'Go',
+  c: 'C',
+  cpp: 'C++',
+  csharp: 'C#',
+  java: 'Java',
+  crystal: 'Crystal',
+  elixir: 'Elixir'
+});
+
+export function languageLabel(language) {
+  return LANGUAGE_LABELS[String(language || '').toLowerCase()] || String(language || 'Codefield');
+}
 
 function levenshtein(a, b) {
   if (a === b) return 0;
@@ -71,7 +90,15 @@ function locate(text, code, word) {
   }
   const patterns = [];
   if (word) patterns.push(new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`));
-  patterns.push(/:(\d+):(\d+)(?:\D|$)/, /\bline\s+(\d+)\b/i, /\bL(\d+)\b/, /\((\d+):(\d+)\)/, /:(\d+)\b/);
+  patterns.push(
+    /-->\s*[^:\n]+:(\d+):(\d+)/,
+    /:(\d+):(\d+)(?:\D|$)/,
+    /\((\d+),(\d+)\)/,
+    /\bline\s+(\d+)\b/i,
+    /\bL(\d+)\b/,
+    /\((\d+):(\d+)\)/,
+    /:(\d+)\b/
+  );
   for (const pattern of patterns) {
     const match = pattern.exec(text);
     if (!match) continue;
@@ -148,6 +175,12 @@ function unbalanced(code) {
 function unknownNameIn(text) {
   const patterns = [
     /cannot find (?:value|function|type|macro) [`'"]([\w$]+)[`'"]/i,
+    /\bundefined:\s*([A-Za-z_$][\w$]*)/i,
+    /cannot find symbol[\s\S]*?symbol:\s*(?:variable|class|method|package)?\s*([A-Za-z_$][\w$]*)/i,
+    /The name ['`]([\w$]+)['`] does not exist/i,
+    /use of undeclared identifier ['`]([\w$]+)['`]/i,
+    /['`]([\w$]+)['`] was not declared in this scope/i,
+    /['`]([\w$]+)['`] undeclared/i,
     /undefined (?:local variable or method|method|variable) [`']([\w$]+)[`']/i,
     /\b([\w$]+) is not defined\b/i,
     /name ['`]([\w$]+)['`] is not defined/i,
@@ -162,6 +195,41 @@ function unknownNameIn(text) {
   return '';
 }
 
+function errorClassIn(text) {
+  const source = String(text || '');
+  if (/^\s*panic:/m.test(source)) return 'panic';
+  const matches = [...source.matchAll(/\b([A-Z][A-Za-z0-9_$]*(?:\.[A-Za-z0-9_$]+)*?(?:Error|Exception))\b/g)];
+  if (!matches.length) return '';
+  // The exception class is usually on the last traceback line, not the
+  // interpreter's first line. Keep the familiar short name in the UI.
+  return matches[matches.length - 1][1].split('.').pop();
+}
+
+function fileIn(text) {
+  const source = String(text || '');
+  return source.match(/-->\s*([^:\n]+):\d+:\d+/)?.[1]?.trim()
+    || source.match(/(?:^|\n)([^\n:()]+\.(?:rs|py|rb|js|mjs|ts|go|c|cc|cpp|cxx|h|hpp|java|cs|cr|ex|exs))\(\d+,\d+\)/i)?.[1]?.trim()
+    || source.match(/(?:^|\n)([^\n:()]+\.(?:rs|py|rb|js|mjs|ts|go|c|cc|cpp|cxx|h|hpp|java|cs|cr|ex|exs)):\d+(?::\d+)?/i)?.[1]?.trim()
+    || '';
+}
+
+function primaryDiagnostic(input, name = '') {
+  const list = Array.isArray(input?.diagnostics) ? input.diagnostics : [];
+  // A missing-name diagnostic is more actionable than an earlier “declared
+  // and not used” warning. Pick that error before falling back to document
+  // order, regardless of how the compiler sorted its notes.
+  const namedIssue = list.find(item => item && item.message
+    && /undefined:|cannot find symbol|does not exist|not declared|undeclared|is not defined|NameError/i.test(item.message));
+  if (namedIssue) return namedIssue;
+  if (name) {
+    const named = list.find(item => item && item.message && item.message.includes(name));
+    if (named) return named;
+  }
+  return list.find(item => item && item.severity === 'error' && item.message)
+    || list.find(item => item && item.message)
+    || null;
+}
+
 const CODES = {
   parse: 'CF001', build: 'CF002', unknown: 'CF010', index: 'CF011', type: 'CF020',
   runtime: 'CF030', mismatch: 'CF040', runaway: 'CF050'
@@ -172,18 +240,25 @@ const CODES = {
  * a two-rung hint ladder. Pure: no DOM, safe to unit test.
  */
 export function debugReport(input = {}) {
-  const error = clean(input.error);
+  const rawError = clean(input.error);
+  const info = input.errorInfo && typeof input.errorInfo === 'object' ? input.errorInfo : {};
+  const diagnostic = primaryDiagnostic(input, unknownNameIn(rawError));
+  const error = rawError || clean(info.message) || clean(diagnostic?.message);
   const code = String(input.code ?? '');
   const language = String(input.language || 'ruby');
   const phase = input.phase || 'run';
   const hasMismatch = input.expected !== undefined && input.actual !== undefined;
-  const name = unknownNameIn(error);
+  const name = unknownNameIn(error) || unknownNameIn(diagnostic?.message || '');
+  const errorClass = clean(info.className || info.class) || errorClassIn(error) || errorClassIn(diagnostic?.message || '');
   const errorLines = error.split('\n').map(line => line.trim()).filter(Boolean);
   // A traceback's first line is just the header; the last line is the failure.
-  const source = (/Traceback \(most recent call last\)/i.test(error) ? errorLines[errorLines.length - 1] : errorLines[0]) || 'The program stopped.';
+  const source = (/Traceback \(most recent call last\)/i.test(error) ? errorLines[errorLines.length - 1] : errorLines[0]) || errorClass || 'The program stopped.';
   const report = {
     tone: 'error', code: 'CF030', tag: 'RUN STOPPED', title: 'The program stopped with an error',
     message: source, line: null, column: null, length: 1, frame: null,
+    language, languageLabel: languageLabel(language), errorClass,
+    file: clean(input.file || diagnostic?.file || fileIn(error)), diagnostic,
+    frames: Array.isArray(info.frames) ? info.frames.filter(frame => frame && frame.line).slice(0, 16) : [],
     help: [], note: '', ask: '', hint: '', habit: 'Read the first line, find the span, inspect the value there. Change one thing.'
   };
 
@@ -216,7 +291,18 @@ export function debugReport(input = {}) {
     return report;
   }
 
-  const located = locate(error, code, name);
+  const infoLine = Number.isInteger(Number(info.line)) && Number(info.line) > 0 ? Number(info.line) : null;
+  const infoColumn = Number.isInteger(Number(info.column)) && Number(info.column) > 0 ? Number(info.column) : null;
+  const diagnosticLine = Number.isInteger(Number(diagnostic?.line)) && Number(diagnostic?.line) > 0 ? Number(diagnostic.line) : null;
+  const diagnosticColumn = Number.isInteger(Number(diagnostic?.column)) && Number(diagnostic?.column) > 0 ? Number(diagnostic.column) : null;
+  // Structured data is more trustworthy than a line-looking number in prose.
+  // Prefer the worker frame, then the selected compiler diagnostic, and only
+  // then parse the message text.
+  const located = infoLine
+    ? {line: infoLine, column: infoColumn || 1}
+    : diagnosticLine
+      ? {line: diagnosticLine, column: diagnosticColumn || 1}
+      : locate(error, code, name);
   // Runtime type errors often name the expression but not a line. Find that
   // expression in the source so the frame still lands somewhere.
   if (!located.line) {
@@ -231,10 +317,11 @@ export function debugReport(input = {}) {
     }
   }
   Object.assign(report, located);
+  report.file = report.file || clean(diagnostic?.file) || '';
   const length = name ? Math.max(1, name.length) : Math.max(1, Math.min(12, clean(error).split('\n')[0].length || 1));
   report.length = length;
 
-  if (/SyntaxError|ParserError|unexpected token|expected .* (?:found|but)|unterminated|Unexpected end of|parse error|syntax error/i.test(error)) {
+  if (/SyntaxError|ParserError|unexpected token|unterminated|Unexpected end of|parse error|syntax error|expected (?:an )?expression|unexpected end/i.test(error)) {
     const open = unbalanced(code);
     const help = open
       ? [`the \`${open.char}\` opened on line ${open.line} is never closed.`]
@@ -258,15 +345,16 @@ export function debugReport(input = {}) {
       'A name is resolved before the line runs. Defining it later in the file does not help this line.',
       `Before changing anything: which name did you mean on line ${located.line || 1}, and where is it created?`,
       suggestion ? `The nearest existing name is \`${suggestion}\`. Compare the spelling letter by letter, then check it is created before this line.` : `Search the file for \`${name}\`. If it is never created, decide what value it should hold and create it above this line.`);
-  } else if (/IndexError|index out of range|out of bounds|undefined method .*\[\]|no implicit conversion of nil/i.test(error)) {
+  } else if (/IndexError|index out of range|out of bounds|IndexOutOfBounds|ArgumentOutOfRange|IndexOutOfRange|undefined method .*\[\]|no implicit conversion of nil/i.test(error)) {
     assign('index', 'OUTSIDE THE COLLECTION', 'The index is outside the collection',
       ['check the last valid index: it is length - 1, not length.'],
       'An empty collection has no valid index at all. Test for empty before reading an item.',
       'What is the length of the collection on this line, and what is the index at the moment it fails?',
       'Print the length and the index just before the read. If they are equal, the loop runs one pass too many.');
-  } else if (/TypeError|NoMethodError|NoneType|nil:NilClass|undefined method|no implicit conversion|cannot read propert|is not a function|has no attribute/i.test(error)) {
+  } else if (/TypeError|NoMethodError|NoneType|nil:NilClass|undefined method|no implicit conversion|cannot read propert|is not a function|has no attribute|NullPointerException|NullReferenceException|ClassCastException|InvalidCastException|AttributeError|bad_cast|bad_alloc|out_of_range|runtime_error|logic_error|invalid memory address|nil pointer/i.test(error)) {
+    const nilWord = ({python: 'None', ruby: 'nil', crystal: 'nil', go: 'nil', rust: 'None', javascript: 'null', java: 'null', csharp: 'null'}[language] || 'empty or null');
     assign('type', 'WRONG VALUE TYPE', 'This value does not support that operation',
-      ['inspect the receiver immediately before this line; it may be nil, None or a different type.'],
+      [`inspect the receiver immediately before this line; it may be ${nilWord}, or a different type.`],
       'A type error is about the value, not the spelling. The method exists; the value receiving it does not have it.',
       'What are the possible values of the receiver at this line, and what should happen for each?',
       'Add a guard for the empty case first, then handle the remaining type deliberately. Do not convert blindly.');
@@ -276,14 +364,15 @@ export function debugReport(input = {}) {
       'Every pass must move closer to the condition that ends the work. A pass that changes nothing ends nothing.',
       'Which value should change on every pass, and what eventually makes the condition false?',
       'Write the base case first. For a loop, print the counter once per pass and confirm it moves toward the exit.');
-  } else if (phase === 'compile' || /error\[E\d+\]|cannot compile|compiler|build failed|rustc|cargo|go build/i.test(error)) {
+  } else if (phase === 'compile' || diagnostic || /error\[E\d+\]|cannot compile|compiler|build failed|rustc|cargo|go build|compilation failed|CS\d{4}\b|Main\.java:\d+:\s*error|undefined:|cannot find symbol/i.test(error)) {
     const rust = /error\[(E\d+)\]/i.exec(error)?.[1];
     assign('build', 'BUILD FAILED', 'The program did not build',
-      ['fix the first compiler message only, then build again before reading the rest.'],
+      [clean(diagnostic?.help) || 'fix the first compiler message only, then build again before reading the rest.'],
       'Compilers cascade: one bad line produces many later messages that disappear when the first is fixed.',
       'What is the first thing the compiler says, before the rest?',
       rust ? `Start with ${rust}. Ignore every message after it until this one is gone.` : 'Start with the first message. Ignore every message after it until this one is gone.');
     if (rust) report.code = rust;
+    if (diagnostic?.message) report.message = clean(diagnostic.message);
   } else {
     assign('runtime', 'RUN STOPPED', 'The program stopped with an error',
       ['jump to the location and inspect the value used there before changing more code.'],
@@ -293,6 +382,8 @@ export function debugReport(input = {}) {
     report.message = report.title;
   }
 
+  const compilerHelp = clean(diagnostic?.help);
+  if (compilerHelp && !report.help.some(line => line === compilerHelp)) report.help.unshift(compilerHelp);
   if (!report.help.length) report.help = [`read the span on line ${report.line || 1} and name the value it uses.`];
   report.frame = frameFor(code, report.line, report.column, report.length);
   if (report.help) report.help = report.help.slice(0, 2);
@@ -301,34 +392,19 @@ export function debugReport(input = {}) {
 
 /** Small, quiet observations that do not need a run or a model. */
 export function frictionFor({ code = '', language = 'ruby' } = {}) {
-  const text = String(code || '');
-  const lines = text.split('\n');
-  const found = [];
-  const add = (line, kind, message, hint) => { if (found.length < 3 && line > 0) found.push({ line, kind, message, hint }); };
-  const declared = new Map();
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    const declaration = /(?:^|\s)(?:let|const|var|local)\s+([A-Za-z_$][\w$]*)/.exec(line) || /^\s*([A-Za-z_$][\w$]*)\s*=\s*/.exec(line);
-    if (declaration && !/^\s*[A-Z]/.test(line)) declared.set(declaration[1], index + 1);
-  }
-  for (const [name, line] of declared) {
-    const uses = text.match(new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'))?.length || 0;
-    if (uses === 1) add(line, 'unused', `\`${name}\` is created but never used`, `Remove it, or use it: an unused name usually means the plan changed mid-way.`);
-  }
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (/\bif\s*\([^=!<>~]*[^=!<>~]=[^=~]/.test(line)) add(index + 1, 'assign', 'A single `=` assigns inside this condition', 'Use `==` or `===` to compare. As written, the condition is the assigned value.');
-    if (/\bwhile\s*\(\s*true\s*\)|\bwhile\s+true\b|\bwhile\s+True\s*:|\bloop\s+do\b/.test(line) && !/break|return|throw|raise/.test(lines.slice(index, index + 25).join('\n'))) add(index + 1, 'loop', 'This loop has no visible exit in the next 25 lines', 'Add the condition that ends the loop, or a `break` that is reachable.');
-    if (/catch\s*\([^)]*\)\s*\{\s*\}|rescue\s*$/.test(line)) add(index + 1, 'swallow', 'This handler swallows the failure silently', 'Keep at least the message: an empty handler hides the clue you need.');
-    if (line.length > 140) add(index + 1, 'long', `This line is ${line.length} characters`, 'Split it at a comma or operator. Long lines hide the value that is wrong.');
-  }
-  let depth = 0;
-  for (let index = 0; index < lines.length; index += 1) {
-    const opens = (lines[index].match(/[{(]/g) || []).length;
-    depth += opens - (lines[index].match(/[})]/g) || []).length;
-    if (depth >= 5) { add(index + 1, 'nesting', 'This block is nested five levels deep', 'Name one inner step as a function. Flat code is easier to trace.'); break; }
-  }
-  return found;
+  const kinds = {
+    'unused-local': 'unused',
+    'assignment-in-condition': 'assign',
+    'runaway-loop': 'loop',
+    'empty-handler': 'swallow',
+    'long-line': 'long',
+    'deep-nesting': 'nesting'
+  };
+  return analyzeCode({code, language}).findings
+    .filter(item => kinds[item.rule])
+    .sort((left, right) => left.line - right.line)
+    .slice(0, 3)
+    .map(item => ({line: item.line, kind: kinds[item.rule], message: item.rule === 'unused-local' ? item.title : item.message, hint: item.fix}));
 }
 
 /**
@@ -341,6 +417,8 @@ export function renderDebugLadder(report, handlers = {}) {
   section.className = `debug-ladder debug-ladder--${report.tone || 'error'}`;
   section.setAttribute('aria-label', `${report.code}: ${report.title}`);
   section.dataset.code = report.code;
+  if (report.language) section.dataset.language = report.language;
+  if (report.errorClass) section.dataset.errorClass = report.errorClass;
 
   const head = document.createElement('div');
   head.className = 'dl-head';
@@ -351,6 +429,18 @@ export function renderDebugLadder(report, handlers = {}) {
   tag.className = 'dl-tag';
   tag.textContent = report.tag;
   head.append(code, tag);
+  if (report.errorClass) {
+    const errorClass = document.createElement('span');
+    errorClass.className = 'dl-class';
+    errorClass.textContent = report.errorClass;
+    head.append(errorClass);
+  }
+  if (report.languageLabel) {
+    const lang = document.createElement('span');
+    lang.className = 'dl-lang';
+    lang.textContent = report.languageLabel;
+    head.append(lang);
+  }
 
   if (report.title && report.title !== handlers.excludeTitle) {
     const title = document.createElement('h4');
@@ -364,7 +454,8 @@ export function renderDebugLadder(report, handlers = {}) {
     frame.className = 'dl-frame';
     const loc = document.createElement('span');
     loc.className = 'dl-loc';
-    loc.textContent = `  --> line ${report.line}, column ${report.column}`;
+    const file = report.file ? report.file + ':' : '';
+    loc.textContent = `  --> ${file}${report.line}:${report.column}`;
     frame.append(loc, document.createTextNode('\n'));
     for (const row of report.frame.rows) {
       if (row.caret) frame.append(document.createTextNode(`${row.gutter} | ${row.source}\n`));
@@ -385,6 +476,12 @@ export function renderDebugLadder(report, handlers = {}) {
     message.textContent = report.message;
     section.append(message);
   }
+  if (report.frame && report.message && report.message !== report.title) {
+    const message = document.createElement('p');
+    message.className = 'dl-compiler-message';
+    message.textContent = report.message;
+    section.append(message);
+  }
 
   for (const line of report.help || []) {
     const help = document.createElement('p');
@@ -401,6 +498,32 @@ export function renderDebugLadder(report, handlers = {}) {
     label.textContent = 'note:';
     note.append(label, document.createTextNode(' ' + report.note));
     section.append(note);
+  }
+
+  if (report.frames?.length > 1) {
+    const details = document.createElement('details');
+    details.className = 'dl-frames';
+    const summary = document.createElement('summary');
+    summary.textContent = `Call stack · ${report.frames.length} frames`;
+    const list = document.createElement('ol');
+    for (const frame of report.frames) {
+      const row = document.createElement('li');
+      const label = document.createElement('span');
+      label.className = 'dl-frame-line';
+      label.textContent = String(frame.line) + (frame.path ? ' · ' + frame.path : '');
+      const name = document.createElement('code');
+      name.textContent = frame.label || 'frame';
+      if (handlers.onGoToLine) {
+        row.tabIndex = 0;
+        row.setAttribute('role', 'button');
+        row.onclick = () => handlers.onGoToLine(frame.line);
+        row.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') handlers.onGoToLine(frame.line); };
+      }
+      row.append(label, name);
+      list.append(row);
+    }
+    details.append(summary, list);
+    section.append(details);
   }
 
   const ladder = document.createElement('div');

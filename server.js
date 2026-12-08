@@ -2,15 +2,14 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleApi } from './server/api.js';
-import { lanAddresses } from './server/display-sessions.js';
-import { warmExecution } from './server/execution.js';
 import { brotliCompress, constants, gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 const compressGzip=promisify(gzip);
 const compressBrotli=promisify(brotliCompress);
 const compressed=new Map();
 const BROTLI_OPTIONS={params:{[constants.BROTLI_PARAM_QUALITY]:5}};
+let apiHandlerPromise;
+const loadApiHandler = () => (apiHandlerPromise ??= import('./server/api.js').then(module => module.handleApi));
 // Route output is content-addressed by the build. These files can live in the
 // browser cache forever; HTML and unversioned source files still revalidate.
 const IMMUTABLE_ROUTE = /^(?:route-chunk-[A-Z0-9]+\.js|route-asset-[A-Z0-9]+\.[A-Za-z0-9]+|route-[\w-]+\.[A-Z0-9]+\.(?:bundle\.)?(?:js|css|svg|png|webp|woff2|wasm))$/;
@@ -119,7 +118,14 @@ const server = createServer(async (req, res) => {
       res.writeHead(403).end('Cross-origin request denied');
       return;
     }
-    await handleApi(req, res, url);
+    try {
+      const handleApi = await loadApiHandler();
+      await handleApi(req, res, url);
+    } catch (error) {
+      if (!res.headersSent) res.writeHead(500, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+      res.end(JSON.stringify({error:'The API could not start.'}));
+      console.error(error);
+    }
     return;
   }
   if (url.pathname === '/') {
@@ -139,13 +145,15 @@ server.listen(port, host, () => {
     console.warn('LAN companion mode is blocked by this Node launcher: the server is still bound to 127.0.0.1.');
     console.warn('Run npm run start:lan from a regular terminal that can bind your network interface.');
   } else if (lanMode) {
-    const addresses = lanAddresses().map(item => item.address);
-    console.log('LAN companion mode: ' + (addresses.length ? addresses.map(address => `http://${address}:${port}/app/`).join(' · ') : 'no LAN address found'));
-    console.log('Listening on the local network; only use this on a trusted network.');
+    import('./server/display-sessions.js').then(({ lanAddresses }) => {
+      const addresses = lanAddresses().map(item => item.address);
+      console.log('LAN companion mode: ' + (addresses.length ? addresses.map(address => `http://${address}:${port}/app/`).join(' · ') : 'no LAN address found'));
+      console.log('Listening on the local network; only use this on a trusted network.');
+    }).catch(() => console.warn('LAN companion mode could not load the address helper.'));
   }
   console.log('Local models: Ollama :11434 · Strata Desktop :47831/v1 (terminal :8080/v1) · LM Studio :1234/v1');
   setTimeout(() => {
-    warmExecution().then(result => {
+    import('./server/execution.js').then(({ warmExecution }) => warmExecution()).then(result => {
       if (result.skipped) return;
       const ready = result.warmed.filter(item => item.ok).map(item => item.language);
       if (ready.length) console.log(`Warm execution cache: ${ready.join(', ')} (${result.durationMs} ms)`);

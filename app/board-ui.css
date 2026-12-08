@@ -906,7 +906,6 @@ body .run-stage-view .output {
   border: 0;
   background: transparent;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 body .run-stage-view .results {
   position: static;
@@ -917,7 +916,6 @@ body .run-stage-view .results {
   background: transparent;
   box-shadow: none;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 body .run-stage-output {
   max-height: 220px;

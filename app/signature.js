@@ -4,7 +4,7 @@
 // from every official-reference link. Nothing here changes a page's content;
 // it only makes the same workspace readable at every size.
 
-const STYLESHEET = new URL('./signature.css?v=20261204-67', import.meta.url);
+const STYLESHEET = new URL('./signature.css?v=20261206-2', import.meta.url);
 const LYRA_STYLESHEET = new URL('./lyra.css?v=20261204-7', import.meta.url);
 const PAGE = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '') || 'index';
 document.documentElement.dataset.sigPage = PAGE;
@@ -166,7 +166,11 @@ function addRailTabs() {
     tabs.append(tab);
   }
   rail.prepend(tabs);
-  rail.dataset.sigActive = 'result';
+  // The app sets `run` when the saved compiler failure belongs to the code in
+  // the editor. Do not infer it from history alone: an old diagnostic from a
+  // different program must not take over the rail.
+  const requested = rail.dataset.sigActive;
+  rail.dataset.sigActive = ['result', 'run', 'methods'].includes(requested) ? requested : 'result';
   setActive(rail.dataset.sigActive);
   function setActive(id) {
     if (!panes.some(([paneId]) => paneId === id)) id = 'result';
@@ -176,6 +180,7 @@ function addRailTabs() {
       tab.setAttribute('aria-selected', String(active));
       tab.tabIndex = active ? 0 : -1;
     }
+    if (id === 'methods') tabs.querySelector('[data-sig-target="methods"]')?.classList.remove('has-update');
   }
   tabs.addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -187,15 +192,10 @@ function addRailTabs() {
     tabs.querySelector(`[data-sig-target="${ids[next]}"]`)?.focus();
     event.preventDefault();
   });
-  // Errors are the one moment the result must not be hidden behind a tab.
-  const revealError = () => {
-    if (document.documentElement.dataset.sigTier === 'compact'
-      && (rail.querySelector('.live-preview.has-error') || rail.querySelector('.compact-runner.is-failed'))) {
-      setActive('result');
-    }
-  };
-  new MutationObserver(revealError).observe(rail, {subtree: true, attributes: true, attributeFilter: ['class']});
-  document.querySelector('body.playground-page #run')?.addEventListener('click', () => setActive('result'));
+  // The app owns error reveal: explicit Run selects Run for a compiler failure,
+  // while auto-run selects Result. Do not infer the active pane from stale rail
+  // classes here; a previous explicit failure must not pull a newer auto-run
+  // result back to Run.
   rail.sigSetActive = setActive;
 }
 
@@ -333,7 +333,7 @@ if ('MutationObserver' in window) {
   let queued = 0;
   const observer = new MutationObserver(() => {
     if (queued) return;
-    queued = requestAnimationFrame(() => {
+    queued = setTimeout(() => {
       queued = 0;
       addRailTabs();
       addPlaygroundDocs();

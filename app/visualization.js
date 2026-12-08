@@ -1,5 +1,6 @@
 import {blockLibrary,compileBlocks,instantiate} from './block-language.js';
 import {languages,languageOptions,runProgram} from './languages.js';
+import {renderRunOutput} from './run-output.js';
 
 const $=id=>document.getElementById(id);
 const picker=$('language'),mode=$('mode');
@@ -143,7 +144,7 @@ $('run').onclick=async()=>{
     const res=await runProgram(lang,$('code').textContent,{signal:current.signal});
     if(runner!==current)return;
     const output=(res.output || '').trim();
-    $('result').textContent=[output,res.stderr,res.ok?res.value:res.error].filter(v=>v!=null&&v!==''&&v!=='undefined').join('\n') || '(no output)';
+    renderRunOutput($('result'),{...res,output},{language:lang});
     const task=tasks[mode.value];if(task){
       const has=(ns,name)=>ns.some(n=>n.name===name || has(n.slots.filter(v=>typeof v==='object'),name));
       say(res.ok && output===task.expected && has(nodes,task.method) ? 'Exercise complete ✓' : 'Aim for output '+task.expected+' using '+task.method+'.');

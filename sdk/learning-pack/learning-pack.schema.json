@@ -1,0 +1,392 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codefield.dev/schemas/learning-pack.schema.json",
+  "title": "Open Learning Pack",
+  "description": "A portable pack of tutorials, runnable problems, problem sets, and learning paths.",
+  "type": "object",
+  "required": ["format", "version", "id", "title", "tutorials", "problems", "problemSets", "paths"],
+  "properties": {
+    "format": { "const": "open-learning-pack" },
+    "version": { "const": 1 },
+    "id": { "$ref": "#/$defs/id" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "description": { "type": "string", "maxLength": 2000 },
+    "language": { "$ref": "#/$defs/language" },
+    "level": { "$ref": "#/$defs/level" },
+    "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "authors": { "type": "array", "items": { "$ref": "#/$defs/author" } },
+    "license": { "type": "string", "maxLength": 200 },
+    "homepage": {
+      "oneOf": [
+        { "const": "" },
+        { "type": "string", "format": "uri", "pattern": "^https://" }
+      ]
+    },
+    "locale": { "type": "string", "pattern": "^$|^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "createdAt": { "oneOf": [{ "const": "" }, { "type": "string", "format": "date" }] },
+    "updatedAt": { "oneOf": [{ "const": "" }, { "type": "string", "format": "date" }] },
+    "metadata": { "type": "object" },
+    "glossary": { "type": "array", "items": { "$ref": "#/$defs/glossaryTerm" } },
+    "tutorials": { "type": "array", "items": { "$ref": "#/$defs/tutorial" } },
+    "problems": { "type": "array", "items": { "$ref": "#/$defs/problem" } },
+    "problemSets": { "type": "array", "items": { "$ref": "#/$defs/problemSet" } },
+    "paths": { "type": "array", "items": { "$ref": "#/$defs/path" } }
+  },
+  "anyOf": [
+    { "properties": { "tutorials": { "minItems": 1 } } },
+    { "properties": { "problems": { "minItems": 1 } } },
+    { "properties": { "problemSets": { "minItems": 1 } } }
+  ],
+  "additionalProperties": true,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "language": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "level": {
+      "type": "string",
+      "enum": ["beginner", "intermediate", "advanced"]
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["Easy", "Medium", "Hard"]
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*(?:\\[\\])*$"
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "author": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "url": { "type": "string", "format": "uri", "pattern": "^https://" }
+      },
+      "additionalProperties": true
+    },
+    "reference": {
+      "type": "object",
+      "required": ["title", "url"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+        "note": { "type": "string", "maxLength": 2000 }
+      },
+      "additionalProperties": true
+    },
+    "glossaryTerm": {
+      "type": "object",
+      "required": ["term", "definition"],
+      "properties": {
+        "term": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "definition": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "aliases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "seeAlso": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      },
+      "additionalProperties": true
+    },
+    "prose": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "prose" },
+        "text": { "type": "string" },
+        "html": { "type": "string" }
+      },
+      "oneOf": [
+        { "required": ["text"], "properties": { "text": { "type": "string", "minLength": 1 } }, "not": { "required": ["html"] } },
+        { "required": ["html"], "properties": { "html": { "type": "string", "minLength": 1 } }, "not": { "required": ["text"] } }
+      ],
+      "additionalProperties": true
+    },
+    "codeSection": {
+      "type": "object",
+      "required": ["type", "code", "language", "label", "caption", "runnable"],
+      "properties": {
+        "type": { "const": "code" },
+        "code": { "type": "string" },
+        "language": { "$ref": "#/$defs/language" },
+        "label": { "type": "string" },
+        "caption": { "type": "string" },
+        "runnable": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "callout": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "callout" },
+        "tone": { "type": "string", "enum": ["tip", "warn", "note"] },
+        "title": { "type": "string" },
+        "text": { "type": "string" },
+        "html": { "type": "string" }
+      },
+      "oneOf": [
+        { "required": ["text"], "properties": { "text": { "type": "string", "minLength": 1 } }, "not": { "required": ["html"] } },
+        { "required": ["html"], "properties": { "html": { "type": "string", "minLength": 1 } }, "not": { "required": ["text"] } }
+      ],
+      "additionalProperties": true
+    },
+    "quiz": {
+      "type": "object",
+      "required": ["type", "question", "options", "answer"],
+      "properties": {
+        "type": { "const": "quiz" },
+        "question": { "type": "string", "minLength": 1 },
+        "options": { "type": "array", "minItems": 2, "items": { "type": "string", "minLength": 1 } },
+        "answer": { "type": "integer", "minimum": 0 },
+        "explain": { "type": "string" },
+        "hint": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "retrieval": {
+      "type": "object",
+      "required": ["type", "prompt", "answer"],
+      "properties": {
+        "type": { "const": "retrieval" },
+        "title": { "type": "string" },
+        "prompt": { "type": "string", "minLength": 1 },
+        "hint": { "type": "string" },
+        "answer": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    },
+    "lab": {
+      "type": "object",
+      "required": ["type", "language", "title", "task", "starter", "expected", "hints", "solution", "loot"],
+      "properties": {
+        "type": { "const": "lab" },
+        "language": { "$ref": "#/$defs/language" },
+        "title": { "type": "string", "minLength": 1 },
+        "task": { "type": "string", "minLength": 1 },
+        "starter": { "type": "string" },
+        "expected": { "type": "string", "minLength": 1 },
+        "hints": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "solution": { "type": "string" },
+        "loot": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    },
+    "section": {
+      "oneOf": [
+        { "$ref": "#/$defs/prose" },
+        { "$ref": "#/$defs/codeSection" },
+        { "$ref": "#/$defs/callout" },
+        { "$ref": "#/$defs/quiz" },
+        { "$ref": "#/$defs/retrieval" },
+        { "$ref": "#/$defs/lab" }
+      ]
+    },
+    "checkpointExpect": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "value"],
+          "properties": {
+            "kind": { "const": "output" },
+            "value": { "type": "string" }
+          },
+          "additionalProperties": true
+        },
+        {
+          "type": "object",
+          "required": ["kind", "values"],
+          "properties": {
+            "kind": { "const": "contains" },
+            "values": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+          },
+          "additionalProperties": true
+        },
+        {
+          "type": "object",
+          "required": ["kind", "pattern", "flags"],
+          "properties": {
+            "kind": { "const": "regex" },
+            "pattern": { "type": "string", "minLength": 1 },
+            "flags": { "type": "string" }
+          },
+          "additionalProperties": true
+        },
+        {
+          "type": "object",
+          "required": ["kind"],
+          "properties": { "kind": { "const": "self" } },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "checkpoint": {
+      "type": "object",
+      "required": ["prompt", "starter", "expect", "hints", "solution", "language"],
+      "properties": {
+        "prompt": { "type": "string", "minLength": 1 },
+        "starter": { "type": "string" },
+        "expect": { "$ref": "#/$defs/checkpointExpect" },
+        "hints": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "solution": { "type": "string" },
+        "language": { "$ref": "#/$defs/language" }
+      },
+      "additionalProperties": true
+    },
+    "tutorial": {
+      "type": "object",
+      "required": [
+        "id", "title", "summary", "language", "level", "minutes", "tags", "objectives",
+        "prerequisites", "sections", "checkpoint", "problem", "problems", "references", "metadata"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "language": { "$ref": "#/$defs/language" },
+        "level": { "$ref": "#/$defs/level" },
+        "minutes": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "objectives": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "prerequisites": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "sections": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/section" } },
+        "checkpoint": { "oneOf": [{ "$ref": "#/$defs/checkpoint" }, { "type": "null" }] },
+        "problem": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "problems": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "references": { "type": "array", "items": { "$ref": "#/$defs/reference" } },
+        "metadata": { "type": "object" }
+      },
+      "additionalProperties": true
+    },
+    "parameter": {
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "$ref": "#/$defs/identifier" },
+        "type": { "$ref": "#/$defs/type" },
+        "description": { "type": "string", "maxLength": 2000 }
+      },
+      "additionalProperties": true
+    },
+    "returnType": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "$ref": "#/$defs/type" },
+        "description": { "type": "string", "maxLength": 2000 }
+      },
+      "additionalProperties": true
+    },
+    "example": {
+      "type": "object",
+      "required": ["input", "output"],
+      "properties": {
+        "input": {},
+        "output": {},
+        "explanation": { "type": "string", "maxLength": 200000 }
+      },
+      "additionalProperties": true
+    },
+    "test": {
+      "type": "object",
+      "required": ["args", "expected"],
+      "properties": {
+        "args": { "type": "array", "items": {} },
+        "expected": {},
+        "name": { "type": "string", "maxLength": 200 },
+        "hidden": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "problem": {
+      "type": "object",
+      "required": [
+        "id", "title", "statement", "difficulty", "functionName", "params", "returns",
+        "tags", "language", "examples", "constraints", "hints", "followUps", "explanation",
+        "tests", "references", "metadata"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "statement": { "type": "string", "minLength": 1 },
+        "difficulty": { "$ref": "#/$defs/difficulty" },
+        "functionName": { "$ref": "#/$defs/identifier" },
+        "params": { "type": "array", "items": { "$ref": "#/$defs/parameter" } },
+        "returns": { "$ref": "#/$defs/returnType" },
+        "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "language": { "oneOf": [{ "$ref": "#/$defs/language" }, { "const": "" }] },
+        "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } },
+        "constraints": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "hints": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "followUps": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "explanation": { "type": "string" },
+        "tests": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/test" } },
+        "timeLimitMs": { "type": "integer", "minimum": 1 },
+        "memoryLimitMb": { "type": "integer", "minimum": 1 },
+        "starter": { "type": "string" },
+        "solution": { "type": "string" },
+        "snippets": { "type": "object", "additionalProperties": { "type": "string" } },
+        "solutions": { "type": "object", "additionalProperties": { "type": "string" } },
+        "references": { "type": "array", "items": { "$ref": "#/$defs/reference" } },
+        "metadata": { "type": "object" }
+      },
+      "additionalProperties": true
+    },
+    "problemSet": {
+      "type": "object",
+      "required": ["id", "title", "description", "level", "tags", "problemIds", "order", "metadata"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "level": { "$ref": "#/$defs/level" },
+        "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "problemIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "order": { "type": "string", "enum": ["fixed", "random"] },
+        "timeLimitMinutes": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "passingScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "metadata": { "type": "object" }
+      },
+      "additionalProperties": true
+    },
+    "stage": {
+      "type": "object",
+      "required": ["id", "title", "summary", "tutorials", "problems", "problemSets"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "tutorials": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "problems": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "problemSets": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+      },
+      "additionalProperties": true
+    },
+    "path": {
+      "type": "object",
+      "required": ["id", "title", "summary", "language", "level", "tags", "stages", "tutorialIds", "problemIds", "problemSetIds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "language": { "$ref": "#/$defs/language" },
+        "level": { "$ref": "#/$defs/level" },
+        "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "stages": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/stage" } },
+        "tutorialIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "problemIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "problemSetIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+      },
+      "additionalProperties": true
+    }
+  }
+}

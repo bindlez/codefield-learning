@@ -57,5 +57,12 @@ export function lazyCoach(options = {}) {
     ready: () => load()
   };
   window.codefieldCoach = api;
+  // Deep links such as #gemini should open the lazy panel, not leave the
+  // learner on a page with a hidden coach. The initialized panel also listens
+  // for later hash changes; this covers the first load before it exists.
+  if (location.hash === '#gemini') api.open().catch(() => {});
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#gemini') api.open().catch(() => {});
+  });
   return api;
 }

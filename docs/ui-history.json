@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "startedAt": "2026-12-08",
+  "milestones": [
+    {
+      "id": "compiler-first",
+      "date": "2026-12-08",
+      "kicker": "ERRORS, UNEDITED",
+      "title": "Rustc gets the front seat",
+      "summary": "Rust compiler diagnostics became the primary error surface across the workspace. Codefield stopped summarizing rustc and started standing on it: the exact compiler text stays intact, with a small provenance row, an official error-index link, copy, and line focus layered around it.",
+      "highlights": [
+        "Exact rustc output is preserved in Playground, Practice, Learn, Language Reference, Notebook, and Documentation Lab.",
+        "Explicit Run opens the Run pane; auto-run failures reveal the live Result pane, including compact widths.",
+        "Practice Live Trace reveals its Output pane instead of painting a hidden diagnostic.",
+        "Provenance starts at the first error, so an earlier warning cannot steal the code or source span."
+      ],
+      "surfaces": [
+        "playground",
+        "practice",
+        "learn",
+        "reference"
+      ]
+    },
+    {
+      "id": "live-values",
+      "date": "2026-12-05",
+      "kicker": "VALUES IN PLACE",
+      "title": "Live values that stay language-accurate",
+      "summary": "The editor gained a compact live-value map while typing, with language-aware inference and observed values kept distinct from guesses.",
+      "highlights": [
+        "Live values sit beside the code they describe instead of moving into a separate panel.",
+        "Observed runtime values and static guesses are labeled differently.",
+        "The map stays compact on narrow screens and keeps the editor usable."
+      ],
+      "surfaces": [
+        "playground",
+        "practice"
+      ]
+    },
+    {
+      "id": "purple-workspace",
+      "date": "2026-12-04",
+      "kicker": "ONE WORKSPACE",
+      "title": "The purple workspace foundation",
+      "summary": "A unified dark shell, shared tokens, visible runners, and a tutor that fits beside the code replaced route-specific chrome. Micro-labels and failure guidance were raised for readability at every width.",
+      "highlights": [
+        "One header, accent, focus ring, and control language across routes.",
+        "The tutor became a responsive sheet or corner pill instead of pushing the workspace around.",
+        "Failure guidance moved above the fold and stayed clear of the result pane.",
+        "Debugging guidance arrived before any model call."
+      ],
+      "surfaces": [
+        "playground",
+        "learn",
+        "practice",
+        "reference",
+        "studio"
+      ]
+    },
+    {
+      "id": "study-board",
+      "date": "2026-12-02",
+      "kicker": "LEARNING, CONNECTED",
+      "title": "The Study Board reaches every path",
+      "summary": "Learning paths, practice problems, recall cards, and the next best action were connected into one study surface, with local progress and evidence behind each recommendation.",
+      "highlights": [
+        "Recall cards and mastery signals share one local memory ledger.",
+        "The next action names the due review, weak quiz, unfinished tutorial, or next problem and explains why.",
+        "Learning paths and practice link back into the same lesson and problem map."
+      ],
+      "surfaces": [
+        "learn",
+        "practice",
+        "programs"
+      ]
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "8e5dbe4f75c0",
+      "capturedAt": "2026-12-08",
+      "routes": 24,
+      "surfaces": 10,
+      "sourceFiles": 311,
+      "bytes": 4668612,
+      "fingerprint": "8e5dbe4f75c068216bbe3990304eedfa772ad3333a68cedb7c6ef95c148e7fec",
+      "images": []
+    }
+  ]
+}

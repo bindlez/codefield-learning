@@ -1,4 +1,5 @@
 import { contentPackStats, parseContentPackDraft, STARTER_CONTENT_PACK } from './content-pack-editor.js';
+import { defineLearningPack, exportLearningPack, fromContentPack, readLearningPack } from './learning-pack.js';
 import { sanitizeHtml } from './sanitize.js';
 
 const $ = selector => document.querySelector(selector);
@@ -7,8 +8,10 @@ const status = $('#pack-status');
 const preview = $('#pack-preview');
 const stats = $('#pack-stats');
 const downloadButton = $('#download');
+const universalButton = $('#download-universal');
 const draftKey = 'codefield.content-pack-maker.draft.v1';
 let currentPack = null;
+let currentUniversal = null;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -247,13 +250,29 @@ function renderPreview(pack) {
   preview.dataset.stale = 'false';
 }
 
+function readUniversalDraft(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (value.format === 'open-learning-pack') return readLearningPack(value);
+  if (value.format === undefined && value.problemSets !== undefined) return defineLearningPack(value);
+  return null;
+}
+
 function validatePack() {
   let pack;
   try {
-    pack = parseContentPackDraft(source.value);
+    let parsed;
+    try {
+      parsed = JSON.parse(source.value);
+    } catch (error) {
+      throw new TypeError('Content pack is not valid JSON: ' + error.message);
+    }
+    pack = parseContentPackDraft(parsed);
+    currentUniversal = readUniversalDraft(parsed);
   } catch (error) {
     currentPack = null;
+    currentUniversal = null;
     downloadButton.disabled = true;
+    universalButton.disabled = true;
     stats.textContent = '';
     preview.replaceChildren(element('p', 'pack-empty', 'Fix the validation error and validate again to see the preview.'));
     setStatus('Content validation failed: ' + error.message, 'error');
@@ -261,6 +280,7 @@ function validatePack() {
   }
   currentPack = pack;
   downloadButton.disabled = false;
+  universalButton.disabled = false;
   stats.textContent = formatStats(pack);
   renderPreview(pack);
   setStatus(`Validated ${pack.title}: ${stats.textContent}.`, 'ok');
@@ -280,9 +300,25 @@ function downloadPack() {
   setStatus(`Downloaded normalized ${pack.title}.`, 'ok');
 }
 
+function downloadUniversal() {
+  const pack = currentPack || validatePack();
+  if (!pack) return;
+  const universal = currentUniversal || fromContentPack(pack);
+  const blob = new Blob([exportLearningPack(universal)], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${pack.id}.learning-pack.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus(`Downloaded ${universal.title} as an Open Learning Pack.`, 'ok');
+}
+
 source.addEventListener('input', () => {
   currentPack = null;
+  currentUniversal = null;
   downloadButton.disabled = true;
+  universalButton.disabled = true;
   saveDraft();
   preview.dataset.stale = 'true';
   setStatus('Draft changed. Validate again to refresh the preview.', 'dirty');
@@ -295,6 +331,7 @@ source.addEventListener('keydown', event => {
 });
 $('#validate').onclick = () => validatePack();
 $('#download').onclick = downloadPack;
+$('#download-universal').onclick = downloadUniversal;
 $('#load-starter').onclick = () => {
   source.value = JSON.stringify(STARTER_CONTENT_PACK, null, 2);
   saveDraft();

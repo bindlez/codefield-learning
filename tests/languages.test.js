@@ -22,6 +22,6 @@ test('browser worker runs only after runtime is ready and cleans up', async t =>
   }
   globalThis.Worker = WorkerStub;
   t.after(() => { delete globalThis.Worker; });
-  assert.deepEqual(await runProgram('python','print(1)'),{ok:true,output:'1'});
+  assert.deepEqual(await runProgram('python','print(1)'),{provider:'browser-worker',tool:'python',phase:'run',ok:true,output:'1'});
   assert.equal(instance.terminated,true);
 });

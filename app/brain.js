@@ -1,6 +1,7 @@
 import {activeEditor} from '../src/editor.js';
 import {lazyCoach} from './lazy-coach.js';
-import {BRAIN_EVENT,brainActions,publishBrainState,proposalSource,changeSummary,applyReviewedProposal} from './brain-model.js';
+import {BRAIN_EVENT,brainActions,publishBrainState,proposalSource,changeSummary,applyReviewedProposal,nudgeEligible} from './brain-model.js';
+import {ambientTaskForLabel} from './ai-ambient.js';
 
 const style=document.createElement('link'); style.rel='stylesheet';
 style.href=new URL('./brain.css?v=20261204-6',import.meta.url).href; document.head.append(style);
@@ -30,7 +31,7 @@ function focusContext(state=evidence) {
 async function askAction(action,goal='',state=evidence) {
   const coach=ensureCoach();
   await coach.open();
-  return coach.ask(action.prompt+(goal.trim()?`\nMy goal: ${goal.trim().slice(0,2000)}`:''),action.label,focusContext(state));
+  return coach.ask(action.prompt+(goal.trim()?`\nMy goal: ${goal.trim().slice(0,2000)}`:''),action.label,focusContext(state),ambientTaskForLabel(action.label));
 }
 function button(label,action,className='') {
   const node=document.createElement('button');node.type='button';node.textContent=label;node.className=className;node.onclick=action;return node;
@@ -120,7 +121,9 @@ function renderNudge(state) {
 function offerNudge(state) {
   cancelNudge();
   for (const old of liveNudges()) old.remove();
-  if (!nudgeHost(state)) return;
+  // rustc already explains the failure. A timed offer to re-explain it would
+  // sit on top of the diagnostic the learner is reading.
+  if (!nudgeEligible(state) || !nudgeHost(state)) return;
   // A failure waits for a full read; a plan offer after opening a problem or
   // applying a change is a confirmation, so it comes sooner.
   // No unprompted card on opening a problem; the Brain button stays available.
@@ -146,6 +149,7 @@ document.addEventListener(BRAIN_EVENT,event=>{
   const state=event.detail;
   if(!state || !['error','mismatch','success','applied','start'].includes(state.kind))return;
   evidence=state;
+  if(state.compilerFailure){clearNudges();return;}
   if(['success','error','mismatch'].includes(state.kind))for(const card of document.querySelectorAll('.brain-nudge[data-brain-kind="applied"]')){
     if(card.brainCode===state.code)card.querySelector('p').textContent=state.kind==='success'?'The latest run completed. Inspect the output and check edge cases.':'The latest check still reports a problem. Inspect the result or ask the Brain for the next step.';
   }

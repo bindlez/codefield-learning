@@ -1,6 +1,7 @@
 import {createEditor} from './workspace-editor.js';
 import {inferVariables} from '../src/inference.js';
 import {runProgram, tokenizers} from './languages.js';
+import {renderRunOutput} from './run-output.js';
 import {normalizeDisplayConfig, readDisplayConfig, writeDisplayConfig} from './display-config.js';
 import {bootstrapRemoteSession, connectRemoteEvents, joinRemoteSession, readPairing, sendRemoteMessage} from './display-remote.js';
 
@@ -168,10 +169,10 @@ function queueRun() {
     const output = await runProgram(language, code, {signal: controller.signal});
     if (version !== sequence) return;
     const elapsed = Math.round(performance.now() - runStarted);
-    const text = [output.output, output.stderr, output.ok ? output.value : output.error]
-      .filter(value => value && value !== 'undefined')
-      .join('\n') || '(no output)';
-    result.textContent = text;
+    renderRunOutput(result, output, {language, onBaseline: baseline => {
+      if (baseline?.line) editor?.showErrorLine?.(baseline.line);
+    }});
+    if (output.ok) editor?.clearErrorLine?.();
     result.dataset.tone = output.ok ? 'ok' : 'error';
     result.scrollTop = result.scrollHeight;
     runState.textContent = output.ok ? 'Finished' : (output.error === 'Cancelled.' ? 'Cancelled' : 'Error');

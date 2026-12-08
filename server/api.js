@@ -9,6 +9,7 @@ const BROTLI_OPTIONS={params:{[constants.BROTLI_PARAM_QUALITY]:5}};
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
 import { AiError, listModels, readChatRequest, streamChat } from './ai.js';
+import { ambientStatus, assist } from './ai-orchestrator.js';
 import { LeetCodeError, getProblem, resolveProblem, searchProblems, getPublicProgress } from './leetcode.js';
 import { publicProviders } from './providers.js';
 import { docsErrorPage, isAllowedDocsUrl, readDocsPage } from './docs.js';
@@ -248,6 +249,23 @@ export async function handleApi(req, res, url) {
     if (path === '/api/ai/providers' && req.method === 'GET') {
       return json(res, 200, { providers: publicProviders() });
     }
+    if (path === '/api/ai/status' && req.method === 'GET') {
+      return json(res, 200, await ambientStatus({ refresh: url.searchParams.get('refresh') === '1' }));
+    }
+    if (path === '/api/ai/assist' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (res.destroyed || res.writableEnded) return;
+      const controller = new AbortController();
+      const onClose = () => controller.abort();
+      res.on('close', onClose);
+      try {
+        const result = await assist(body, { signal: controller.signal });
+        if (!res.destroyed && !res.writableEnded) json(res, 200, result);
+      } finally {
+        res.off('close', onClose);
+      }
+      return;
+    }
     if (path === '/api/ai/models' && req.method === 'POST') {
       const body = await readBody(req);
       const result = await listModels(String(body.provider || 'ollama'), { baseUrl: body.baseUrl, apiKey: body.apiKey });
@@ -282,6 +300,7 @@ export async function handleApi(req, res, url) {
   } catch (error) {
     const status = error instanceof AiError || error instanceof LeetCodeError ? error.status : 500;
     if (status === 500) console.error(error);
+    if (res.destroyed || res.writableEnded) return;
     if (!res.headersSent) return json(res, status, { error: error.message || 'Server error.' });
     res.end();
   }

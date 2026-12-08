@@ -30,6 +30,9 @@ import { createEditor } from './workspace-editor.js';
 import { tokenizeJavaScript } from '../src/languages/javascript.js';
 import { createJudgeRunner, testsFromProblem } from './judge.js';
 import { renderNextMoveCard } from './error-guidance.js';
+import { rustCompilerBaseline } from '../src/compiler-baseline.js';
+import { applyCompilerBaseline, clearCompilerBaseline, showCompilerBaseline } from './compiler-baseline-view.js';
+import { runOutputParts, runOutputText } from './run-output.js';
 import {mountPracticeStage} from './run-stage-adapters.js';
 import {mountPanelDrawer} from './panel-drawer.js';
 import { sanitizeHtml, textOf } from './sanitize.js';
@@ -147,7 +150,7 @@ async function choosePath(random = false) {
   let candidates = orderedPath(topicSelect.value,catalog).filter(item => item.slug !== state.selected);
   const track=structuredPath(topicSelect.value);
   if (!candidates.length && track) {
-    candidates=track.steps.filter(step=>step.slug!==state.selected).map(step=>({slug:step.slug,title:prettySlug(step.slug)}));
+    candidates=track.steps.filter(step=>step.slug!==state.selected).map(step=>({slug:step.slug,title:step.title||prettySlug(step.slug)}));
   }
   if (!candidates.length) { $('#path-status').textContent = 'No other problems in this path yet.'; return; }
   const unseen = candidates.filter(item => !store.attempts[item.slug]?.passed);
@@ -219,7 +222,7 @@ function pathCard(track, bySlug) {
   start.className = 'pill-button path-continue';
   start.dataset.openSlug = next?.slug || '';
   start.disabled = !next;
-  start.textContent = solved === track.steps.length ? 'Review the first problem' : `Continue with ${titleForSlug(next?.slug, bySlug)} →`;
+  start.textContent = solved === track.steps.length ? 'Review the first problem' : `Continue with ${next?.title || titleForSlug(next?.slug, bySlug)} →`;
   const view = document.createElement('button');
   view.type = 'button';
   view.className = 'text-button';
@@ -243,10 +246,10 @@ function pathCard(track, bySlug) {
     open.type = 'button';
     open.className = 'path-step-open';
     open.dataset.openSlug = step.slug;
-    open.textContent = titleForSlug(step.slug, bySlug);
+    open.textContent = step.title || titleForSlug(step.slug, bySlug);
     const meta = document.createElement('span');
     meta.className = 'path-step-meta';
-    const difficulty = difficultyForSlug(step.slug, bySlug);
+    const difficulty = step.difficulty || difficultyForSlug(step.slug, bySlug);
     meta.textContent = [difficulty, pathSolved(step.slug) ? 'solved' : ''].filter(Boolean).join(' · ');
     const why = document.createElement('p');
     why.textContent = step.why;
@@ -285,7 +288,7 @@ async function renderPathDialog() {
     eyebrow.className = 'eyebrow';
     eyebrow.textContent = 'RECOMMENDED NEXT';
     const heading = document.createElement('h3');
-    heading.textContent = titleForSlug(next.slug, bySlug);
+    heading.textContent = next.title || titleForSlug(next.slug, bySlug);
     const why = document.createElement('p');
     why.textContent = next.why;
     const meta = document.createElement('span');
@@ -296,7 +299,7 @@ async function renderPathDialog() {
     button.type = 'button';
     button.className = 'run';
     button.dataset.openSlug = next.slug;
-    button.textContent = `Open ${titleForSlug(next.slug, bySlug)} →`;
+    button.textContent = `Open ${next.title || titleForSlug(next.slug, bySlug)} →`;
     start.append(copy, button);
   }
 
@@ -1197,7 +1200,14 @@ function renderProblem() {
     back.textContent='← Return to program';
     meta.append(back);
   }
-  const pathId=new URLSearchParams(location.search).get('path');
+  const searchParams=new URLSearchParams(location.search);
+  const fromLesson=searchParams.get('fromLesson');
+  if(fromLesson){
+    const back=document.createElement('a');back.className='chip chip--violet';
+    back.href='./learn.html?'+new URLSearchParams({lesson:fromLesson,language:languageSelect.value});
+    back.textContent='← Back to the lesson';meta.append(back);
+  }
+  const pathId=searchParams.get('path');
   if(pathId){
     const back=document.createElement('a');back.className='chip chip--violet';
     back.href='./learning-paths.html?'+new URLSearchParams({path:pathId,language:languageSelect.value});
@@ -1357,12 +1367,21 @@ function renderResults(report, results) {
   const testsPane = document.querySelector('.practice-output-panel');
   if (testsPane && container.parentElement !== testsPane) testsPane.append(container);
   container.replaceChildren();
+  const resultLanguage = report.language || languageSelect.value;
+  const failedRow = results.find(row => row.passed === false);
+  const failedResult = {
+    ...report,
+    ok: false,
+    language: resultLanguage,
+    error: report.loadError || failedRow?.error || ''
+  };
+  const compilerFailure = rustCompilerBaseline(failedResult, resultLanguage) !== null;
   const head = document.createElement('div');
   head.className = 'results-head';
   const known = results.filter(row => row.passed !== null).length;
   const passed = results.filter(row => row.passed === true).length;
   const summary = document.createElement('strong');
-  summary.textContent = results.length ? `${passed} / ${known || results.length} ${known ? (state.variant ? 'variant cases pass' : 'published examples pass') : 'examples ran'}` : 'No tests';
+  summary.textContent = results.length ? `${passed} / ${known || results.length} ${known ? (state.variant ? 'variant cases pass' : 'published examples pass') : 'examples ran'}` : (compilerFailure ? 'Compiler stopped the run' : 'No tests');
   head.append(summary);
   if (results.length > known) {
     const note = document.createElement('span');
@@ -1371,16 +1390,32 @@ function renderResults(report, results) {
   }
   const chip = document.createElement('span');
   const allKnownPass = results.length > 0 && results.every(row => row.passed === true);
-  state.lastReport = JSON.stringify({error:report.loadError || '',results});
-  publishBrainState({kind:report.loadError?'error':results.some(row=>row.passed===false)?'mismatch':allKnownPass?'success':'start',code:editor?.getValue() || '',output:{error:report.loadError || '',results},title:state.problem?.title || 'Practice examples',host:container});
+  state.lastReport = JSON.stringify({error:report.loadError || '',diagnostics:Array.isArray(report.diagnostics)?report.diagnostics:[],results});
+  publishBrainState({kind:report.loadError?'error':results.some(row=>row.passed===false)?'mismatch':allKnownPass?'success':'start',code:editor?.getValue() || '',output:{error:report.loadError || '',results},title:state.problem?.title || 'Practice examples',compilerFailure,host:container});
   chip.className = `chip ${allKnownPass ? 'chip--easy' : 'chip--medium'}`;
   chip.textContent = report.loadError ? 'did not run'
     : known === 0 ? (results.length ? 'self-check' : 'no tests')
       : allKnownPass ? 'all pass' : 'keep going';
   head.append(chip);
   container.append(head);
-  const failedRow = results.find(row => row.passed === false);
-  if (report.loadError || failedRow) {
+  const baseline = (report.loadError || failedRow)
+    ? showCompilerBaseline(container, failedResult, resultLanguage, {
+        className: 'practice-compiler-output',
+        onShown: (_node, officialBaseline) => {
+          container.scrollTop = 0;
+          showResultPane('tests');
+          if (officialBaseline?.line) editor?.showErrorLine?.(officialBaseline.line);
+          // On a narrow screen the Tests pane is below the editor. Reveal the
+          // compiler block once, rather than leaving it selected but off-screen.
+          const top = container.getBoundingClientRect().top;
+          if (top < 0 || top > window.innerHeight * 0.5) {
+            container.scrollIntoView?.({block: 'start'});
+          }
+        }
+      })
+    : null;
+  if (!baseline) editor?.clearErrorLine?.();
+  if ((report.loadError || failedRow) && !baseline) {
     const move = renderNextMoveCard({
       error: report.loadError || failedRow?.error || '',
       expected: failedRow?.expected,
@@ -1388,12 +1423,15 @@ function renderResults(report, results) {
       code: editor?.getValue?.() || '',
       language: languageSelect.value,
       unordered: state.plan?.unordered === true,
-      phase: report.loadError ? 'compile' : 'run'
+      phase: report.phase || report.official?.phase || (report.loadError ? 'compile' : 'run'),
+      diagnostics: report.diagnostics,
+      errorInfo: report.errorInfo
     }, {
       onGoToLine: line => { editor?.revealLine?.(line); editor?.focus?.(); },
       onHint: () => { showResultPane('tests'); showHints(); },
       onTrace: () => showResultPane('trace'),
-      onAskAi: item => window.codefieldCoach?.ask?.(`${item.code}: ${item.title}. Ask me questions about it first.`)
+      onAskAi: item => window.codefieldCoach?.ask?.(`${item.code}: ${item.title}. Ask me questions about it first.`),
+      onStrictReview: () => window.codefieldStrictReview?.open?.()
     });
     container.append(move);
     // The explanation is only useful if it is in front of the learner. Put
@@ -1402,10 +1440,14 @@ function renderResults(report, results) {
     showResultPane('tests');
   }
   if (report.loadError) {
-    const row = document.createElement('div');
-    row.className = 'result-row fail';
-    row.innerHTML = `<div class="line"><span class="badge">✕</span><span class="value bad">${escapeHtml(report.loadError)}</span></div>`;
-    container.append(row);
+    // A rustc diagnostic is shown above as the baseline. Do not repeat the
+    // runner's generic “Compilation failed.” line underneath it.
+    if (!baseline) {
+      const row = document.createElement('div');
+      row.className = 'result-row fail';
+      row.innerHTML = `<div class="line"><span class="badge">✕</span><span class="value bad">${escapeHtml(report.loadError)}</span></div>`;
+      container.append(row);
+    }
     return;
   }
   if (!results.length) {
@@ -1462,9 +1504,9 @@ async function runTests() {
       if (checked) {
         const passed = !checked.error && checked.results.length > 0 && checked.results.every(row => row.passed === true);
         battle.report(checked.results,code);
-        renderResults({ok:passed,loadError:checked.error}, checked.results);
+        renderResults({ok:passed,loadError:checked.error,stderr:checked.stderr,diagnostics:checked.diagnostics,errorInfo:checked.errorInfo,officialRaw:checked.officialRaw,officialMapped:checked.officialMapped,official:checked.official,language}, checked.results);
         captureAttemptEvidence(checked.results, passed, problem, language);
-        showFullOutput('Manual run · '+language,[checked.output,checked.stderr,checked.error,resultText(checked.results)]);
+        showFullOutput('Manual run · '+language,[...runOutputParts(checked),resultText(checked.results)]);
         if (passed) { celebration.show(problem.slug,language,state.variant?'variant':'original',code); state.lastVerifiedCode = code; const key=problem.slug+(state.variant?':harder':''); store.attempts[key] = {...store.attempts[key], passed:true, at:new Date().toISOString()}; saveStore(); renderVariantControl(); if(!state.variant) sprintSolved(); }
         $('#test-status').textContent = passed ? 'All examples passed ✓' : checked.error ? 'Execution failed' : 'Review your results';
         practiceStage?.settle(passed ? 'pass' : 'fail', passed ? 'All examples passed' : checked.error ? 'Execution failed' : 'Review your results');
@@ -1474,8 +1516,24 @@ async function runTests() {
           if (state.runToken === token) practiceStage?.reset('Run cancelled');
           return;
         }
-        $('#results').textContent = [result.output, result.stderr, result.ok ? result.value : result.error].filter(Boolean).join('\n') || '(no output)';
-        showFullOutput('Manual run · '+language,[result.output,result.stderr,result.ok?result.value:result.error]);
+        const container = $('#results');
+        container.replaceChildren();
+        const baseline = showCompilerBaseline(container, result, language, {
+          className: 'practice-compiler-output',
+          onShown: (_node, officialBaseline) => {
+            showResultPane('tests');
+            if (officialBaseline?.line) editor?.showErrorLine?.(officialBaseline.line);
+            const top = container.getBoundingClientRect().top;
+            if (top < 0 || top > window.innerHeight * 0.5) container.scrollIntoView?.({block: 'start'});
+          }
+        });
+        // The fallback runner must not be a second output policy: when rustc
+        // failed, show its exact block instead of flattening it into plain text.
+        if (!baseline) {
+          container.textContent = runOutputText(result);
+          editor?.clearErrorLine?.();
+        }
+        showFullOutput('Manual run · '+language,runOutputParts(result));
         $('#test-status').textContent = result.ok ? 'Program finished · check output against examples' : 'Execution failed';
         practiceStage?.settle(result.ok ? 'done' : 'fail', result.ok ? 'Program finished · check output' : 'Execution failed');
       }
@@ -1536,10 +1594,7 @@ async function runTests() {
   const summary = `${passed}/${results.length} pass · ${results.reduce((sum, row) => sum + (row.ms || 0), 0)} ms`;
   $('#test-status').textContent = report.loadError ? 'Could not run. Read the error below.' : summary;
   practiceStage?.settle(allPassed ? 'pass' : 'fail', report.loadError ? 'Could not run' : allPassed ? `${summary} · All examples passed` : summary);
-  state.lastReport = [
-    report.loadError || '',
-    results.map(row => `case ${row.index + 1}: ${row.passed === true ? 'pass' : row.passed === null ? 'self-check' : 'fail'} | ${row.input} | expected ${JSON.stringify(row.expected)} | actual ${JSON.stringify(row.actual)} ${row.error || ''}`).join('\n')
-  ].filter(Boolean).join('\n');
+  state.lastReport = JSON.stringify({error:report.loadError || '',diagnostics:Array.isArray(report.diagnostics)?report.diagnostics:[],results});
   if (allPassed) {
     celebration.show(problem.slug,languageSelect.value,state.variant?'variant':'original',code);
     state.lastVerifiedCode=editor.getValue();
@@ -1691,10 +1746,23 @@ programOutput.className='practice-program-output';
 const programTitle=document.createElement('h3');programTitle.textContent='Live output';
 const programText=document.createElement('pre');programText.setAttribute('aria-label','Live program output');programText.textContent='Printed output appears here.';
 programOutput.append(programTitle,programText);
-function showProgramOutput(lines,error,results=[]){
+function showProgramOutput(lines,error,results=[],baselineResult=null){
   const text=lines.filter(line=>!/^\[(?:line|step)(?:\s|\])/.test(line) && !line.startsWith('__CODEFIELD_CASE__')).join('\n');
   const returned=results.map((row,index)=>row.error?'':('Example '+(index+1)+' ⇒ '+(JSON.stringify(row.actual) ?? 'no returned value'))).filter(Boolean).join('\n');
-  programText.textContent=[text,returned,error].filter(Boolean).join('\n')||'(no printed output)';
+  clearCompilerBaseline(programText);
+  const baseline=baselineResult?applyCompilerBaseline(programText,baselineResult,languageSelect.value):null;
+  if(baseline){
+    // Live Trace can leave the rail on Atlas. A compiler failure belongs in
+    // the Output pane, and on a narrow screen that pane must be brought into
+    // view instead of staying selected but below the fold.
+    showResultPane('output');
+    const top=programOutput.getBoundingClientRect().top;
+    if(top<0 || top>innerHeight*.5)programOutput.scrollIntoView?.({block:'start'});
+    if(baseline.line)editor?.showErrorLine?.(baseline.line);
+  }else{
+    programText.textContent=[text,returned,error].filter(Boolean).join('\n')||'(no printed output)';
+    if(baselineResult)editor?.clearErrorLine?.();
+  }
   programOutput.dataset.stale='false';
 }
 const observed = createValueHistoryPanel();
@@ -1926,11 +1994,13 @@ async function queueTrace(autoplay = false) {
       traceController = null;
       const preview=describeExamplesTrace(result,plan.tests,plan.returns?.type,plan.unordered===true);
       renderLiveValues(preview.results);
-      showProgramOutput((result.output||'').split(/\r?\n/),result.error,preview.results||[]);
+      const liveFailure = rustCompilerBaseline(result, language);
+      showProgramOutput((result.output||'').split(/\r?\n/),liveFailure?.text || result.error,preview.results||[],result);
       showObservedValues((result.output||'').split(/\r?\n/), code);
       setTraceText(preview.text);
       setCanonicalTrace((result.output||'').split(/\r?\n/), code, autoplay);
-      showFullOutput('Live run · '+language,[result.output?.split(/\r?\n/).filter(line=>!line.startsWith('__CODEFIELD_CASE__')).join('\n'),result.stderr,result.error,resultText(preview.results||[])]);
+      const liveOutput=result.output?.split(/\r?\n/).filter(line=>!line.startsWith('__CODEFIELD_CASE__')).join('\n');
+      showFullOutput('Live run · '+language,[...runOutputParts({...result,output:liveOutput}),resultText(preview.results||[])]);
       status.textContent=preview.verdict+' · published examples';
       if(preview.results?.length){const passed=preview.results.filter(item=>item.passed===true).length;const all=preview.results.length===plan.tests.length && passed===plan.tests.length;progressV2?.update({edited:code!==v2Starter,checked:true,passed:all,detail:all?'All available examples passed':passed+' of '+plan.tests.length+' examples passed'});}
       if(result.ok && preview.results?.length && preview.results.length===plan.tests.length && preview.results.every(row=>row.passed===true))recordLivePass(language,code);

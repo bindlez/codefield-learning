@@ -48,5 +48,5 @@ test('generated route HTML points at content-hashed, existing assets', async () 
       assert.equal(name.match(/\.([A-Z0-9]+)\.js$/)[1], digest(palette), `${page} palette hash is current`);
     }
   }
-  assert.equal(routed, 21, 'every routed page was checked');
+  assert.equal(routed, 24, 'every routed page was checked');
 });

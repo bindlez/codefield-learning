@@ -1,6 +1,8 @@
 import {languages,languageOptions,runProgram} from './languages.js';
 import {content} from './content.js';
 import {createEditor} from './workspace-editor.js';
+import {applyCompilerBaseline, clearCompilerBaseline, revealCompilerNode} from './compiler-baseline-view.js';
+import {displayErrorText} from '../src/official-error.js';
 
 const references={
   javascript:[['Language guide','https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide'],['Reference','https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference']],
@@ -41,6 +43,7 @@ function mount(){
   renderResources();
   $('#notes').value=saved.notes[current] || '';
   $('#expected').value=saved.expected[current] || '';
+  clearCompilerBaseline($('#output'));
   $('#output').textContent='Run your code to see the result.';
   $('#check-result').textContent='';$('#status').textContent='';lastRun=null;
   editor=createEditor('#editor',{language:current,surface:'documentation',value:saved.drafts[current] ?? content[current].starter,label:languages[current]+' documentation editor',modelOpen:true,onChange:value=>{saved.drafts[current]=value;save();lastRun=null;$('#check-result').textContent='';}});
@@ -63,7 +66,16 @@ $('#run').onclick=async()=>{
   const result=await runProgram(current,code);
   button.disabled=false;
   if(request!==revision || current!==language.value || code!==editor.getValue())return;
-  $('#output').textContent=result.ok ? (result.output || result.value || '(no output)') : [result.error,result.output].filter(Boolean).join('\n');
+  const output=$('#output');
+  clearCompilerBaseline(output);
+  editor.clearErrorLine?.();
+  if (result.ok) output.textContent=result.output || result.value || '(no output)';
+  else {
+    const baseline=applyCompilerBaseline(output, result, current);
+    if (!baseline) output.textContent=[displayErrorText(result) || result.error, result.output].filter(Boolean).join('\n');
+    if (baseline?.line) editor.showErrorLine?.(baseline.line);
+    if (baseline) revealCompilerNode(output);
+  }
   $('#status').textContent=result.ok?'Finished':'Run failed';
   if(result.ok)lastRun=String(result.output || '');
 };

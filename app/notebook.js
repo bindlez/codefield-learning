@@ -4,6 +4,8 @@ import {completeWithRuntime} from './shared-completion.js';
 import { javascriptCompletion, guideFor } from './js-methods.js';
 import { inferContext } from '../src/inference.js';
 import { createMethodCard } from './method-card.js';
+import { applyCompilerBaseline, clearCompilerBaseline, revealCompilerNode } from './compiler-baseline-view.js';
+import { displayErrorText } from '../src/official-error.js';
 
 const storageKey = 'codefield.notebook.v1';
 
@@ -101,6 +103,7 @@ export function createNotebook({ onAsk } = {}) {
     $('#notebook-method-card').replaceChildren();
     methodCard = createMethodCard($('#notebook-method-card'));
     output.hidden = true;
+    clearCompilerBaseline(output);
     output.textContent = '';
     status.textContent = 'Fresh worker · autocomplete on';
     show();
@@ -134,6 +137,8 @@ export function createNotebook({ onAsk } = {}) {
     saveDraft();
     language = event.target.value;
     mountEditor();
+    clearCompilerBaseline(output);
+    editor?.clearErrorLine?.();
     status.textContent = languages[language];
     output.hidden = true;
   };
@@ -144,11 +149,17 @@ export function createNotebook({ onAsk } = {}) {
     button.disabled = true;
     output.hidden = false;
     output.classList.remove('error');
+    clearCompilerBaseline(output);
+    editor.clearErrorLine?.();
     output.textContent = 'Running…';
     const result = await runProgram(language, editor.getValue());
-    output.textContent = result.ok
-      ? [result.output, result.value && result.value !== 'undefined' ? `⇒ ${result.value}` : ''].filter(Boolean).join('\n') || '(no output)'
-      : `${result.error || 'The example failed.'}${result.output ? `\n${result.output}` : ''}`;
+    if (result.ok) output.textContent = [result.output, result.value && result.value !== 'undefined' ? `⇒ ${result.value}` : ''].filter(Boolean).join('\n') || '(no output)';
+    else {
+      const baseline = applyCompilerBaseline(output, result, language);
+      if (!baseline) output.textContent = `${displayErrorText(result) || result.error || 'The example failed.'}${result.output ? `\n${result.output}` : ''}`;
+      if (baseline?.line) editor.showErrorLine?.(baseline.line);
+      if (baseline) revealCompilerNode(output);
+    }
     output.classList.toggle('error', !result.ok);
     status.textContent = result.ok ? 'Ran in a fresh worker' : 'Read the error, then edit';
     button.disabled = false;
@@ -164,6 +175,8 @@ export function createNotebook({ onAsk } = {}) {
     editor.setValue(language === originalLanguage ? original : '');
     delete drafts[draftId()];
     saveDraft();
+    clearCompilerBaseline(output);
+    editor.clearErrorLine?.();
     output.hidden = true;
     output.textContent = '';
     status.textContent = 'Example restored';

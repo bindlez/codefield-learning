@@ -1,30 +1,28 @@
 import {concepts} from './universal-concepts.js';
 import {goVisual} from './go-visual.js';
 import {languages,tokenizers,languageOptions,runProgram} from './languages.js';
+import {RUST_ATLAS_HREF, applyRustAtlasVisibility} from './rust-atlas-link.js';
 import { curriculum as coreCurriculum } from './curriculum.js';
 import { curriculumIndex } from './content/curriculum-index.js';
 import { hasContentPack, loadTrackCurriculum } from './content/pack-loaders.js';
-import { createEditor } from './workspace-editor.js';
-import { tokenizeJavaScript } from '../src/languages/javascript.js';
+import { isLearningTrack, pathExit } from './learn-navigation.js';
+import { readLearnProgress, writeLearnProgress } from './learn-progress.js';
 import { sanitizeHtml } from './sanitize.js';
 import { lazyCoach } from './lazy-coach.js';
 import {publishBrainState} from './brain-model.js';
-import { javascriptCompletion, guideFor } from './js-methods.js';
-import { inferContext } from '../src/inference.js';
+import { renderNextMoveCard } from './error-guidance.js';
+import {displayErrorText} from '../src/official-error.js';
+import {rustCompilerBaseline} from '../src/compiler-baseline.js';
+import {applyCompilerBaseline, clearCompilerBaseline, revealCompilerNode} from './compiler-baseline-view.js';
 import { createMethodCard } from './method-card.js';
-import { createNotebook } from './notebook.js';
-import {runOnce} from './run-js.js';
-import {recordExecution} from './record-trace.js';
 import {initLibrary} from './library.js';
 import {mountStudyBoard} from './learning-board.js';
 import {mountRecallDeck} from './recall-deck.js';
 import {RECALL_UPDATED_EVENT, buildLedgerCards, captureCheckpointOutcome, captureQuizAnswer, completedLessonIds, loadRecallState, recallCardId} from './recall-model.js';
 import {mountLearningLoop} from './learning-loop.js';
-import {mountTraceWalkthrough} from './trace-walkthrough.js';
 import {walkthroughFor} from './trace-walkthrough-data.js';
 import {mountCheckpointReplay} from './learn-checkpoint-replay.js';
 import {mountConceptConstellation} from './learn-constellation.js';
-import {completeWithRuntime} from './shared-completion.js';
 import {lessonSolutions} from './lesson-solutions.js';
 import {lessonLanguageNotes} from './lesson-language-notes.js';
 import {cLessonSolutions} from './lesson-c-solutions.js';
@@ -33,11 +31,96 @@ import {goLessonSolutions} from './lesson-go-solutions.js';
 import {javaLessonSolutions} from './lesson-java-solutions.js';
 import {rustLessonSolutions} from './lesson-rust-solutions.js';
 import {csharpLessonSolutions} from './lesson-csharp-solutions.js';
+import {MOMENTUM_BADGES, TRIAGE_CATEGORIES, badgeProgress, calibrationNote, claimDailyGoal, ensureMomentum, firstErrorTriage, momentumLine, momentumSignature, nextBadge, nextRepAction, recordRepair, recordScout, repairCandidates} from './rustlings-momentum.js';
+import {bossEntry, bossExit, failureTransition, recordTriage, restoreInterruptedBoss, scoutAriaPressed, scoutOptionView} from './rustlings-lab-state.js';
 
 const pathId=new URLSearchParams(location.search).get('path');
-if(pathId){const back=document.createElement('a');back.href='./learning-paths.html?'+new URLSearchParams({path:pathId,language:new URLSearchParams(location.search).get('language')||'javascript'});back.textContent='← Back to problem path';back.className='offline-link';document.querySelector('.top-right')?.prepend(back);}
-const progressKey = 'codefield.learn.v1';
+if(pathId&&pathId!=='rust-deep'){const back=document.createElement('a');back.href='./learning-paths.html?'+new URLSearchParams({path:pathId,language:new URLSearchParams(location.search).get('language')||'javascript'});back.textContent='← Back to problem path';back.className='offline-link';document.querySelector('.top-right')?.prepend(back);}
+const atlasLink=document.createElement('a');
+atlasLink.href=RUST_ATLAS_HREF;
+atlasLink.textContent='Rust Atlas';
+atlasLink.className='rust-atlas-link';
+applyRustAtlasVisibility(atlasLink,null);
+document.querySelector('.top-right')?.prepend(atlasLink);
 const $ = selector => document.querySelector(selector);
+
+// The editor and tracer are the largest parts of Learn. Keep them out of the
+// first-load graph: on phones the workbench is display:none until the Code tab
+// is opened, and lab checkpoints can wait until they approach the viewport.
+let editorModulePromise;
+function loadEditorModule() {
+  return editorModulePromise ??= import('./workspace-editor.js');
+}
+const deferredMounts = new Map();
+function whenVisible(element, callback, {when} = {}) {
+  if (!element) return;
+  let done = false;
+  let observer;
+  let resizeObserver;
+  const attempt = () => {
+    if (done) return true;
+    if (!element.isConnected) {
+      deferredMounts.delete(element);
+      return false;
+    }
+    if (when && !when()) return false;
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    if (style.display === 'none' || style.visibility === 'hidden' || rect.width < 2 || rect.height < 2) return false;
+    done = true;
+    deferredMounts.delete(element);
+    observer?.disconnect();
+    resizeObserver?.disconnect();
+    callback();
+    return true;
+  };
+  if (attempt()) return;
+  deferredMounts.set(element, attempt);
+  ensureDeferredPolling();
+  if ('IntersectionObserver' in window) {
+    observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      if (attempt()) observer.disconnect();
+    }, {rootMargin: '320px'});
+    observer.observe(element);
+  }
+  if ('ResizeObserver' in window) {
+    resizeObserver = new ResizeObserver(() => attempt());
+    resizeObserver.observe(element);
+  }
+}
+let deferredTimer = null;
+let deferredPolls = 0;
+function ensureDeferredPolling() {
+  if (deferredTimer !== null) return;
+  deferredPolls = 0;
+  deferredTimer = setInterval(() => {
+    flushDeferredMounts();
+    deferredPolls += 1;
+    if (!deferredMounts.size || deferredPolls >= 20) {
+      clearInterval(deferredTimer);
+      deferredTimer = null;
+    }
+  }, 400);
+}
+function flushDeferredMounts() {
+  for (const [element, attempt] of [...deferredMounts]) {
+    if (!element.isConnected) deferredMounts.delete(element);
+    else attempt();
+  }
+}
+function retryDeferredMounts() {
+  flushDeferredMounts();
+  requestAnimationFrame(flushDeferredMounts);
+  setTimeout(flushDeferredMounts, 120);
+}
+const desktopWorkbench = window.matchMedia('(min-width: 821px)');
+function flushDesktopWorkbench() {
+  if (desktopWorkbench.matches) retryDeferredMounts();
+}
+desktopWorkbench.addEventListener?.('change', flushDesktopWorkbench);
+window.addEventListener('resize', flushDesktopWorkbench, {passive: true});
+window.addEventListener('orientationchange', flushDesktopWorkbench, {passive: true});
 
 const courseKey=new URLSearchParams(location.search).get('course');
 const course='';
@@ -48,24 +131,27 @@ const curriculum={
 const lessons = curriculum.lessons;
 const byId = new Map(lessons.map(lesson => [lesson.id, lesson]));
 const trackById = new Map(curriculum.tracks.map(track => [track.id, track]));
-const recallCards = Array.isArray(curriculumIndex.cards) ? curriculumIndex.cards : [];
+// Loaded when the memory deck approaches the viewport. The first lesson paint
+// should not wait for 170 KB of prompt/answer metadata.
+const recallCards = [];
 const ordered = curriculum.tracks.flatMap(track => track.lessonIds.map(id => byId.get(id)).filter(Boolean));
 
 let progress = { completed: {}, drafts: {}, retrievals: {}, labs: {}, awards: {}, xp: 0, combo: 0, bestCombo: 0, lastId: '' };
-try {
-  const saved = JSON.parse(localStorage.getItem(progressKey) || '{}');
-  progress = { ...progress, ...saved, completed: saved.completed || {}, drafts: saved.drafts || {}, retrievals: saved.retrievals || {}, labs: saved.labs || {}, awards: saved.awards || {}, xp: Number(saved.xp) || 0, combo: Number(saved.combo) || 0, bestCombo: Number(saved.bestCombo) || 0 };
-} catch {}
+const savedProgress = readLearnProgress();
+progress = { ...progress, ...savedProgress, completed: savedProgress.completed || {}, drafts: savedProgress.drafts || {}, retrievals: savedProgress.retrievals || {}, labs: savedProgress.labs || {}, awards: savedProgress.awards || {}, xp: Number(savedProgress.xp) || 0, combo: Number(savedProgress.combo) || 0, bestCombo: Number(savedProgress.bestCombo) || 0 };
 
 let activeId = '';
 let activeLesson = null;
 let checkpointEditor = null;
+let checkpointMountToken = 0;
 let checkpointReplay = null;
 let conceptConstellation = null;
 let labEditors = [];
 let learningLoop = null;
 let recallDeck = null;
 let traceWalkthrough = null;
+let momentumHost = null;
+let momentumSignatureValue = '';
 const requestedLanguage = new URLSearchParams(location.search).get('language') || (['python','rust','go'].includes(courseKey)?courseKey:'');
 let lessonLanguage = Object.hasOwn(languages,requestedLanguage) ? requestedLanguage : 'javascript';
 const draftId = id => lessonLanguage === 'javascript' ? id : id + ':' + lessonLanguage + (course ? ':course' : '');
@@ -74,9 +160,7 @@ let focusSnippet = null;
 let notebook = null;
 
 const save = () => {
-  try {
-    localStorage.setItem(progressKey, JSON.stringify(progress));
-  } catch {}
+  writeLearnProgress(progress);
 };
 
 function markComplete(id, silent = false) {
@@ -90,6 +174,28 @@ function markComplete(id, silent = false) {
   learningLoop?.next?.refresh();
   learningLoop?.map?.refresh();
   if (!silent) toast('Checkpoint passed. Lesson marked complete.');
+}
+
+// Lesson labs and snippets predate the Playground's diagnostic card. Give a
+// failed run the same source frame and class here. Rust compiler diagnostics
+// are deliberately left as the compiler's own text, with no card on top.
+function appendFailureCard(output, result, code, language) {
+  if (!output || !result || result.ok || !code) return;
+  // The lab rendered the compiler's own message already. For Rust compiler
+  // diagnostics, that is the complete error treatment; the guided card would
+  // only repeat it in weaker words.
+  if (rustCompilerBaseline(result, language)) return;
+  try {
+    const card = renderNextMoveCard({
+      error: displayErrorText(result) || 'The snippet failed.',
+      code,
+      language: language || 'ruby',
+      phase: 'run',
+      diagnostics: result.diagnostics,
+      errorInfo: result.errorInfo
+    }, {onStrictReview: () => window.codefieldStrictReview?.open?.()});
+    if (card) output.append(card);
+  } catch {}
 }
 
 function toast(text) {
@@ -143,6 +249,320 @@ function awardXp(points, key, label = 'Spark earned') {
   return points;
 }
 
+function isRustlingsLesson(lesson) {
+  const track = trackById.get(lesson?.track);
+  return track?.id === 'rustlings-rebuilt'
+    || track?.id === 'rustlings-original'
+    || /^rl[mo]-/.test(lesson?.id || '');
+}
+
+function rustlingsMomentum() {
+  const before = progress.momentum?.today;
+  progress.momentum = ensureMomentum(progress.momentum);
+  if (before && before !== progress.momentum.today) save();
+  return progress.momentum;
+}
+
+function announceMomentumBadges(unlocked = []) {
+  for (const badge of unlocked) {
+    sparkFlash(`BADGE · ${badge.label}`);
+    toast(`${badge.icon} ${badge.label}. ${badge.detail}`);
+  }
+}
+
+function scrollToNextRep() {
+  const cards = [...document.querySelectorAll('.book-lab')];
+  const next = cards.find(card => !card.classList.contains('is-cleared'))
+    || cards.find(card => card.dataset.labKey && !progress.labs?.[card.dataset.labKey]?.passed);
+  if (next) {
+    const details = next.closest('details');
+    if (details) details.open = true;
+    pendingRepFocus = next.dataset.labKey || '';
+    next.scrollIntoView({behavior: 'smooth', block: 'center'});
+    const textarea = next.querySelector('textarea');
+    if (textarea) {
+      const focus = () => {
+        textarea.focus({preventScroll: true});
+        if (document.activeElement === textarea) pendingRepFocus = '';
+      };
+      requestAnimationFrame(focus);
+      setTimeout(focus, 80);
+    }
+    return;
+  }
+  const nextLesson = document.querySelector('.lesson-foot .pill-button.next');
+  if (nextLesson) nextLesson.click();
+  else toast('All labs in this lesson are cleared. Use the path map for the next mission.');
+}
+
+function momentumPanel() {
+  const state = rustlingsMomentum();
+  const shownDaily = Math.min(state.dailyReps, state.dailyGoal);
+  const complete = state.dailyReps >= state.dailyGoal;
+  const panel = document.createElement('section');
+  panel.className = 'momentum-panel';
+  panel.classList.toggle('is-complete', complete);
+  panel.setAttribute('aria-labelledby', 'momentum-title');
+  const head = document.createElement('div');
+  head.className = 'momentum-head';
+  const copy = document.createElement('div');
+  copy.append(Object.assign(document.createElement('p'), {className: 'eyebrow', textContent: 'REPAIR MOMENTUM'}));
+  copy.append(Object.assign(document.createElement('h2'), {id: 'momentum-title', textContent: complete ? 'Loop complete.' : 'Keep the loop small.'}));
+  copy.append(Object.assign(document.createElement('p'), {className: 'momentum-copy', textContent: complete
+    ? 'You finished today’s goal. Stop here and let the work settle; tomorrow starts a fresh count.'
+    : `Predict, repair, calibrate, recover. ${state.dailyGoal} quality reps finish today’s loop.`}));
+  if (complete) {
+    head.append(copy, Object.assign(document.createElement('span'), {className: 'momentum-done', role: 'status', textContent: '✓ Done for today'}));
+  } else {
+    const start = Object.assign(document.createElement('button'), {type: 'button', className: 'pill-button next', textContent: 'Start next rep →'});
+    start.onclick = scrollToNextRep;
+    head.append(copy, start);
+  }
+
+  const stats = document.createElement('div');
+  stats.className = 'momentum-stats';
+  const stat = (value, label, note) => {
+    const item = document.createElement('div');
+    item.className = 'momentum-stat';
+    item.append(Object.assign(document.createElement('strong'), {textContent: value}), Object.assign(document.createElement('span'), {textContent: label}), Object.assign(document.createElement('small'), {textContent: note}));
+    return item;
+  };
+  stats.append(
+    stat(`x${state.streak}`, 'repair streak', state.streak ? 'keep it rolling' : 'one pass starts it'),
+    stat(`${shownDaily}/${state.dailyGoal}`, 'today’s loop', state.dailyReps >= state.dailyGoal ? 'goal reached' : 'small and finite'),
+    stat(String(state.clean), 'clean solves', 'first try, no hint'),
+    stat(`x${state.bestStreak}`, 'best streak', 'your record')
+  );
+
+  const goal = document.createElement('div');
+  goal.className = 'momentum-goal';
+  const goalCopy = document.createElement('div');
+  goalCopy.className = 'momentum-goal-copy';
+  goalCopy.append(Object.assign(document.createElement('span'), {textContent: 'TODAY’S LOOP'}), Object.assign(document.createElement('strong'), {textContent: `${shownDaily} of ${state.dailyGoal}`}));
+  const meter = document.createElement('div');
+  meter.className = 'momentum-meter';
+  meter.setAttribute('role', 'progressbar');
+  meter.setAttribute('aria-label', 'Daily repair goal');
+  meter.setAttribute('aria-valuemin', '0');
+  meter.setAttribute('aria-valuemax', String(state.dailyGoal));
+  meter.setAttribute('aria-valuenow', String(shownDaily));
+  const fill = document.createElement('i');
+  fill.style.width = `${Math.min(100, Math.round((state.dailyReps / state.dailyGoal) * 100))}%`;
+  meter.append(fill);
+  const meterRow = document.createElement('div');
+  meterRow.className = 'momentum-meter-row';
+  meterRow.append(meter);
+  if (state.dailyGoal <= 8) {
+    const pips = document.createElement('div');
+    pips.className = 'momentum-pips';
+    pips.setAttribute('aria-hidden', 'true');
+    for (let index = 0; index < state.dailyGoal; index += 1) {
+      pips.append(Object.assign(document.createElement('i'), {className: index < shownDaily ? 'is-done' : ''}));
+    }
+    meterRow.append(pips);
+  }
+  goal.append(goalCopy, meterRow, Object.assign(document.createElement('p'), {className: 'momentum-line', textContent: momentumLine(state)}));
+
+  const badges = document.createElement('div');
+  badges.className = 'momentum-badges';
+  const earned = MOMENTUM_BADGES.filter(badge => state.badges.includes(badge.id));
+  for (const badge of earned) {
+    const chip = document.createElement('span');
+    chip.className = 'momentum-badge is-earned';
+    chip.title = badge.detail;
+    chip.textContent = `${badge.icon} ${badge.label}`;
+    badges.append(chip);
+  }
+  const next = nextBadge(state);
+  if (next) {
+    const chip = document.createElement('span');
+    chip.className = 'momentum-badge is-next';
+    const progress = badgeProgress(state, next);
+    chip.textContent = `Next · ${next.icon} ${next.label}${progress ? ` ${progress.text}` : ''}`;
+    chip.title = `${next.detail}${progress ? ` (${progress.text})` : ''}`;
+    badges.append(chip);
+  } else if (earned.length) {
+    badges.append(Object.assign(document.createElement('span'), {className: 'momentum-badge is-earned', textContent: '✶ All badges earned'}));
+  }
+  if (!earned.length) badges.prepend(Object.assign(document.createElement('span'), {className: 'momentum-badge is-muted', textContent: 'Badges unlock from evidence, not repetition.'}));
+
+  const why = document.createElement('details');
+  why.className = 'momentum-why';
+  why.append(Object.assign(document.createElement('summary'), {textContent: 'Why this loop works'}));
+  const list = document.createElement('ul');
+  for (const text of [
+    'Immediate feedback and a tiny next action keep attention on the repair, not the score.',
+    'A prediction and a confidence call before checking turn recognition into retrieval.',
+    `The day has a fixed ${state.dailyGoal}-rep stopping point, so progress does not become an infinite scroll.`,
+    'Badges and boss rematches are earned from evidence; there are no random loot boxes.'
+  ]) list.append(Object.assign(document.createElement('li'), {textContent: text}));
+  why.append(list);
+
+  const counts = document.createElement('details');
+  counts.className = 'momentum-why';
+  counts.append(Object.assign(document.createElement('summary'), {textContent: 'What counts as a quality rep?'}));
+  const countsList = document.createElement('ul');
+  for (const text of [
+    'A first clear counts once, whether it is clean or a recovery.',
+    'A boss rematch counts once more when it clears, and the no-hint badge is separate.',
+    'Re-checking a cleared lab does not add a rep or farm the one-time bonuses.',
+    'Opening a hint removes the clean bonus for that lab, but the repair still counts.'
+  ]) countsList.append(Object.assign(document.createElement('li'), {textContent: text}));
+  counts.append(countsList);
+
+  panel.append(head, stats, goal, badges, why, counts);
+  return panel;
+}
+
+function refreshMomentumPanel() {
+  if (!momentumHost?.isConnected || !activeLesson) return;
+  const state = rustlingsMomentum();
+  const signature = momentumSignature(state);
+  if (signature === momentumSignatureValue) return;
+  momentumSignatureValue = signature;
+  refreshRepButtonLabels();
+  const open = [...momentumHost.querySelectorAll('details')].map(details => details.open);
+  const next = momentumPanel();
+  next.querySelectorAll('details').forEach((details, index) => { details.open = Boolean(open[index]); });
+  momentumHost.replaceWith(next);
+  momentumHost = next;
+}
+
+function refreshRepButtonLabels() {
+  const state = rustlingsMomentum();
+  const action = nextRepAction(state);
+  for (const button of document.querySelectorAll('.book-lab-loot .pill-button.next')) {
+    button.textContent = action.label;
+    button.title = action.title;
+  }
+}
+
+let momentumClock = 0;
+let pendingRepFocus = '';
+function startMomentumClock() {
+  if (momentumClock) return;
+  momentumClock = setInterval(() => {
+    if (!momentumHost?.isConnected) return;
+    const previous = progress.momentum?.today;
+    const state = ensureMomentum(progress.momentum);
+    if (state.today !== previous) {
+      progress.momentum = state;
+      save();
+      refreshMomentumPanel();
+    }
+  }, 60000);
+}
+
+function repairScoutNode(section, key, saved, onSolved) {
+  const repair = repairCandidates(section.starter, section.solution);
+  if (!repair) return null;
+  const wrap = document.createElement('section');
+  wrap.className = 'book-lab-scout';
+  wrap.setAttribute('aria-label', 'Spot the repair prediction');
+  const head = document.createElement('div');
+  head.className = 'book-lab-scout-head';
+  head.append(
+    Object.assign(document.createElement('p'), {className: 'book-lab-scout-kicker', textContent: 'SPOT THE REPAIR · PREDICTION'}),
+    Object.assign(document.createElement('p'), {className: 'book-lab-scout-copy', textContent: 'Which line is the first place to change? Pick where the smallest edit starts; for an insertion, choose the line it should go before. This is a prediction, not a penalty.'})
+  );
+  wrap.append(head);
+  const options = document.createElement('div');
+  options.className = 'book-lab-scout-options';
+  options.setAttribute('role', 'group');
+  options.setAttribute('aria-label', 'Candidate lines');
+  const feedback = document.createElement('p');
+  feedback.className = 'book-lab-scout-feedback';
+  feedback.setAttribute('role', 'status');
+  let solved = Boolean(saved?.scout);
+  const buttons = [];
+  for (const option of repair.options) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'book-lab-scout-option';
+    button.setAttribute('aria-pressed', 'false');
+    const lineNumber = document.createElement('span');
+    lineNumber.className = 'book-lab-scout-line';
+    lineNumber.textContent = `L${option.index + 1}`;
+    const line = document.createElement('code');
+    line.textContent = option.line.trim() || '(blank line)';
+    button.title = option.line.trim();
+    button.dataset.optionIndex = String(option.index);
+    button.append(lineNumber, line);
+    const view = scoutOptionView(option.index, repair.answer, solved);
+    button.setAttribute('aria-pressed', scoutAriaPressed(option.index, repair.answer, solved));
+    if (view.pressed) {
+      button.classList.add('is-correct');
+    }
+    button.disabled = view.disabled;
+    button.onclick = () => {
+      if (solved) return;
+      if (option.index !== repair.answer) {
+        button.classList.add('is-wrong');
+        button.disabled = true;
+        feedback.textContent = 'Not this one. The first mismatch is elsewhere; compare the shape of each line with the task.';
+        return;
+      }
+      solved = true;
+      saved.scout = true;
+      save();
+      button.classList.add('is-correct');
+      for (const other of buttons) {
+        const otherView = scoutOptionView(other.dataset.optionIndex, repair.answer, true);
+        other.disabled = otherView.disabled;
+        other.setAttribute('aria-pressed', scoutAriaPressed(other.dataset.optionIndex, repair.answer, true));
+      }
+      feedback.textContent = 'Scouted. The smallest repair starts on this line. Now make one change in the editor.';
+      const result = recordScout(progress.momentum);
+      progress.momentum = result.momentum;
+      awardXp(8, `scout:${key}`, 'Repair spotted');
+      announceMomentumBadges(result.unlocked);
+      onSolved?.();
+    };
+    buttons.push(button);
+    options.append(button);
+  }
+  if (solved) feedback.textContent = 'Scouted. You already found the first change; keep the repair small.';
+  wrap.append(options, feedback);
+  return wrap;
+}
+
+function confidenceNode(initial, onChange) {
+  const row = document.createElement('div');
+  row.className = 'book-lab-confidence';
+  const label = document.createElement('span');
+  label.textContent = 'HOW SURE ARE YOU?';
+  const group = document.createElement('div');
+  group.className = 'book-lab-confidence-options';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Confidence before checking');
+  const choices = [
+    ['guess', 'Guessing'],
+    ['likely', 'Likely'],
+    ['certain', 'Certain']
+  ];
+  const buttons = [];
+  for (const [value, text] of choices) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.dataset.confidence = value;
+    button.setAttribute('aria-pressed', String(initial === value));
+    if (initial === value) button.classList.add('is-on');
+    button.onclick = () => {
+      for (const other of buttons) {
+        const on = other.dataset.confidence === value;
+        other.classList.toggle('is-on', on);
+        other.setAttribute('aria-pressed', String(on));
+      }
+      onChange(value);
+    };
+    buttons.push(button);
+    group.append(button);
+  }
+  row.append(label, group);
+  return row;
+}
+
 function renderProgress() {
   const done = ordered.filter(lesson => progress.completed[draftId(lesson.id)]).length;
   const percent = Math.round((done / lessons.length) * 100);
@@ -174,12 +594,19 @@ function renderProgress() {
   if (rankNode) rankNode.textContent = rankFor(xp).name;
 }
 
+function lessonSequence(lesson) {
+  const track = lesson ? trackById.get(lesson.track) : null;
+  if (!track) return ordered;
+  return track.lessonIds.map(id => byId.get(id)).filter(Boolean);
+}
+
 function updatePathHead() {
   const label = $('#path-open-label');
   if (!label) return;
   const track = activeLesson ? trackById.get(activeLesson.track) : null;
+  const sequence = lessonSequence(activeLesson);
   label.textContent = track && activeLesson
-    ? `${track.title} · ${ordered.indexOf(activeLesson) + 1} of ${ordered.length}`
+    ? `${track.title} · ${sequence.indexOf(activeLesson) + 1} of ${sequence.length}`
     : 'Choose a lesson';
 }
 
@@ -214,6 +641,21 @@ function renderSidebar() {
     }
     list.append(group);
   }
+  const resources = document.createElement('div');
+  resources.className = 'track-group rust-resources';
+  const resourcesHeading = document.createElement('h3');
+  resourcesHeading.innerHTML = '<span>Rust resources</span><em>Atlas</em>';
+  const atlas = document.createElement('a');
+  atlas.className = 'lesson-link rust-atlas-track-link';
+  atlas.href = RUST_ATLAS_HREF;
+  atlas.setAttribute('aria-label', 'Open The Rust Atlas');
+  atlas.append(
+    Object.assign(document.createElement('span'), {className: 'lesson-dot'}),
+    Object.assign(document.createElement('span'), {textContent: 'The Rust Atlas'}),
+    Object.assign(document.createElement('small'), {textContent: '↗'})
+  );
+  resources.append(resourcesHeading, atlas);
+  list.append(resources);
   updatePathHead();
 }
 
@@ -329,12 +771,29 @@ function labNode(section, lesson, sectionIndex) {
   const card = document.createElement('section');
   card.className = 'lesson-section book-lab';
   const key = lesson?.id ? `${lesson.id}:${sectionIndex}` : '';
-  const saved = key ? progress.labs?.[key] : null;
+  card.dataset.labKey = key;
+  const saved = key ? (progress.labs[key] ||= {}) : null;
+  const rustlings = isRustlingsLesson(lesson);
+  const repairLab = rustlings && section.title !== 'Exercise · intro1';
+  const interrupted = restoreInterruptedBoss(saved);
+  const interruptedBoss = Boolean(interrupted);
+  let interruptedHintOpen = false;
+  if (interrupted) {
+    Object.assign(saved, interrupted.saved);
+    delete saved.bossBackup;
+    interruptedHintOpen = interrupted.hintOpen;
+    save();
+  }
+  let attempts = Number(saved?.attempts) || 0;
+  let hintUsed = Boolean(saved?.hintUsed);
+  let confidence = saved?.confidence || '';
+  let bossMode = false;
+  let bossSnapshot = null;
 
   const head = document.createElement('div');
   head.className = 'book-lab-head';
   const copy = document.createElement('div');
-  copy.append(Object.assign(document.createElement('p'), {className: 'book-lab-kicker', textContent: 'BOOK LAB · EDITOR CHALLENGE'}));
+  copy.append(Object.assign(document.createElement('p'), {className: 'book-lab-kicker', textContent: rustlings ? (repairLab ? 'REPAIR MOMENTUM · RUSTLINGS LAB' : 'RUSTLINGS LAB · WELCOME') : 'BOOK LAB · EDITOR CHALLENGE'}));
   copy.append(Object.assign(document.createElement('h4'), {textContent: section.title}));
   copy.append(Object.assign(document.createElement('div'), {className: 'book-lab-task', innerHTML: sanitizeHtml(section.task)}));
   const badge = Object.assign(document.createElement('span'), {className: 'book-lab-badge', textContent: saved?.passed ? 'CLEARED' : 'RUNNABLE'});
@@ -347,77 +806,395 @@ function labNode(section, lesson, sectionIndex) {
   const run = Object.assign(document.createElement('button'), {type: 'button', className: 'pill-button', textContent: 'Run'});
   const check = Object.assign(document.createElement('button'), {type: 'button', className: 'pill-button check', textContent: 'Check it'});
   const reset = Object.assign(document.createElement('button'), {type: 'button', className: 'text-button', textContent: 'Reset'});
-  actions.append(run, check, reset);
+  const attemptsLabel = repairLab ? document.createElement('span') : null;
+  if (attemptsLabel) attemptsLabel.className = 'book-lab-attempts';
+  const updateAttempts = () => {
+    if (!attemptsLabel) return;
+    attemptsLabel.textContent = bossMode
+      ? `BOSS · ${attempts} failed ${attempts === 1 ? 'check' : 'checks'}`
+      : attempts
+        ? `${attempts} failed ${attempts === 1 ? 'check' : 'checks'}`
+        : 'First try';
+  };
+  updateAttempts();
+  actions.append(run, check, reset, ...(attemptsLabel ? [attemptsLabel] : []));
   const hint = document.createElement('details');
   hint.className = 'book-lab-hint';
-  hint.append(Object.assign(document.createElement('summary'), {textContent: 'Need a nudge?'}), Object.assign(document.createElement('p'), {textContent: (section.hints || []).join(' · ') || 'Name the input, the transformation, and the output before writing code.'}));
+  hint.append(Object.assign(document.createElement('summary'), {textContent: 'Need a nudge?'}));
+  const hintTexts = (section.hints || []).filter(Boolean);
+  if (!hintTexts.length) hintTexts.push('Name the input, the transformation, and the output before writing code.');
+  for (const text of hintTexts) hint.append(Object.assign(document.createElement('p'), {textContent: text}));
+  hint.addEventListener('toggle', () => {
+    if (!hint.open || !saved) return;
+    hintUsed = true;
+    saved.hintUsed = true;
+    save();
+  });
+  if (interruptedHintOpen) hint.open = true;
+  const scout = repairLab && key && !saved?.passed ? repairScoutNode(section, key, saved, () => refreshMomentumPanel()) : null;
+  const confidenceRow = repairLab && !saved?.passed ? confidenceNode(confidence, value => {
+    confidence = value;
+    if (saved) saved.confidence = value;
+    save();
+  }) : null;
+  const setConfidence = value => {
+    confidence = value;
+    for (const button of confidenceRow?.querySelectorAll('button') || []) {
+      const on = button.dataset.confidence === value;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', String(on));
+    }
+  };
   const output = document.createElement('pre');
   output.className = 'book-lab-output';
-  output.textContent = saved?.passed ? 'Cleared. Edit the code and run it again if you want a different solution.' : 'Run the starter, then make it match the task.';
+  output.textContent = interruptedBoss
+    ? 'Boss rematch was interrupted. Your previous solution and attempt state are back.'
+    : saved?.passed ? 'Cleared. Edit the code and run it again if you want a different solution.' : 'Run the starter, then make it match the task.';
+  const triageHost = repairLab && !saved?.passed ? document.createElement('section') : null;
+  if (triageHost) {
+    triageHost.className = 'book-lab-triage';
+    triageHost.hidden = true;
+    triageHost.setAttribute('aria-label', 'First error triage');
+  }
   const loot = document.createElement('div');
   loot.className = 'book-lab-loot';
   loot.hidden = !saved?.passed;
   loot.innerHTML = '<strong>Loot unlocked</strong>' + sanitizeHtml(section.loot);
-  card.append(head, editorHost, actions, hint, output, loot);
+  let bossButton = null;
+  let nextButton = null;
+  if (repairLab) {
+    const action = nextRepAction(progress.momentum);
+    bossButton = Object.assign(document.createElement('button'), {type: 'button', className: 'pill-button boss', textContent: saved?.bossCleared ? 'Boss cleared' : 'Boss rematch'});
+    bossButton.disabled = Boolean(saved?.bossCleared);
+    nextButton = Object.assign(document.createElement('button'), {type: 'button', className: 'pill-button next', textContent: action.label});
+    nextButton.title = action.title;
+    nextButton.onclick = scrollToNextRep;
+    loot.append(bossButton, nextButton);
+  }
+  card.append(head, ...(scout ? [scout] : []), editorHost, ...(confidenceRow ? [confidenceRow] : []), actions, hint, output, ...(triageHost ? [triageHost] : []), loot);
   if (saved?.passed) card.classList.add('is-cleared');
 
   let saveTimer = 0;
-  const editor = createEditor(editorHost, {
-    language: section.language || 'ruby',
-    surface: 'learn',
-    value: saved?.code ?? section.starter,
-    label: `${lesson?.title || 'Book'} lab`,
-    tokenize: tokenizers[section.language || 'ruby'],
-    autoIndent: true,
-    onChange: value => {
-      if (!key) return;
-      progress.labs[key] = {...(progress.labs[key] || {}), code: value};
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(save, 250);
+  let editor = null;
+  run.disabled = true;
+  check.disabled = true;
+  reset.disabled = true;
+  const clearTriage = () => {
+    if (!triageHost) return;
+    triageHost.hidden = true;
+    triageHost.replaceChildren();
+  };
+  const showTriage = info => {
+    if (!repairLab || !saved || !triageHost || saved.passed) return;
+    triageHost.hidden = false;
+    triageHost.replaceChildren();
+    const triageHead = document.createElement('div');
+    triageHead.className = 'book-lab-triage-head';
+    triageHead.append(
+      Object.assign(document.createElement('p'), {className: 'book-lab-triage-kicker', textContent: 'FIRST ERROR · READ BEFORE RETRY'}),
+      Object.assign(document.createElement('code'), {className: 'book-lab-triage-line', textContent: info.line})
+    );
+    const question = document.createElement('p');
+    question.className = 'book-lab-triage-question';
+    question.textContent = info.id === 'logic'
+      ? 'The code runs. Which kind of problem does the mismatch point to?'
+      : `The first error${info.code ? ` is ${info.code}` : ''}. What is it asking you to fix?`;
+    triageHost.append(triageHead, question);
+    const revealTriage = () => requestAnimationFrame(() => {
+      const box = triageHost.getBoundingClientRect();
+      if (box.top < 0 || box.bottom > window.innerHeight) triageHost.scrollIntoView({block: 'nearest'});
+    });
+    if (info.id === 'other') {
+      triageHost.append(Object.assign(document.createElement('p'), {
+        className: 'book-lab-triage-feedback',
+        textContent: 'This first error is not in the classifier yet. Read the line above and change one thing; an unlabelled error does not earn a triage bonus.'
+      }));
+      revealTriage();
+      return;
+    }
+    const options = document.createElement('div');
+    options.className = 'book-lab-triage-options';
+    options.setAttribute('role', 'group');
+    options.setAttribute('aria-label', 'First error cause');
+    const feedback = document.createElement('p');
+    feedback.className = 'book-lab-triage-feedback';
+    feedback.setAttribute('role', 'status');
+    const buttons = [];
+    for (const category of TRIAGE_CATEGORIES) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'book-lab-triage-option';
+      button.textContent = category.label;
+      button.onclick = () => {
+        if (category.id !== info.id) {
+          button.classList.add('is-wrong');
+          button.disabled = true;
+          feedback.textContent = 'Not that cause. Read the words after the error code; what does the compiler say is missing, mismatched, or moved?';
+          return;
+        }
+        for (const other of buttons) other.disabled = true;
+        button.classList.add('is-correct');
+        const first = info.id === 'logic' ? 'The program runs; the remaining problem is the output.' : `Correct. ${info.code ? info.code + ' is ' : ''}the first blocker.`;
+        feedback.textContent = `${first} Now make the smallest change and check again.`;
+        const triaged = recordTriage(saved);
+        if (triaged.awarded) {
+          Object.assign(saved, triaged.saved);
+          save();
+          awardXp(3, `triage:${key}`, 'First error triaged');
+        }
+      };
+      buttons.push(button);
+      options.append(button);
+    }
+    if (saved.triage) feedback.textContent = 'You already triaged this lab. Read the first error again, then change one line.';
+    triageHost.append(options, feedback);
+    revealTriage();
+  };
+  whenVisible(editorHost, async () => {
+    try {
+      const {createEditor} = await loadEditorModule();
+      if (!editorHost.isConnected || editor) return;
+      editor = createEditor(editorHost, {
+        language: section.language || 'ruby',
+        surface: 'learn',
+        value: saved?.code ?? section.starter,
+        label: `${lesson?.title || 'Book'} lab`,
+        tokenize: tokenizers[section.language || 'ruby'],
+        autoIndent: true,
+        onChange: value => {
+          if (!key || !saved) return;
+          saved.code = value;
+          progress.labs[key] = saved;
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(save, 250);
+        }
+      });
+      labEditors.push(editor);
+      run.disabled = false;
+      check.disabled = false;
+      reset.disabled = false;
+      if (pendingRepFocus === key) {
+        const focusTarget = editorHost.querySelector('textarea');
+        if (focusTarget) {
+          const focus = () => {
+            focusTarget.focus({preventScroll: true});
+            if (document.activeElement === focusTarget) pendingRepFocus = '';
+          };
+          requestAnimationFrame(focus);
+          setTimeout(focus, 80);
+        }
+        else if (typeof editor.focus === 'function') editor.focus();
+      }
+    } catch {
+      output.textContent = 'The editor could not load. Refresh and try again.';
     }
   });
-  labEditors.push(editor);
 
   const pass = () => {
-    if (!key) return;
-    progress.labs[key] = {...(progress.labs[key] || {}), code: editor.getValue(), passed: true, passedAt: new Date().toISOString()};
+    if (!key || !saved) return;
+    const wasPassed = Boolean(saved.passed);
+    const boss = bossMode;
+    const clean = attempts === 0 && !hintUsed;
+    const recovery = attempts > 0;
+    const calibrated = confidence === 'certain' && clean;
+    let unlocked = [];
+    saved.code = editor?.getValue() || '';
+    saved.passed = true;
+    saved.passedAt = new Date().toISOString();
+    if (repairLab) {
+      saved.attempts = attempts;
+      saved.hintUsed = hintUsed;
+      saved.confidence = confidence;
+    }
+    progress.labs[key] = saved;
     card.classList.add('is-cleared');
     badge.textContent = 'CLEARED';
+    clearTriage();
     loot.hidden = false;
     output.className = 'book-lab-output is-pass';
-    output.textContent = 'Cleared. Loot unlocked below.';
-    awardXp(25, `lab:${key}`, 'Book Lab cleared');
+    if (!repairLab) {
+      awardXp(25, `lab:${key}`, 'Book Lab cleared');
+      output.textContent = wasPassed ? 'Cleared again. Loot unlocked below.' : 'Cleared. Loot unlocked below.';
+      save();
+      return;
+    }
+    if (boss) {
+      if (!saved.bossCleared) {
+        saved.bossCleared = true;
+        const result = recordRepair(rustlingsMomentum(), {clean, calibrated, boss: true});
+        progress.momentum = result.momentum;
+        unlocked = result.unlocked;
+        awardXp(20, `boss:${key}`, 'Boss rematch cleared');
+      }
+      if (bossSnapshot) bossSnapshot.saved = {...bossSnapshot.saved, bossCleared: true};
+      bossButton.disabled = false;
+      bossButton.textContent = 'Leave boss rematch';
+      output.textContent = clean
+        ? 'Boss cleared. No hints, no scouting, first try.'
+        : 'Boss cleared. No hints, no scouting, recovered under pressure.';
+    } else if (!wasPassed) {
+      const result = recordRepair(rustlingsMomentum(), {clean, recovery, calibrated});
+      progress.momentum = result.momentum;
+      unlocked = result.unlocked;
+      awardXp(25, `lab:${key}`, 'Book Lab cleared');
+      if (clean) awardXp(10, `clean:${key}`, 'Clean solve');
+      if (recovery) awardXp(5, `recovery:${key}`, 'Recovery pass');
+      if (calibrated) awardXp(5, `calibrated:${key}`, 'Calibration called');
+      const summary = clean ? 'Clean pass. First try, no hint.' : recovery ? 'Recovery pass. The retry is the lesson.' : 'Cleared.';
+      const calibration = calibrationNote({clean, confidence});
+      output.textContent = `${summary}${calibration ? ` ${calibration}` : ''} Loot unlocked below.`;
+    } else {
+      output.textContent = 'Cleared again. Use Boss rematch for the no-hint version.';
+    }
+    const daily = claimDailyGoal(progress.momentum);
+    progress.momentum = daily.momentum;
+    if (daily.earned) {
+      awardXp(15, `daily:${daily.momentum.today}`, 'Daily loop complete');
+      sparkFlash(`DAILY LOOP · ${daily.momentum.dailyGoal}/${daily.momentum.dailyGoal}`);
+    }
+    save();
+    announceMomentumBadges(unlocked);
+    refreshMomentumPanel();
   };
   run.onclick = async () => {
+    if (!editor) return;
     run.disabled = true;
+    clearCompilerBaseline(output);
     output.className = 'book-lab-output';
     output.textContent = 'Running…';
-    const result = await runProgram(section.language || 'ruby', editor.getValue());
-    output.textContent = result.ok ? (result.output || '(no output)') : `${result.error || 'The lab failed.'}${result.output ? `\n${result.output}` : ''}`;
+    const language = section.language || 'ruby';
+    const result = await runProgram(language, editor.getValue());
+    if (result.ok) {
+      output.textContent = result.output || '(no output)';
+      editor.clearErrorLine?.();
+    } else {
+      const baseline = applyCompilerBaseline(output, result, language);
+      if (!baseline) output.textContent = `${displayErrorText(result) || 'The lab failed.'}${result.output ? `\n${result.output}` : ''}`;
+      if (baseline?.line) editor.showErrorLine?.(baseline.line);
+      if (baseline) revealCompilerNode(output);
+    }
     output.classList.add(result.ok ? 'is-pass' : 'is-fail');
+    appendFailureCard(output, result, editor.getValue(), language);
     run.disabled = false;
   };
   check.onclick = async () => {
+    if (!editor) return;
     check.disabled = true;
+    clearCompilerBaseline(output);
     output.className = 'book-lab-output';
     output.textContent = 'Checking…';
-    const result = await runProgram(section.language || 'ruby', editor.getValue());
+    clearTriage();
+    const language = section.language || 'ruby';
+    const result = await runProgram(language, editor.getValue());
+    const failed = (failure, ranButWrong = false) => {
+      if (!saved) return false;
+      const transition = failureTransition({repairLab, passed: saved.passed, bossMode, attempts, momentum: progress.momentum});
+      if (!transition.logged) return false;
+      attempts = transition.attempts;
+      saved.attempts = attempts;
+      progress.momentum = transition.momentum;
+      if (transition.refreshPanel) refreshMomentumPanel();
+      save();
+      showTriage(firstErrorTriage(failure, ranButWrong));
+      updateAttempts();
+      return true;
+    };
     if (!result.ok) {
-      output.textContent = `${result.error || 'The lab failed.'}${result.output ? `\n${result.output}` : ''}`;
+      const logged = failed(result);
+      const baseline = applyCompilerBaseline(output, result, language);
+      if (!baseline) output.textContent = `${displayErrorText(result) || 'The lab failed.'}${result.output ? `\n${result.output}` : ''}`;
+      if (baseline?.line) editor.showErrorLine?.(baseline.line);
+      if (baseline) revealCompilerNode(output);
       output.classList.add('is-fail');
-      toast('Not yet. Read the first failing line, then try one smaller change.');
-    } else if ((result.output || '').trim() === section.expected.trim()) {
+      appendFailureCard(output, result, editor.getValue(), language);
+      toast(logged
+        ? (attempts === 1 ? 'Attempt 1 logged. Read the first failing line, then make one smaller change.' : 'Still not it. Read the first failing line; keep the next change small.')
+        : 'This replay did not change momentum. Fix the first failing line; your cleared record stays intact.');
+    } else if (section.match === 'contains'
+      ? (result.output || '').includes(section.expected)
+      : (result.output || '').trim() === section.expected.trim()) {
       pass();
     } else {
-      output.textContent = `Expected:\n${section.expected}\n\nGot:\n${result.output || '(no output)'}`;
+      const logged = failed(result, true);
+      clearCompilerBaseline(output);
+      editor.clearErrorLine?.();
+      output.textContent = section.match === 'contains'
+        ? `One of the exercise checks did not pass.\n\nGot:\n${result.output || '(no output)'}`
+        : `Expected:\n${section.expected}\n\nGot:\n${result.output || '(no output)'}`;
       output.classList.add('is-fail');
-      toast('Close. Compare the expected and actual output line by line.');
+      toast(logged
+        ? (attempts === 1 ? 'Attempt 1 logged. Compare the expected and actual output line by line.' : 'Close. Compare the expected and actual output line by line; change one thing.')
+        : 'This replay did not change momentum. Compare the expected and actual output; your cleared record stays intact.');
     }
     check.disabled = false;
   };
-  reset.onclick = () => {
+  if (bossButton) bossButton.onclick = () => {
+    if (!editor || !repairLab) return;
+    if (bossMode) {
+      bossMode = false;
+      card.classList.remove('is-boss');
+      if (bossSnapshot) {
+        const restored = bossExit(saved, bossSnapshot);
+        bossSnapshot = null;
+        if (restored) {
+          editor.setValue(restored.code);
+          attempts = restored.attempts;
+          hintUsed = restored.hintUsed;
+          setConfidence(restored.confidence);
+          hint.open = restored.hintOpen;
+          if (saved && restored.saved) {
+            Object.assign(saved, restored.saved);
+            delete saved.bossBackup;
+          }
+          progress.labs[key] = saved;
+          updateAttempts();
+        }
+      }
+      bossButton.disabled = Boolean(saved?.bossCleared);
+      bossButton.textContent = saved?.bossCleared ? 'Boss cleared' : 'Boss rematch';
+      clearTriage();
+      clearCompilerBaseline(output);
+      editor.clearErrorLine?.();
+      output.className = 'book-lab-output';
+      output.textContent = 'Boss rematch left. Your previous solution and state are back.';
+      save();
+      return;
+    }
+    const currentCode = editor.getValue();
+    const entry = bossEntry({code: currentCode, attempts, hintUsed, confidence, hintOpen: hint.open, saved});
+    bossSnapshot = entry.snapshot;
+    bossMode = true;
+    attempts = entry.attempts;
+    hintUsed = entry.hintUsed;
+    setConfidence(entry.confidence);
+    if (saved) {
+      Object.assign(saved, {code: entry.snapshot.code, bossBackup: entry.backup, attempts: 0, hintUsed: false, confidence: ''});
+    }
+    updateAttempts();
     editor.setValue(section.starter);
-    if (key) progress.labs[key] = {...(progress.labs[key] || {}), code: section.starter};
+    hint.open = false;
+    clearTriage();
+    card.classList.add('is-boss');
+    bossButton.textContent = 'Boss rematch active';
+    clearCompilerBaseline(output);
+    editor.clearErrorLine?.();
+    output.className = 'book-lab-output';
+    output.textContent = 'Boss rematch: starter restored. No hints, no scouting, one clean pass.';
+    save();
+  };
+  reset.onclick = () => {
+    if (!editor) return;
+    editor.setValue(section.starter);
+    attempts = 0;
+    hintUsed = false;
+    setConfidence('');
+    clearTriage();
+    if (saved) {
+      Object.assign(saved, {code: section.starter, ...(repairLab ? {attempts: 0, hintUsed: false, confidence: ''} : {})});
+    }
+    updateAttempts();
+    clearCompilerBaseline(output);
+    editor.clearErrorLine?.();
     output.className = 'book-lab-output';
     output.textContent = 'Starter restored. Make one change and run it.';
     save();
@@ -483,7 +1260,9 @@ function sectionNode(section, lesson = null, sectionIndex = -1) {
     openButton.className = 'text-button';
     openButton.textContent = 'Open in editor';
     openButton.onclick = () => {
-      notebook?.open(section.code, `${activeLesson?.title || 'Lesson'} · ${section.caption || 'example'}`, section.language || course || 'javascript');
+      ensureNotebook()
+        .then(instance => instance.open(section.code, `${activeLesson?.title || 'Lesson'} · ${section.caption || 'example'}`, section.language || course || 'javascript'))
+        .catch(() => toast('The notebook could not load. Refresh and try again.'));
     };
     const readOnly = document.createElement('span');
     readOnly.className = 'lesson-language-note';
@@ -504,13 +1283,19 @@ function sectionNode(section, lesson = null, sectionIndex = -1) {
     figure.append(bar, pre, caption, output);
     run.onclick = async () => {
       run.disabled = true;
+      clearCompilerBaseline(output);
       output.textContent = 'Running…';
       output.classList.remove('error');
       const result = await runProgram(section.language || course || 'javascript',section.code);
-      output.textContent = result.ok
-        ? [result.output, result.value && result.value !== 'undefined' ? `⇒ ${result.value}` : ''].filter(Boolean).join('\n') || '(no output)'
-        : `${result.error || 'The snippet failed.'}${result.output ? `\n${result.output}` : ''}`;
+      const language = section.language || course || 'javascript';
+      if (result.ok) output.textContent = [result.output, result.value && result.value !== 'undefined' ? `⇒ ${result.value}` : ''].filter(Boolean).join('\n') || '(no output)';
+      else {
+        const baseline = applyCompilerBaseline(output, result, language);
+        if (!baseline) output.textContent = `${displayErrorText(result) || result.error || 'The snippet failed.'}${result.output ? `\n${result.output}` : ''}`;
+        if (baseline) revealCompilerNode(output);
+      }
       output.classList.toggle('error', !result.ok);
+      appendFailureCard(output, result, section.code, section.language || course || 'javascript');
       run.disabled = false;
     };
     return figure;
@@ -607,7 +1392,13 @@ function practiceNode(lesson) {
   const link = document.createElement('a');
   link.className = 'pill-button';
   link.textContent = 'Open the challenge →';
-  link.href = 'problems-v2.html?' + new URLSearchParams({ p: lesson.problem, mode: 'problem', language: lesson.language || lessonLanguage });
+  link.href = 'problems-v2.html?' + new URLSearchParams({
+    p: lesson.problem,
+    mode: 'problem',
+    language: lesson.language || lessonLanguage,
+    // Practice uses this to offer a one-click return to the lesson.
+    fromLesson: lesson.id
+  });
   card.append(eyebrow, title, text, link);
   return card;
 }
@@ -642,7 +1433,7 @@ function masteryStages() {
         problemSlugs: Array.isArray(stage.problemSlugs) && stage.problemSlugs.length
           ? stage.problemSlugs
           : lessonIds.map(id => byId.get(id)?.problem).filter(Boolean),
-        href: firstLesson ? `./learn.html?${new URLSearchParams({lesson: firstLesson, language: track.language || lessonLanguage})}` : '',
+        href: firstLesson ? `./learn.html?${new URLSearchParams({lesson: firstLesson, language: isLearningTrack(track) ? 'javascript' : (track.language || lessonLanguage)})}` : '',
         attempts,
         cards
       };
@@ -693,6 +1484,8 @@ function renderLesson() {
   recallDeck = null;
   traceWalkthrough?.destroy();
   traceWalkthrough = null;
+  momentumHost = null;
+  momentumSignatureValue = '';
   main.replaceChildren();
   if (workbench) workbench.replaceChildren();
   if (!lesson) return;
@@ -701,9 +1494,15 @@ function renderLesson() {
   const top = document.createElement('div');
   top.className = 'lesson-top';
   const track = trackById.get(lesson.track);
+  const learningPath = isLearningTrack(track);
+  // The Learning to Learn checkpoints are reflective JavaScript comments, not
+  // translations of a coding lesson. A language query string must not turn the
+  // editor into an empty shell.
+  if (learningPath && lessonLanguage !== 'javascript') lessonLanguage = 'javascript';
   const crumb = document.createElement('span');
   crumb.className = 'crumb';
-  crumb.textContent = `${track?.title || 'Lesson'} / Lesson ${ordered.indexOf(lesson) + 1} of ${ordered.length}`;
+  const pathSequence = lessonSequence(lesson);
+  crumb.textContent = `${track?.title || 'Lesson'} / Lesson ${pathSequence.indexOf(lesson) + 1} of ${pathSequence.length}`;
   const level = document.createElement('span');
   level.className = `chip chip--${lesson.level === 'beginner' ? 'easy' : lesson.level === 'advanced' ? 'hard' : 'medium'}`;
   level.textContent = lesson.level;
@@ -711,6 +1510,13 @@ function renderLesson() {
   minutes.className = 'chip chip--muted';
   minutes.textContent = `${lesson.minutes} min`;
   top.append(crumb, level, minutes);
+  if (learningPath) {
+    const lab = document.createElement('a');
+    lab.className = 'chip chip--muted lesson-lab-chip';
+    lab.href = './learning-lab.html';
+    lab.textContent = 'Learning Lab →';
+    top.append(lab);
+  }
   if (progress.completed[draftId(lesson.id)]) {
     const done = document.createElement('span');
     done.className = 'chip chip--easy';
@@ -735,40 +1541,55 @@ function renderLesson() {
   const languagePicker=document.createElement('select');languagePicker.setAttribute('aria-label','Lesson language');languageOptions(languagePicker,lessonLanguage);
   if(track?.language && Object.hasOwn(languages,track.language)){languagePicker.value=track.language;languagePicker.disabled=true;languageBar.title='This path runs in '+languages[track.language]+'.';}
   languagePicker.onchange=()=>{saveDraft();lessonLanguage=languagePicker.value;const url=new URL(location.href);url.searchParams.set('language',lessonLanguage);url.searchParams.delete('course');history.replaceState(null,'',url);renderSidebar();renderProgress();renderLesson();};
-  languageBar.append(languagePicker);main.append(top, title, summary,languageBar, objectives);
+  languageBar.append(languagePicker);
+  if (learningPath) main.append(top, title, summary, objectives);
+  else main.append(top, title, summary, languageBar, objectives);
 
-  const constellationHost = document.createElement('div');
-  constellationHost.className = 'lesson-constellation-host';
-  main.append(constellationHost);
-  conceptConstellation = mountConceptConstellation(constellationHost, {
-    concepts,
-    lessons,
-    currentLesson: lesson,
-    getCompletedIds: () => completedLessonIds(progress)
-  });
+  // Learning to Learn is reading-first. Its authored notes should be the first
+  // thing after the orientation, not a collapsed appendix below the practice
+  // boards.
+  const walkthrough=document.createElement('details');walkthrough.className='lesson-walkthrough';
+  const walkthroughTitle=document.createElement('summary');
+  if (learningPath) {
+    walkthrough.open = true;
+    walkthroughTitle.textContent = 'Lesson notes and practice';
+    walkthrough.append(walkthroughTitle);
+    main.append(walkthrough);
+  } else {
+    walkthroughTitle.textContent='Worked examples and quiz · ' + (languages[lesson.language] || 'Code');
+    walkthrough.append(walkthroughTitle);
+    // Reading-first paths show the concept, worked example, trace, quiz, and
+    // recall before the practice handoff. The content pack carries the flag.
+    if (track?.notesFirst) walkthrough.open = true;
+  }
+
+  // The constellation maps programming concepts, so it would be noise on the
+  // Learning to Learn path. Keep the reading surface focused there.
+  if (track?.language !== 'learning') {
+    const constellationHost = document.createElement('div');
+    constellationHost.className = 'lesson-constellation-host';
+    main.append(constellationHost);
+    conceptConstellation = mountConceptConstellation(constellationHost, {
+      concepts,
+      lessons,
+      currentLesson: lesson,
+      getCompletedIds: () => completedLessonIds(progress)
+    });
+  }
 
   // The Script Board's drag-and-drop formula, applied to the lesson at hand.
   // Core lessons and SDK-authored tutorials share the board, but keep separate
   // persisted rituals so switching surfaces never overwrites a learner's plan.
   const recallHost = document.createElement('div');
   recallHost.className = 'lesson-recall-deck';
-  const lessonIndex = ordered.indexOf(lesson);
-  const nextLesson = ordered[lessonIndex + 1];
+  const sequence = lessonSequence(lesson);
+  const lessonIndex = sequence.indexOf(lesson);
+  const nextLesson = sequence[lessonIndex + 1];
   const nextRecall = nextLesson ? {
     href: './learn.html?' + new URLSearchParams({lesson: nextLesson.id, language: lessonLanguage}),
     label: `Next: ${nextLesson.title}`
   } : null;
-  recallDeck = mountRecallDeck(recallHost, {
-    lessons,
-    cards: recallCards,
-    tracks: curriculum.tracks,
-    scope: 'completed',
-    completedIds: completedLessonIds(progress),
-    priorityLessonId: lesson.id,
-    language: lessonLanguage,
-    contextLabel: 'your lessons',
-    next: nextRecall
-  });
+  recallHost.innerHTML = '<p class="recall-deck-loading" role="status">Loading your memory loop…</p>';
   main.append(recallHost);
 
   const loopHost = document.createElement('div');
@@ -780,13 +1601,48 @@ function renderLesson() {
   main.append(loopHost);
 
   const recallRequested = new URLSearchParams(location.search).get('recall') === '1';
+  let recallLoadStarted = false;
+  const loadRecallDeck = async () => {
+    if (recallLoadStarted) return;
+    recallLoadStarted = true;
+    try {
+      const { recallCards: cards } = await import('./content/recall-index.js');
+      if (!recallHost.isConnected) return;
+      if (!recallCards.length) recallCards.push(...cards);
+      recallDeck = mountRecallDeck(recallHost, {
+        lessons,
+        cards: recallCards,
+        tracks: curriculum.tracks,
+        scope: 'completed',
+        completedIds: completedLessonIds(progress),
+        priorityLessonId: lesson.id,
+        language: lessonLanguage,
+        contextLabel: 'your lessons',
+        next: nextRecall
+      });
+      learningLoop?.next?.refresh?.();
+      learningLoop?.map?.refresh?.();
+      if (recallRequested) {
+        recallDeck?.start();
+        const url = new URL(location.href);
+        url.searchParams.delete('recall');
+        history.replaceState(null, '', url);
+      }
+    } catch {
+      recallHost.textContent = 'The recall deck could not load. Refresh to try again.';
+    }
+  };
   if (recallRequested) {
-    requestAnimationFrame(() => {
-      recallDeck?.start();
-      const url = new URL(location.href);
-      url.searchParams.delete('recall');
-      history.replaceState(null, '', url);
-    });
+    setTimeout(loadRecallDeck, 0);
+  } else if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadRecallDeck();
+    }, {rootMargin: '280px'});
+    observer.observe(recallHost);
+  } else {
+    setTimeout(loadRecallDeck, 1200);
   }
 
   const studyHost=document.createElement('div');
@@ -815,10 +1671,14 @@ function renderLesson() {
     const exercise=document.createElement('p');exercise.textContent=concept[2];
     panel.append(heading,explanation,exercise);main.append(panel);
   }
+  if(isRustlingsLesson(lesson)){
+    momentumHost=momentumPanel();
+    momentumSignatureValue=momentumSignature(rustlingsMomentum());
+    main.append(momentumHost);
+    startMomentumClock();
+  }
   const visual=lessonLanguage==='go' && goVisual(lesson.id);
   if(visual)main.append(visual);
-  const walkthrough=document.createElement('details');walkthrough.className='lesson-walkthrough';
-  const walkthroughTitle=document.createElement('summary');walkthroughTitle.textContent='Worked examples and quiz · ' + (languages[lesson.language] || 'Code');walkthrough.append(walkthroughTitle);
   for (const [sectionIndex, section] of (lesson.sections || []).entries()) {
     const node=sectionNode(section, lesson, sectionIndex);if(node)walkthrough.append(node);
   }
@@ -832,13 +1692,16 @@ function renderLesson() {
       main.append(native);
     }
   }
-  main.append(walkthrough);
+  if (!learningPath) main.append(walkthrough);
 
   const traceConfig = walkthroughFor(lesson);
   if (traceConfig && lessonLanguage === 'javascript') {
     const traceHost = document.createElement('div');
     main.append(traceHost);
-    traceWalkthrough = mountTraceWalkthrough(traceHost, {lesson, config: traceConfig, language: lessonLanguage});
+    import('./trace-walkthrough.js').then(({mountTraceWalkthrough}) => {
+      if (!traceHost.isConnected || activeLesson !== lesson) return;
+      traceWalkthrough = mountTraceWalkthrough(traceHost, {lesson, config: traceConfig, language: lessonLanguage});
+    }).catch(() => {});
   }
 
   const practice = practiceNode(lesson);
@@ -925,6 +1788,7 @@ function checkpointNode(lesson) {
   run.className = 'run';
   run.textContent = 'Run & check';
   run.dataset.coreRun = '';
+  run.disabled = true;
   const hint = document.createElement('button');
   hint.type = 'button';
   hint.className = 'text-button';
@@ -984,8 +1848,9 @@ function checkpointNode(lesson) {
   body.append(languageNote, workspace, guideHost, actions, hints, solutionBox);
   card.append(head, body);
 
-  function mountCheckpoint() {
+  async function mountCheckpoint() {
     if (!editorHost.isConnected) return;
+    const token = ++checkpointMountToken;
     languageNote.textContent = nativeCheckpoint ? '' : lessonLanguageNotes[lesson.id]?.[lessonLanguage] || '';
     if(!nativeCheckpoint && lessonLanguage!=='javascript')languageNote.textContent=[languageNote.textContent, selectedSolution() ? 'Use Show solution to inspect a complete reference in this language. Write your own version in the editor.' : 'Write a solution in this language. The JavaScript walkthrough provides the input data.'].filter(Boolean).join(' ');
     languageNote.hidden = !languageNote.textContent;
@@ -997,7 +1862,21 @@ function checkpointNode(lesson) {
     solution.textContent = 'Show solution';
     // The workbench is a focused, boot.dev-style code rail. A lean editor keeps
     // the lesson visible and avoids stacking the full value/insight workspace
-    // inside a narrow column.
+    // inside a narrow column. The editor, completion index and tracer are
+    // imported only after the workbench becomes visible.
+    let createEditor, completeWithRuntime, guideFor, inferContext;
+    try {
+      [{createEditor}, {completeWithRuntime}, {guideFor}, {inferContext}] = await Promise.all([
+        loadEditorModule(),
+        import('./shared-completion.js'),
+        import('./js-methods.js'),
+        import('../src/inference.js')
+      ]);
+    } catch {
+      result.textContent = 'The editor could not load. Refresh and try again.';
+      return;
+    }
+    if (token !== checkpointMountToken || !editorHost.isConnected) return;
     checkpointEditor = createEditor(editorHost, {language:lessonLanguage,surface:'popout',
       value: progress.drafts[draftId(lesson.id)] ?? starterFor(),
       label: `${lesson.title} checkpoint editor`,
@@ -1026,6 +1905,8 @@ function checkpointNode(lesson) {
         saveDraft();
       }
     });
+    run.disabled = false;
+    publishBrainState({kind:'start',code:checkpointEditor?.getValue() || '',title:lesson.title+' · checkpoint',output:{prompt:checkpoint.prompt,expected:checkpoint.expect},host:resultPanel});
   }
   language.onchange = () => {
     saveDraft();
@@ -1033,10 +1914,12 @@ function checkpointNode(lesson) {
     const url=new URL(location.href);url.searchParams.set('language',lessonLanguage);url.searchParams.delete('course');history.replaceState(null,'',url);
     renderSidebar();renderProgress();renderLesson();
   };
-  // Mount after the card is inserted into the workbench, but without waiting
-  // for a paint. This keeps the checkpoint ready even when Learn is opened in
-  // a background tab, where requestAnimationFrame is paused.
-  queueMicrotask(()=>{mountCheckpoint();publishBrainState({kind:'start',code:checkpointEditor?.getValue() || '',title:lesson.title+' · checkpoint',output:{prompt:checkpoint.prompt,expected:checkpoint.expect},host:resultPanel});});
+  // On phones the workbench is hidden until the Code tab opens. Wait for it to
+  // become visible instead of downloading the editor for a panel nobody sees.
+  const workbench = $('#learn-workbench');
+  queueMicrotask(() => whenVisible(workbench, mountCheckpoint, {
+    when: () => window.matchMedia('(min-width: 821px)').matches || document.body.dataset.learnTab === 'code'
+  }));
 
   let previousAttempt = null;
 
@@ -1060,6 +1943,8 @@ function checkpointNode(lesson) {
     previousAttempt = null;
     checkpointReplay?.reset();
     resultPanel.classList.remove('has-replay');
+    clearCompilerBaseline(result);
+    checkpointEditor?.clearErrorLine?.();
     result.className = 'checkpoint-result';
     result.textContent = '';
   };
@@ -1071,6 +1956,8 @@ function checkpointNode(lesson) {
     if (!checkpointEditor) return;
     run.disabled = true;
     status.textContent = 'Running in a fresh worker…';
+    clearCompilerBaseline(result);
+    checkpointEditor?.clearErrorLine?.();
     result.className = 'checkpoint-result';
     result.textContent = '';
     checkpointReplay?.reset();
@@ -1078,6 +1965,7 @@ function checkpointNode(lesson) {
     const code = checkpointEditor.getValue();
     let recorded;
     try {
+      const {recordExecution} = await import('./record-trace.js');
       recorded = await recordExecution(null, lessonLanguage, code);
     } catch (error) {
       recorded = {source: code, output: '', error: error?.message || String(error), trace: null};
@@ -1098,18 +1986,22 @@ function checkpointNode(lesson) {
       status.textContent = '';
       result.className = 'checkpoint-result fail';
       result.textContent = `${errorText}${output ? `\n\nOutput:\n${output}` : ''}`;
-      checkpointReplay?.show({
-        expect: checkpoint.expect,
-        output,
-        trace: recorded?.trace,
-        source: recorded?.source || code,
-        passed: false,
-        milestone: '',
-        error: errorText
-      });
-      resultPanel.classList.add('has-replay');
+      // A compiler diagnostic is the complete explanation. Do not stack the
+      // expected/actual replay panel on top of rustc's own source frame.
+      if (!recorded?.compilerFailure) {
+        checkpointReplay?.show({
+          expect: checkpoint.expect,
+          output,
+          trace: recorded?.trace,
+          source: recorded?.source || code,
+          passed: false,
+          milestone: '',
+          error: errorText
+        });
+        resultPanel.classList.add('has-replay');
+      }
       run.disabled = false;
-      publishBrainState({kind:'error',code,output:{error:errorText,output,expected:checkpoint.expect},title:lesson.title+' checkpoint',host:resultPanel});
+      publishBrainState({kind:'error',code,output:{error:errorText,output,expected:checkpoint.expect},title:lesson.title+' checkpoint',compilerFailure:Boolean(recorded?.compilerFailure),host:resultPanel});
       return;
     }
     const passed = comparison(checkpoint.expect || { kind: 'self' }, output);
@@ -1189,9 +2081,11 @@ function saveDraft() {
 }
 
 function footerNode(lesson) {
-  const index = ordered.indexOf(lesson);
-  const previous = ordered[index - 1];
-  const next = ordered[index + 1];
+  const sequence = lessonSequence(lesson);
+  const index = sequence.indexOf(lesson);
+  const previous = sequence[index - 1];
+  const next = sequence[index + 1];
+  const track = trackById.get(lesson.track);
   const foot = document.createElement('nav');
   foot.className = 'lesson-foot';
   if (previous) {
@@ -1209,6 +2103,33 @@ function footerNode(lesson) {
     button.textContent = `Next: ${next.title} →`;
     button.onclick = () => openLesson(next.id);
     foot.append(button);
+  } else {
+    const exit = pathExit(curriculum.tracks, track);
+    if (exit?.type === 'track') {
+      const first = byId.get(exit.lessonId);
+      if (first) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'pill-button next';
+        button.textContent = `Next path: ${exit.track.title} →`;
+        button.onclick = () => openLesson(first.id);
+        foot.append(button);
+      }
+    } else if (exit?.type === 'lab') {
+      const lab = document.createElement('a');
+      lab.className = 'pill-button next';
+      lab.href = './learning-lab.html#focus-lab';
+      lab.textContent = 'Finish in the Learning Lab →';
+      foot.append(lab);
+    } else if (exit?.type === 'complete') {
+      // The final programming path should end with an action, not a blank
+      // footer. The path browser is the review surface for the whole trail.
+      const review = document.createElement('a');
+      review.className = 'pill-button next';
+      review.href = './learning-paths.html?' + new URLSearchParams({ path: track.id });
+      review.textContent = 'Review the full path →';
+      foot.append(review);
+    }
   }
   return foot;
 }
@@ -1219,6 +2140,7 @@ function setLearnTab(tab) {
   for (const button of document.querySelectorAll('button[data-learn-tab]')) {
     button.setAttribute('aria-selected', String(button.dataset.learnTab === next));
   }
+  if (next === 'code') retryDeferredMounts();
 }
 
 function openPathModal() {
@@ -1317,6 +2239,7 @@ async function openLesson(id) {
   else if (previousTrackLanguage) lessonLanguage = 'javascript';
   activeId = id;
   activeLesson = lesson;
+  applyRustAtlasVisibility(atlasLink, trackById.get(lesson.track));
   focusSnippet = null;
   progress.lastId = id;
   lastCheck = '';
@@ -1364,12 +2287,17 @@ const coach = lazyCoach({
   }
 });
 
-notebook = createNotebook({
-  onAsk: ({ title }) => {
-    coach.open();
-    coach.ask(`Explain this notebook example ("${title}") in plain language, then ask me one question about it.`);
-  }
-});
+async function ensureNotebook() {
+  if (notebook) return notebook;
+  const {createNotebook} = await import('./notebook.js');
+  notebook = createNotebook({
+    onAsk: ({ title }) => {
+      coach.open();
+      coach.ask(`Explain this notebook example ("${title}") in plain language, then ask me one question about it.`);
+    }
+  });
+  return notebook;
+}
 initLibrary({
   getEditor: () => (notebook && notebook.isOpen() ? notebook.getEditor() : checkpointEditor)
 });

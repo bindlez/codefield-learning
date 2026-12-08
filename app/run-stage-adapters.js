@@ -325,8 +325,11 @@ export function mountPlaygroundStage(options = {}) {
       paint('fail', text);
       selectPane('output');
     },
-    showOutput() {
+    showOutput({reveal = true} = {}) {
       selectPane('output');
+      // Compiler reveal moves to the diagnostic heading itself. Skipping this
+      // generic runner scroll avoids a second, later scroll racing it.
+      if (!reveal) return;
       // On phones the diagnostic was a full-width row; once it clears, the
       // output can land above the current scroll position. Bring the run
       // result back into view for the person who asked to run it.

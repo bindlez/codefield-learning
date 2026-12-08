@@ -3,17 +3,31 @@ import {
   defineContentPack,
   readContentPack
 } from './content-sdk.js';
+import {
+  LEARNING_PACK_FORMAT,
+  defineLearningPack,
+  readLearningPack,
+  toContentPack
+} from './learning-pack.js';
 
 /** Parse a normalized pack or the plain authoring object used in the SDK docs. */
 export function parseContentPackDraft(source) {
-  let value;
-  try {
-    value = JSON.parse(String(source ?? ''));
-  } catch (error) {
-    throw new TypeError('Content pack is not valid JSON: ' + error.message);
+  let value = source;
+  if (typeof source === 'string') {
+    try {
+      value = JSON.parse(source);
+    } catch (error) {
+      throw new TypeError('Content pack is not valid JSON: ' + error.message);
+    }
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new TypeError('Content pack must be a JSON object.');
+  }
+  // Open Learning Pack files are the universal interchange format. Convert
+  // them to the native content pack so the existing preview keeps working.
+  if (value.format === LEARNING_PACK_FORMAT) return toContentPack(readLearningPack(value));
+  if (value.format === undefined && value.problemSets !== undefined) {
+    return toContentPack(defineLearningPack(value));
   }
   // A serialized pack carries its own format/version. Raw authoring objects
   // from the SDK guide do not, so normalize those through the same validator.

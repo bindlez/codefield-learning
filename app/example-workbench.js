@@ -1,5 +1,6 @@
 import {createEditor} from './workspace-editor.js';
 import {runProgram} from './languages.js';
+import {renderRunOutput} from './run-output.js';
 
 export function exampleWorkbench(parent, language, topic) {
   const host = document.createElement('div');
@@ -32,10 +33,14 @@ export function exampleWorkbench(parent, language, topic) {
     if(remote && !confirm('Send this example to the online '+language+' runner?'))return;
     controller=new AbortController();
     run.disabled=true;
+    editor.clearErrorLine?.();
     output.textContent='Running…';
     try{
       const result=await runProgram(language,editor.getValue(),{signal:controller.signal});
-      output.textContent=[result.output,result.stderr,result.error,result.value].filter(v=>v!=null && v!=='' && v!=='undefined').join('\n') || '(no output)';
+      renderRunOutput(output,result,{language,onBaseline:baseline=>{
+        if(baseline?.line)editor.showErrorLine?.(baseline.line);
+      }});
+      if(result.ok)editor.clearErrorLine?.();
     }catch(error){output.textContent=error.message}
     finally{run.disabled=false}
   };

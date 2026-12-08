@@ -101,6 +101,7 @@ The shipped Content SDK paths use language-specific problem maps:
 - `app/content/rust-path.js` — ownership, data modeling, iterators, `Result`, traits, lifetimes, tests, and concurrency.
 - `app/content/rust-mastery-path.js` — 30 missions from the toolchain to unsafe code, performance, architecture, a parser, and a CLI capstone, each with a graded problem.
 - `app/content/go-path.js` — packages, errors, slices, interfaces, generics, testing, concurrency, HTTP JSON, and a CLI capstone.
+- `app/content/go-deep-path.js` — the 36-seminar, 72-problem Go: The Deep Path course, with six primary and six challenge problems per stage.
 
 Each problem declares its `language`, ships a starter in `snippets`, and ships a reference solution in `solutions`. Practice uses the selected language to choose both. The browser-friendly Rust and Go harnesses use the same problem contract.
 
@@ -124,6 +125,8 @@ The language-path test compiles and runs Rust and Go examples and problem soluti
 ```bash
 node --test tests/content-language-paths.test.js
 node --test tests/rust-mastery.test.js
+node --test tests/rust-deep.test.js
+node --test tests/go-deep.test.js
 ```
 
 Tests skip the compiler checks when the toolchain is unavailable; structural validation still runs everywhere.

@@ -6,6 +6,9 @@ export const curriculumIndex = {
       "title": "The Ruby path",
       "blurb": "From the first puts to a small program with objects, modules, tests, and a web-shaped response.",
       "language": "ruby",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "",
       "lessonIds": [
         "ruby-hello",
         "ruby-strings",
@@ -31,6 +34,7 @@ export const curriculumIndex = {
         {
           "title": "First values",
           "summary": "Output, strings, numbers, arrays, and hashes.",
+          "goal": "",
           "lessonIds": [
             "ruby-hello",
             "ruby-strings",
@@ -49,6 +53,7 @@ export const curriculumIndex = {
         {
           "title": "Objects and blocks",
           "summary": "Methods, enumerables, classes, modules, and exceptions.",
+          "goal": "",
           "lessonIds": [
             "ruby-methods-blocks",
             "ruby-enumerables",
@@ -65,6 +70,7 @@ export const curriculumIndex = {
         {
           "title": "Working like a Rubyist",
           "summary": "Files, gems, tests, and a capstone.",
+          "goal": "",
           "lessonIds": [
             "ruby-files",
             "ruby-gems",
@@ -81,6 +87,7 @@ export const curriculumIndex = {
         {
           "title": "Production Ruby",
           "summary": "Closures, lazy pipelines, error boundaries, JSON and file boundaries, metaprogramming, and queues.",
+          "goal": "",
           "lessonIds": [
             "ruby-blocks-procs",
             "ruby-lazy-enumerables",
@@ -105,6 +112,9 @@ export const curriculumIndex = {
       "title": "Ruby Mastery",
       "blurb": "Thirty 80-minute missions from the REPL to a live Sinatra app, with an editable Book Lab, retrieval practice, and a graded problem in every mission.",
       "language": "ruby",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "",
       "lessonIds": [
         "rm-01-repl",
         "rm-02-files",
@@ -141,6 +151,7 @@ export const curriculumIndex = {
         {
           "title": "Stage 1 · First contact",
           "summary": "The REPL, files, the web, strings, truth, arrays, and enumeration. Nine missions, 12 hours.",
+          "goal": "",
           "lessonIds": [
             "rm-01-repl",
             "rm-02-files",
@@ -167,6 +178,7 @@ export const curriculumIndex = {
         {
           "title": "Stage 2 · Data and transformation",
           "summary": "Math, time, regexes, hashes, methods, blocks, map, select, and reduce. Nine missions, 12 hours.",
+          "goal": "",
           "lessonIds": [
             "rm-10-math-time",
             "rm-11-regex",
@@ -193,6 +205,7 @@ export const curriculumIndex = {
         {
           "title": "Stage 3 · Objects and engineering",
           "summary": "Objects, classes, modules, exceptions, files, gems, tests, and a boss fight. Six missions, 8 hours.",
+          "goal": "",
           "lessonIds": [
             "rm-19-objects",
             "rm-20-classes",
@@ -213,6 +226,7 @@ export const curriculumIndex = {
         {
           "title": "Stage 4 · Web and capstone",
           "summary": "Shell tools, URLs, CLI/HTML, Sinatra, a web audit, and the final boss. Six missions, 8 hours.",
+          "goal": "",
           "lessonIds": [
             "rm-25-shell",
             "rm-26-urls",
@@ -237,6 +251,9 @@ export const curriculumIndex = {
       "title": "The Rails path",
       "blurb": "Follow a request from route to response, then build and ship a small CRUD app.",
       "language": "ruby",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "",
       "lessonIds": [
         "rails-request-lifecycle",
         "rails-routes-controllers",
@@ -254,6 +271,7 @@ export const curriculumIndex = {
         {
           "title": "Request to response",
           "summary": "MVC, routes, controllers, and ERB.",
+          "goal": "",
           "lessonIds": [
             "rails-request-lifecycle",
             "rails-routes-controllers",
@@ -268,6 +286,7 @@ export const curriculumIndex = {
         {
           "title": "Data and forms",
           "summary": "Migrations, models, CRUD, validations, and associations.",
+          "goal": "",
           "lessonIds": [
             "rails-migrations-models",
             "rails-crud-forms",
@@ -283,6 +302,7 @@ export const curriculumIndex = {
         {
           "title": "Ship it",
           "summary": "Authentication, tests, jobs, storage, and deployment.",
+          "goal": "",
           "lessonIds": [
             "rails-auth",
             "rails-testing",
@@ -301,6 +321,9 @@ export const curriculumIndex = {
       "title": "Rust quick start",
       "blurb": "A 12-lesson tour of the essentials. If you want the full course, Rust Mastery goes from installation to async, unsafe code, and two capstones.",
       "language": "rust",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "",
       "lessonIds": [
         "rust-first-steps",
         "rust-ownership",
@@ -319,6 +342,7 @@ export const curriculumIndex = {
         {
           "title": "Foundations and ownership",
           "summary": "Compile code, follow moves, model data, and match every case.",
+          "goal": "",
           "lessonIds": [
             "rust-first-steps",
             "rust-ownership",
@@ -335,6 +359,7 @@ export const curriculumIndex = {
         {
           "title": "Data and abstractions",
           "summary": "Use collections, iterator pipelines, Result, and traits to build reusable logic.",
+          "goal": "",
           "lessonIds": [
             "rust-collections",
             "rust-iterators-closures",
@@ -351,6 +376,7 @@ export const curriculumIndex = {
         {
           "title": "Systems and shipping",
           "summary": "Work with lifetimes, modules, threads, files, and a capstone that keeps the core testable.",
+          "goal": "",
           "lessonIds": [
             "rust-lifetimes-smart-pointers",
             "rust-modules-testing",
@@ -371,6 +397,9 @@ export const curriculumIndex = {
       "title": "Rust Mastery",
       "blurb": "Thirty missions that make ownership, lifetimes, traits, concurrency, and unsafe code feel inevitable instead of mysterious. Built around the compiler as a collaborator, with a lab, a retrieval card, and a graded problem in every mission.",
       "language": "rust",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "",
       "lessonIds": [
         "rsm-01-toolchain",
         "rsm-02-bindings",
@@ -407,6 +436,7 @@ export const curriculumIndex = {
         {
           "title": "Stage 1 · The compiler as a collaborator",
           "summary": "Toolchain, bindings, functions, ownership, borrowing, structs, enums, patterns, and modules. Nine missions, 12 hours.",
+          "goal": "",
           "lessonIds": [
             "rsm-01-toolchain",
             "rsm-02-bindings",
@@ -433,6 +463,7 @@ export const curriculumIndex = {
         {
           "title": "Stage 2 · Data and abstraction",
           "summary": "Collections, iterators, closures, traits, generics, lifetimes, errors, smart pointers, and tests. Nine missions, 12 hours.",
+          "goal": "",
           "lessonIds": [
             "rsm-10-collections",
             "rsm-11-iterators",
@@ -459,6 +490,7 @@ export const curriculumIndex = {
         {
           "title": "Stage 3 · Systems and engineering",
           "summary": "Crates, files and I/O, command-line tools, threads, Send and Sync, and async. Six missions, 8 hours.",
+          "goal": "",
           "lessonIds": [
             "rsm-19-crates",
             "rsm-20-io",
@@ -479,6 +511,7 @@ export const curriculumIndex = {
         {
           "title": "Stage 4 · Mastery and capstone",
           "summary": "Macros, unsafe code and FFI, performance, API design, a parser capstone, and a complete CLI capstone. Six missions, 8 hours.",
+          "goal": "",
           "lessonIds": [
             "rsm-25-macros",
             "rsm-26-unsafe",
@@ -499,10 +532,188 @@ export const curriculumIndex = {
       ]
     },
     {
+      "id": "rust-deep",
+      "title": "Rust: The Deep Path",
+      "blurb": "Thirty deep seminars from the first cargo command to a production-shaped interpreter and async service. Every seminar pairs a precise mental model with a runnable lab, a compiler error to read, free-recall practice, and a graded problem; every stage adds three challenge problems.",
+      "language": "rust",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "",
+      "lessonIds": [
+        "rsd-01-cargo",
+        "rsd-02-values",
+        "rsd-03-ownership",
+        "rsd-04-borrowing",
+        "rsd-05-shapes",
+        "rsd-06-collections",
+        "rsd-07-iterators",
+        "rsd-08-closures",
+        "rsd-09-generics",
+        "rsd-10-traits",
+        "rsd-11-lifetimes",
+        "rsd-12-errors",
+        "rsd-13-smart-pointers",
+        "rsd-14-modules",
+        "rsd-15-testing",
+        "rsd-16-io",
+        "rsd-17-threads",
+        "rsd-18-sync",
+        "rsd-19-async",
+        "rsd-20-unsafe",
+        "rsd-21-macros",
+        "rsd-22-advanced-traits",
+        "rsd-23-api-design",
+        "rsd-24-performance",
+        "rsd-25-lexer",
+        "rsd-26-interpreter",
+        "rsd-27-diagnostics",
+        "rsd-28-async-service",
+        "rsd-29-resilience",
+        "rsd-30-production"
+      ],
+      "stages": [
+        {
+          "title": "Stage 1 · The machine and the model",
+          "summary": "Cargo, values, functions, control flow, ownership, borrowing, structs, enums, and patterns. Five deep seminars that make the compiler’s questions predictable.",
+          "goal": "",
+          "lessonIds": [
+            "rsd-01-cargo",
+            "rsd-02-values",
+            "rsd-03-ownership",
+            "rsd-04-borrowing",
+            "rsd-05-shapes"
+          ],
+          "problemSlugs": [
+            "rsd-01-cargo-pipeline",
+            "rsd-02-integer-bounds",
+            "rsd-03-move-ledger",
+            "rsd-04-borrow-window",
+            "rsd-05-shape-registry",
+            "rsd-s1-token-budget",
+            "rsd-s1-slice-rotate",
+            "rsd-s1-enum-command"
+          ]
+        },
+        {
+          "title": "Stage 2 · Data and abstraction",
+          "summary": "Collections, iterators, closures, generics, and traits. Learn to shape data first, then choose the abstraction that makes the shape obvious.",
+          "goal": "",
+          "lessonIds": [
+            "rsd-06-collections",
+            "rsd-07-iterators",
+            "rsd-08-closures",
+            "rsd-09-generics",
+            "rsd-10-traits"
+          ],
+          "problemSlugs": [
+            "rsd-06-word-index",
+            "rsd-07-run-length",
+            "rsd-08-compose-pipeline",
+            "rsd-09-generic-median",
+            "rsd-10-trait-budget",
+            "rsd-s2-matrix-sums",
+            "rsd-s2-closure-cache",
+            "rsd-s2-dyn-registry"
+          ]
+        },
+        {
+          "title": "Stage 3 · Errors, ownership, architecture",
+          "summary": "Lifetimes, error design, smart pointers, modules, workspaces, and testing. The seminar where a program becomes a maintainable system.",
+          "goal": "",
+          "lessonIds": [
+            "rsd-11-lifetimes",
+            "rsd-12-errors",
+            "rsd-13-smart-pointers",
+            "rsd-14-modules",
+            "rsd-15-testing"
+          ],
+          "problemSlugs": [
+            "rsd-11-borrowed-split",
+            "rsd-12-config-errors",
+            "rsd-13-rc-tree",
+            "rsd-14-feature-api",
+            "rsd-15-test-plan",
+            "rsd-s3-error-chain",
+            "rsd-s3-shared-cache",
+            "rsd-s3-doc-example"
+          ]
+        },
+        {
+          "title": "Stage 4 · Systems and concurrency",
+          "summary": "I/O boundaries, threads, shared state, async, unsafe, FFI, and performance. Learn what the machine is doing under the safe abstraction.",
+          "goal": "",
+          "lessonIds": [
+            "rsd-16-io",
+            "rsd-17-threads",
+            "rsd-18-sync",
+            "rsd-19-async",
+            "rsd-20-unsafe"
+          ],
+          "problemSlugs": [
+            "rsd-16-path-report",
+            "rsd-17-thread-chunks",
+            "rsd-18-atomic-meter",
+            "rsd-19-async-retry",
+            "rsd-20-unsafe-slice",
+            "rsd-s4-channel-pipeline",
+            "rsd-s4-ffi-layout",
+            "rsd-s4-perf-dedup"
+          ]
+        },
+        {
+          "title": "Stage 5 · Expert Rust",
+          "summary": "Macros, advanced traits, typestate APIs, measured performance, and a lexer. The tools that separate code that compiles from code that lasts.",
+          "goal": "",
+          "lessonIds": [
+            "rsd-21-macros",
+            "rsd-22-advanced-traits",
+            "rsd-23-api-design",
+            "rsd-24-performance",
+            "rsd-25-lexer"
+          ],
+          "problemSlugs": [
+            "rsd-21-macro-assert",
+            "rsd-22-matrix-ops",
+            "rsd-23-typestate-builder",
+            "rsd-24-cache-friendly",
+            "rsd-25-tokenize",
+            "rsd-s5-gat-lending",
+            "rsd-s5-small-vec",
+            "rsd-s5-parser-preview"
+          ]
+        },
+        {
+          "title": "Stage 6 · Capstones",
+          "summary": "One connected expression-service capstone, built across five seminars: an interpreter, a diagnostics renderer, a transport-free service with an async transport sketch, a resilience policy, and a production CLI. The shared crate at examples/rust-deep-capstone carries the runnable version, and the integrated service problem composes the evaluator, diagnostics, and request limit end to end.",
+          "goal": "",
+          "lessonIds": [
+            "rsd-26-interpreter",
+            "rsd-27-diagnostics",
+            "rsd-28-async-service",
+            "rsd-29-resilience",
+            "rsd-30-production"
+          ],
+          "problemSlugs": [
+            "rsd-26-parser-expr",
+            "rsd-27-diagnostic-span",
+            "rsd-28-router",
+            "rsd-29-rate-limit",
+            "rsd-30-cli-flags",
+            "rsd-s6-interpreter",
+            "rsd-s6-service-state",
+            "rsd-s6-pipeline"
+          ]
+        }
+      ]
+    },
+    {
       "id": "go",
       "title": "The Go path",
       "blurb": "Build a reliable Go mental model, then use it for tests, concurrent work, and a small production-shaped command.",
       "language": "go",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "",
       "lessonIds": [
         "go-values",
         "go-functions-errors",
@@ -521,6 +732,7 @@ export const curriculumIndex = {
         {
           "title": "Foundations",
           "summary": "Packages, values, functions, errors, slices, maps, structs, and interfaces.",
+          "goal": "",
           "lessonIds": [
             "go-values",
             "go-functions-errors",
@@ -537,6 +749,7 @@ export const curriculumIndex = {
         {
           "title": "Idiomatic Go",
           "summary": "Pointers, type switches, text, generics, and tests that describe behavior.",
+          "goal": "",
           "lessonIds": [
             "go-pointers",
             "go-strings-runes",
@@ -553,6 +766,7 @@ export const curriculumIndex = {
         {
           "title": "Concurrency and delivery",
           "summary": "Goroutines, channels, context, shared state, HTTP JSON, and a CLI capstone.",
+          "goal": "",
           "lessonIds": [
             "go-goroutines",
             "go-context-sync",
@@ -564,6 +778,577 @@ export const curriculumIndex = {
             "go-count-positive",
             "go-parse-port",
             "go-count-errors"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "go-deep",
+      "title": "Go: The Deep Path",
+      "blurb": "Thirty-six deep seminars from the first go command to a tested, observable service. Every seminar pairs a precise mental model with runnable programs, a compile error to read, free-recall practice, a Book map, and a graded problem; every stage adds six challenge problems.",
+      "language": "go",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "",
+      "lessonIds": [
+        "god-01-toolchain",
+        "god-02-values",
+        "god-03-functions",
+        "god-04-control",
+        "god-05-errors",
+        "god-06-packages",
+        "god-07-arrays-slices",
+        "god-08-maps",
+        "god-09-strings",
+        "god-10-structs",
+        "god-11-interfaces",
+        "god-12-generics",
+        "god-13-pointers",
+        "god-14-composition",
+        "god-15-error-architecture",
+        "god-16-testing",
+        "god-17-modules",
+        "god-18-encoding",
+        "god-19-goroutines",
+        "god-20-channels",
+        "god-21-select",
+        "god-22-sync",
+        "god-23-context",
+        "god-24-concurrency-patterns",
+        "god-25-io",
+        "god-26-http",
+        "god-27-sql",
+        "god-28-cli",
+        "god-29-observability",
+        "god-30-build",
+        "god-31-reflection",
+        "god-32-unsafe",
+        "god-33-advanced-generics",
+        "god-34-performance",
+        "god-35-security",
+        "god-36-capstone"
+      ],
+      "stages": [
+        {
+          "title": "Stage 1 · The machine and the model",
+          "summary": "Toolchain, values, functions, control flow, errors, and packages. Six seminars that make the compiler and the runtime predictable before the data structures arrive.",
+          "goal": "",
+          "lessonIds": [
+            "god-01-toolchain",
+            "god-02-values",
+            "god-03-functions",
+            "god-04-control",
+            "god-05-errors",
+            "god-06-packages"
+          ],
+          "problemSlugs": [
+            "god-module-path",
+            "god-clamp-byte",
+            "god-repeat-text",
+            "god-fizz-count",
+            "god-safe-index",
+            "god-qualified-symbol",
+            "god-s1-rotate-left",
+            "god-s1-token-budget",
+            "god-s1-gcd",
+            "god-s1-isbn",
+            "god-s1-score-bucket",
+            "god-s1-binary-gap"
+          ]
+        },
+        {
+          "title": "Stage 2 · Data and abstraction",
+          "summary": "Arrays and slices, maps, strings, structs, interfaces, and generics. Learn to shape data first, then choose the abstraction that makes the shape obvious.",
+          "goal": "",
+          "lessonIds": [
+            "god-07-arrays-slices",
+            "god-08-maps",
+            "god-09-strings",
+            "god-10-structs",
+            "god-11-interfaces",
+            "god-12-generics"
+          ],
+          "problemSlugs": [
+            "god-compact-zeros",
+            "god-first-unique",
+            "god-rune-length",
+            "god-rect-area",
+            "god-shape-area",
+            "god-max-of",
+            "god-s2-pair-sum",
+            "god-s2-matrix-diagonal",
+            "god-s2-caesar",
+            "god-s2-mode",
+            "god-s2-chunk",
+            "god-s2-compress"
+          ]
+        },
+        {
+          "title": "Stage 3 · Architecture and evidence",
+          "summary": "Pointers, composition, error architecture, testing, modules, and encoding. The stage where a program becomes a system with boundaries you can defend.",
+          "goal": "",
+          "lessonIds": [
+            "god-13-pointers",
+            "god-14-composition",
+            "god-15-error-architecture",
+            "god-16-testing",
+            "god-17-modules",
+            "god-18-encoding"
+          ],
+          "problemSlugs": [
+            "god-swap-ends",
+            "god-describe-embedded",
+            "god-classify-error",
+            "god-pass-rate",
+            "god-canonical-import",
+            "god-json-kind",
+            "god-s3-dedupe",
+            "god-s3-quote",
+            "god-s3-semver-compare",
+            "god-s3-error-code",
+            "god-s3-validate-field",
+            "god-s3-merge-intervals"
+          ]
+        },
+        {
+          "title": "Stage 4 · Concurrency and ownership",
+          "summary": "Goroutines, channels, select, synchronization, context, and pipelines. Every goroutine gets an owner, every channel gets a closer, and every wait gets an exit.",
+          "goal": "",
+          "lessonIds": [
+            "god-19-goroutines",
+            "god-20-channels",
+            "god-21-select",
+            "god-22-sync",
+            "god-23-context",
+            "god-24-concurrency-patterns"
+          ],
+          "problemSlugs": [
+            "god-worker-chunks",
+            "god-channel-sum",
+            "god-select-first",
+            "god-transfer",
+            "god-deadline-class",
+            "god-pipeline-sum",
+            "god-s4-fan-in",
+            "god-s4-bounded-sum",
+            "god-s4-round-robin",
+            "god-s4-merge-results",
+            "god-s4-cancel-count",
+            "god-s4-retry-budget"
+          ]
+        },
+        {
+          "title": "Stage 5 · Services and operations",
+          "summary": "I/O, HTTP, SQL, CLI tools, observability, and builds. The boundary work that turns a correct program into something a team can run and diagnose.",
+          "goal": "",
+          "lessonIds": [
+            "god-25-io",
+            "god-26-http",
+            "god-27-sql",
+            "god-28-cli",
+            "god-29-observability",
+            "god-30-build"
+          ],
+          "problemSlugs": [
+            "god-line-count",
+            "god-status-class",
+            "god-sql-placeholders",
+            "god-flag-value",
+            "god-log-level",
+            "god-platform-tag",
+            "god-s5-csv-fields",
+            "god-s5-parse-duration",
+            "god-s5-header",
+            "god-s5-env-lookup",
+            "god-s5-bytes-human",
+            "god-s5-retry-after"
+          ]
+        },
+        {
+          "title": "Stage 6 · Expert Go and capstone",
+          "summary": "Reflection, unsafe, advanced generics, measured performance, security, and a capstone service. The final stage is about judgment: when to use the sharp tool, and how to prove it was worth it.",
+          "goal": "",
+          "lessonIds": [
+            "god-31-reflection",
+            "god-32-unsafe",
+            "god-33-advanced-generics",
+            "god-34-performance",
+            "god-35-security",
+            "god-36-capstone"
+          ],
+          "problemSlugs": [
+            "god-tag-name",
+            "god-byte-sum",
+            "god-iterator-sum",
+            "god-dedupe-sorted",
+            "god-constant-equal",
+            "god-route-status",
+            "god-s6-safe-path",
+            "god-s6-retry-plan",
+            "god-s6-json-escape",
+            "god-s6-shutdown-order",
+            "god-s6-token-bucket",
+            "god-s6-field-mask"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "learning-to-learn",
+      "title": "Learning to Learn",
+      "blurb": "Ten lessons on how learning actually works, with retrieval prompts, worked examples, myth checks, and a reflective checkpoint in every lesson.",
+      "language": "learning",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "",
+      "lessonIds": [
+        "ltl-01-loop",
+        "ltl-02-working-memory",
+        "ltl-03-attention",
+        "ltl-04-meaning",
+        "ltl-05-retrieval",
+        "ltl-06-spacing",
+        "ltl-07-interleaving",
+        "ltl-08-feedback",
+        "ltl-09-metacognition",
+        "ltl-10-system"
+      ],
+      "stages": [
+        {
+          "title": "Stage 1 · See the machine",
+          "summary": "Build a working model of attention, working memory, and the learning loop. Replace the habits that create fluency with the ones that create retrieval.",
+          "goal": "",
+          "lessonIds": [
+            "ltl-01-loop",
+            "ltl-02-working-memory",
+            "ltl-03-attention"
+          ],
+          "problemSlugs": []
+        },
+        {
+          "title": "Stage 2 · Make it stick",
+          "summary": "Encode with meaning, retrieve from memory, and return after a delay. The strongest evidence in learning science lives in this stage.",
+          "goal": "",
+          "lessonIds": [
+            "ltl-04-meaning",
+            "ltl-05-retrieval",
+            "ltl-06-spacing"
+          ],
+          "problemSlugs": []
+        },
+        {
+          "title": "Stage 3 · Make it transfer",
+          "summary": "Mix similar problems so you practise choosing, then build a feedback loop that turns errors into the next target.",
+          "goal": "",
+          "lessonIds": [
+            "ltl-07-interleaving",
+            "ltl-08-feedback"
+          ],
+          "problemSlugs": []
+        },
+        {
+          "title": "Stage 4 · Make it yours",
+          "summary": "Calibrate your confidence and design a weekly system that survives a bad day. This is where the course becomes a practice.",
+          "goal": "",
+          "lessonIds": [
+            "ltl-09-metacognition",
+            "ltl-10-system"
+          ],
+          "problemSlugs": []
+        }
+      ]
+    },
+    {
+      "id": "forge-line",
+      "title": "The Forge Line",
+      "blurb": "Five original problems that build one skill at a time: clamp a running state, remember the latest evidence, shrink a window, binary-search a capacity, then choose around a ring.",
+      "language": "javascript",
+      "notesFirst": true,
+      "catalog": true,
+      "capstone": "Forge a sixth problem of your own: write the statement, one hand trace, the invariant, a quiz, a runnable checkpoint with its reference solution, and the transfer sentence that sends a learner into the next idea.",
+      "lessonIds": [
+        "forge-line-keeper-lamp",
+        "forge-line-echo-window",
+        "forge-line-sunroom-span",
+        "forge-line-ferry-capacity",
+        "forge-line-ring-beacon"
+      ],
+      "stages": [
+        {
+          "title": "Stage 1 · Clamp before you count",
+          "summary": "Keep a running value inside its allowed range, then decide what that state means.",
+          "goal": "Write a loop whose invariant is true after every event, not just at the end.",
+          "lessonIds": [
+            "forge-line-keeper-lamp"
+          ],
+          "problemSlugs": [
+            "forge-keeper-lamp"
+          ]
+        },
+        {
+          "title": "Stage 2 · Remember the latest",
+          "summary": "Use a hash map to answer whether the same value has appeared close enough behind you.",
+          "goal": "Store the information the next comparison needs, and no more.",
+          "lessonIds": [
+            "forge-line-echo-window"
+          ],
+          "problemSlugs": [
+            "forge-echo-window"
+          ]
+        },
+        {
+          "title": "Stage 3 · Shrink the window",
+          "summary": "Maintain a contiguous window whose total stays inside a budget.",
+          "goal": "Grow the right edge, repair the left edge, and keep the best valid width.",
+          "lessonIds": [
+            "forge-line-sunroom-span"
+          ],
+          "problemSlugs": [
+            "forge-sunroom-span"
+          ]
+        },
+        {
+          "title": "Stage 4 · Search the capacity",
+          "summary": "Turn a yes-or-no packing check into a monotone predicate, then binary-search it.",
+          "goal": "Recognise when the answer is a threshold rather than an index.",
+          "lessonIds": [
+            "forge-line-ferry-capacity"
+          ],
+          "problemSlugs": [
+            "forge-ferry-capacity"
+          ]
+        },
+        {
+          "title": "Stage 5 · Choose around the ring",
+          "summary": "Solve a linear dynamic program, then handle a circular constraint by considering two cases.",
+          "goal": "Keep two candidate futures and combine them without revisiting every subset.",
+          "lessonIds": [
+            "forge-line-ring-beacon"
+          ],
+          "problemSlugs": [
+            "forge-ring-beacon"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rustlings-rebuilt",
+      "title": "Rustlings Rebuilt",
+      "blurb": "The modern take: 16 missions, 32 runnable labs, a compiler-error study and retrieval card in every mission, and a graded problem that applies the mission’s mechanics on a fresh surface (the judge checks observable behavior). It covers variables through threads, macros, smart pointers, and a capstone without treating any topic as a one-line exercise.",
+      "language": "rust",
+      "notesFirst": false,
+      "catalog": true,
+      "capstone": "Finish with a compiler-guided report tool: parse lines, reject malformed input, aggregate with maps, order the output, and prove the behavior with tests. The capstone is a composition of the whole path, not a new syntax lesson.",
+      "lessonIds": [
+        "rlm-01-first-contact",
+        "rlm-02-functions-flow",
+        "rlm-03-types-vectors",
+        "rlm-04-ownership",
+        "rlm-05-structs",
+        "rlm-06-enums-options",
+        "rlm-07-strings-modules",
+        "rlm-08-hashmaps",
+        "rlm-09-errors-conversions",
+        "rlm-10-generics-traits",
+        "rlm-11-lifetimes",
+        "rlm-12-tests-clippy",
+        "rlm-13-iterators",
+        "rlm-14-smart-pointers",
+        "rlm-15-threads-macros",
+        "rlm-16-capstone"
+      ],
+      "stages": [
+        {
+          "title": "Stage 1 · Fluency with the compiler",
+          "summary": "Bindings, functions, control flow, types, vectors, ownership, and borrowing. Four missions that turn diagnostics into a feedback loop.",
+          "goal": "Read a first diagnostic, make a small repair, and explain the type or ownership rule behind it.",
+          "lessonIds": [
+            "rlm-01-first-contact",
+            "rlm-02-functions-flow",
+            "rlm-03-types-vectors",
+            "rlm-04-ownership"
+          ],
+          "problemSlugs": [
+            "rlb-greet",
+            "rlb-clamp",
+            "rlb-running-total",
+            "rlb-longest-word"
+          ]
+        },
+        {
+          "title": "Stage 2 · Shape the data",
+          "summary": "Structs, enums, Option, strings, modules, and hash maps. Learn to model a domain before choosing the algorithm.",
+          "goal": "Represent alternatives and absence explicitly, keep APIs small, and choose the collection that fits the question.",
+          "lessonIds": [
+            "rlm-05-structs",
+            "rlm-06-enums-options",
+            "rlm-07-strings-modules",
+            "rlm-08-hashmaps"
+          ],
+          "problemSlugs": [
+            "rlb-shape-area",
+            "rlb-parse-port",
+            "rlb-normalize",
+            "rlb-word-count"
+          ]
+        },
+        {
+          "title": "Stage 3 · Failure and abstraction",
+          "summary": "Results, conversions, generics, traits, and lifetimes. Make failure part of the contract and abstraction part of the design.",
+          "goal": "Propagate a typed error, write one implementation for a family of types, and explain a borrowed return value.",
+          "lessonIds": [
+            "rlm-09-errors-conversions",
+            "rlm-10-generics-traits",
+            "rlm-11-lifetimes"
+          ],
+          "problemSlugs": [
+            "rlb-safe-divide",
+            "rlb-top-k",
+            "rlb-first-word"
+          ]
+        },
+        {
+          "title": "Stage 4 · Proof, systems, and shipping",
+          "summary": "Tests, Clippy habits, iterators, smart pointers, threads, macros, and the capstone. Move from code that compiles to code that can be trusted.",
+          "goal": "Prove behavior with tests, use a pipeline instead of manual state, and compose the whole path into a small tool.",
+          "lessonIds": [
+            "rlm-12-tests-clippy",
+            "rlm-13-iterators",
+            "rlm-14-smart-pointers",
+            "rlm-15-threads-macros",
+            "rlm-16-capstone"
+          ],
+          "problemSlugs": [
+            "rlb-test-median",
+            "rlb-even-squares",
+            "rlb-shared-total",
+            "rlb-parallel-sum",
+            "rlb-capstone-report"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rustlings-original",
+      "title": "Rustlings 6.5.0 · the official port",
+      "blurb": "The official Rustlings course, preserved: 25 topics, 94 upstream exercises, original hints, and a runnable editor lab for every test-based or program-based exercise. Three Clippy files are shown as source because this reader does not invoke Clippy.",
+      "language": "rust",
+      "notesFirst": false,
+      "catalog": false,
+      "capstone": "The three upstream quizzes are the original capstone. Re-solve them after the modern path and compare how much of the code you can now explain before changing it.",
+      "lessonIds": [
+        "rlo-00-intro",
+        "rlo-01-variables",
+        "rlo-02-functions",
+        "rlo-03-if",
+        "rlo-04-primitive-types",
+        "rlo-05-vecs",
+        "rlo-06-move-semantics",
+        "rlo-07-structs",
+        "rlo-08-enums",
+        "rlo-09-strings",
+        "rlo-10-modules",
+        "rlo-11-hashmaps",
+        "rlo-12-options",
+        "rlo-13-error-handling",
+        "rlo-14-generics",
+        "rlo-15-traits",
+        "rlo-16-lifetimes",
+        "rlo-17-tests",
+        "rlo-18-iterators",
+        "rlo-19-smart-pointers",
+        "rlo-20-threads",
+        "rlo-21-macros",
+        "rlo-22-clippy",
+        "rlo-23-conversions",
+        "rlo-24-quizzes"
+      ],
+      "stages": [
+        {
+          "title": "Stage 1 · Foundations",
+          "summary": "Intro, variables, functions, if, primitive types, and vectors. The original 24 exercises that establish the loop.",
+          "goal": "",
+          "lessonIds": [
+            "rlo-00-intro",
+            "rlo-01-variables",
+            "rlo-02-functions",
+            "rlo-03-if",
+            "rlo-04-primitive-types",
+            "rlo-05-vecs"
+          ],
+          "problemSlugs": [
+            "rlb-greet",
+            "rlb-clamp",
+            "rlb-running-total"
+          ]
+        },
+        {
+          "title": "Stage 2 · Ownership and data",
+          "summary": "Move semantics, structs, enums, strings, and modules. Eighteen exercises about who owns what and how a value is shaped.",
+          "goal": "",
+          "lessonIds": [
+            "rlo-06-move-semantics",
+            "rlo-07-structs",
+            "rlo-08-enums",
+            "rlo-09-strings",
+            "rlo-10-modules"
+          ],
+          "problemSlugs": [
+            "rlb-longest-word",
+            "rlb-shape-area",
+            "rlb-parse-port"
+          ]
+        },
+        {
+          "title": "Stage 3 · Collections and failure",
+          "summary": "Hash maps, Option, and error handling. Twelve exercises that make presence, absence, and failure explicit.",
+          "goal": "",
+          "lessonIds": [
+            "rlo-11-hashmaps",
+            "rlo-12-options",
+            "rlo-13-error-handling"
+          ],
+          "problemSlugs": [
+            "rlb-normalize",
+            "rlb-word-count",
+            "rlb-safe-divide"
+          ]
+        },
+        {
+          "title": "Stage 4 · Abstraction and evidence",
+          "summary": "Generics, traits, lifetimes, tests, and iterators. Eighteen exercises on reusable contracts and executable evidence.",
+          "goal": "",
+          "lessonIds": [
+            "rlo-14-generics",
+            "rlo-15-traits",
+            "rlo-16-lifetimes",
+            "rlo-17-tests",
+            "rlo-18-iterators"
+          ],
+          "problemSlugs": [
+            "rlb-top-k",
+            "rlb-parallel-sum",
+            "rlb-capstone-report"
+          ]
+        },
+        {
+          "title": "Stage 5 · Systems and synthesis",
+          "summary": "Smart pointers, threads, macros, Clippy, conversions, and the quizzes. The final 22 exercises connect the machinery to the rest of the language.",
+          "goal": "",
+          "lessonIds": [
+            "rlo-19-smart-pointers",
+            "rlo-20-threads",
+            "rlo-21-macros",
+            "rlo-22-clippy",
+            "rlo-23-conversions",
+            "rlo-24-quizzes"
+          ],
+          "problemSlugs": [
+            "rlb-greet",
+            "rlb-clamp",
+            "rlb-running-total",
+            "rlb-top-k",
+            "rlb-capstone-report"
           ]
         }
       ]
@@ -1693,6 +2478,336 @@ export const curriculumIndex = {
       "problem": "rsm-top-words"
     },
     {
+      "id": "rsd-01-cargo",
+      "track": "rust-deep",
+      "title": "Seminar 01 · Cargo is a laboratory, not a checkbox",
+      "summary": "Turn the toolchain into an instrument: understand every directory cargo creates, every profile it selects, and every command that can answer a question faster.",
+      "level": "beginner",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "trees-graphs",
+      "problem": "rsd-01-cargo-pipeline"
+    },
+    {
+      "id": "rsd-02-values",
+      "track": "rust-deep",
+      "title": "Seminar 02 · Values, functions, and the shape of memory",
+      "summary": "Choose widths and representations deliberately, write functions and control flow as expressions, and understand overflow, casts, constants, and layout instead of memorizing a type table.",
+      "level": "beginner",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "arrays-loops",
+      "problem": "rsd-02-integer-bounds"
+    },
+    {
+      "id": "rsd-03-ownership",
+      "track": "rust-deep",
+      "title": "Seminar 03 · Ownership is a resource plan",
+      "summary": "Follow every allocation from owner to drop, distinguish moves from copies and clones, and design function signatures that say who is responsible for a value.",
+      "level": "beginner",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "strings-regex",
+      "problem": "rsd-03-move-ledger"
+    },
+    {
+      "id": "rsd-04-borrowing",
+      "track": "rust-deep",
+      "title": "Seminar 04 · Borrowing is a proof about aliasing",
+      "summary": "Learn the one aliasing rule behind the borrow checker, use slices and reborrows fluently, and predict exactly when a borrow ends under non-lexical lifetimes.",
+      "level": "beginner",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "strings-regex",
+      "problem": "rsd-04-borrow-window"
+    },
+    {
+      "id": "rsd-05-shapes",
+      "track": "rust-deep",
+      "title": "Seminar 05 · Structs, enums, and invariants you cannot forget",
+      "summary": "Model data with named fields and payload variants, attach behaviour through receivers, and use the type system to make invalid combinations hard to construct.",
+      "level": "beginner",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rsd-05-shape-registry"
+    },
+    {
+      "id": "rsd-06-collections",
+      "track": "rust-deep",
+      "title": "Seminar 06 · Collections are a choice about queries",
+      "summary": "Choose Vec, String, HashMap, BTreeMap, or VecDeque from the questions you will ask later, then make the answer deterministic and allocation-aware.",
+      "level": "intermediate",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "trees-graphs",
+      "problem": "rsd-06-word-index"
+    },
+    {
+      "id": "rsd-07-iterators",
+      "track": "rust-deep",
+      "title": "Seminar 07 · Iterators are a lazy control-flow language",
+      "summary": "Read a pipeline as a sequence of transformations and one driving consumer, write a custom Iterator, and use short-circuiting without allocating a vector in the middle.",
+      "level": "intermediate",
+      "minutes": 115,
+      "language": "rust",
+      "concept": "complexity",
+      "problem": "rsd-07-run-length"
+    },
+    {
+      "id": "rsd-08-closures",
+      "track": "rust-deep",
+      "title": "Seminar 08 · Closures are functions with a captured environment",
+      "summary": "Understand Fn, FnMut, and FnOnce as capture contracts, return closures without borrowing locals, and design callback APIs that do not fight the borrow checker.",
+      "level": "intermediate",
+      "minutes": 105,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rsd-08-compose-pipeline"
+    },
+    {
+      "id": "rsd-09-generics",
+      "track": "rust-deep",
+      "title": "Seminar 09 · Generics are a contract, not copy-paste",
+      "summary": "Write generic functions and types whose bounds are exactly the capabilities the body needs, then reason about monomorphization, const generics, and blanket implementations.",
+      "level": "intermediate",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "complexity",
+      "problem": "rsd-09-generic-median"
+    },
+    {
+      "id": "rsd-10-traits",
+      "track": "rust-deep",
+      "title": "Seminar 10 · Traits are capabilities, not inheritance",
+      "summary": "Define behavior contracts, choose associated types or generic parameters, and decide between static dispatch with impl Trait and dynamic dispatch with trait objects.",
+      "level": "intermediate",
+      "minutes": 115,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rsd-10-trait-budget"
+    },
+    {
+      "id": "rsd-11-lifetimes",
+      "track": "rust-deep",
+      "title": "Seminar 11 · Lifetimes are relationships, not durations",
+      "summary": "Read a lifetime as a promise about which input a borrow is tied to, apply elision, store borrows in structs, and know when the honest answer is to own the data.",
+      "level": "intermediate",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "objects-maps",
+      "problem": "rsd-11-borrowed-split"
+    },
+    {
+      "id": "rsd-12-errors",
+      "track": "rust-deep",
+      "title": "Seminar 12 · Errors are values with a recovery story",
+      "summary": "Design failures as data, use ? without losing the cause, choose panic or Result deliberately, and draw error boundaries that keep context intact.",
+      "level": "intermediate",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "strings-regex",
+      "problem": "rsd-12-config-errors"
+    },
+    {
+      "id": "rsd-13-smart-pointers",
+      "track": "rust-deep",
+      "title": "Seminar 13 · Ownership has escape hatches, with receipts",
+      "summary": "Use Box, Rc, Arc, RefCell, Cell, and Weak deliberately; understand what each one adds, what it costs, and when shared ownership is the wrong design.",
+      "level": "intermediate",
+      "minutes": 115,
+      "language": "rust",
+      "concept": "two-pointers",
+      "problem": "rsd-13-rc-tree"
+    },
+    {
+      "id": "rsd-14-modules",
+      "track": "rust-deep",
+      "title": "Seminar 14 · Modules and crates are architecture",
+      "summary": "Turn a file tree into a module graph, choose visibility that keeps options open, and use workspaces, features, docs, and semver as design tools.",
+      "level": "intermediate",
+      "minutes": 105,
+      "language": "rust",
+      "concept": "trees-graphs",
+      "problem": "rsd-14-feature-api"
+    },
+    {
+      "id": "rsd-15-testing",
+      "track": "rust-deep",
+      "title": "Seminar 15 · Tests are executable specifications",
+      "summary": "Write tests that state behaviour, use table and property tests to cover the input space, and keep the suite fast, deterministic, and honest.",
+      "level": "intermediate",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "debugging-tests",
+      "problem": "rsd-15-test-plan"
+    },
+    {
+      "id": "rsd-16-io",
+      "track": "rust-deep",
+      "title": "Seminar 16 · I/O is a boundary you must design",
+      "summary": "Keep files, paths, encodings, and failures at a thin edge, and make the pure transformation the part you can test without a disk.",
+      "level": "advanced",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "trees-graphs",
+      "problem": "rsd-16-path-report"
+    },
+    {
+      "id": "rsd-17-threads",
+      "track": "rust-deep",
+      "title": "Seminar 17 · Threads make ownership visible",
+      "summary": "Use spawn, scope, move closures, and channels to turn a sequential design into a parallel one without hiding who owns what.",
+      "level": "advanced",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rsd-17-thread-chunks"
+    },
+    {
+      "id": "rsd-18-sync",
+      "track": "rust-deep",
+      "title": "Seminar 18 · Shared state is a lock design problem",
+      "summary": "Use Send, Sync, Arc, Mutex, RwLock, and atomics deliberately, and treat lock scope, ordering, and poisoning as part of the data model.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rsd-18-atomic-meter"
+    },
+    {
+      "id": "rsd-19-async",
+      "track": "rust-deep",
+      "title": "Seminar 19 · Async is a state machine you can reason about",
+      "summary": "See a Future as a suspendable state machine, separate the runtime from the syntax, and design cancellation and backpressure at the edges.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "trees-graphs",
+      "problem": "rsd-19-async-retry"
+    },
+    {
+      "id": "rsd-20-unsafe",
+      "track": "rust-deep",
+      "title": "Seminar 20 · Unsafe is a proof obligation",
+      "summary": "Use raw pointers, MaybeUninit, transmute, and FFI only with a stated invariant, a safe wrapper, and a test or tool that checks the claim.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "two-pointers",
+      "problem": "rsd-20-unsafe-slice"
+    },
+    {
+      "id": "rsd-21-macros",
+      "track": "rust-deep",
+      "title": "Seminar 21 · Macros generate code, not magic",
+      "summary": "Read macro_rules as a syntax-directed code generator, use fragments and repetition with confidence, and know when a function or generic is the better tool.",
+      "level": "advanced",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "recursion",
+      "problem": "rsd-21-macro-assert"
+    },
+    {
+      "id": "rsd-22-advanced-traits",
+      "track": "rust-deep",
+      "title": "Seminar 22 · Advanced traits are API contracts",
+      "summary": "Use associated types, GATs, operator traits, sealed traits, and dispatch deliberately, so generic code stays expressive without becoming unreadable.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "objects-maps",
+      "problem": "rsd-22-matrix-ops"
+    },
+    {
+      "id": "rsd-23-api-design",
+      "track": "rust-deep",
+      "title": "Seminar 23 · Make illegal states unrepresentable",
+      "summary": "Design types that carry their invariants: newtypes, phantom data, typestate builders, enums over booleans, and errors that tell the caller what to do.",
+      "level": "advanced",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "strings-regex",
+      "problem": "rsd-23-typestate-builder"
+    },
+    {
+      "id": "rsd-24-performance",
+      "track": "rust-deep",
+      "title": "Seminar 24 · Performance is a measurement, not a vibe",
+      "summary": "Profile before optimizing, reason about allocations and cache locality, and use iterators and release settings without trading clarity for imaginary speed.",
+      "level": "advanced",
+      "minutes": 110,
+      "language": "rust",
+      "concept": "complexity",
+      "problem": "rsd-24-cache-friendly"
+    },
+    {
+      "id": "rsd-25-lexer",
+      "track": "rust-deep",
+      "title": "Seminar 25 · A lexer turns text into evidence",
+      "summary": "Build a real token stream with spans, handle whitespace and multi-character tokens, and see how recursive descent and Pratt parsing consume it.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "recursion",
+      "problem": "rsd-25-tokenize"
+    },
+    {
+      "id": "rsd-26-interpreter",
+      "track": "rust-deep",
+      "title": "Seminar 26 · An interpreter makes semantics executable",
+      "summary": "Represent a program as data, give it an environment, and evaluate it with explicit errors instead of a pile of special cases.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "recursion",
+      "problem": "rsd-26-parser-expr"
+    },
+    {
+      "id": "rsd-27-diagnostics",
+      "track": "rust-deep",
+      "title": "Seminar 27 · Diagnostics are part of the language",
+      "summary": "Turn a byte offset into a line and column, render a caret that helps instead of scolds, and test error output like any other contract.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rsd-27-diagnostic-span"
+    },
+    {
+      "id": "rsd-28-async-service",
+      "track": "rust-deep",
+      "title": "Seminar 28 · A service is a protocol plus state",
+      "summary": "Separate transport from routing and state, then design the shutdown path before the first request arrives.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rsd-28-router"
+    },
+    {
+      "id": "rsd-29-resilience",
+      "track": "rust-deep",
+      "title": "Seminar 29 · Resilience is designed at the boundary",
+      "summary": "Make failure a budget: bound time, bound work, make retries safe, and observe the system before it surprises you.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "rust",
+      "concept": "",
+      "problem": "rsd-29-rate-limit"
+    },
+    {
+      "id": "rsd-30-production",
+      "track": "rust-deep",
+      "title": "Seminar 30 · Ship a Rust program you can operate",
+      "summary": "Turn a working binary into a tool with a contract: arguments, exit codes, configuration, logging, tests, packaging, and a release plan.",
+      "level": "advanced",
+      "minutes": 130,
+      "language": "rust",
+      "concept": "binary-search",
+      "problem": "rsd-30-cli-flags"
+    },
+    {
       "id": "go-values",
       "track": "go",
       "title": "A program is a package with a purpose",
@@ -1823,4061 +2938,1018 @@ export const curriculumIndex = {
       "language": "go",
       "concept": "debugging-tests",
       "problem": "go-count-errors"
-    }
-  ],
-  "cards": [
-    {
-      "id": "welcome::q6",
-      "kind": "quiz",
-      "lessonId": "welcome",
-      "lessonTitle": "Welcome to the workspace",
-      "trackId": "start",
-      "trackTitle": "Start here",
-      "language": "",
-      "lessonMinutes": 8,
-      "sectionIndex": 6,
-      "position": 0,
-      "question": "Which line prints exactly 7?",
-      "options": [
-        "console.log(3 + 4);",
-        "console.log('3 + 4');",
-        "console.log(3 + '4');",
-        "console.log('3' + '4');"
-      ],
-      "answer": 0,
-      "explain": "The first line adds two numbers. The second prints the characters inside the quotes. The third and fourth glue text together, giving 34."
-    },
-    {
-      "id": "reading-code::q5",
-      "kind": "quiz",
-      "lessonId": "reading-code",
-      "lessonTitle": "Read code like a computer",
-      "trackId": "start",
-      "trackTitle": "Start here",
-      "language": "",
-      "lessonMinutes": 12,
-      "sectionIndex": 5,
-      "position": 1,
-      "question": "After these lines, what is x? let x = 2; x = x + x; x = x * x;",
-      "options": [
-        "4",
-        "8",
-        "16",
-        "64"
-      ],
-      "answer": 2,
-      "explain": "The first line stores 2. Then x becomes 2 + 2, which is 4. Then x becomes 4 * 4, which is 16."
-    },
-    {
-      "id": "values-types::q5",
-      "kind": "quiz",
-      "lessonId": "values-types",
-      "lessonTitle": "Values, types, and the console",
-      "trackId": "core",
-      "trackTitle": "Programming fundamentals",
-      "language": "",
-      "lessonMinutes": 12,
-      "sectionIndex": 5,
-      "position": 2,
-      "question": "What does console.log('3' * 2) print?",
-      "options": [
-        "'33'",
-        "6",
-        "NaN",
-        "undefined"
-      ],
-      "answer": 1,
-      "explain": "The * operator has no string meaning, so JavaScript converts both sides to numbers: 3 * 2 is 6."
-    },
-    {
-      "id": "functions-scope::q5",
-      "kind": "quiz",
-      "lessonId": "functions-scope",
-      "lessonTitle": "Functions, scope, and return values",
-      "trackId": "core",
-      "trackTitle": "Programming fundamentals",
-      "language": "",
-      "lessonMinutes": 14,
-      "sectionIndex": 5,
-      "position": 3,
-      "question": "What does this print? function f(n) { return n + 1; } console.log(f(2) * 2);",
-      "options": [
-        "5",
-        "undefined",
-        "6",
-        "'31'"
-      ],
-      "answer": 2,
-      "explain": "f(2) returns 3, and the call is replaced by its return value before the multiplication: 3 * 2 is 6."
-    },
-    {
-      "id": "arrays-loops::q5",
-      "kind": "quiz",
-      "lessonId": "arrays-loops",
-      "lessonTitle": "Arrays and loops without fear",
-      "trackId": "core",
-      "trackTitle": "Programming fundamentals",
-      "language": "",
-      "lessonMinutes": 15,
-      "sectionIndex": 5,
-      "position": 4,
-      "question": "What does this print? const xs = [2, 4, 6]; console.log(xs[3]);",
-      "options": [
-        "6",
-        "undefined",
-        "0",
-        "A range error"
-      ],
-      "answer": 1,
-      "explain": "The indexes are 0, 1 and 2. Reading index 3 finds no slot, so the value is undefined."
-    },
-    {
-      "id": "problem-contract::q4",
-      "kind": "quiz",
-      "lessonId": "problem-contract",
-      "lessonTitle": "Write the contract before the code",
-      "trackId": "core",
-      "trackTitle": "Programming fundamentals",
-      "language": "",
-      "lessonMinutes": 14,
-      "sectionIndex": 4,
-      "position": 5,
-      "question": "Which input best tests whether the code uses > instead of >=?",
-      "options": [
-        "An empty list",
-        "A value exactly equal to the threshold",
-        "A list of only negative numbers",
-        "A list with one value"
-      ],
-      "answer": 1,
-      "explain": "The two operators disagree only when a value is exactly equal to the threshold. A boundary case makes that difference visible."
-    },
-    {
-      "id": "objects-maps::q5",
-      "kind": "quiz",
-      "lessonId": "objects-maps",
-      "lessonTitle": "Objects, Maps, and counting things",
-      "trackId": "core",
-      "trackTitle": "Programming fundamentals",
-      "language": "",
-      "lessonMinutes": 15,
-      "sectionIndex": 5,
-      "position": 6,
-      "question": "A Map counts words. What does counts.get(\"missing\") return?",
-      "options": [
-        "0",
-        "null",
-        "undefined",
-        "It throws an error"
-      ],
-      "answer": 2,
-      "explain": "A missing key has no entry, so get returns undefined. That is why counting uses (get(key) || 0) + 1."
-    },
-    {
-      "id": "strings-regex::q5",
-      "kind": "quiz",
-      "lessonId": "strings-regex",
-      "lessonTitle": "Strings and a little regex",
-      "trackId": "core",
-      "trackTitle": "Programming fundamentals",
-      "language": "",
-      "lessonMinutes": 14,
-      "sectionIndex": 5,
-      "position": 7,
-      "question": "What does 'abc123'.replace(/[a-z]/g, '') return?",
-      "options": [
-        "'abc'",
-        "'123'",
-        "'abc123'",
-        "''"
-      ],
-      "answer": 1,
-      "explain": "The class [a-z] matches every lowercase letter, and g replaces all of them with an empty string. Only the digits remain."
-    },
-    {
-      "id": "hash-maps::q5",
-      "kind": "quiz",
-      "lessonId": "hash-maps",
-      "lessonTitle": "Hash maps: trade memory for speed",
-      "trackId": "patterns",
-      "trackTitle": "Pattern Lab",
-      "language": "",
-      "lessonMinutes": 18,
-      "sectionIndex": 5,
-      "position": 8,
-      "question": "In the one-pass version, what do you look up for the current number x?",
-      "options": [
-        "target - x",
-        "x + target",
-        "The index of x",
-        "The last index seen"
-      ],
-      "answer": 0,
-      "explain": "x needs a partner p such that x + p is the target, so p is target - x. That is the only value worth a lookup."
-    },
-    {
-      "id": "two-pointers::q5",
-      "kind": "quiz",
-      "lessonId": "two-pointers",
-      "lessonTitle": "Two pointers: shrink the search space",
-      "trackId": "patterns",
-      "trackTitle": "Pattern Lab",
-      "language": "",
-      "lessonMinutes": 18,
-      "sectionIndex": 5,
-      "position": 9,
-      "question": "The list is [1, 3, 4, 8, 11] and the target is 10. The first sum is 12. What happens next?",
-      "options": [
-        "Move the left pointer up",
-        "Move the right pointer down",
-        "Return false at once",
-        "Restart from the middle"
-      ],
-      "answer": 1,
-      "explain": "12 is already too big, and the right value is the largest available. No smaller partner can help it, so the right pointer moves down."
-    },
-    {
-      "id": "sliding-window::q5",
-      "kind": "quiz",
-      "lessonId": "sliding-window",
-      "lessonTitle": "Sliding windows: keep a running answer",
-      "trackId": "patterns",
-      "trackTitle": "Pattern Lab",
-      "language": "",
-      "lessonMinutes": 20,
-      "sectionIndex": 5,
-      "position": 10,
-      "question": "For 'abcabcbb', when right reaches the second 'a' at index 3, where does left move?",
-      "options": [
-        "0",
-        "1",
-        "3",
-        "4"
-      ],
-      "answer": 1,
-      "explain": "The previous 'a' is at index 0, and it is still inside the window. Left moves to 0 + 1, so the window becomes bca."
-    },
-    {
-      "id": "binary-search::q5",
-      "kind": "quiz",
-      "lessonId": "binary-search",
-      "lessonTitle": "Binary search beyond sorted arrays",
-      "trackId": "patterns",
-      "trackTitle": "Pattern Lab",
-      "language": "",
-      "lessonMinutes": 20,
-      "sectionIndex": 5,
-      "position": 11,
-      "question": "Roughly how many guesses does binary search need for 1000 sorted items?",
-      "options": [
-        "10",
-        "100",
-        "500",
-        "1000"
-      ],
-      "answer": 0,
-      "explain": "Each guess halves the range, and 2 to the power 10 is 1024. About ten guesses cover a thousand items."
-    },
-    {
-      "id": "recursion::q5",
-      "kind": "quiz",
-      "lessonId": "recursion",
-      "lessonTitle": "Recursion and backtracking, one frame at a time",
-      "trackId": "patterns",
-      "trackTitle": "Pattern Lab",
-      "language": "",
-      "lessonMinutes": 22,
-      "sectionIndex": 5,
-      "position": 12,
-      "question": "Including the base case, how many calls does sumTo(4) make?",
-      "options": [
-        "3",
-        "4",
-        "5",
-        "10"
-      ],
-      "answer": 2,
-      "explain": "The calls are sumTo(4), sumTo(3), sumTo(2), sumTo(1) and sumTo(0). That is five calls, and the base case is one of them."
-    },
-    {
-      "id": "dynamic-programming::q5",
-      "kind": "quiz",
-      "lessonId": "dynamic-programming",
-      "lessonTitle": "Dynamic programming: reuse a subanswer",
-      "trackId": "patterns",
-      "trackTitle": "Pattern Lab",
-      "language": "",
-      "lessonMinutes": 25,
-      "sectionIndex": 5,
-      "position": 13,
-      "question": "With ways = [1, 1, 2, 3, 5], what is ways[4] built from?",
-      "options": [
-        "ways[3] + ways[2]",
-        "ways[4] + ways[3]",
-        "The number of stairs",
-        "A fresh recursive call"
-      ],
-      "answer": 0,
-      "explain": "Each entry is the sum of the two before it, so ways[4] is 3 + 2, which is 5."
-    },
-    {
-      "id": "trees-graphs::q5",
-      "kind": "quiz",
-      "lessonId": "trees-graphs",
-      "lessonTitle": "Trees and graphs: visit everything once",
-      "trackId": "interview",
-      "trackTitle": "Interview sprint",
-      "language": "",
-      "lessonMinutes": 25,
-      "sectionIndex": 5,
-      "position": 14,
-      "question": "Which structure gives the shortest path in an unweighted graph?",
-      "options": [
-        "A stack",
-        "A Map of all edges",
-        "A queue",
-        "Recursion without a seen set"
-      ],
-      "answer": 2,
-      "explain": "A queue finishes every node at distance 1 before any node at distance 2, so the first arrival at a node is a shortest one."
-    },
-    {
-      "id": "complexity::q5",
-      "kind": "quiz",
-      "lessonId": "complexity",
-      "lessonTitle": "Complexity you can defend",
-      "trackId": "interview",
-      "trackTitle": "Interview sprint",
-      "language": "",
-      "lessonMinutes": 16,
-      "sectionIndex": 5,
-      "position": 15,
-      "question": "Two separate loops each visit every element of the same list once. What is the time complexity?",
-      "options": [
-        "O(1)",
-        "O(n)",
-        "O(n^2)",
-        "O(log n)"
-      ],
-      "answer": 1,
-      "explain": "Two passes add rather than multiply: n + n is 2n, and constant factors drop, leaving O(n)."
-    },
-    {
-      "id": "debugging-tests::q5",
-      "kind": "quiz",
-      "lessonId": "debugging-tests",
-      "lessonTitle": "Debugging with tests and traces",
-      "trackId": "interview",
-      "trackTitle": "Interview sprint",
-      "language": "",
-      "lessonMinutes": 18,
-      "sectionIndex": 5,
-      "position": 16,
-      "question": "A loop uses i <= arr.length on an array of three items. How many passes does it make?",
-      "options": [
-        "2",
-        "3",
-        "4",
-        "It throws an error"
-      ],
-      "answer": 2,
-      "explain": "The indexes 0, 1 and 2 are real, and index 3 is the extra pass. It reads undefined but does not throw."
-    },
-    {
-      "id": "ruby-hello::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-hello",
-      "lessonTitle": "Hello, Ruby",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 8,
-      "sectionIndex": 4,
-      "position": 17,
-      "question": "Which call is best when you need to see that a value is the string \"42\" rather than the number 42?",
-      "options": [
-        "puts",
-        "p",
-        "print",
-        "inspect"
-      ],
-      "answer": 1,
-      "explain": "p shows the programmer-facing representation, including quotes around strings."
-    },
-    {
-      "id": "ruby-strings::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-strings",
-      "lessonTitle": "Strings that do work",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 10,
-      "sectionIndex": 4,
-      "position": 18,
-      "question": "What does \"Hello, #{name}\" print when it uses single quotes and name is \"Ada\"?",
-      "options": [
-        "Hello, Ada",
-        "Hello, #{name}",
-        "An error",
-        "Ada"
-      ],
-      "answer": 1,
-      "explain": "Single quotes do not interpolate."
-    },
-    {
-      "id": "ruby-numbers::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-numbers",
-      "lessonTitle": "Numbers and decisions",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 9,
-      "sectionIndex": 4,
-      "position": 19,
-      "question": "Which value is falsey in Ruby?",
-      "options": [
-        "0",
-        "\"\"",
-        "nil",
-        "[]"
-      ],
-      "answer": 2,
-      "explain": "Only nil and false are falsey. Empty strings, arrays, and zero are true."
-    },
-    {
-      "id": "ruby-arrays::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-arrays",
-      "lessonTitle": "Arrays, in order",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 9,
-      "sectionIndex": 4,
-      "position": 20,
-      "question": "What is tools[1] after tools = [\"ruby\", \"rails\"]?",
-      "options": [
-        "\"ruby\"",
-        "\"rails\"",
-        "nil",
-        "2"
-      ],
-      "answer": 1,
-      "explain": "Index 0 is the first item, so index 1 is the second."
-    },
-    {
-      "id": "ruby-hashes::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-hashes",
-      "lessonTitle": "Hashes and symbols",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 10,
-      "sectionIndex": 4,
-      "position": 21,
-      "question": "Which lookup returns nil when :sql is missing?",
-      "options": [
-        "stock.fetch(:sql)",
-        "stock[:sql]",
-        "stock.values(:sql)",
-        "stock.key?(:sql)"
-      ],
-      "answer": 1,
-      "explain": "[] returns nil. fetch raises unless you pass a default."
-    },
-    {
-      "id": "ruby-methods-blocks::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-methods-blocks",
-      "lessonTitle": "Methods and blocks",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 11,
-      "sectionIndex": 4,
-      "position": 22,
-      "question": "What does a Ruby method return when it has no explicit return?",
-      "options": [
-        "nil",
-        "the last expression",
-        "the first argument",
-        "true"
-      ],
-      "answer": 1,
-      "explain": "Ruby returns the value of the last expression evaluated."
-    },
-    {
-      "id": "ruby-enumerables::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-enumerables",
-      "lessonTitle": "The enumerable toolbox",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 10,
-      "sectionIndex": 4,
-      "position": 23,
-      "question": "Which method keeps only the values that satisfy a condition?",
-      "options": [
-        "map",
-        "select",
-        "reduce",
-        "sort_by"
-      ],
-      "answer": 1,
-      "explain": "select returns the items for which the block is true."
-    },
-    {
-      "id": "ruby-classes::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-classes",
-      "lessonTitle": "Classes and objects",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 12,
-      "sectionIndex": 4,
-      "position": 24,
-      "question": "What does attr_reader :title create?",
-      "options": [
-        "A class variable",
-        "A writable title",
-        "A title reader method",
-        "A new instance"
-      ],
-      "answer": 2,
-      "explain": "attr_reader defines a method that returns the instance variable. Use attr_accessor when you also need a writer."
-    },
-    {
-      "id": "ruby-modules-errors::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-modules-errors",
-      "lessonTitle": "Modules and exceptions",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 12,
-      "sectionIndex": 4,
-      "position": 25,
-      "question": "Which keyword starts handling an exception?",
-      "options": [
-        "raise",
-        "rescue",
-        "ensure",
-        "catch"
-      ],
-      "answer": 1,
-      "explain": "rescue handles an exception; ensure always runs."
-    },
-    {
-      "id": "ruby-files::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-files",
-      "lessonTitle": "Files without fear",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 9,
-      "sectionIndex": 4,
-      "position": 26,
-      "question": "Which form guarantees the file is closed after the block?",
-      "options": [
-        "File.read",
-        "File.open with a block",
-        "File.write",
-        "File.exist?"
-      ],
-      "answer": 1,
-      "explain": "File.open with a block closes the file when the block finishes, even on error."
-    },
-    {
-      "id": "ruby-gems::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-gems",
-      "lessonTitle": "Gems and Bundler",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 8,
-      "sectionIndex": 4,
-      "position": 27,
-      "question": "Which command runs a project command with the locked gems?",
-      "options": [
-        "ruby",
-        "gem run",
-        "bundle exec",
-        "bundle new"
-      ],
-      "answer": 2,
-      "explain": "bundle exec uses the versions in Gemfile.lock."
-    },
-    {
-      "id": "ruby-testing::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-testing",
-      "lessonTitle": "Tests are executable examples",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 10,
-      "sectionIndex": 4,
-      "position": 28,
-      "question": "What should a test do when the code is wrong?",
-      "options": [
-        "Print a warning",
-        "Fail",
-        "Return nil",
-        "Skip the assertion"
-      ],
-      "answer": 1,
-      "explain": "A test should fail so the problem is visible immediately."
-    },
-    {
-      "id": "ruby-capstone-web::q4",
-      "kind": "quiz",
-      "lessonId": "ruby-capstone-web",
-      "lessonTitle": "Capstone: a small Ruby program",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 14,
-      "sectionIndex": 4,
-      "position": 29,
-      "question": "What are the three parts of a Rack response?",
-      "options": [
-        "method, path, params",
-        "status, headers, body",
-        "model, view, controller",
-        "id, title, body"
-      ],
-      "answer": 1,
-      "explain": "Rack returns status, headers, and a body that responds to each."
-    },
-    {
-      "id": "ruby-blocks-procs::q5",
-      "kind": "quiz",
-      "lessonId": "ruby-blocks-procs",
-      "lessonTitle": "Closures, procs, and lambdas",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 15,
-      "sectionIndex": 5,
-      "position": 30,
-      "question": "Which callable enforces its parameter list at call time?",
-      "options": [
-        "proc",
-        "lambda",
-        "block",
-        "yield"
-      ],
-      "answer": 1,
-      "explain": "A lambda checks arity and returns from itself, like a tiny method."
-    },
-    {
-      "id": "ruby-lazy-enumerables::q5",
-      "kind": "quiz",
-      "lessonId": "ruby-lazy-enumerables",
-      "lessonTitle": "Lazy pipelines and grouping",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 14,
-      "sectionIndex": 5,
-      "position": 31,
-      "question": "What does lazy change about a chain such as select.map?",
-      "options": [
-        "It makes the result sorted",
-        "It defers work until a value is demanded",
-        "It runs the block in a thread",
-        "It mutates the source array"
-      ],
-      "answer": 1,
-      "explain": "A lazy enumerator evaluates elements only when a terminal method asks for them."
-    },
-    {
-      "id": "ruby-error-boundaries::q5",
-      "kind": "quiz",
-      "lessonId": "ruby-error-boundaries",
-      "lessonTitle": "Error boundaries that hold",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 14,
-      "sectionIndex": 5,
-      "position": 32,
-      "question": "When should an ensure block run?",
-      "options": [
-        "Only on success",
-        "Only when rescue matches",
-        "Always, including after an error",
-        "Only when retry is used"
-      ],
-      "answer": 2,
-      "explain": "ensure is for cleanup that must happen on every exit path."
-    },
-    {
-      "id": "ruby-json-pathname::q5",
-      "kind": "quiz",
-      "lessonId": "ruby-json-pathname",
-      "lessonTitle": "JSON, files, and Pathname",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 14,
-      "sectionIndex": 5,
-      "position": 33,
-      "question": "Which call gives the file name without its directory?",
-      "options": [
-        "path.dirname",
-        "path.basename",
-        "path.extname",
-        "path.join"
-      ],
-      "answer": 1,
-      "explain": "basename returns the final path component, including its extension."
-    },
-    {
-      "id": "ruby-metaprogramming::q5",
-      "kind": "quiz",
-      "lessonId": "ruby-metaprogramming",
-      "lessonTitle": "Metaprogramming with a boundary",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 15,
-      "sectionIndex": 5,
-      "position": 34,
-      "question": "What should accompany method_missing in a well-behaved object?",
-      "options": [
-        "A global variable",
-        "respond_to_missing?",
-        "A monkey patch",
-        "A new Thread"
-      ],
-      "answer": 1,
-      "explain": "respond_to? and tools built on it need to agree with the dynamic methods the object accepts."
-    },
-    {
-      "id": "ruby-threads-queue::q5",
-      "kind": "quiz",
-      "lessonId": "ruby-threads-queue",
-      "lessonTitle": "Threads, queues, and shared state",
-      "trackId": "ruby",
-      "trackTitle": "The Ruby path",
-      "language": "ruby",
-      "lessonMinutes": 15,
-      "sectionIndex": 5,
-      "position": 35,
-      "question": "Which structure is designed for safe handoff between threads?",
-      "options": [
-        "A global array",
-        "Queue",
-        "A class variable",
-        "A string"
-      ],
-      "answer": 1,
-      "explain": "Queue#push and Queue#pop are synchronized for producer and consumer threads."
-    },
-    {
-      "id": "rm-01-repl::q3",
-      "kind": "quiz",
-      "lessonId": "rm-01-repl",
-      "lessonTitle": "Start here: Ruby in the REPL",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 36,
-      "question": "Which expression produces a Float?",
-      "options": [
-        "7 / 2",
-        "7.0 / 2",
-        "7 + 2",
-        "nil"
-      ],
-      "answer": 1,
-      "explain": "One operand is a Float, so Ruby uses floating-point division and returns 3.5."
-    },
-    {
-      "id": "rm-01-repl::q10",
-      "kind": "quiz",
-      "lessonId": "rm-01-repl",
-      "lessonTitle": "Start here: Ruby in the REPL",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 37,
-      "question": "What does p return to the program after it prints?",
-      "options": [
-        "nil",
-        "true",
-        "the object it printed",
-        "the previous line"
-      ],
-      "answer": 2,
-      "explain": "Printing is a side effect. p returns its argument, which makes it easy to insert into an expression while debugging."
-    },
-    {
-      "id": "rm-02-files::q4",
-      "kind": "quiz",
-      "lessonId": "rm-02-files",
-      "lessonTitle": "Files, scripts, and the command line",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 4,
-      "position": 38,
-      "question": "What is ARGV?",
-      "options": [
-        "A Ruby gem",
-        "An array of command-line arguments",
-        "The current file name",
-        "A shell variable"
-      ],
-      "answer": 1,
-      "explain": "ARGV is an array. ARGV.first is the first argument, and it is nil when no argument was supplied."
-    },
-    {
-      "id": "rm-02-files::q11",
-      "kind": "quiz",
-      "lessonId": "rm-02-files",
-      "lessonTitle": "Files, scripts, and the command line",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 11,
-      "position": 39,
-      "question": "A script starts with #!/usr/bin/env ruby. What is that line for?",
-      "options": [
-        "It prints a comment",
-        "It makes Ruby start faster",
-        "It tells the shell which interpreter to use",
-        "It imports the Ruby standard library"
-      ],
-      "answer": 2,
-      "explain": "The shebang is read by the operating system when the file is executed directly."
-    },
-    {
-      "id": "rm-03-first-web::q5",
-      "kind": "quiz",
-      "lessonId": "rm-03-first-web",
-      "lessonTitle": "Your first live web app",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 5,
-      "position": 40,
-      "question": "Which status code means a request succeeded?",
-      "options": [
-        "200",
-        "301",
-        "404",
-        "500"
-      ],
-      "answer": 0,
-      "explain": "200 OK is the normal success status. 301 redirects, 404 is missing, and 500 is a server error."
-    },
-    {
-      "id": "rm-03-first-web::q12",
-      "kind": "quiz",
-      "lessonId": "rm-03-first-web",
-      "lessonTitle": "Your first live web app",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 12,
-      "position": 41,
-      "question": "What does the block in a Sinatra route return?",
-      "options": [
-        "A Ruby file",
-        "The response body",
-        "The HTTP method",
-        "A status code only"
-      ],
-      "answer": 1,
-      "explain": "Sinatra uses the block’s return value as the body, then wraps it in status and headers."
-    },
-    {
-      "id": "rm-04-strings::q3",
-      "kind": "quiz",
-      "lessonId": "rm-04-strings",
-      "lessonTitle": "Strings are objects",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 42,
-      "question": "What does single-quoted Hello, #{name} print when name is Ada?",
-      "options": [
-        "Hello, Ada",
-        "Hello, #{name}",
-        "An error",
-        "Ada"
-      ],
-      "answer": 1,
-      "explain": "Single quotes do not interpolate. The characters are printed literally."
-    },
-    {
-      "id": "rm-04-strings::q10",
-      "kind": "quiz",
-      "lessonId": "rm-04-strings",
-      "lessonTitle": "Strings are objects",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 43,
-      "question": "Which method removes whitespace from both ends of a string?",
-      "options": [
-        "chomp",
-        "strip",
-        "trim",
-        "clean"
-      ],
-      "answer": 1,
-      "explain": "strip removes leading and trailing whitespace. chomp removes a trailing record separator such as a newline."
-    },
-    {
-      "id": "rm-05-truth::q3",
-      "kind": "quiz",
-      "lessonId": "rm-05-truth",
-      "lessonTitle": "Printing, truth, and control flow",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 44,
-      "question": "Which values are falsey in Ruby?",
-      "options": [
-        "0 and the empty string",
-        "nil and false",
-        "false and 0",
-        "nil and the empty array"
-      ],
-      "answer": 1,
-      "explain": "Only nil and false are falsey. Everything else, including empty collections and zero, is truthy."
-    },
-    {
-      "id": "rm-05-truth::q10",
-      "kind": "quiz",
-      "lessonId": "rm-05-truth",
-      "lessonTitle": "Printing, truth, and control flow",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 45,
-      "question": "What does !!\"false\" return?",
-      "options": [
-        "false",
-        "true",
-        "nil",
-        "an error"
-      ],
-      "answer": 1,
-      "explain": "The string \"false\" is truthy; ! turns it into false, and the second ! turns it back into true."
-    },
-    {
-      "id": "rm-06-string-iteration::q3",
-      "kind": "quiz",
-      "lessonId": "rm-06-string-iteration",
-      "lessonTitle": "String methods and iteration",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 46,
-      "question": "Which call changes the receiver in place?",
-      "options": [
-        "word.upcase",
-        "word.upcase!",
-        "word.include?(\"x\")",
-        "word.chars"
-      ],
-      "answer": 1,
-      "explain": "The bang version may mutate the receiver. The others return a new value or a boolean."
-    },
-    {
-      "id": "rm-06-string-iteration::q10",
-      "kind": "quiz",
-      "lessonId": "rm-06-string-iteration",
-      "lessonTitle": "String methods and iteration",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 47,
-      "question": "What does each_char return?",
-      "options": [
-        "An array of characters",
-        "The original string",
-        "nil",
-        "A boolean"
-      ],
-      "answer": 1,
-      "explain": "Like each, each_char returns the receiver after yielding each character."
-    },
-    {
-      "id": "rm-07-arrays::q3",
-      "kind": "quiz",
-      "lessonId": "rm-07-arrays",
-      "lessonTitle": "Arrays: split, index, slice",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 48,
-      "question": "What is [\"a\", \"b\", \"c\"][-1]?",
-      "options": [
-        "\"a\"",
-        "\"b\"",
-        "\"c\"",
-        "nil"
-      ],
-      "answer": 2,
-      "explain": "A negative index counts from the end, so -1 is the last element."
-    },
-    {
-      "id": "rm-07-arrays::q10",
-      "kind": "quiz",
-      "lessonId": "rm-07-arrays",
-      "lessonTitle": "Arrays: split, index, slice",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 49,
-      "question": "What does words[10] return when the array has four elements?",
-      "options": [
-        "An error",
-        "nil",
-        "the last element",
-        "an empty array"
-      ],
-      "answer": 1,
-      "explain": "Out-of-range indexes return nil. You can choose a default or guard the access when nil would be a bug."
-    },
-    {
-      "id": "rm-08-array-toolbox::q3",
-      "kind": "quiz",
-      "lessonId": "rm-08-array-toolbox",
-      "lessonTitle": "Sort, push, pop, join",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 50,
-      "question": "What does pop return?",
-      "options": [
-        "The whole array",
-        "The first element",
-        "The removed last element",
-        "nil always"
-      ],
-      "answer": 2,
-      "explain": "pop removes the last element and returns it. shift does the same at the front."
-    },
-    {
-      "id": "rm-08-array-toolbox::q10",
-      "kind": "quiz",
-      "lessonId": "rm-08-array-toolbox",
-      "lessonTitle": "Sort, push, pop, join",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 51,
-      "question": "Which method adds an element to the end of an array?",
-      "options": [
-        "push",
-        "pop",
-        "shift",
-        "join"
-      ],
-      "answer": 0,
-      "explain": "push appends one or more elements. The shovel operator << does the same job."
-    },
-    {
-      "id": "rm-09-array-iteration::q3",
-      "kind": "quiz",
-      "lessonId": "rm-09-array-iteration",
-      "lessonTitle": "Array iteration and the first boss fight",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 52,
-      "question": "What does each return?",
-      "options": [
-        "A new array of block results",
-        "The original collection",
-        "nil",
-        "The last block value"
-      ],
-      "answer": 1,
-      "explain": "each returns its receiver. Use map when you need the transformed array."
-    },
-    {
-      "id": "rm-09-array-iteration::q10",
-      "kind": "quiz",
-      "lessonId": "rm-09-array-iteration",
-      "lessonTitle": "Array iteration and the first boss fight",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 53,
-      "question": "Which method keeps only the values that satisfy a condition?",
-      "options": [
-        "map",
-        "select",
-        "reduce",
-        "each_with_index"
-      ],
-      "answer": 1,
-      "explain": "select returns the items for which the block is truthy."
-    },
-    {
-      "id": "rm-10-math-time::q3",
-      "kind": "quiz",
-      "lessonId": "rm-10-math-time",
-      "lessonTitle": "Math and Time",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 54,
-      "question": "Which call gives the largest integer less than or equal to 7.8?",
-      "options": [
-        "7.8.ceil",
-        "7.8.floor",
-        "7.8.round",
-        "Math.sqrt(7.8)"
-      ],
-      "answer": 1,
-      "explain": "floor moves down; ceil moves up; round chooses the nearest integer."
-    },
-    {
-      "id": "rm-10-math-time::q10",
-      "kind": "quiz",
-      "lessonId": "rm-10-math-time",
-      "lessonTitle": "Math and Time",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 55,
-      "question": "What does subtracting two Time objects return?",
-      "options": [
-        "A string",
-        "A number of seconds",
-        "A new Time zone",
-        "An error"
-      ],
-      "answer": 1,
-      "explain": "Time subtraction returns a numeric difference in seconds, which you can round or format."
-    },
-    {
-      "id": "rm-11-regex::q3",
-      "kind": "quiz",
-      "lessonId": "rm-11-regex",
-      "lessonTitle": "Regular expressions without fear",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 56,
-      "question": "What does \\d+ match?",
-      "options": [
-        "One optional digit",
-        "One or more digits",
-        "A decimal point",
-        "Any word character"
-      ],
-      "answer": 1,
-      "explain": "\\d matches a digit and + requires at least one, so the pattern matches a run of digits."
-    },
-    {
-      "id": "rm-11-regex::q10",
-      "kind": "quiz",
-      "lessonId": "rm-11-regex",
-      "lessonTitle": "Regular expressions without fear",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 57,
-      "question": "Which method returns every non-overlapping match of a pattern?",
-      "options": [
-        "match",
-        "scan",
-        "gsub",
-        "split"
-      ],
-      "answer": 1,
-      "explain": "scan collects all matches. gsub replaces them; match returns the first match object."
-    },
-    {
-      "id": "rm-12-hashes::q3",
-      "kind": "quiz",
-      "lessonId": "rm-12-hashes",
-      "lessonTitle": "Hashes, symbols, nested data",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 58,
-      "question": "Which lookup raises when the key is missing?",
-      "options": [
-        "hash[:missing]",
-        "hash.fetch(:missing)",
-        "hash.dig(:missing)",
-        "hash.key?(:missing)"
-      ],
-      "answer": 1,
-      "explain": "fetch raises KeyError unless you provide a default. Brackets return nil."
-    },
-    {
-      "id": "rm-12-hashes::q10",
-      "kind": "quiz",
-      "lessonId": "rm-12-hashes",
-      "lessonTitle": "Hashes, symbols, nested data",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 59,
-      "question": "What does words.tally return?",
-      "options": [
-        "An array of words",
-        "A hash of value-to-count",
-        "A sorted array",
-        "The most common word"
-      ],
-      "answer": 1,
-      "explain": "tally counts each distinct value and returns a hash."
-    },
-    {
-      "id": "rm-13-methods::q3",
-      "kind": "quiz",
-      "lessonId": "rm-13-methods",
-      "lessonTitle": "Methods with intent",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 60,
-      "question": "What does a Ruby method return when it has no explicit return?",
-      "options": [
-        "nil",
-        "the last expression",
-        "the first argument",
-        "true"
-      ],
-      "answer": 1,
-      "explain": "Ruby returns the value of the last expression evaluated."
-    },
-    {
-      "id": "rm-13-methods::q7",
-      "kind": "quiz",
-      "lessonId": "rm-13-methods",
-      "lessonTitle": "Methods with intent",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 61,
-      "question": "What does a guard clause do?",
-      "options": [
-        "Repeats the method",
-        "Leaves early when a condition is already decided",
-        "Rescues every exception",
-        "Creates a new object"
-      ],
-      "answer": 1,
-      "explain": "A guard removes an easy or invalid case before the main path, keeping the main path flat."
-    },
-    {
-      "id": "rm-14-chaining::q3",
-      "kind": "quiz",
-      "lessonId": "rm-14-chaining",
-      "lessonTitle": "Method chaining and pipelines",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 62,
-      "question": "What does `value.then { |v| v * 2 }` return?",
-      "options": [
-        "The original value",
-        "The block result",
-        "nil",
-        "A new proc"
-      ],
-      "answer": 1,
-      "explain": "then yields the receiver and returns the block result."
-    },
-    {
-      "id": "rm-14-chaining::q7",
-      "kind": "quiz",
-      "lessonId": "rm-14-chaining",
-      "lessonTitle": "Method chaining and pipelines",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 63,
-      "question": "Which method is best for observing a value without changing it?",
-      "options": [
-        "then",
-        "tap",
-        "map",
-        "select"
-      ],
-      "answer": 1,
-      "explain": "tap performs a side effect and returns the receiver unchanged."
-    },
-    {
-      "id": "rm-15-blocks::q3",
-      "kind": "quiz",
-      "lessonId": "rm-15-blocks",
-      "lessonTitle": "Blocks and yield",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 64,
-      "question": "What does yield do inside a method?",
-      "options": [
-        "Defines a new method",
-        "Runs the block supplied by the caller",
-        "Returns from the method",
-        "Creates a new array"
-      ],
-      "answer": 1,
-      "explain": "yield transfers control to the block, then returns to the method with the block result."
-    },
-    {
-      "id": "rm-15-blocks::q7",
-      "kind": "quiz",
-      "lessonId": "rm-15-blocks",
-      "lessonTitle": "Blocks and yield",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 65,
-      "question": "What does block_given? return?",
-      "options": [
-        "The block object",
-        "true when a block was supplied",
-        "The number of block arguments",
-        "nil always"
-      ],
-      "answer": 1,
-      "explain": "block_given? returns a boolean, which lets a method make the block optional."
-    },
-    {
-      "id": "rm-16-map::q3",
-      "kind": "quiz",
-      "lessonId": "rm-16-map",
-      "lessonTitle": "Map: transform every item",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 66,
-      "question": "What does map return?",
-      "options": [
-        "The original array",
-        "A new array with one block result per element",
-        "Only the truthy results",
-        "A single accumulated value"
-      ],
-      "answer": 1,
-      "explain": "map returns a new array of block results in input order."
-    },
-    {
-      "id": "rm-16-map::q7",
-      "kind": "quiz",
-      "lessonId": "rm-16-map",
-      "lessonTitle": "Map: transform every item",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 67,
-      "question": "Which method should you use when each input can produce zero, one, or many outputs and you want one flat array?",
-      "options": [
-        "map",
-        "flat_map",
-        "select",
-        "reduce"
-      ],
-      "answer": 1,
-      "explain": "flat_map flattens one level of the arrays returned by the block."
-    },
-    {
-      "id": "rm-17-select::q3",
-      "kind": "quiz",
-      "lessonId": "rm-17-select",
-      "lessonTitle": "Select: keep what matters",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 68,
-      "question": "What does reject(&:even?) return?",
-      "options": [
-        "Only even numbers",
-        "Only odd numbers",
-        "A boolean",
-        "Two arrays"
-      ],
-      "answer": 1,
-      "explain": "reject keeps the items for which the predicate is false, so it keeps the odd numbers."
-    },
-    {
-      "id": "rm-17-select::q7",
-      "kind": "quiz",
-      "lessonId": "rm-17-select",
-      "lessonTitle": "Select: keep what matters",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 69,
-      "question": "What does partition return?",
-      "options": [
-        "One array of matches",
-        "Two arrays: matches and non-matches",
-        "A hash of counts",
-        "nil"
-      ],
-      "answer": 1,
-      "explain": "partition returns a pair of arrays, one for truthy block results and one for falsey results."
-    },
-    {
-      "id": "rm-18-reduce::q3",
-      "kind": "quiz",
-      "lessonId": "rm-18-reduce",
-      "lessonTitle": "Reduce and the stage-two boss fight",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 70,
-      "question": "What is the result of [].reduce(0) { |sum, n| sum + n }?",
-      "options": [
-        "nil",
-        "0",
-        "an error",
-        "1"
-      ],
-      "answer": 1,
-      "explain": "With an initial value, an empty collection returns that value. Without one, reduce returns nil."
-    },
-    {
-      "id": "rm-18-reduce::q7",
-      "kind": "quiz",
-      "lessonId": "rm-18-reduce",
-      "lessonTitle": "Reduce and the stage-two boss fight",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 71,
-      "question": "Which initial value is correct for a product?",
-      "options": [
-        "0",
-        "1",
-        "nil",
-        "an empty array"
-      ],
-      "answer": 1,
-      "explain": "One is the multiplicative identity. Starting at zero would make every product zero."
-    },
-    {
-      "id": "rm-19-objects::q3",
-      "kind": "quiz",
-      "lessonId": "rm-19-objects",
-      "lessonTitle": "Objects with state",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 72,
-      "question": "Where does an instance variable live?",
-      "options": [
-        "In every object of the class",
-        "In the class only",
-        "On one object instance",
-        "In a local scope"
-      ],
-      "answer": 2,
-      "explain": "Each object has its own instance variables. Class variables are shared, which is usually not what you want."
-    },
-    {
-      "id": "rm-19-objects::q7",
-      "kind": "quiz",
-      "lessonId": "rm-19-objects",
-      "lessonTitle": "Objects with state",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 73,
-      "question": "What does to_s affect?",
-      "options": [
-        "The object’s class",
-        "How the object appears in string interpolation and puts",
-        "The object’s instance variables",
-        "Whether the object can be copied"
-      ],
-      "answer": 1,
-      "explain": "to_s is the human-facing string representation used by interpolation and puts."
-    },
-    {
-      "id": "rm-20-classes::q5",
-      "kind": "quiz",
-      "lessonId": "rm-20-classes",
-      "lessonTitle": "Classes, inheritance, and composition",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 5,
-      "position": 74,
-      "question": "What does super do in an overridden method?",
-      "options": [
-        "Creates a new object",
-        "Calls the parent implementation",
-        "Skips the method",
-        "Raises an error"
-      ],
-      "answer": 1,
-      "explain": "super calls the same method on the superclass, passing the original arguments unless you specify otherwise."
-    },
-    {
-      "id": "rm-20-classes::q9",
-      "kind": "quiz",
-      "lessonId": "rm-20-classes",
-      "lessonTitle": "Classes, inheritance, and composition",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 9,
-      "position": 75,
-      "question": "Which keyword mixes a module into a class as instance methods?",
-      "options": [
-        "extend",
-        "include",
-        "require",
-        "inherit"
-      ],
-      "answer": 1,
-      "explain": "include adds the module’s instance methods to the class."
-    },
-    {
-      "id": "rm-21-modules-errors::q4",
-      "kind": "quiz",
-      "lessonId": "rm-21-modules-errors",
-      "lessonTitle": "Modules and exceptions",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 4,
-      "position": 76,
-      "question": "Which keyword starts handling an exception?",
-      "options": [
-        "raise",
-        "rescue",
-        "ensure",
-        "catch"
-      ],
-      "answer": 1,
-      "explain": "rescue handles an exception; ensure always runs."
-    },
-    {
-      "id": "rm-21-modules-errors::q8",
-      "kind": "quiz",
-      "lessonId": "rm-21-modules-errors",
-      "lessonTitle": "Modules and exceptions",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 8,
-      "position": 77,
-      "question": "When does an ensure block run?",
-      "options": [
-        "Only on success",
-        "Only on failure",
-        "Always, whether the block succeeds or raises",
-        "Never"
-      ],
-      "answer": 2,
-      "explain": "ensure runs on the way out, which makes it useful for cleanup."
-    },
-    {
-      "id": "rm-22-files::q4",
-      "kind": "quiz",
-      "lessonId": "rm-22-files",
-      "lessonTitle": "Files without fear",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 4,
-      "position": 78,
-      "question": "Which form guarantees a file handle is closed after the block?",
-      "options": [
-        "File.read",
-        "File.open with a block",
-        "File.write",
-        "File.exist?"
-      ],
-      "answer": 1,
-      "explain": "File.open with a block closes the handle when the block exits, including on error."
-    },
-    {
-      "id": "rm-22-files::q8",
-      "kind": "quiz",
-      "lessonId": "rm-22-files",
-      "lessonTitle": "Files without fear",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 8,
-      "position": 79,
-      "question": "What does File.read return?",
-      "options": [
-        "A File object",
-        "The whole file contents as a string",
-        "An array of lines only",
-        "nil always"
-      ],
-      "answer": 1,
-      "explain": "File.read returns the contents as one string. split or each_line can then shape it."
-    },
-    {
-      "id": "rm-23-gems::q4",
-      "kind": "quiz",
-      "lessonId": "rm-23-gems",
-      "lessonTitle": "Gems, Bundler, and the lock file",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 4,
-      "position": 80,
-      "question": "Which command runs a project command with the gems from Gemfile.lock?",
-      "options": [
-        "ruby",
-        "gem run",
-        "bundle exec",
-        "bundle new"
-      ],
-      "answer": 2,
-      "explain": "bundle exec selects the locked versions before running the command."
-    },
-    {
-      "id": "rm-23-gems::q8",
-      "kind": "quiz",
-      "lessonId": "rm-23-gems",
-      "lessonTitle": "Gems, Bundler, and the lock file",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 8,
-      "position": 81,
-      "question": "What does bundle install write?",
-      "options": [
-        "A new Gemfile",
-        "Gemfile.lock",
-        "A Ruby file",
-        "A database"
-      ],
-      "answer": 1,
-      "explain": "Bundler writes the resolved dependency graph to Gemfile.lock."
-    },
-    {
-      "id": "rm-24-testing::q4",
-      "kind": "quiz",
-      "lessonId": "rm-24-testing",
-      "lessonTitle": "Testing and the stage-three boss fight",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 4,
-      "position": 82,
-      "question": "What should a test do when the code is wrong?",
-      "options": [
-        "Print a warning",
-        "Fail",
-        "Return nil",
-        "Skip the assertion"
-      ],
-      "answer": 1,
-      "explain": "A failing test is the signal. A test that cannot fail is not protecting anything."
-    },
-    {
-      "id": "rm-24-testing::q8",
-      "kind": "quiz",
-      "lessonId": "rm-24-testing",
-      "lessonTitle": "Testing and the stage-three boss fight",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 8,
-      "position": 83,
-      "question": "Which assertion checks that a block raises a specific error?",
-      "options": [
-        "assert_equal",
-        "assert_raises",
-        "assert_nil",
-        "refute"
-      ],
-      "answer": 1,
-      "explain": "assert_raises checks the exception class raised by the block."
-    },
-    {
-      "id": "rm-25-shell::q4",
-      "kind": "quiz",
-      "lessonId": "rm-25-shell",
-      "lessonTitle": "Ruby as a shell tool",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 4,
-      "position": 84,
-      "question": "Where does a shell pipeline send the output of one program into the next?",
-      "options": [
-        "$stderr",
-        "Standard output, through a pipe",
-        "The clipboard",
-        "A temporary file always"
-      ],
-      "answer": 1,
-      "explain": "The pipe connects the first program’s stdout to the second program’s stdin."
-    },
-    {
-      "id": "rm-25-shell::q8",
-      "kind": "quiz",
-      "lessonId": "rm-25-shell",
-      "lessonTitle": "Ruby as a shell tool",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 8,
-      "position": 85,
-      "question": "Which stream is standard error?",
-      "options": [
-        "$stdin",
-        "$stdout",
-        "$stderr",
-        "ARGV"
-      ],
-      "answer": 2,
-      "explain": "$stderr is for diagnostics; it stays visible when stdout is redirected."
-    },
-    {
-      "id": "rm-26-urls::q3",
-      "kind": "quiz",
-      "lessonId": "rm-26-urls",
-      "lessonTitle": "URLs are structured data",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 86,
-      "question": "What does URI.parse return?",
-      "options": [
-        "A String",
-        "A URI object with named parts",
-        "A hash of query parameters only",
-        "An HTTP response"
-      ],
-      "answer": 1,
-      "explain": "URI.parse returns a URI object whose methods expose the parts."
-    },
-    {
-      "id": "rm-26-urls::q7",
-      "kind": "quiz",
-      "lessonId": "rm-26-urls",
-      "lessonTitle": "URLs are structured data",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 87,
-      "question": "Which part identifies the protocol in https://example.com?",
-      "options": [
-        "host",
-        "scheme",
-        "path",
-        "query"
-      ],
-      "answer": 1,
-      "explain": "The scheme is https; the host is example.com."
-    },
-    {
-      "id": "rm-27-cli-html::q6",
-      "kind": "quiz",
-      "lessonId": "rm-27-cli-html",
-      "lessonTitle": "CLI options and HTML links",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 6,
-      "position": 88,
-      "question": "What does ARGV contain?",
-      "options": [
-        "The current file name",
-        "The command-line arguments after the script name",
-        "The environment variables",
-        "The Ruby version"
-      ],
-      "answer": 1,
-      "explain": "ARGV is an array of the arguments passed after the script name."
-    },
-    {
-      "id": "rm-27-cli-html::q10",
-      "kind": "quiz",
-      "lessonId": "rm-27-cli-html",
-      "lessonTitle": "CLI options and HTML links",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 89,
-      "question": "Which method returns every regex match in a string?",
-      "options": [
-        "match",
-        "scan",
-        "gsub",
-        "split"
-      ],
-      "answer": 1,
-      "explain": "scan returns all matches; match returns only the first match object."
-    },
-    {
-      "id": "rm-28-sinatra::q7",
-      "kind": "quiz",
-      "lessonId": "rm-28-sinatra",
-      "lessonTitle": "A live web app with Sinatra",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 90,
-      "question": "Which status code means the route does not exist?",
-      "options": [
-        "200",
-        "301",
-        "404",
-        "500"
-      ],
-      "answer": 2,
-      "explain": "404 Not Found means no resource matched the request."
-    },
-    {
-      "id": "rm-28-sinatra::q11",
-      "kind": "quiz",
-      "lessonId": "rm-28-sinatra",
-      "lessonTitle": "A live web app with Sinatra",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 11,
-      "position": 91,
-      "question": "What does a Sinatra route block return?",
-      "options": [
-        "A status code only",
-        "The response body",
-        "A Rack server",
-        "A new route"
-      ],
-      "answer": 1,
-      "explain": "The block’s return value becomes the response body, which Sinatra wraps in status and headers."
-    },
-    {
-      "id": "rm-29-web-audit::q4",
-      "kind": "quiz",
-      "lessonId": "rm-29-web-audit",
-      "lessonTitle": "Capstone: audit a web page",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 4,
-      "position": 92,
-      "question": "What does scan return when the pattern has one capture group?",
-      "options": [
-        "A string",
-        "An array of arrays of captures",
-        "A boolean",
-        "A hash"
-      ],
-      "answer": 1,
-      "explain": "scan returns an array with one entry per match; each entry is an array of the captured groups."
-    },
-    {
-      "id": "rm-29-web-audit::q8",
-      "kind": "quiz",
-      "lessonId": "rm-29-web-audit",
-      "lessonTitle": "Capstone: audit a web page",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 8,
-      "position": 93,
-      "question": "Which method removes duplicate array values?",
-      "options": [
-        "compact",
-        "uniq",
-        "flatten",
-        "sort"
-      ],
-      "answer": 1,
-      "explain": "uniq returns a new array with duplicates removed."
-    },
-    {
-      "id": "rm-30-final::q3",
-      "kind": "quiz",
-      "lessonId": "rm-30-final",
-      "lessonTitle": "Final boss: ship a small Ruby program",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 94,
-      "question": "Which structure is the best fit for totals keyed by customer name?",
-      "options": [
-        "An array of arrays only",
-        "A hash with a default value",
-        "A single string",
-        "A boolean"
-      ],
-      "answer": 1,
-      "explain": "A hash maps each customer to a running total; a default of zero removes the missing-key special case."
-    },
-    {
-      "id": "rm-30-final::q7",
-      "kind": "quiz",
-      "lessonId": "rm-30-final",
-      "lessonTitle": "Final boss: ship a small Ruby program",
-      "trackId": "ruby-mastery",
-      "trackTitle": "Ruby Mastery",
-      "language": "ruby",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 95,
-      "question": "What is the first thing to check when a pipeline returns an unexpected result?",
-      "options": [
-        "Rewrite the whole pipeline",
-        "Inspect the input and the first intermediate value",
-        "Add more gems",
-        "Change the sort order"
-      ],
-      "answer": 1,
-      "explain": "Inspect the boundary and the first transformation; most bugs are visible there."
-    },
-    {
-      "id": "rails-request-lifecycle::q4",
-      "kind": "quiz",
-      "lessonId": "rails-request-lifecycle",
-      "lessonTitle": "A request has a route",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 9,
-      "sectionIndex": 4,
-      "position": 96,
-      "question": "Which part owns the rule “a book must have a title”?",
-      "options": [
-        "The route",
-        "The controller",
-        "The model",
-        "The view"
-      ],
-      "answer": 2,
-      "explain": "Models own data rules. Controllers coordinate; views present."
-    },
-    {
-      "id": "rails-routes-controllers::q4",
-      "kind": "quiz",
-      "lessonId": "rails-routes-controllers",
-      "lessonTitle": "Routes and controller actions",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 11,
-      "sectionIndex": 4,
-      "position": 97,
-      "question": "Which route does GET /books/7 match?",
-      "options": [
-        "books#index",
-        "books#show",
-        "books#edit",
-        "books#update"
-      ],
-      "answer": 1,
-      "explain": "GET /books/:id is the show action."
-    },
-    {
-      "id": "rails-views-erb::q4",
-      "kind": "quiz",
-      "lessonId": "rails-views-erb",
-      "lessonTitle": "Views and ERB",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 10,
-      "sectionIndex": 4,
-      "position": 98,
-      "question": "Which tag prints a value?",
-      "options": [
-        "<% value %>",
-        "<%= value %>",
-        "<%# value %>",
-        "<% print value %>"
-      ],
-      "answer": 1,
-      "explain": "<%= %> outputs the expression."
-    },
-    {
-      "id": "rails-migrations-models::q4",
-      "kind": "quiz",
-      "lessonId": "rails-migrations-models",
-      "lessonTitle": "Migrations and models",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 12,
-      "sectionIndex": 4,
-      "position": 99,
-      "question": "What does a migration change?",
-      "options": [
-        "Only the Ruby class",
-        "The database schema",
-        "The routes file",
-        "The view cache"
-      ],
-      "answer": 1,
-      "explain": "A migration changes the database schema; the model class reads that schema."
-    },
-    {
-      "id": "rails-crud-forms::q4",
-      "kind": "quiz",
-      "lessonId": "rails-crud-forms",
-      "lessonTitle": "CRUD and forms",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 12,
-      "sectionIndex": 4,
-      "position": 100,
-      "question": "Why permit params explicitly?",
-      "options": [
-        "To make the form shorter",
-        "To prevent mass assignment of untrusted fields",
-        "To skip validations",
-        "To improve CSS"
-      ],
-      "answer": 1,
-      "explain": "Strong parameters are an allowlist for attributes coming from the browser."
-    },
-    {
-      "id": "rails-validations::q4",
-      "kind": "quiz",
-      "lessonId": "rails-validations",
-      "lessonTitle": "Validations and errors",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 10,
-      "sectionIndex": 4,
-      "position": 101,
-      "question": "What does save return when validation fails?",
-      "options": [
-        "true",
-        "false",
-        "nil",
-        "An exception"
-      ],
-      "answer": 1,
-      "explain": "save returns false. save! raises ActiveRecord::RecordInvalid instead."
-    },
-    {
-      "id": "rails-associations::q4",
-      "kind": "quiz",
-      "lessonId": "rails-associations",
-      "lessonTitle": "Associations",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 11,
-      "sectionIndex": 4,
-      "position": 102,
-      "question": "Where does has_many :books live if Book belongs_to :author?",
-      "options": [
-        "On Author",
-        "On Book",
-        "In routes.rb",
-        "In the view"
-      ],
-      "answer": 0,
-      "explain": "The parent declares has_many; the child declares belongs_to."
-    },
-    {
-      "id": "rails-auth::q4",
-      "kind": "quiz",
-      "lessonId": "rails-auth",
-      "lessonTitle": "Sessions and authorization",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 13,
-      "sectionIndex": 4,
-      "position": 103,
-      "question": "Which statement is authorization, not authentication?",
-      "options": [
-        "Checking an email and password",
-        "Setting session[:user_id]",
-        "Checking that the current user owns the book",
-        "Hashing a password"
-      ],
-      "answer": 2,
-      "explain": "Ownership is a permission decision, so it is authorization."
-    },
-    {
-      "id": "rails-testing::q4",
-      "kind": "quiz",
-      "lessonId": "rails-testing",
-      "lessonTitle": "Testing the request",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 11,
-      "sectionIndex": 4,
-      "position": 104,
-      "question": "Which test catches a broken route?",
-      "options": [
-        "A model test",
-        "A request test",
-        "A migration",
-        "A fixture"
-      ],
-      "answer": 1,
-      "explain": "Only a request test goes through routing and the HTTP stack."
-    },
-    {
-      "id": "rails-jobs-storage::q5",
-      "kind": "quiz",
-      "lessonId": "rails-jobs-storage",
-      "lessonTitle": "Jobs, mail, and files",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 11,
-      "sectionIndex": 5,
-      "position": 105,
-      "question": "Which job is a good fit for ActiveJob?",
-      "options": [
-        "Sending a welcome email",
-        "Checking a password",
-        "Rendering a heading",
-        "Adding two numbers"
-      ],
-      "answer": 0,
-      "explain": "Email delivery is slow and can be retried, which makes it a good background job."
-    },
-    {
-      "id": "rails-capstone-deploy::q5",
-      "kind": "quiz",
-      "lessonId": "rails-capstone-deploy",
-      "lessonTitle": "Capstone: ship the reading list",
-      "trackId": "rails",
-      "trackTitle": "The Rails path",
-      "language": "ruby",
-      "lessonMinutes": 14,
-      "sectionIndex": 5,
-      "position": 106,
-      "question": "What should you do before the first production request?",
-      "options": [
-        "Commit secrets",
-        "Run migrations and set required secrets",
-        "Disable tests",
-        "Delete the lock file"
-      ],
-      "answer": 1,
-      "explain": "The database schema and secrets must exist before the app can serve a request."
-    },
-    {
-      "id": "rust-first-steps::q4",
-      "kind": "quiz",
-      "lessonId": "rust-first-steps",
-      "lessonTitle": "The first Rust program",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 9,
-      "sectionIndex": 4,
-      "position": 107,
-      "question": "What does mut change about a Rust binding?",
-      "options": [
-        "Its type",
-        "Whether it can be reassigned or mutated",
-        "Whether it is stored on the heap",
-        "Whether it can be borrowed"
-      ],
-      "answer": 1,
-      "explain": "mut allows mutation of the binding; it does not change its type or ownership."
-    },
-    {
-      "id": "rust-ownership::q4",
-      "kind": "quiz",
-      "lessonId": "rust-ownership",
-      "lessonTitle": "Ownership, moves, and borrowing",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 13,
-      "sectionIndex": 4,
-      "position": 108,
-      "question": "Why can `first` not be printed after `let second = first;`?",
-      "options": [
-        "String is always immutable",
-        "The assignment moved ownership to second",
-        "Rust automatically deletes String values",
-        "A String cannot be printed twice"
-      ],
-      "answer": 1,
-      "explain": "A String owns heap memory; assigning it moves that ownership."
-    },
-    {
-      "id": "rust-structs-enums::q4",
-      "kind": "quiz",
-      "lessonId": "rust-structs-enums",
-      "lessonTitle": "Structs, methods, and enums",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 12,
-      "sectionIndex": 4,
-      "position": 109,
-      "question": "What does `&self` mean in a method signature?",
-      "options": [
-        "The method owns self",
-        "The method borrows self for the call",
-        "Self must be a String",
-        "The method returns a reference"
-      ],
-      "answer": 1,
-      "explain": "&self is a shared borrow of the receiver; the caller keeps ownership."
-    },
-    {
-      "id": "rust-pattern-matching::q4",
-      "kind": "quiz",
-      "lessonId": "rust-pattern-matching",
-      "lessonTitle": "Pattern matching that earns its keep",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 11,
-      "sectionIndex": 4,
-      "position": 110,
-      "question": "What does an exhaustive match guarantee?",
-      "options": [
-        "It runs faster than if",
-        "Every possible value has a matching arm",
-        "It cannot contain a wildcard",
-        "It only works with enums"
-      ],
-      "answer": 1,
-      "explain": "The compiler requires a match to cover every possible pattern."
-    },
-    {
-      "id": "rust-collections::q4",
-      "kind": "quiz",
-      "lessonId": "rust-collections",
-      "lessonTitle": "Vectors and hash maps",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 13,
-      "sectionIndex": 4,
-      "position": 111,
-      "question": "Which collection is the natural fit for counting each word?",
-      "options": [
-        "Vec, because order matters",
-        "HashMap, because words are lookup keys",
-        "String, because words are text",
-        "Option, because a word may be missing"
-      ],
-      "answer": 1,
-      "explain": "A HashMap maps each word key to its count."
-    },
-    {
-      "id": "rust-iterators-closures::q4",
-      "kind": "quiz",
-      "lessonId": "rust-iterators-closures",
-      "lessonTitle": "Iterators and closures",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 12,
-      "sectionIndex": 4,
-      "position": 112,
-      "question": "When does a lazy iterator perform its work?",
-      "options": [
-        "As soon as it is created",
-        "When an adapter is chained",
-        "When a consumer such as collect or sum asks for values",
-        "Only at program shutdown"
-      ],
-      "answer": 2,
-      "explain": "Adapters build a plan; consuming the iterator runs the plan."
-    },
-    {
-      "id": "rust-result-errors::q4",
-      "kind": "quiz",
-      "lessonId": "rust-result-errors",
-      "lessonTitle": "Results instead of surprises",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 13,
-      "sectionIndex": 4,
-      "position": 113,
-      "question": "What does `?` do in a function returning Result?",
-      "options": [
-        "Panics on Err",
-        "Returns Err to the caller and continues only on Ok",
-        "Converts every error to None",
-        "Ignores the error"
-      ],
-      "answer": 1,
-      "explain": "? is early-return propagation for Result (and Option) values."
-    },
-    {
-      "id": "rust-traits-generics::q4",
-      "kind": "quiz",
-      "lessonId": "rust-traits-generics",
-      "lessonTitle": "Traits and generic code",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 14,
-      "sectionIndex": 4,
-      "position": 114,
-      "question": "What does a trait bound such as `T: PartialOrd` promise?",
-      "options": [
-        "T owns heap memory",
-        "T can be compared with the ordering operators",
-        "T is always an integer",
-        "T implements Drop"
-      ],
-      "answer": 1,
-      "explain": "The bound allows code in the generic function to use the comparison operations."
-    },
-    {
-      "id": "rust-lifetimes-smart-pointers::q4",
-      "kind": "quiz",
-      "lessonId": "rust-lifetimes-smart-pointers",
-      "lessonTitle": "Lifetimes and smart pointers",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 15,
-      "sectionIndex": 4,
-      "position": 115,
-      "question": "What does the annotation `fn first_word<'a>(text: &'a str) -> &'a str` communicate?",
-      "options": [
-        "The function copies text",
-        "The returned reference is valid for the same region as the input reference",
-        "The string is stored on the heap",
-        "The function can return any static reference"
-      ],
-      "answer": 1,
-      "explain": "The shared lifetime parameter ties the output borrow to the input borrow."
-    },
-    {
-      "id": "rust-modules-testing::q4",
-      "kind": "quiz",
-      "lessonId": "rust-modules-testing",
-      "lessonTitle": "Modules, visibility, and tests",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 13,
-      "sectionIndex": 4,
-      "position": 116,
-      "question": "What does `cargo test` run?",
-      "options": [
-        "Only the main function",
-        "Unit tests and integration tests in the current Cargo project",
-        "A production deploy",
-        "The Rust formatter"
-      ],
-      "answer": 1,
-      "explain": "Cargo discovers test targets, including #[test] functions."
-    },
-    {
-      "id": "rust-concurrency::q4",
-      "kind": "quiz",
-      "lessonId": "rust-concurrency",
-      "lessonTitle": "Threads, channels, and shared state",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 15,
-      "sectionIndex": 4,
-      "position": 117,
-      "question": "Why is Arc<Mutex<T>> commonly used together?",
-      "options": [
-        "Arc makes the value immutable",
-        "Arc shares ownership across threads and Mutex allows one writer at a time",
-        "Mutex runs work in parallel",
-        "Arc prevents deadlocks"
-      ],
-      "answer": 1,
-      "explain": "Arc handles cross-thread ownership; Mutex serializes access to the inner value."
-    },
-    {
-      "id": "rust-capstone-log-analyzer::q4",
-      "kind": "quiz",
-      "lessonId": "rust-capstone-log-analyzer",
-      "lessonTitle": "Capstone: a log analyzer",
-      "trackId": "rust",
-      "trackTitle": "Rust quick start",
-      "language": "rust",
-      "lessonMinutes": 18,
-      "sectionIndex": 4,
-      "position": 118,
-      "question": "Why is `count_errors(lines: &[String])` easy to test?",
-      "options": [
-        "It reads the file itself",
-        "It only needs a borrowed slice and returns a value",
-        "It requires a network connection",
-        "It uses a global variable"
-      ],
-      "answer": 1,
-      "explain": "The pure function has no I/O dependency, so a test can pass literal lines."
-    },
-    {
-      "id": "rsm-01-toolchain::q12",
-      "kind": "quiz",
-      "lessonId": "rsm-01-toolchain",
-      "lessonTitle": "Mission 01 · The toolchain is the classroom",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 12,
-      "position": 119,
-      "question": "Which command gives the fastest feedback while you are changing types and signatures?",
-      "options": [
-        "cargo run",
-        "cargo check",
-        "cargo build --release",
-        "cargo clean"
-      ],
-      "answer": 1,
-      "explain": "`cargo check` runs type checking and borrow checking without code generation, so it answers correctness questions much faster than a build."
-    },
-    {
-      "id": "rsm-01-toolchain::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-01-toolchain",
-      "lessonTitle": "Mission 01 · The toolchain is the classroom",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 120,
-      "question": "What is the `target/` directory?",
-      "options": [
-        "Hand-written source",
-        "Disposable build output and incremental caches",
-        "The dependency lockfile",
-        "The test suite"
-      ],
-      "answer": 1,
-      "explain": "Cargo writes binaries, metadata, and incremental caches into `target/`. It can be deleted and regenerated at any time."
-    },
-    {
-      "id": "rsm-02-bindings::q14",
-      "kind": "quiz",
-      "lessonId": "rsm-02-bindings",
-      "lessonTitle": "Mission 02 · Bindings, mutability, and the type that fits",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 14,
-      "position": 121,
-      "question": "What can shadowing do that `mut` cannot?",
-      "options": [
-        "Change the binding to a different type",
-        "Mutate a value in place",
-        "Avoid a heap allocation",
-        "Make a constant"
-      ],
-      "answer": 0,
-      "explain": "A shadowing `let` introduces a new binding with its own inferred type; `mut` only permits mutation of the existing binding and cannot change its type."
-    },
-    {
-      "id": "rsm-02-bindings::q15",
-      "kind": "quiz",
-      "lessonId": "rsm-02-bindings",
-      "lessonTitle": "Mission 02 · Bindings, mutability, and the type that fits",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 15,
-      "position": 122,
-      "question": "For runtime values in a release build, what does an overflowing `u8` addition do by default?",
-      "options": [
-        "Panics",
-        "Wraps around modulo 256",
-        "Saturates at 255",
-        "Fails to compile"
-      ],
-      "answer": 1,
-      "explain": "Release builds disable overflow checks by default, so the operation wraps using two's-complement arithmetic. Use `checked_add`, `saturating_add`, or `wrapping_add` to state the policy."
-    },
-    {
-      "id": "rsm-03-functions::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-03-functions",
-      "lessonTitle": "Mission 03 · Functions are contracts, blocks are expressions",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 123,
-      "question": "What does a semicolon at the end of a function's final expression do?",
-      "options": [
-        "Returns the expression",
-        "Turns the block value into unit",
-        "Makes the function public",
-        "Clones the value"
-      ],
-      "answer": 1,
-      "explain": "The semicolon makes the expression a statement, so the block evaluates to `()` instead of the expression's value."
-    },
-    {
-      "id": "rsm-03-functions::q14",
-      "kind": "quiz",
-      "lessonId": "rsm-03-functions",
-      "lessonTitle": "Mission 03 · Functions are contracts, blocks are expressions",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 14,
-      "position": 124,
-      "question": "Which function has a return type of `!`?",
-      "options": [
-        "`fn f() -> i32 { 0 }`",
-        "`fn f() { }`",
-        "`fn f() -> ! { panic!(\"stop\") }`",
-        "`fn f() -> Option<i32> { None }`"
-      ],
-      "answer": 2,
-      "explain": "`!` is the never type, used by expressions that do not return normally, such as `panic!` or an infinite loop."
-    },
-    {
-      "id": "rsm-04-ownership::q12",
-      "kind": "quiz",
-      "lessonId": "rsm-04-ownership",
-      "lessonTitle": "Mission 04 · Ownership: one owner, one drop",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 12,
-      "position": 125,
-      "question": "Which type is `Copy`?",
-      "options": [
-        "String",
-        "Vec<i32>",
-        "i32",
-        "Box<i32>"
-      ],
-      "answer": 2,
-      "explain": "`i32` is plain data with no heap allocation, so assignment copies it. `String`, `Vec`, and `Box` own an allocation and are moved instead."
-    },
-    {
-      "id": "rsm-04-ownership::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-04-ownership",
-      "lessonTitle": "Mission 04 · Ownership: one owner, one drop",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 126,
-      "question": "What does `String::clone` do?",
-      "options": [
-        "Moves the original",
-        "Allocates a new buffer and copies the bytes",
-        "Returns a `&str`",
-        "Frees the original"
-      ],
-      "answer": 1,
-      "explain": "`Clone` for `String` creates a new heap allocation and copies the text, leaving the original valid and independent."
-    },
-    {
-      "id": "rsm-05-borrowing::q14",
-      "kind": "quiz",
-      "lessonId": "rsm-05-borrowing",
-      "lessonTitle": "Mission 05 · Borrowing: share or mutate, never both",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 14,
-      "position": 127,
-      "question": "How many mutable references to one value may be live at the same time?",
-      "options": [
-        "Any number",
-        "Exactly one",
-        "Two, one per thread",
-        "One per module"
-      ],
-      "answer": 1,
-      "explain": "Exclusive mutation is the core aliasing rule. A second live mutable reference would allow two writers and make the optimizer's assumptions false."
-    },
-    {
-      "id": "rsm-05-borrowing::q15",
-      "kind": "quiz",
-      "lessonId": "rsm-05-borrowing",
-      "lessonTitle": "Mission 05 · Borrowing: share or mutate, never both",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 15,
-      "position": 128,
-      "question": "Under non-lexical lifetimes, when does a borrow end?",
-      "options": [
-        "At the end of the enclosing block",
-        "At its last use",
-        "After the first statement",
-        "When it is explicitly dropped"
-      ],
-      "answer": 1,
-      "explain": "The borrow's region extends to its last use; the compiler does not keep it alive until the closing brace if nothing later depends on it."
-    },
-    {
-      "id": "rsm-06-structs::q10",
-      "kind": "quiz",
-      "lessonId": "rsm-06-structs",
-      "lessonTitle": "Mission 06 · Structs, methods, and honest data",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 129,
-      "question": "Which receiver lets a method read a field without taking ownership?",
-      "options": [
-        "self",
-        "&self",
-        "&mut self",
-        "Box<Self>"
-      ],
-      "answer": 1,
-      "explain": "&self borrows the value, so the caller keeps ownership after the call."
-    },
-    {
-      "id": "rsm-06-structs::q18",
-      "kind": "quiz",
-      "lessonId": "rsm-06-structs",
-      "lessonTitle": "Mission 06 · Structs, methods, and honest data",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 18,
-      "position": 130,
-      "question": "What does #[derive(Debug)] give a struct?",
-      "options": [
-        "A Display implementation for users",
-        "A programmer-facing {:?} representation",
-        "A default constructor",
-        "Automatic equality"
-      ],
-      "answer": 1,
-      "explain": "Debug prints the structure for developers; Display is a separate, hand-written trait."
-    },
-    {
-      "id": "rsm-07-enums::q9",
-      "kind": "quiz",
-      "lessonId": "rsm-07-enums",
-      "lessonTitle": "Mission 07 · Enums and Option: make absence explicit",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 9,
-      "position": 131,
-      "question": "Why is Option<&T> typically the same size as &T?",
-      "options": [
-        "Option always stores a pointer",
-        "The compiler uses a niche: a null pointer is not a valid reference",
-        "&T is copied into a global",
-        "Option is a macro"
-      ],
-      "answer": 1,
-      "explain": "The unused null bit pattern of a reference represents None, so no separate tag is needed."
-    },
-    {
-      "id": "rsm-07-enums::q17",
-      "kind": "quiz",
-      "lessonId": "rsm-07-enums",
-      "lessonTitle": "Mission 07 · Enums and Option: make absence explicit",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 17,
-      "position": 132,
-      "question": "What does `?` do in a function returning Option<T>?",
-      "options": [
-        "Panics on None",
-        "Returns None to the caller and continues only on Some",
-        "Converts None to zero",
-        "Ignores the missing value"
-      ],
-      "answer": 1,
-      "explain": "? is early-return propagation; it works for Option and Result, and the function’s return type must match."
-    },
-    {
-      "id": "rsm-08-patterns::q8",
-      "kind": "quiz",
-      "lessonId": "rsm-08-patterns",
-      "lessonTitle": "Mission 08 · Patterns that prove every case",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 8,
-      "position": 133,
-      "question": "What does `_` do in a pattern?",
-      "options": [
-        "Binds the value to a variable named underscore",
-        "Matches any value without binding it",
-        "Matches only zero",
-        "Makes the arm optional"
-      ],
-      "answer": 1,
-      "explain": "_ is a wildcard: it matches without binding, so it does not move or borrow the value."
-    },
-    {
-      "id": "rsm-08-patterns::q16",
-      "kind": "quiz",
-      "lessonId": "rsm-08-patterns",
-      "lessonTitle": "Mission 08 · Patterns that prove every case",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 16,
-      "position": 134,
-      "question": "Why does a guarded arm not make a match exhaustive?",
-      "options": [
-        "Guards run after the match",
-        "The compiler does not evaluate arbitrary guard conditions when proving coverage",
-        "Guards only work with ranges",
-        "A guard always returns false"
-      ],
-      "answer": 1,
-      "explain": "Exhaustiveness is proven from patterns; a guard is a runtime condition the compiler will not assume is true."
-    },
-    {
-      "id": "rsm-09-modules::q8",
-      "kind": "quiz",
-      "lessonId": "rsm-09-modules",
-      "lessonTitle": "Mission 09 · Modules, paths, and the price of pub",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 8,
-      "position": 135,
-      "question": "What does pub(crate) expose?",
-      "options": [
-        "Only the current function",
-        "The whole crate, but not downstream users",
-        "Only the parent module",
-        "Nothing outside the standard library"
-      ],
-      "answer": 1,
-      "explain": "pub(crate) is visible anywhere in the crate and stays private to external crates."
-    },
-    {
-      "id": "rsm-09-modules::q16",
-      "kind": "quiz",
-      "lessonId": "rsm-09-modules",
-      "lessonTitle": "Mission 09 · Modules, paths, and the price of pub",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 16,
-      "position": 136,
-      "question": "What is the difference between use and pub use?",
-      "options": [
-        "use is faster at runtime",
-        "use brings a path into scope; pub use also re-exports it to other modules",
-        "pub use only works in main",
-        "There is no difference"
-      ],
-      "answer": 1,
-      "explain": "pub use changes the public path; use only changes what the current scope can name."
-    },
-    {
-      "id": "rsm-10-collections::q9",
-      "kind": "quiz",
-      "lessonId": "rsm-10-collections",
-      "lessonTitle": "Mission 10 · Collections: choose the shape of the answer",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 9,
-      "position": 137,
-      "question": "Which collection is the natural fit for a report that must print keys in alphabetical order?",
-      "options": [
-        "Vec, because it preserves insertion order",
-        "HashMap, because lookup is O(1)",
-        "BTreeMap, because iteration is sorted",
-        "HashSet, because duplicates are removed"
-      ],
-      "answer": 2,
-      "explain": "BTreeMap keeps keys ordered, so iteration is deterministic and sorted."
-    },
-    {
-      "id": "rsm-10-collections::q17",
-      "kind": "quiz",
-      "lessonId": "rsm-10-collections",
-      "lessonTitle": "Mission 10 · Collections: choose the shape of the answer",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 17,
-      "position": 138,
-      "question": "What happens when you index a Vec at an out-of-range position?",
-      "options": [
-        "It returns None",
-        "It panics",
-        "It wraps to the start",
-        "It grows the vector"
-      ],
-      "answer": 1,
-      "explain": "The Index trait panics on an invalid position; get returns Option instead."
-    },
-    {
-      "id": "rsm-11-iterators::q4",
-      "kind": "quiz",
-      "lessonId": "rsm-11-iterators",
-      "lessonTitle": "Mission 11 · Iterators: a plan, not a loop",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 4,
-      "position": 139,
-      "question": "When does the closure passed to map actually run?",
-      "options": [
-        "As soon as map is called",
-        "When the iterator is created",
-        "When a consumer such as sum or collect requests values",
-        "Only in release builds"
-      ],
-      "answer": 2,
-      "explain": "Adapters build a plan. The consumer drives next, and only then does map apply its closure to each item."
-    },
-    {
-      "id": "rsm-11-iterators::q17",
-      "kind": "quiz",
-      "lessonId": "rsm-11-iterators",
-      "lessonTitle": "Mission 11 · Iterators: a plan, not a loop",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 17,
-      "position": 140,
-      "question": "For a Vec<String>, what does words.iter() yield on each step?",
-      "options": [
-        "String",
-        "&String",
-        "&mut String",
-        "Option<String>"
-      ],
-      "answer": 1,
-      "explain": "iter borrows the vector, so each item is a shared reference to the element. into_iter would yield owned String values."
-    },
-    {
-      "id": "rsm-12-closures::q3",
-      "kind": "quiz",
-      "lessonId": "rsm-12-closures",
-      "lessonTitle": "Mission 12 · Closures: capture is a borrow decision",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 141,
-      "question": "A closure consumes a captured String by returning it. Which trait must it implement?",
-      "options": [
-        "Fn",
-        "FnMut",
-        "FnOnce",
-        "Copy"
-      ],
-      "answer": 2,
-      "explain": "Calling the closure moves the captured value out, so the closure can be called at most once, which is exactly FnOnce."
-    },
-    {
-      "id": "rsm-12-closures::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-12-closures",
-      "lessonTitle": "Mission 12 · Closures: capture is a borrow decision",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 142,
-      "question": "What does the move keyword change about a closure?",
-      "options": [
-        "It makes the closure run on another thread",
-        "It forces captured variables to be taken by value instead of borrowed",
-        "It makes the closure implement Copy",
-        "It changes the closure return type to ()"
-      ],
-      "answer": 1,
-      "explain": "move changes the capture mode; it does not spawn anything or change the call signature."
-    },
-    {
-      "id": "rsm-13-traits::q4",
-      "kind": "quiz",
-      "lessonId": "rsm-13-traits",
-      "lessonTitle": "Mission 13 · Traits: capability as a contract",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 4,
-      "position": 143,
-      "question": "When may you implement a foreign trait for a foreign type?",
-      "options": [
-        "Always, if the method signatures match",
-        "When a local type appears in the impl in a position the orphan rule permits",
-        "Only in a binary crate",
-        "Only when the type is generic"
-      ],
-      "answer": 1,
-      "explain": "Coherence permits the impl only when a local type, such as LocalError, appears in it, so another crate cannot write the same impl."
-    },
-    {
-      "id": "rsm-13-traits::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-13-traits",
-      "lessonTitle": "Mission 13 · Traits: capability as a contract",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 144,
-      "question": "Which method prevents a trait from being used as dyn Trait?",
-      "options": [
-        "A method taking &self",
-        "A method returning Self by value",
-        "A method with a default body",
-        "A method taking an i32"
-      ],
-      "answer": 1,
-      "explain": "Returning Self by value requires a statically known size, so the method cannot have a fixed vtable entry."
-    },
-    {
-      "id": "rsm-13-traits::q17",
-      "kind": "quiz",
-      "lessonId": "rsm-13-traits",
-      "lessonTitle": "Mission 13 · Traits: capability as a contract",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 17,
-      "position": 145,
-      "question": "What does a &dyn Trait value physically contain?",
-      "options": [
-        "Only a data pointer",
-        "A data pointer and a vtable pointer",
-        "A copy of the concrete value",
-        "A closure and a length"
-      ],
-      "answer": 1,
-      "explain": "A trait object reference is a fat pointer: data plus a static vtable describing the concrete type."
-    },
-    {
-      "id": "rsm-14-generics::q3",
-      "kind": "quiz",
-      "lessonId": "rsm-14-generics",
-      "lessonTitle": "Mission 14 · Generics: one algorithm, many types",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 146,
-      "question": "What does monomorphization produce for a generic function?",
-      "options": [
-        "One version that boxes every value",
-        "A specialized copy for each concrete type used",
-        "A runtime lookup table for every method",
-        "A dynamically typed function"
-      ],
-      "answer": 1,
-      "explain": "The compiler generates a concrete instantiation per type argument, which is why generic calls are direct and inlinable."
-    },
-    {
-      "id": "rsm-14-generics::q12",
-      "kind": "quiz",
-      "lessonId": "rsm-14-generics",
-      "lessonTitle": "Mission 14 · Generics: one algorithm, many types",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 12,
-      "position": 147,
-      "question": "When is dyn Trait a better choice than a generic parameter?",
-      "options": [
-        "When every call must be inlined",
-        "When one collection must hold several concrete types",
-        "When the type is numeric",
-        "When the function has no bounds"
-      ],
-      "answer": 1,
-      "explain": "A trait object erases the concrete type, which is exactly what a heterogeneous collection needs; the cost is a vtable lookup."
-    },
-    {
-      "id": "rsm-15-lifetimes::q3",
-      "kind": "quiz",
-      "lessonId": "rsm-15-lifetimes",
-      "lessonTitle": "Mission 15 · Lifetimes: relationships, not stopwatches",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 3,
-      "position": 148,
-      "question": "Why does `fn longest(a: &str, b: &str) -> &str` require an explicit lifetime?",
-      "options": [
-        "Because strings always need one",
-        "Because the output could borrow from either input, so elision cannot choose",
-        "Because the function has two parameters",
-        "Because it returns a slice instead of a String"
-      ],
-      "answer": 1,
-      "explain": "With two input references and an output reference, the elision rules have no unambiguous source, so you must say which input the output is tied to."
-    },
-    {
-      "id": "rsm-15-lifetimes::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-15-lifetimes",
-      "lessonTitle": "Mission 15 · Lifetimes: relationships, not stopwatches",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 149,
-      "question": "What does `T: 'static` require of a type parameter?",
-      "options": [
-        "That values of T are never dropped",
-        "That T contains no borrows shorter than the program",
-        "That T is a string literal",
-        "That T is Copy"
-      ],
-      "answer": 1,
-      "explain": "The bound rules out short-lived borrows inside T. Owned types such as String satisfy it without living forever."
-    },
-    {
-      "id": "rsm-15-lifetimes::q17",
-      "kind": "quiz",
-      "lessonId": "rsm-15-lifetimes",
-      "lessonTitle": "Mission 15 · Lifetimes: relationships, not stopwatches",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 17,
-      "position": 150,
-      "question": "When a method takes &self and returns &str, which lifetime does the output get?",
-      "options": [
-        "A new anonymous lifetime",
-        "The lifetime of self",
-        "Static",
-        "The lifetime of the first argument after self"
-      ],
-      "answer": 1,
-      "explain": "The third elision rule ties the output to the self borrow, so the returned slice cannot outlive the receiver."
-    },
-    {
-      "id": "rsm-16-errors::q7",
-      "kind": "quiz",
-      "lessonId": "rsm-16-errors",
-      "lessonTitle": "Mission 16 · Errors are values, panics are decisions",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 7,
-      "position": 151,
-      "question": "What does the ? operator do when it receives an Err value?",
-      "options": [
-        "It panics with the error message",
-        "It converts the error with From and returns it to the caller",
-        "It logs the error and retries the expression",
-        "It turns the error into None"
-      ],
-      "answer": 1,
-      "explain": "On Err, `?` evaluates `return Err(From::from(error))`. The enclosing function must be able to represent that error."
-    },
-    {
-      "id": "rsm-16-errors::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-16-errors",
-      "lessonTitle": "Mission 16 · Errors are values, panics are decisions",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 152,
-      "question": "When is a panic the right choice?",
-      "options": [
-        "When a file is missing",
-        "When user input fails to parse",
-        "When an internal invariant is broken and no caller can recover",
-        "When a network request times out"
-      ],
-      "answer": 2,
-      "explain": "Recoverable, expected failures belong in Result. A panic signals a bug or an unrecoverable invariant violation."
-    },
-    {
-      "id": "rsm-17-smart-pointers::q15",
-      "kind": "quiz",
-      "lessonId": "rsm-17-smart-pointers",
-      "lessonTitle": "Mission 17 · Smart pointers: buy exactly the power you need",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 15,
-      "position": 153,
-      "question": "Which pair matches the job to the tool?",
-      "options": [
-        "Box shares ownership across threads; Rc frees automatically",
-        "Box provides unique heap ownership; Rc provides shared single-thread ownership",
-        "RefCell provides thread safety; Rc provides mutation",
-        "Weak keeps a value alive; Box breaks cycles"
-      ],
-      "answer": 1,
-      "explain": "Box is one owner with indirection. Rc is shared ownership on one thread. Weak is non-owning, and RefCell is runtime-checked mutation."
-    },
-    {
-      "id": "rsm-17-smart-pointers::q16",
-      "kind": "quiz",
-      "lessonId": "rsm-17-smart-pointers",
-      "lessonTitle": "Mission 17 · Smart pointers: buy exactly the power you need",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 16,
-      "position": 154,
-      "question": "What happens when a RefCell borrow is still alive and you request a mutable borrow?",
-      "options": [
-        "The compiler rejects the program",
-        "The mutable borrow waits until the shared borrow ends",
-        "The program panics with BorrowMutError",
-        "The value is cloned automatically"
-      ],
-      "answer": 2,
-      "explain": "RefCell enforces the aliasing rule at runtime: a conflicting borrow panics immediately. The compiler cannot see the conflict because the borrows are dynamic."
-    },
-    {
-      "id": "rsm-18-testing::q11",
-      "kind": "quiz",
-      "lessonId": "rsm-18-testing",
-      "lessonTitle": "Mission 18 · Tests as executable specifications",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 11,
-      "position": 155,
-      "question": "A test passes. What have you actually learned?",
-      "options": [
-        "The code is correct for every possible input",
-        "The specific checked example holds under the current build",
-        "The program has no bugs left",
-        "The compiler proved the function total"
-      ],
-      "answer": 1,
-      "explain": "A passing test is evidence for one example, not a proof for all inputs. The value comes from choosing examples that represent the contract."
-    },
-    {
-      "id": "rsm-18-testing::q12",
-      "kind": "quiz",
-      "lessonId": "rsm-18-testing",
-      "lessonTitle": "Mission 18 · Tests as executable specifications",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 12,
-      "position": 156,
-      "question": "Where does an integration test normally live, and what can it call?",
-      "options": [
-        "In src/ next to the code; it can call private helpers",
-        "In tests/; it sees the crate as an external user and can call only the public API",
-        "In benches/; it runs only in release mode",
-        "In examples/; it is compiled as documentation"
-      ],
-      "answer": 1,
-      "explain": "Each file in tests/ is a separate crate that links against your library, so it tests the public surface rather than internals."
-    },
-    {
-      "id": "rsm-19-crates::q12",
-      "kind": "quiz",
-      "lessonId": "rsm-19-crates",
-      "lessonTitle": "Mission 19 · Crates, features, and the dependency you did not write",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 12,
-      "position": 157,
-      "question": "What does the requirement version = \"1.2\" allow Cargo to select?",
-      "options": [
-        "Exactly 1.2.0",
-        "Any version from 1.2.0 up to, but not including, 2.0.0",
-        "Any 1.x version, including 1.0.0",
-        "Only patch releases after 1.2"
-      ],
-      "answer": 1,
-      "explain": "A bare requirement is a caret requirement: compatible updates from 1.2.0 up to, but not including, 2.0.0. That includes 1.9 and 1.10."
-    },
-    {
-      "id": "rsm-19-crates::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-19-crates",
-      "lessonTitle": "Mission 19 · Crates, features, and the dependency you did not write",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 158,
-      "question": "What is the lockfile for?",
-      "options": [
-        "It lists the features you intend to use",
-        "It records the exact resolved versions and checksums for reproducible builds",
-        "It replaces Cargo.toml for applications",
-        "It stores compiled artifacts for publishing"
-      ],
-      "answer": 1,
-      "explain": "The manifest states intent and ranges; the lockfile records the exact graph that was resolved so another machine can reproduce it."
-    },
-    {
-      "id": "rsm-20-io::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-20-io",
-      "lessonTitle": "Mission 20 · Files, bytes, and the edge of the program",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 159,
-      "question": "Which function should you use for a file whose encoding is unknown or binary?",
-      "options": [
-        "fs::read_to_string, because String is easier to handle",
-        "fs::read, because it returns bytes without a UTF-8 claim",
-        "File::open alone, because opening validates the encoding",
-        "std::io::stdin, because it handles binary automatically"
-      ],
-      "answer": 1,
-      "explain": "fs::read returns Vec<u8> and makes no text assumption. read_to_string fails on invalid UTF-8, which is correct for text and wrong for binary."
-    },
-    {
-      "id": "rsm-20-io::q14",
-      "kind": "quiz",
-      "lessonId": "rsm-20-io",
-      "lessonTitle": "Mission 20 · Files, bytes, and the edge of the program",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 14,
-      "position": 160,
-      "question": "Why wrap a File in a BufReader before reading lines?",
-      "options": [
-        "It decrypts the file",
-        "It reduces the number of syscalls by batching reads",
-        "It validates UTF-8 before every line",
-        "It makes the file seekable"
-      ],
-      "answer": 1,
-      "explain": "BufReader reads a block at a time into memory and serves lines from that buffer, which is much cheaper than one syscall per line."
-    },
-    {
-      "id": "rsm-21-cli::q10",
-      "kind": "quiz",
-      "lessonId": "rsm-21-cli",
-      "lessonTitle": "Mission 21 · Command-line tools that behave",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 161,
-      "question": "Why is printing an error with println! and then exiting 0 a bug?",
-      "options": [
-        "The message is too long",
-        "The shell and any script will treat the command as successful",
-        "stdout cannot hold error text",
-        "Rust forbids printing before exit"
-      ],
-      "answer": 1,
-      "explain": "Exit status is the machine-readable result. A non-zero code is how the caller learns that the command failed."
-    },
-    {
-      "id": "rsm-21-cli::q11",
-      "kind": "quiz",
-      "lessonId": "rsm-21-cli",
-      "lessonTitle": "Mission 21 · Command-line tools that behave",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 11,
-      "position": 162,
-      "question": "What does env::args() do with an argument that is not valid Unicode?",
-      "options": [
-        "Replaces invalid bytes with question marks",
-        "Skips it silently",
-        "Panics, because the iterator yields String",
-        "Returns an empty String"
-      ],
-      "answer": 2,
-      "explain": "args() must produce String values. Use args_os() when arbitrary bytes must be handled without a panic."
-    },
-    {
-      "id": "rsm-22-threads::q9",
-      "kind": "quiz",
-      "lessonId": "rsm-22-threads",
-      "lessonTitle": "Mission 22 · Threads: ownership across a boundary",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 9,
-      "position": 163,
-      "question": "Why does a spawned closure usually need move?",
-      "options": [
-        "Threads cannot read memory",
-        "The thread may outlive the function whose locals it would borrow",
-        "move makes the closure faster",
-        "Rust forbids borrowing in closures"
-      ],
-      "answer": 1,
-      "explain": "A spawned thread has an independent lifetime, so borrowed locals would not be guaranteed to live long enough."
-    },
-    {
-      "id": "rsm-22-threads::q10",
-      "kind": "quiz",
-      "lessonId": "rsm-22-threads",
-      "lessonTitle": "Mission 22 · Threads: ownership across a boundary",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 164,
-      "question": "What ends a loop over receiver.iter()?",
-      "options": [
-        "Calling recv once",
-        "Dropping every sender",
-        "Joining the threads",
-        "Calling close on the receiver"
-      ],
-      "answer": 1,
-      "explain": "The iterator ends when the channel is disconnected, which happens once all senders are dropped."
-    },
-    {
-      "id": "rsm-23-send-sync::q9",
-      "kind": "quiz",
-      "lessonId": "rsm-23-send-sync",
-      "lessonTitle": "Mission 23 · Send, Sync, and shared state without races",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 9,
-      "position": 165,
-      "question": "Which statement about Send and Sync is correct?",
-      "options": [
-        "They are methods every type must implement",
-        "They are auto traits the compiler implements structurally",
-        "They can be enabled at runtime",
-        "Only Arc implements them"
-      ],
-      "answer": 1,
-      "explain": "The compiler derives them from the fields of a type, and the standard library opts out where a mechanism is not thread-safe."
-    },
-    {
-      "id": "rsm-23-send-sync::q10",
-      "kind": "quiz",
-      "lessonId": "rsm-23-send-sync",
-      "lessonTitle": "Mission 23 · Send, Sync, and shared state without races",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 166,
-      "question": "Why is Arc<RefCell<T>> rejected for sharing across threads?",
-      "options": [
-        "RefCell is slower than Mutex",
-        "RefCell borrows are tracked with a non-atomic flag, so it is not Sync",
-        "Arc cannot hold a RefCell",
-        "RefCell requires a lifetime"
-      ],
-      "answer": 1,
-      "explain": "The runtime borrow flag would race. Mutex or RwLock provide the synchronisation that RefCell lacks."
-    },
-    {
-      "id": "rsm-24-async::q12",
-      "kind": "quiz",
-      "lessonId": "rsm-24-async",
-      "lessonTitle": "Mission 24 · Async: waiting without blocking a thread",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 12,
-      "position": 167,
-      "question": "What happens when you call an async function without awaiting it?",
-      "options": [
-        "It runs on a background thread",
-        "It returns a future and the body does not execute",
-        "It panics",
-        "It runs until the first await"
-      ],
-      "answer": 1,
-      "explain": "An async function is a future constructor. The body advances only when the future is polled."
-    },
-    {
-      "id": "rsm-24-async::q13",
-      "kind": "quiz",
-      "lessonId": "rsm-24-async",
-      "lessonTitle": "Mission 24 · Async: waiting without blocking a thread",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 13,
-      "position": 168,
-      "question": "Why is std::thread::sleep dangerous inside an async task?",
-      "options": [
-        "It uses too much memory",
-        "It blocks the executor thread, preventing other tasks from progressing",
-        "It cannot be cancelled",
-        "It requires a Mutex"
-      ],
-      "answer": 1,
-      "explain": "The executor thread is shared by many tasks. A blocking sleep stalls all of them; use the runtime's async sleep instead."
-    },
-    {
-      "id": "rsm-25-macros::q9",
-      "kind": "quiz",
-      "lessonId": "rsm-25-macros",
-      "lessonTitle": "Mission 25 · Macros: code that writes code, carefully",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 9,
-      "position": 169,
-      "question": "What does the expr fragment do for a macro argument?",
-      "options": [
-        "Evaluates it at compile time",
-        "Captures one expression as a syntax tree",
-        "Converts it to a string",
-        "Requires it to be a literal"
-      ],
-      "answer": 1,
-      "explain": "The fragment parses one expression and keeps its structure, which is what makes precedence safe."
-    },
-    {
-      "id": "rsm-25-macros::q10",
-      "kind": "quiz",
-      "lessonId": "rsm-25-macros",
-      "lessonTitle": "Mission 25 · Macros: code that writes code, carefully",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 170,
-      "question": "When is a function a better choice than a macro?",
-      "options": [
-        "When the call needs a variable number of differently typed arguments",
-        "When the operation can be expressed as an ordinary function call",
-        "When the code must run before type checking",
-        "When you need to generate an impl"
-      ],
-      "answer": 1,
-      "explain": "Functions are easier to read, document, and debug. Macros are for syntax that functions cannot express."
-    },
-    {
-      "id": "rsm-26-unsafe::q10",
-      "kind": "quiz",
-      "lessonId": "rsm-26-unsafe",
-      "lessonTitle": "Mission 26 · Unsafe code and the safety argument",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 171,
-      "question": "Which operation requires an unsafe block?",
-      "options": [
-        "Calling a function that takes &mut T",
-        "Dereferencing a raw pointer",
-        "Cloning a String",
-        "Indexing a slice in bounds"
-      ],
-      "answer": 1,
-      "explain": "Raw pointer dereference is one of the five unsafe powers. Ordinary borrows, clones, and checked indexing stay safe."
-    },
-    {
-      "id": "rsm-26-unsafe::q11",
-      "kind": "quiz",
-      "lessonId": "rsm-26-unsafe",
-      "lessonTitle": "Mission 26 · Unsafe code and the safety argument",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 11,
-      "position": 172,
-      "question": "A safe function wraps an unsafe block. When is the wrapper sound?",
-      "options": [
-        "When the block compiles",
-        "When every safe call upholds the block's invariants",
-        "When the function is marked pub",
-        "When tests pass on one platform"
-      ],
-      "answer": 1,
-      "explain": "Soundness is a claim about all safe callers, not about the calls you happened to test."
-    },
-    {
-      "id": "rsm-27-performance::q8",
-      "kind": "quiz",
-      "lessonId": "rsm-27-performance",
-      "lessonTitle": "Mission 27 · Performance you can measure",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 8,
-      "position": 173,
-      "question": "Which command gives a meaningful performance measurement?",
-      "options": [
-        "cargo run",
-        "cargo test",
-        "cargo run --release",
-        "cargo check"
-      ],
-      "answer": 2,
-      "explain": "Debug builds skip optimization and keep extra checks. Release builds are the only useful baseline for speed."
-    },
-    {
-      "id": "rsm-27-performance::q9",
-      "kind": "quiz",
-      "lessonId": "rsm-27-performance",
-      "lessonTitle": "Mission 27 · Performance you can measure",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 9,
-      "position": 174,
-      "question": "A function only reads a string and returns a slice of it. What is the best signature?",
-      "options": [
-        "fn first(text: String) -> String",
-        "fn first(text: &str) -> &str",
-        "fn first(text: &String) -> String",
-        "fn first(text: Vec<u8>) -> Vec<u8>"
-      ],
-      "answer": 1,
-      "explain": "Borrow the input and return a borrow tied to it. No allocation and no ownership transfer."
-    },
-    {
-      "id": "rsm-28-architecture::q9",
-      "kind": "quiz",
-      "lessonId": "rsm-28-architecture",
-      "lessonTitle": "Mission 28 · Architecture: make illegal states unrepresentable",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 9,
-      "position": 175,
-      "question": "What does a newtype buy you over a bare i32?",
-      "options": [
-        "Less memory",
-        "A distinct type that cannot be mixed with other integers accidentally",
-        "Automatic serialization",
-        "Faster arithmetic"
-      ],
-      "answer": 1,
-      "explain": "The layout is the same; the benefit is type-level separation and a place to enforce invariants."
-    },
-    {
-      "id": "rsm-28-architecture::q10",
-      "kind": "quiz",
-      "lessonId": "rsm-28-architecture",
-      "lessonTitle": "Mission 28 · Architecture: make illegal states unrepresentable",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 176,
-      "question": "When is a trait object usually the better choice than an enum?",
-      "options": [
-        "When the set of cases is closed and known",
-        "When downstream code must add new implementations",
-        "When you need exhaustive matching",
-        "When the type must be Copy"
-      ],
-      "answer": 1,
-      "explain": "Trait objects support open extension. Enums support closed, exhaustively checked sets."
-    },
-    {
-      "id": "rsm-29-capstone-parser::q9",
-      "kind": "quiz",
-      "lessonId": "rsm-29-capstone-parser",
-      "lessonTitle": "Mission 29 · Capstone I: a recursive-descent expression parser",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 9,
-      "position": 177,
-      "question": "Why does each precedence level get its own function?",
-      "options": [
-        "It makes the file longer",
-        "The call order encodes which operators bind tighter",
-        "Rust requires one function per operator",
-        "It avoids using Result"
-      ],
-      "answer": 1,
-      "explain": "`expression` calls `term`, which calls `factor`; the nesting of calls is the precedence."
-    },
-    {
-      "id": "rsm-29-capstone-parser::q10",
-      "kind": "quiz",
-      "lessonId": "rsm-29-capstone-parser",
-      "lessonTitle": "Mission 29 · Capstone I: a recursive-descent expression parser",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 178,
-      "question": "What should `factor` do when it sees `(`?",
-      "options": [
-        "Skip it and continue",
-        "Call expression, then require a closing parenthesis",
-        "Return an error immediately",
-        "Multiply the next number by zero"
-      ],
-      "answer": 1,
-      "explain": "Parentheses recurse into the loosest level and then consume the closing token."
-    },
-    {
-      "id": "rsm-30-capstone-tool::q10",
-      "kind": "quiz",
-      "lessonId": "rsm-30-capstone-tool",
-      "lessonTitle": "Mission 30 · Capstone II: ship a real command-line tool",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 10,
-      "position": 179,
-      "question": "Which exit code should a usage error return in this tool?",
-      "options": [
-        "0",
-        "1",
-        "2",
-        "255"
-      ],
-      "answer": 2,
-      "explain": "The program reserves 2 for invalid arguments and 1 for runtime failures such as an unreadable file."
-    },
-    {
-      "id": "rsm-30-capstone-tool::q11",
-      "kind": "quiz",
-      "lessonId": "rsm-30-capstone-tool",
-      "lessonTitle": "Mission 30 · Capstone II: ship a real command-line tool",
-      "trackId": "rust-mastery",
-      "trackTitle": "Rust Mastery",
-      "language": "rust",
-      "lessonMinutes": 80,
-      "sectionIndex": 11,
-      "position": 180,
-      "question": "Why should diagnostics go to standard error instead of standard output?",
-      "options": [
-        "It is faster",
-        "So a pipeline can consume the report without the error text mixed in",
-        "Rust requires it",
-        "Standard output cannot print errors"
-      ],
-      "answer": 1,
-      "explain": "Separating the data stream from the diagnostic stream makes the tool composable."
     },
     {
-      "id": "go-values::q4",
-      "kind": "quiz",
-      "lessonId": "go-values",
-      "lessonTitle": "A program is a package with a purpose",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-01-toolchain",
+      "track": "go-deep",
+      "title": "Seminar 01 · The go command is the laboratory",
+      "summary": "Read go.mod as a contract, use the build cache and build tags deliberately, and turn go env, go list, go vet, and go test into questions you can answer quickly.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 10,
-      "sectionIndex": 4,
-      "position": 181,
-      "question": "What does this program print? var count int fmt.Println(count)",
-      "options": [
-        "0",
-        "nil",
-        "an empty string",
-        "It does not compile"
-      ],
-      "answer": 0,
-      "explain": "Numeric variables start at zero. nil applies to pointers, slices, maps, channels, functions, and interfaces."
+      "concept": "arrays-loops",
+      "problem": "god-module-path"
     },
     {
-      "id": "go-functions-errors::q4",
-      "kind": "quiz",
-      "lessonId": "go-functions-errors",
-      "lessonTitle": "Functions that tell the truth",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-02-values",
+      "track": "go-deep",
+      "title": "Seminar 02 · Values, zero values, and the width of a decision",
+      "summary": "Choose numeric widths from the domain, understand constants and iota, and keep bytes, runes, strings, and floats from silently changing meaning at a boundary.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 12,
-      "sectionIndex": 4,
-      "position": 182,
-      "question": "A function returns (int, error). What should a caller do before using the int?",
-      "options": [
-        "Ignore the error if the int looks plausible",
-        "Check the error first",
-        "Convert the error to a string and print it",
-        "Call the function twice"
-      ],
-      "answer": 1,
-      "explain": "The value is only trustworthy when the error is nil. Check first, then use the result."
+      "concept": "strings-regex",
+      "problem": "god-clamp-byte"
     },
     {
-      "id": "go-slices-maps::q4",
-      "kind": "quiz",
-      "lessonId": "go-slices-maps",
-      "lessonTitle": "Slices, maps, and the shape of data",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-03-functions",
+      "track": "go-deep",
+      "title": "Seminar 03 · Functions, multiple results, and defer as a stack",
+      "summary": "Treat signatures as protocols, use named results and multiple returns without abusing them, and understand exactly when deferred work runs and what recover can see.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 13,
-      "sectionIndex": 4,
-      "position": 183,
-      "question": "What is the length of values after append reaches its capacity?",
-      "options": [
-        "It stays at capacity",
-        "It grows by one; append reallocates or doubles capacity as needed",
-        "It becomes zero",
-        "It must be set manually"
-      ],
-      "answer": 1,
-      "explain": "Length always reflects the number of visible elements. Capacity may grow to make future appends cheaper."
+      "concept": "functions-scope",
+      "problem": "god-repeat-text"
     },
     {
-      "id": "go-structs-interfaces::q4",
-      "kind": "quiz",
-      "lessonId": "go-structs-interfaces",
-      "lessonTitle": "Structs, methods, and interfaces",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-04-control",
+      "track": "go-deep",
+      "title": "Seminar 04 · Control flow without hidden state",
+      "summary": "Use if, for, switch, range, labels, and early returns so the condition that ends a loop or selects a branch is visible at the point of decision.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 13,
-      "sectionIndex": 4,
-      "position": 184,
-      "question": "Does Rectangle need to declare that it implements Shape?",
-      "options": [
-        "Yes, with an implements clause",
-        "No; having an Area() int method is enough",
-        "Only when Rectangle is used as a pointer",
-        "Only if Shape has more than one method"
-      ],
-      "answer": 1,
-      "explain": "Go checks method sets structurally. The compiler verifies the assignment, but there is no declaration."
+      "concept": "strings-regex",
+      "problem": "god-fizz-count"
     },
     {
-      "id": "go-pointers::q4",
-      "kind": "quiz",
-      "lessonId": "go-pointers",
-      "lessonTitle": "Pointers, interfaces, and type switches",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-05-errors",
+      "track": "go-deep",
+      "title": "Seminar 05 · Errors are values with a contract",
+      "summary": "Design sentinel, wrapped, and typed errors; use errors.Is and errors.As correctly; and keep panic, recover, and process boundaries from swallowing failure.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 13,
-      "sectionIndex": 4,
-      "position": 185,
-      "question": "What does a type switch inspect?",
-      "options": [
-        "The static type of the variable",
-        "The dynamic type stored inside an interface",
-        "The size of the value",
-        "Whether the value is exported"
-      ],
-      "answer": 1,
-      "explain": "An interface value carries a dynamic type and value. A type switch branches on that dynamic type."
+      "concept": "strings-regex",
+      "problem": "god-safe-index"
     },
     {
-      "id": "go-strings-runes::q4",
-      "kind": "quiz",
-      "lessonId": "go-strings-runes",
-      "lessonTitle": "Strings, runes, and text that survives",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-06-packages",
+      "track": "go-deep",
+      "title": "Seminar 06 · Packages are design boundaries",
+      "summary": "Use exported and unexported identifiers, internal packages, init, and dependency direction to make a codebase understandable one import at a time.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 12,
-      "sectionIndex": 4,
-      "position": 186,
-      "question": "What does ranging over a string yield?",
-      "options": [
-        "Only byte indexes",
-        "Byte offsets and runes",
-        "Characters as separate strings",
-        "A copy of the string for each word"
-      ],
-      "answer": 1,
-      "explain": "Range decodes UTF-8 and returns the starting byte index plus the rune at that position."
+      "concept": "objects-maps",
+      "problem": "god-qualified-symbol"
     },
     {
-      "id": "go-generics::q4",
-      "kind": "quiz",
-      "lessonId": "go-generics",
-      "lessonTitle": "Generics without magic",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-07-arrays-slices",
+      "track": "go-deep",
+      "title": "Seminar 07 · Arrays copy, slices share",
+      "summary": "Read a slice as a pointer, length, and capacity; predict append aliasing; and choose arrays, slices, and full slice expressions from ownership rather than habit.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 12,
-      "sectionIndex": 4,
-      "position": 187,
-      "question": "Why use ~int instead of int in a constraint?",
-      "options": [
-        "It makes the function run faster",
-        "It also accepts named types whose underlying type is int",
-        "It allows strings",
-        "It removes the need for a type parameter"
-      ],
-      "answer": 1,
-      "explain": "The tilde includes named types with the same underlying type."
+      "concept": "two-pointers",
+      "problem": "god-compact-zeros"
     },
     {
-      "id": "go-testing::q5",
-      "kind": "quiz",
-      "lessonId": "go-testing",
-      "lessonTitle": "Tests are examples with consequences",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-08-maps",
+      "track": "go-deep",
+      "title": "Seminar 08 · Maps: lookup, presence, and the cost of randomness",
+      "summary": "Use the comma-ok idiom, distinguish nil from empty maps, sort keys when order matters, and reason about hashing, buckets, and iteration order.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 13,
-      "sectionIndex": 5,
-      "position": 188,
-      "question": "What is the main benefit of t.Run in a table test?",
-      "options": [
-        "It makes tests run in parallel automatically",
-        "It gives each case a name in failure output",
-        "It removes the need for assertions",
-        "It compiles production code faster"
-      ],
-      "answer": 1,
-      "explain": "Named subtests make failures easier to locate and can be selected individually."
+      "concept": "hash-maps",
+      "problem": "god-first-unique"
     },
     {
-      "id": "go-goroutines::q4",
-      "kind": "quiz",
-      "lessonId": "go-goroutines",
-      "lessonTitle": "Goroutines and channels without leaks",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-09-strings",
+      "track": "go-deep",
+      "title": "Seminar 09 · Strings, runes, and builders",
+      "summary": "Treat strings as immutable UTF-8 bytes, use the strings and unicode packages for intent, and build text without quadratic concatenation.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 15,
-      "sectionIndex": 4,
-      "position": 189,
-      "question": "Who should close a channel?",
-      "options": [
-        "Any receiver that is finished",
-        "Only the sender, when no more sends will happen",
-        "The garbage collector",
-        "Every goroutine that reads from it"
-      ],
-      "answer": 1,
-      "explain": "The sender owns the close because it knows when the final value has been sent."
+      "concept": "trees-graphs",
+      "problem": "god-rune-length"
     },
     {
-      "id": "go-context-sync::q5",
-      "kind": "quiz",
-      "lessonId": "go-context-sync",
-      "lessonTitle": "Context, cancellation, and shared state",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-10-structs",
+      "track": "go-deep",
+      "title": "Seminar 10 · Structs, methods, and the value boundary",
+      "summary": "Design structs around invariants, choose value or pointer receivers deliberately, use embedding for composition, and keep zero values useful.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 15,
-      "sectionIndex": 5,
-      "position": 190,
-      "question": "What does context cancellation require from the receiving function?",
-      "options": [
-        "Nothing; the runtime stops it automatically",
-        "Cooperation such as selecting on ctx.Done or checking ctx.Err",
-        "A mutex around every statement",
-        "A new goroutine"
-      ],
-      "answer": 1,
-      "explain": "Cancellation is a signal. Blocking code has to observe it and return promptly."
+      "concept": "two-pointers",
+      "problem": "god-rect-area"
     },
     {
-      "id": "go-http-json::q5",
-      "kind": "quiz",
-      "lessonId": "go-http-json",
-      "lessonTitle": "HTTP and JSON at the edge",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-11-interfaces",
+      "track": "go-deep",
+      "title": "Seminar 11 · Interfaces are small contracts",
+      "summary": "Define interfaces at the consumer, satisfy them implicitly, handle typed nil correctly, and keep dynamic dispatch from becoming a hidden dependency.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 14,
-      "sectionIndex": 5,
-      "position": 191,
-      "question": "Why encode JSON into a buffer before writing an HTTP response?",
-      "options": [
-        "To make the response larger",
-        "So an encoding failure can still become a controlled 500 response",
-        "Because http.ResponseWriter cannot write bytes",
-        "To avoid setting a status code"
-      ],
-      "answer": 1,
-      "explain": "Once a partial body is written, the status is committed. Buffering lets you fail cleanly."
+      "concept": "hash-maps",
+      "problem": "god-shape-area"
     },
     {
-      "id": "go-cli-capstone::q5",
-      "kind": "quiz",
-      "lessonId": "go-cli-capstone",
-      "lessonTitle": "Capstone: a small CLI that earns its keep",
-      "trackId": "go",
-      "trackTitle": "The Go path",
+      "id": "god-12-generics",
+      "track": "go-deep",
+      "title": "Seminar 12 · Type parameters without type erasure",
+      "summary": "Write generic functions with constraints, understand comparable and tilde terms, and know when a type parameter is clearer than an interface.",
+      "level": "advanced",
+      "minutes": 120,
       "language": "go",
-      "lessonMinutes": 18,
-      "sectionIndex": 5,
-      "position": 192,
-      "question": "Which part should be easiest to unit test?",
-      "options": [
-        "Flag parsing and os.Exit",
-        "The pure line-to-count rule",
-        "The terminal font",
-        "The file permission bits"
-      ],
-      "answer": 1,
-      "explain": "Keep policy in a pure function; the command wrapper handles I/O and process exit."
+      "concept": "functions-scope",
+      "problem": "god-max-of"
+    },
+    {
+      "id": "god-13-pointers",
+      "track": "go-deep",
+      "title": "Seminar 13 · Pointers, addresses, and escape",
+      "summary": "Use pointers for mutation and identity, respect nil, and understand when a value escapes to the heap without turning every parameter into a pointer.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "two-pointers",
+      "problem": "god-swap-ends"
+    },
+    {
+      "id": "god-14-composition",
+      "track": "go-deep",
+      "title": "Seminar 14 · Composition, embedding, and options",
+      "summary": "Build behavior by combining small types, use embedding deliberately, and design constructors and functional options that keep invariants intact.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "functions-scope",
+      "problem": "god-describe-embedded"
+    },
+    {
+      "id": "god-15-error-architecture",
+      "track": "go-deep",
+      "title": "Seminar 15 · An error architecture, not an error string",
+      "summary": "Separate failure categories, wrap at layer boundaries, map errors to transport responses, and keep logs from becoming the only observability.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "hash-maps",
+      "problem": "god-classify-error"
+    },
+    {
+      "id": "god-16-testing",
+      "track": "go-deep",
+      "title": "Seminar 16 · Tests that explain the contract",
+      "summary": "Write table-driven tests, test behavior at boundaries, use fuzzing and benchmarks deliberately, and keep tests fast enough to run on every change.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "functions-scope",
+      "problem": "god-pass-rate"
+    },
+    {
+      "id": "god-17-modules",
+      "track": "go-deep",
+      "title": "Seminar 17 · Modules, versions, and the dependency contract",
+      "summary": "Read a module graph, choose versions deliberately, use replace and workspaces for local development, and keep a library’s compatibility surface small.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "trees-graphs",
+      "problem": "god-canonical-import"
+    },
+    {
+      "id": "god-18-encoding",
+      "track": "go-deep",
+      "title": "Seminar 18 · Encoding at the boundary",
+      "summary": "Use JSON tags and streaming decoders, validate before trusting, and keep wire formats from leaking into domain types.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "hash-maps",
+      "problem": "god-json-kind"
+    },
+    {
+      "id": "god-19-goroutines",
+      "track": "go-deep",
+      "title": "Seminar 19 · Goroutines are cheap, not free",
+      "summary": "Start work concurrently, wait for it correctly, and treat every goroutine as an owner of a lifetime that must end.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "functions-scope",
+      "problem": "god-worker-chunks"
+    },
+    {
+      "id": "god-20-channels",
+      "track": "go-deep",
+      "title": "Seminar 20 · Channels carry ownership",
+      "summary": "Use buffered and unbuffered channels for handoff, close only from the sender, and design shutdown so receivers never block forever.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "functions-scope",
+      "problem": "god-channel-sum"
+    },
+    {
+      "id": "god-21-select",
+      "track": "go-deep",
+      "title": "Seminar 21 · Select, cancellation, and the fairness of waiting",
+      "summary": "Wait on several channel operations, use default for non-blocking checks, and make shutdown deterministic with done channels and contexts.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "strings-regex",
+      "problem": "god-select-first"
+    },
+    {
+      "id": "god-22-sync",
+      "track": "go-deep",
+      "title": "Seminar 22 · Mutexes, atomics, and the cost of sharing",
+      "summary": "Protect shared state with the smallest correct primitive, avoid copying locks, and know when atomic operations are enough.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "",
+      "problem": "god-transfer"
+    },
+    {
+      "id": "god-23-context",
+      "track": "go-deep",
+      "title": "Seminar 23 · Context is a request lifetime, not a bag of values",
+      "summary": "Propagate cancellation and deadlines through call chains, use values sparingly, and never store a context in a struct.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "strings-regex",
+      "problem": "god-deadline-class"
+    },
+    {
+      "id": "god-24-concurrency-patterns",
+      "track": "go-deep",
+      "title": "Seminar 24 · Pipelines, fan-out, and bounded work",
+      "summary": "Compose stages with channels, bound concurrency, propagate errors and cancellation, and shut a pipeline down without leaks.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "debugging-tests",
+      "problem": "god-pipeline-sum"
+    },
+    {
+      "id": "god-25-io",
+      "track": "go-deep",
+      "title": "Seminar 25 · I/O is an interface, not a file",
+      "summary": "Compose readers and writers, stream instead of buffering, handle short reads and errors, and close what you open.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "objects-maps",
+      "problem": "god-line-count"
+    },
+    {
+      "id": "god-26-http",
+      "track": "go-deep",
+      "title": "Seminar 26 · HTTP is a boundary you can test",
+      "summary": "Build handlers around explicit dependencies, test them with httptest, and treat requests, responses, and timeouts as contracts.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "hash-maps",
+      "problem": "god-status-class"
+    },
+    {
+      "id": "god-27-sql",
+      "track": "go-deep",
+      "title": "Seminar 27 · SQL, scanning, and the shape of a transaction",
+      "summary": "Use database/sql with context, bound parameters, explicit nulls, and transactions whose boundaries match the business invariant.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "recursion",
+      "problem": "god-sql-placeholders"
+    },
+    {
+      "id": "god-28-cli",
+      "track": "go-deep",
+      "title": "Seminar 28 · Command-line tools with a contract",
+      "summary": "Parse flags with a FlagSet, separate parsing from execution, return exit codes, and make output usable by both humans and scripts.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "functions-scope",
+      "problem": "god-flag-value"
+    },
+    {
+      "id": "god-29-observability",
+      "track": "go-deep",
+      "title": "Seminar 29 · Logs, metrics, and traces that answer questions",
+      "summary": "Emit structured logs with stable fields, measure the four golden signals, and propagate trace context across boundaries.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "strings-regex",
+      "problem": "god-log-level"
+    },
+    {
+      "id": "god-30-build",
+      "track": "go-deep",
+      "title": "Seminar 30 · Builds, tags, and the artifact",
+      "summary": "Cross-compile, embed assets, set version metadata with ldflags, use build tags for real platform differences, and make the build reproducible.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "hash-maps",
+      "problem": "god-platform-tag"
+    },
+    {
+      "id": "god-31-reflection",
+      "track": "go-deep",
+      "title": "Seminar 31 · Reflection is a runtime type inspection",
+      "summary": "Use reflect to inspect types and tags, mutate only addressable values, and keep reflection behind a small, tested boundary.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "two-pointers",
+      "problem": "god-tag-name"
+    },
+    {
+      "id": "god-32-unsafe",
+      "track": "go-deep",
+      "title": "Seminar 32 · Unsafe is a promise you cannot break",
+      "summary": "Understand unsafe.Pointer, Sizeof, Alignof, and the rules that keep a program valid, and use unsafe only when a measured need justifies the risk.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "two-pointers",
+      "problem": "god-byte-sum"
+    },
+    {
+      "id": "god-33-advanced-generics",
+      "track": "go-deep",
+      "title": "Seminar 33 · Type sets, generic data structures, and constraints as documentation",
+      "summary": "Write reusable containers and algorithms with precise constraints, understand type-set unions, and avoid generics that make code harder to read.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "complexity",
+      "problem": "god-iterator-sum"
+    },
+    {
+      "id": "god-34-performance",
+      "track": "go-deep",
+      "title": "Seminar 34 · Measure, then change one thing",
+      "summary": "Use benchmarks, allocation counts, CPU and memory profiles, and escape analysis to find the real cost before optimizing.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "complexity",
+      "problem": "god-dedupe-sorted"
+    },
+    {
+      "id": "god-35-security",
+      "track": "go-deep",
+      "title": "Seminar 35 · Security is a set of boundaries",
+      "summary": "Validate untrusted input, use constant-time comparison for secrets, avoid injection and path traversal, and keep secrets out of logs and binaries.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "trees-graphs",
+      "problem": "god-constant-equal"
+    },
+    {
+      "id": "god-36-capstone",
+      "track": "go-deep",
+      "title": "Seminar 36 · Capstone: a service with seams",
+      "summary": "Compose a repository, service, and HTTP handler; test each seam; and shut the process down without abandoning in-flight work.",
+      "level": "advanced",
+      "minutes": 120,
+      "language": "go",
+      "concept": "debugging-tests",
+      "problem": "god-route-status"
+    },
+    {
+      "id": "ltl-01-loop",
+      "track": "learning-to-learn",
+      "title": "01 · The loop that beats rereading",
+      "summary": "Learning is not a download. It is a loop of encounter, effortful retrieval, feedback, and return. Start by replacing the study behaviours that feel productive with the ones that actually change what you can do.",
+      "level": "beginner",
+      "minutes": 35,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "ltl-02-working-memory",
+      "track": "learning-to-learn",
+      "title": "02 · Your working memory is a narrow gate",
+      "summary": "Working memory holds only a few things at once. Cognitive load theory explains why novices need worked examples, why split attention exhausts you, and why “just struggle” is bad advice before you have a model.",
+      "level": "beginner",
+      "minutes": 40,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "ltl-03-attention",
+      "track": "learning-to-learn",
+      "title": "03 · Attention is the door",
+      "summary": "You cannot learn what you never attend to. Protect the narrow gate with a smaller environment, an if-then plan, and a short sprint that ends before fatigue turns into fake work.",
+      "level": "beginner",
+      "minutes": 35,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "ltl-04-meaning",
+      "track": "learning-to-learn",
+      "title": "04 · Meaning is the glue — and learning styles are a myth",
+      "summary": "Elaboration and self-explanation build hooks between new ideas and what you already know. The popular “visual / auditory / kinaesthetic” matching model does not survive controlled tests; use multiple representations because they reveal different structure, not because they match a label.",
+      "level": "intermediate",
+      "minutes": 45,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "ltl-05-retrieval",
+      "track": "learning-to-learn",
+      "title": "05 · Retrieval is the test that teaches",
+      "summary": "The act of pulling an idea out of memory changes the memory. Learn how to design retrieval that is effortful, specific, and followed by feedback — and why “I recognise it” is not the same as “I can use it.”",
+      "level": "intermediate",
+      "minutes": 45,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "ltl-06-spacing",
+      "track": "learning-to-learn",
+      "title": "06 · Spacing and sleep: let forgetting do work",
+      "summary": "A little forgetting is not a failure; it is the condition that makes retrieval effortful. Space your returns, protect sleep, and stop treating the all-nighter as a learning strategy.",
+      "level": "intermediate",
+      "minutes": 40,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "ltl-07-interleaving",
+      "track": "learning-to-learn",
+      "title": "07 · Interleaving: mix the problem, not just the minutes",
+      "summary": "Interleaving is not random multitasking. It is deliberate mixing of similar problem types so you practise choosing a strategy, not just executing one. Learn when to block, when to mix, and how to build a mixed set that teaches discrimination.",
+      "level": "intermediate",
+      "minutes": 40,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "ltl-08-feedback",
+      "track": "learning-to-learn",
+      "title": "08 · Feedback, errors, and deliberate practice",
+      "summary": "Errors are data, not verdicts. Learn to run a feedback loop, keep an error log, and design deliberate practice that targets a specific weakness instead of accumulating hours.",
+      "level": "intermediate",
+      "minutes": 40,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "ltl-09-metacognition",
+      "track": "learning-to-learn",
+      "title": "09 · Metacognition: calibrate the compass",
+      "summary": "Your feeling of knowing is a useful signal, but it is not a measurement. Learn to predict, test, compare, and adjust — so your study decisions are based on evidence rather than fluency.",
+      "level": "advanced",
+      "minutes": 40,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "ltl-10-system",
+      "track": "learning-to-learn",
+      "title": "10 · Build a humane learning system",
+      "summary": "Durable learning is a design problem, not a willpower contest. Build a weekly system around sleep, attention, retrieval, feedback, and people — one that survives a bad day and does not require you to become someone else.",
+      "level": "advanced",
+      "minutes": 45,
+      "language": "learning",
+      "concept": "",
+      "problem": null
+    },
+    {
+      "id": "forge-line-keeper-lamp",
+      "track": "forge-line",
+      "title": "Clamp before you count",
+      "summary": "Keep a running value inside its allowed range, then decide what that state means.",
+      "level": "intermediate",
+      "minutes": 18,
+      "language": "javascript",
+      "concept": "arrays-loops",
+      "problem": "forge-keeper-lamp"
+    },
+    {
+      "id": "forge-line-echo-window",
+      "track": "forge-line",
+      "title": "Remember the latest",
+      "summary": "Use a hash map to answer whether the same value has appeared close enough behind you.",
+      "level": "intermediate",
+      "minutes": 20,
+      "language": "javascript",
+      "concept": "sliding-window",
+      "problem": "forge-echo-window"
+    },
+    {
+      "id": "forge-line-sunroom-span",
+      "track": "forge-line",
+      "title": "Shrink the window",
+      "summary": "Maintain a contiguous window whose total stays inside a budget.",
+      "level": "intermediate",
+      "minutes": 22,
+      "language": "javascript",
+      "concept": "sliding-window",
+      "problem": "forge-sunroom-span"
+    },
+    {
+      "id": "forge-line-ferry-capacity",
+      "track": "forge-line",
+      "title": "Search the capacity",
+      "summary": "Turn a yes-or-no packing check into a monotone predicate, then binary-search it.",
+      "level": "intermediate",
+      "minutes": 24,
+      "language": "javascript",
+      "concept": "binary-search",
+      "problem": "forge-ferry-capacity"
+    },
+    {
+      "id": "forge-line-ring-beacon",
+      "track": "forge-line",
+      "title": "Choose around the ring",
+      "summary": "Solve a linear dynamic program, then handle a circular constraint by considering two cases.",
+      "level": "intermediate",
+      "minutes": 26,
+      "language": "javascript",
+      "concept": "dynamic-programming",
+      "problem": "forge-ring-beacon"
+    },
+    {
+      "id": "rlm-01-first-contact",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 01 · First contact with a strict compiler",
+      "summary": "Meet the compiler as a collaborator: bindings, inference, mutability, shadowing, and the difference between a value that cannot change and a name that can point at a new value.",
+      "level": "beginner",
+      "minutes": 45,
+      "language": "rust",
+      "concept": "debugging-tests",
+      "problem": "rlb-greet"
+    },
+    {
+      "id": "rlm-02-functions-flow",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 02 · Functions, expressions, and decisions",
+      "summary": "Read a signature as a contract, use the final expression as the return value, and build conditional logic that produces a value instead of scattering mutable state.",
+      "level": "beginner",
+      "minutes": 45,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rlb-clamp"
+    },
+    {
+      "id": "rlm-03-types-vectors",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 03 · Types, tuples, and vectors",
+      "summary": "Choose representations from the domain, read tuple and array shapes, and use Vec mutation and iteration without losing track of ownership.",
+      "level": "beginner",
+      "minutes": 50,
+      "language": "rust",
+      "concept": "arrays-loops",
+      "problem": "rlb-running-total"
+    },
+    {
+      "id": "rlm-04-ownership",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 04 · Ownership is a resource plan",
+      "summary": "Follow a heap allocation from owner to drop, choose borrowing over cloning, and make mutation visible in the type of a reference.",
+      "level": "beginner",
+      "minutes": 55,
+      "language": "rust",
+      "concept": "strings-regex",
+      "problem": "rlb-longest-word"
+    },
+    {
+      "id": "rlm-05-structs",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 05 · Structs, methods, and invariants",
+      "summary": "Name a data shape, attach behavior with `impl`, choose receivers deliberately, and use derives only when the generated behavior is honest.",
+      "level": "beginner",
+      "minutes": 55,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rlb-shape-area"
+    },
+    {
+      "id": "rlm-06-enums-options",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 06 · Enums, match, and absence",
+      "summary": "Model alternatives as data, make matches exhaustive, and use Option to force the missing case into the open instead of hiding it behind a sentinel.",
+      "level": "beginner",
+      "minutes": 55,
+      "language": "rust",
+      "concept": "strings-regex",
+      "problem": "rlb-parse-port"
+    },
+    {
+      "id": "rlm-07-strings-modules",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 07 · Strings, modules, and API boundaries",
+      "summary": "Tell owned text from borrowed views, design functions that accept both, and use modules to expose a small public API instead of every internal helper.",
+      "level": "beginner",
+      "minutes": 55,
+      "language": "rust",
+      "concept": "strings-regex",
+      "problem": "rlb-normalize"
+    },
+    {
+      "id": "rlm-08-hashmaps",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 08 · Hash maps and the entry API",
+      "summary": "Use keyed collections to count and update, choose HashMap or BTreeMap from the ordering requirement, and make presence plus mutation one deliberate step.",
+      "level": "beginner",
+      "minutes": 60,
+      "language": "rust",
+      "concept": "trees-graphs",
+      "problem": "rlb-word-count"
+    },
+    {
+      "id": "rlm-09-errors-conversions",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 09 · Errors are data, conversions are contracts",
+      "summary": "Treat failure as a value that a caller can inspect, propagate, or translate. Use Result, ?, custom errors, and From/TryFrom to make every boundary explicit.",
+      "level": "beginner",
+      "minutes": 60,
+      "language": "rust",
+      "concept": "debugging-tests",
+      "problem": "rlb-safe-divide"
+    },
+    {
+      "id": "rlm-10-generics-traits",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 10 · Generic over the details, bound the behaviour",
+      "summary": "Write one implementation for a family of types, and use traits to state exactly what the implementation requires. Learn when generics compile to specialized code and when a trait object is the better boundary.",
+      "level": "beginner",
+      "minutes": 60,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rlb-top-k"
+    },
+    {
+      "id": "rlm-11-lifetimes",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 11 · Lifetimes are relationships",
+      "summary": "Read a lifetime as a proof that a reference remains valid, not as a duration you set with a timer. Use elision, annotate only when the relationship is ambiguous, and let borrowed structs stay borrowed.",
+      "level": "beginner",
+      "minutes": 55,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-first-word"
+    },
+    {
+      "id": "rlm-12-tests-clippy",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 12 · Evidence, lints, and idiomatic repairs",
+      "summary": "Turn a claim about behaviour into an executable test, and treat a lint as a smaller, clearer version of the same logic. Learn the test harness, assertion design, and the clippy habits that prevent whole classes of bugs.",
+      "level": "beginner",
+      "minutes": 55,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rlb-test-median"
+    },
+    {
+      "id": "rlm-13-iterators",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 13 · Iterator pipelines",
+      "summary": "Build transformations as lazy adapter chains and choose the consumer that produces the result. Learn ownership at the iterator boundary, Result-aware collection, and when a pipeline is clearer than a loop.",
+      "level": "intermediate",
+      "minutes": 60,
+      "language": "rust",
+      "concept": "arrays-loops",
+      "problem": "rlb-even-squares"
+    },
+    {
+      "id": "rlm-14-smart-pointers",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 14 · Smart pointers and shared state",
+      "summary": "Choose Box, Rc, RefCell, and Cow from the ownership problem rather than from the type name. Learn indirection, shared ownership, runtime borrow checks, and the cost of each escape hatch.",
+      "level": "intermediate",
+      "minutes": 60,
+      "language": "rust",
+      "concept": "two-pointers",
+      "problem": "rlb-shared-total"
+    },
+    {
+      "id": "rlm-15-threads-macros",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 15 · Threads, channels, and macros",
+      "summary": "Move owned work into threads, join it, and send values through channels without sharing unsafely. Then write a declarative macro that expands to ordinary Rust and know when a function is the better tool.",
+      "level": "intermediate",
+      "minutes": 60,
+      "language": "rust",
+      "concept": "functions-scope",
+      "problem": "rlb-parallel-sum"
+    },
+    {
+      "id": "rlm-16-capstone",
+      "track": "rustlings-rebuilt",
+      "title": "Mission 16 · Capstone: a compiler-guided report",
+      "summary": "Build a small report pipeline that parses records, rejects malformed input, aggregates with a map, and emits deterministic output. Use errors, ownership, iterators, and tests as one design rather than separate topics.",
+      "level": "intermediate",
+      "minutes": 75,
+      "language": "rust",
+      "concept": "trees-graphs",
+      "problem": "rlb-capstone-report"
+    },
+    {
+      "id": "rlo-00-intro",
+      "track": "rustlings-original",
+      "title": "Rustlings · Welcome to Rustlings",
+      "summary": "The official Rustlings 6.5.0 welcome to rustlings section, ported exercise by exercise into the editor. 2 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 13,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-greet"
+    },
+    {
+      "id": "rlo-01-variables",
+      "track": "rustlings-original",
+      "title": "Rustlings · Variables and mutability",
+      "summary": "The official Rustlings 6.5.0 variables and mutability section, ported exercise by exercise into the editor. 6 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 29,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-clamp"
+    },
+    {
+      "id": "rlo-02-functions",
+      "track": "rustlings-original",
+      "title": "Rustlings · Functions and expressions",
+      "summary": "The official Rustlings 6.5.0 functions and expressions section, ported exercise by exercise into the editor. 5 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 25,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-running-total"
+    },
+    {
+      "id": "rlo-03-if",
+      "track": "rustlings-original",
+      "title": "Rustlings · Conditional flow",
+      "summary": "The official Rustlings 6.5.0 conditional flow section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-longest-word"
+    },
+    {
+      "id": "rlo-04-primitive-types",
+      "track": "rustlings-original",
+      "title": "Rustlings · Primitive types and tuples",
+      "summary": "The official Rustlings 6.5.0 primitive types and tuples section, ported exercise by exercise into the editor. 6 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 29,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-shape-area"
+    },
+    {
+      "id": "rlo-05-vecs",
+      "track": "rustlings-original",
+      "title": "Rustlings · Vectors and mutation",
+      "summary": "The official Rustlings 6.5.0 vectors and mutation section, ported exercise by exercise into the editor. 2 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 13,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-parse-port"
+    },
+    {
+      "id": "rlo-06-move-semantics",
+      "track": "rustlings-original",
+      "title": "Rustlings · Move semantics and borrowing",
+      "summary": "The official Rustlings 6.5.0 move semantics and borrowing section, ported exercise by exercise into the editor. 5 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 25,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-normalize"
+    },
+    {
+      "id": "rlo-07-structs",
+      "track": "rustlings-original",
+      "title": "Rustlings · Structs and methods",
+      "summary": "The official Rustlings 6.5.0 structs and methods section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-word-count"
+    },
+    {
+      "id": "rlo-08-enums",
+      "track": "rustlings-original",
+      "title": "Rustlings · Enums and matching",
+      "summary": "The official Rustlings 6.5.0 enums and matching section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-safe-divide"
+    },
+    {
+      "id": "rlo-09-strings",
+      "track": "rustlings-original",
+      "title": "Rustlings · Strings and string slices",
+      "summary": "The official Rustlings 6.5.0 strings and string slices section, ported exercise by exercise into the editor. 4 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 21,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-top-k"
+    },
+    {
+      "id": "rlo-10-modules",
+      "track": "rustlings-original",
+      "title": "Rustlings · Modules and paths",
+      "summary": "The official Rustlings 6.5.0 modules and paths section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-parallel-sum"
+    },
+    {
+      "id": "rlo-11-hashmaps",
+      "track": "rustlings-original",
+      "title": "Rustlings · Hash maps and entries",
+      "summary": "The official Rustlings 6.5.0 hash maps and entries section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-capstone-report"
+    },
+    {
+      "id": "rlo-12-options",
+      "track": "rustlings-original",
+      "title": "Rustlings · Option and absence",
+      "summary": "The official Rustlings 6.5.0 option and absence section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-greet"
+    },
+    {
+      "id": "rlo-13-error-handling",
+      "track": "rustlings-original",
+      "title": "Rustlings · Results and custom errors",
+      "summary": "The official Rustlings 6.5.0 results and custom errors section, ported exercise by exercise into the editor. 6 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 29,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-clamp"
+    },
+    {
+      "id": "rlo-14-generics",
+      "track": "rustlings-original",
+      "title": "Rustlings · Generic functions and types",
+      "summary": "The official Rustlings 6.5.0 generic functions and types section, ported exercise by exercise into the editor. 2 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 13,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-running-total"
+    },
+    {
+      "id": "rlo-15-traits",
+      "track": "rustlings-original",
+      "title": "Rustlings · Traits and shared behaviour",
+      "summary": "The official Rustlings 6.5.0 traits and shared behaviour section, ported exercise by exercise into the editor. 5 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 25,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-longest-word"
+    },
+    {
+      "id": "rlo-16-lifetimes",
+      "track": "rustlings-original",
+      "title": "Rustlings · Lifetime relationships",
+      "summary": "The official Rustlings 6.5.0 lifetime relationships section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-shape-area"
+    },
+    {
+      "id": "rlo-17-tests",
+      "track": "rustlings-original",
+      "title": "Rustlings · Tests as executable evidence",
+      "summary": "The official Rustlings 6.5.0 tests as executable evidence section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-parse-port"
+    },
+    {
+      "id": "rlo-18-iterators",
+      "track": "rustlings-original",
+      "title": "Rustlings · Iterator chains",
+      "summary": "The official Rustlings 6.5.0 iterator chains section, ported exercise by exercise into the editor. 5 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 25,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-normalize"
+    },
+    {
+      "id": "rlo-19-smart-pointers",
+      "track": "rustlings-original",
+      "title": "Rustlings · Smart pointers and sharing",
+      "summary": "The official Rustlings 6.5.0 smart pointers and sharing section, ported exercise by exercise into the editor. 4 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 21,
+      "language": "rust",
+      "concept": "two-pointers",
+      "problem": "rlb-word-count"
+    },
+    {
+      "id": "rlo-20-threads",
+      "track": "rustlings-original",
+      "title": "Rustlings · Threads and channels",
+      "summary": "The official Rustlings 6.5.0 threads and channels section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-safe-divide"
+    },
+    {
+      "id": "rlo-21-macros",
+      "track": "rustlings-original",
+      "title": "Rustlings · Declarative macros",
+      "summary": "The official Rustlings 6.5.0 declarative macros section, ported exercise by exercise into the editor. 4 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 21,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-top-k"
+    },
+    {
+      "id": "rlo-22-clippy",
+      "track": "rustlings-original",
+      "title": "Rustlings · Clippy and idiomatic repairs",
+      "summary": "The official Rustlings 6.5.0 clippy and idiomatic repairs section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-parallel-sum"
+    },
+    {
+      "id": "rlo-23-conversions",
+      "track": "rustlings-original",
+      "title": "Rustlings · Conversions: From, Into, TryFrom",
+      "summary": "The official Rustlings 6.5.0 conversions: from, into, tryfrom section, ported exercise by exercise into the editor. 5 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 25,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-capstone-report"
+    },
+    {
+      "id": "rlo-24-quizzes",
+      "track": "rustlings-original",
+      "title": "Rustlings · Rustlings quizzes",
+      "summary": "The official Rustlings 6.5.0 rustlings quizzes section, ported exercise by exercise into the editor. 3 upstream exercises, a topic briefing, one retention card, and a replay checkpoint.",
+      "level": "beginner",
+      "minutes": 17,
+      "language": "rust",
+      "concept": "hash-maps",
+      "problem": "rlb-greet"
     }
   ]
 };

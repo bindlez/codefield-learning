@@ -10,6 +10,7 @@ import {rustProgram} from './rust-snippet.js';
 import {runProgram} from './languages.js';
 import {modelSettingsReady} from './ai-studio.js';
 import {askConnected as askModel} from './connection.js';
+import {renderRunOutput} from './run-output.js';
 
 const $=s=>document.querySelector(s), key='codefield.studio.v1';
 const tokenizers={ruby:tokenizeRuby,javascript:tokenizeJavaScript,rust:tokenizeRust,cpp:tokenizeCpp,python:tokenizePython,csharp:tokenizeCpp};
@@ -30,10 +31,14 @@ function stopCard(card){card._abort?.abort();card._abort=null;}
 export async function runCard(card,item,button,output){
   stopCard(card);
   const controller=new AbortController();card._abort=controller;button.disabled=true;output.textContent='Running…';
+  card._editor?.clearErrorLine?.();
   const result=await runProgram(item.language,item.code,{signal:controller.signal});
   if(card._abort!==controller)return;
   card._abort=null;button.disabled=false;
-  output.textContent=[result.output,result.stderr,result.ok?result.value:result.error].filter(Boolean).join('\n') || '(no output)';
+  renderRunOutput(output,result,{language:item.language,onBaseline:baseline=>{
+    if(baseline?.line)card._editor?.showErrorLine?.(baseline.line);
+  }});
+  if(result.ok)card._editor?.clearErrorLine?.();
 }
 function renderComparisons(){const grid=$('#compare-grid');for(const old of grid.querySelectorAll('.compare-card')){stopCard(old);old._editor?.destroy()}grid.replaceChildren();
  for(const item of data.comparisons){const card=document.createElement('article');card.className='compare-card';const header=document.createElement('div');header.className='compare-head';const select=document.createElement('select');select.setAttribute('aria-label','Comparison language');for(const [value,label] of Object.entries(names))select.add(new Option(label,value));select.value=item.language;const run=document.createElement('button');run.type='button';run.className='run';run.textContent='Run';const remove=document.createElement('button');remove.type='button';remove.className='text-button';remove.textContent='Remove';header.append(select,run,remove);const mount=document.createElement('div');const note=document.createElement('p');note.className='compare-note';const output=document.createElement('pre');output.className='compare-output';output.setAttribute('role','status');output.textContent='Output appears here.';const translate=document.createElement('button');translate.type='button';translate.className='text-button';translate.textContent='Draft translation from main editor';const draft=document.createElement('pre');draft.className='compare-output';draft.hidden=true;const apply=document.createElement('button');apply.type='button';apply.className='outline';apply.textContent='Use this draft';apply.hidden=true;card.append(header,note,mount,output,translate,draft,apply);grid.append(card);

@@ -14,6 +14,9 @@ function inline(text) {
   });
   value = value
     .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    // The local coach cites workspace lessons and problems. Those links are
+    // relative, stay on this origin, and navigate in the current tab.
+    .replace(/\[([^\]]+)\]\((\.{1,2}\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>')
     .replace(/\u0000(\d+)\u0000/g, (_, index) => `<code>${codes[Number(index)]}</code>`);

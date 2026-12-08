@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="A hands-on learning lab: test your study instincts, model forgetting, plan spacing, sort blocked and interleaved practice, calibrate confidence, and run a focus or teach-back sprint.">
+  <title>Learning Lab — Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./route-learning-lab.66BA9DD6F1.css" data-sources="./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./ui-system.css,./learning-lab.css">
+  
+  
+  
+  
+  
+  
+</head>
+<body class="learning-lab-page">
+<header class="top">
+  <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
+  <nav class="modes" aria-label="Workspace modes"></nav>
+  <div class="top-right">
+    <span class="local">● &nbsp;Local · private</span>
+    <a class="lab-header-link" href="./learn.html?lesson=ltl-01-loop&amp;language=javascript">Open the course →</a>
+  </div>
+</header>
+
+<main id="main" class="lab-main">
+  <section class="lab-hero" aria-labelledby="lab-title">
+    <div class="lab-hero-copy">
+      <p class="eyebrow" id="lab-eyebrow">LEARNING LAB</p>
+      <h1 id="lab-title">Learn how <span>you</span> learn.</h1>
+      <p class="lab-lede">A field guide to the machinery behind every lesson: attention, working memory, retrieval, spacing, interleaving, feedback, and calibration. Test the myths. Build a real plan. Keep what works.</p>
+      <div class="lab-actions">
+        <a class="lab-button primary" href="#myth-lab">Start with the myth trap</a>
+        <a class="lab-button" href="#course-map">See the 10-lesson course</a>
+      </div>
+      <ul class="lab-facts" aria-label="Lab facts">
+        <li><strong id="lab-fact-lessons"></strong><span>evidence-grounded lessons</span></li>
+        <li><strong id="lab-fact-experiments"></strong><span>interactive experiments</span></li>
+        <li><strong id="lab-fact-hours"></strong><span>of reading and practice</span></li>
+        <li><strong>0</strong><span>learning-style labels</span></li>
+      </ul>
+    </div>
+    <aside class="lab-loop-card" aria-label="The learning loop">
+      <p class="lab-kicker">THE SHORT VERSION</p>
+      <ol class="lab-loop">
+        <li><span>01</span><div><strong>Encounter</strong><small>Meet the idea in a concrete case.</small></div></li>
+        <li><span>02</span><div><strong>Retrieve</strong><small>Close the notes. Produce it from memory.</small></div></li>
+        <li><span>03</span><div><strong>Correct</strong><small>Compare with a model. Name the gap.</small></div></li>
+        <li><span>04</span><div><strong>Return</strong><small>Come back after a delay, while it is still hard.</small></div></li>
+      </ol>
+      <p class="lab-loop-note">The effort is the mechanism. Fluency is not the outcome.</p>
+    </aside>
+  </section>
+
+  <nav class="lab-jump" aria-label="Learning Lab sections">
+    <a href="#myth-lab">Myth trap</a>
+    <a href="#curve-lab">Forgetting curve</a>
+    <a href="#planner-lab">Spacing planner</a>
+    <a href="#interleave-lab">Interleaving</a>
+    <a href="#calibration-lab">Calibration</a>
+    <a href="#focus-lab">Focus timer</a>
+    <a href="#course-map">Course map</a>
+    <a href="#sources">Sources</a>
+  </nav>
+
+  <section id="myth-lab" class="lab-block" aria-labelledby="myth-title">
+    <div class="lab-block-head">
+      <div>
+        <p class="lab-kicker">EXPERIMENT 01 · BELIEFS</p>
+        <h2 id="myth-title">The myth trap</h2>
+        <p>Ten statements about learning. Decide whether each is a myth or a well-supported fact. The explanations are the point; the score is just a diagnostic.</p>
+      </div>
+      <div class="lab-score" id="myth-score" aria-live="polite"><strong>—</strong><span>of 10 settled</span></div>
+    </div>
+    <div id="myth-stage" class="myth-stage"></div>
+    <div class="lab-block-foot">
+      <p id="myth-result" class="lab-result" aria-live="polite">Choose a verdict for each statement.</p>
+      <button type="button" class="lab-button" id="myth-reset">Reset the trap</button>
+    </div>
+  </section>
+
+  <section id="curve-lab" class="lab-block" aria-labelledby="curve-title">
+    <div class="lab-block-head">
+      <div>
+        <p class="lab-kicker">EXPERIMENT 02 · TIME</p>
+        <h2 id="curve-title">Make forgetting visible</h2>
+        <p>A deliberately simple model of retention over time. More spaced reviews flatten the curve; the exact numbers are illustrative, not a prediction of your brain.</p>
+      </div>
+      <div class="lab-score" id="curve-readout" aria-live="polite"><strong>—</strong><span>estimated recall</span></div>
+    </div>
+    <div class="curve-layout">
+      <div class="lab-controls">
+        <label class="lab-field" for="curve-reviews">
+          <span>Spaced reviews <b id="curve-reviews-label">3</b></span>
+          <input id="curve-reviews" type="range" min="0" max="6" step="1" value="3">
+        </label>
+        <label class="lab-field" for="curve-horizon">
+          <span>Test horizon</span>
+          <select id="curve-horizon">
+            <option value="7">7 days</option>
+            <option value="30" selected>30 days</option>
+            <option value="90">90 days</option>
+          </select>
+        </label>
+        <p class="lab-caption" id="curve-copy">Three reviews spread across the month. Each retrieval is followed by a correction, which is why the curve lifts.</p>
+        <div class="lab-legend">
+          <span><i class="dot no-review"></i>No review</span>
+          <span><i class="dot spaced"></i>Your schedule</span>
+        </div>
+      </div>
+      <div class="curve-chart-wrap">
+        <svg id="curve-chart" class="curve-chart" viewBox="0 0 720 300" role="img" aria-labelledby="curve-chart-title curve-chart-desc">
+          <title id="curve-chart-title">Illustrative retention curves across the test horizon</title>
+          <desc id="curve-chart-desc">A no-review curve falls quickly. A spaced-review curve lifts at each review and decays more slowly.</desc>
+        </svg>
+        <p class="lab-caption">Model: exponential decay, with a partial reset at each review. Reviews are positioned at even fractions of the horizon. Treat it as a conversation starter, not a scientific instrument.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="planner-lab" class="lab-block" aria-labelledby="planner-title">
+    <div class="lab-block-head">
+      <div>
+        <p class="lab-kicker">EXPERIMENT 03 · A REAL PLAN</p>
+        <h2 id="planner-title">Build a spacing plan</h2>
+        <p>Pick a real deadline. The planner puts a small number of retrieval sessions before it, with the first return close and the later gaps longer. Nothing is uploaded.</p>
+      </div>
+      <div class="lab-score"><strong>3–6</strong><span>returns beat one</span></div>
+    </div>
+    <div class="planner-layout">
+      <form id="planner-form" class="lab-form">
+        <label class="lab-field" for="planner-topic">
+          <span>What are you learning?</span>
+          <input id="planner-topic" name="topic" type="text" maxlength="100" placeholder="e.g. Rust ownership and borrowing">
+        </label>
+        <label class="lab-field" for="planner-date">
+          <span>Deadline</span>
+          <input id="planner-date" name="date" type="date">
+        </label>
+        <div class="lab-form-row">
+          <label class="lab-field" for="planner-sessions">
+            <span>Retrieval returns</span>
+            <select id="planner-sessions" name="sessions">
+              <option value="3">3 sessions</option>
+              <option value="4" selected>4 sessions</option>
+              <option value="5">5 sessions</option>
+              <option value="6">6 sessions</option>
+            </select>
+          </label>
+          <label class="lab-field" for="planner-minutes">
+            <span>Minutes each</span>
+            <input id="planner-minutes" name="minutes" type="number" min="5" max="60" step="5" value="20">
+          </label>
+        </div>
+        <button class="lab-button primary" type="submit">Generate my plan</button>
+        <p class="lab-caption">A return is a short, closed-book retrieval session — not a reread. A good plan is small enough to keep; ten focused minutes beats a session you keep postponing.</p>
+      </form>
+      <div class="lab-plan-panel">
+        <div class="lab-plan-head">
+          <p class="lab-kicker">YOUR RETURNS</p>
+          <div class="lab-plan-actions">
+            <button type="button" class="lab-button small" id="planner-copy">Copy</button>
+            <button type="button" class="lab-button small" id="planner-download">Save .md</button>
+          </div>
+        </div>
+        <div id="planner-output" class="lab-plan-output" aria-live="polite">
+          <p class="lab-empty">Set a deadline and generate a plan. Each return starts with retrieval, not rereading.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="interleave-lab" class="lab-block" aria-labelledby="interleave-title">
+    <div class="lab-block-head">
+      <div>
+        <p class="lab-kicker">EXPERIMENT 04 · CHOOSING</p>
+        <h2 id="interleave-title">Block or interleave?</h2>
+        <p>Interleaving is not random mixing. It is deliberate contrast between similar cases, once the basics are stable. Read each situation and choose the better default.</p>
+      </div>
+      <div class="lab-score" id="interleave-score" aria-live="polite"><strong>—</strong><span>of 6 decided</span></div>
+    </div>
+    <div id="interleave-stage" class="interleave-stage"></div>
+    <div class="lab-block-foot">
+      <p id="interleave-result" class="lab-result" aria-live="polite">Choose a default for each situation.</p>
+      <button type="button" class="lab-button" id="interleave-reset">Reset the set</button>
+    </div>
+  </section>
+
+  <section id="calibration-lab" class="lab-block" aria-labelledby="calibration-title">
+    <div class="lab-block-head">
+      <div>
+        <p class="lab-kicker">EXPERIMENT 05 · CONFIDENCE</p>
+        <h2 id="calibration-title">Calibrate the compass</h2>
+        <p>Predict your score, rate your confidence on each question, then answer. The gap between confidence and performance is the learning signal — not a verdict on you.</p>
+      </div>
+      <div class="lab-score"><strong>5</strong><span>questions</span></div>
+    </div>
+    <div id="calibration-stage" class="calibration-stage"></div>
+    <div class="calibration-submit">
+      <label class="lab-field predicted" for="calibration-predicted">
+        <span>I predict I will get <b id="calibration-predicted-label">3</b> / 5</span>
+        <input id="calibration-predicted" type="range" min="0" max="5" step="1" value="3">
+      </label>
+      <button type="button" class="lab-button primary" id="calibration-submit">Score my calibration</button>
+      <button type="button" class="lab-button" id="calibration-reset">Try again</button>
+    </div>
+    <div id="calibration-result" class="calibration-result" aria-live="polite"></div>
+  </section>
+
+  <section id="focus-lab" class="lab-block" aria-labelledby="focus-title">
+    <div class="lab-block-head">
+      <div>
+        <p class="lab-kicker">EXPERIMENT 06 · PRACTICE</p>
+        <h2 id="focus-title">Focus sprint or teach-back</h2>
+        <p>Set one intention, start the timer, and produce one artefact. When the timer ends, stop. The teach-back mode gives you two minutes to explain an idea without notes.</p>
+      </div>
+      <div class="lab-score"><strong>25:00</strong><span>default sprint</span></div>
+    </div>
+    <div class="timer-layout">
+      <div class="timer-panel">
+        <div class="timer-tabs" role="group" aria-label="Timer mode">
+          <button type="button" class="timer-tab is-active" data-timer-mode="focus" aria-pressed="true">Focus sprint</button>
+          <button type="button" class="timer-tab" data-timer-mode="teach" aria-pressed="false">Teach-back</button>
+        </div>
+        <div class="timer-display" id="timer-display" aria-live="off">25:00</div>
+        <div class="timer-meter" role="progressbar" aria-label="Timer progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="timer-fill"></i></div>
+        <p class="timer-status" id="timer-status" aria-live="polite">Ready when you are.</p>
+        <div class="timer-actions">
+          <button type="button" class="lab-button primary" id="timer-start">Start</button>
+          <button type="button" class="lab-button" id="timer-pause" disabled>Pause</button>
+          <button type="button" class="lab-button" id="timer-reset">Reset</button>
+        </div>
+        <label class="lab-field" for="timer-intention">
+          <span>One intention for this sprint</span>
+          <input id="timer-intention" type="text" maxlength="120" placeholder="e.g. reconstruct the worked example from memory">
+        </label>
+        <fieldset class="timer-checklist">
+          <legend>Set the room</legend>
+          <label><input type="checkbox" id="timer-phone"> Phone out of reach</label>
+          <label><input type="checkbox" id="timer-tabs"> One tab, one editor</label>
+          <label><input type="checkbox" id="timer-water"> Water within reach</label>
+        </fieldset>
+      </div>
+      <div class="teach-panel" id="teach-panel" hidden>
+        <p class="lab-kicker">TEACH-BACK · 2 MINUTES</p>
+        <h3 id="teach-prompt">Explain one idea from memory.</h3>
+        <p class="lab-caption">Use the rubric. If you cannot give an example and a boundary, you have found the next thing to study.</p>
+        <ul class="teach-rubric">
+          <li><strong>Plain language:</strong> no jargon you cannot unpack.</li>
+          <li><strong>Mechanism:</strong> why it works, not just what it is.</li>
+          <li><strong>Example:</strong> one concrete case.</li>
+          <li><strong>Boundary:</strong> where it fails or stops applying.</li>
+        </ul>
+        <button type="button" class="lab-button" id="teach-next">New prompt</button>
+      </div>
+      <aside class="session-recipe">
+        <p class="lab-kicker">A 45-MINUTE RECIPE</p>
+        <ol>
+          <li><span>5</span>Orient: name the artefact and the first move.</li>
+          <li><span>10</span>Worked example: trace one case slowly.</li>
+          <li><span>10</span>Retrieval: close the notes, reconstruct.</li>
+          <li><span>10</span>Apply: one new case, feedback, correct.</li>
+          <li><span>5</span>Teach-back: explain it without looking.</li>
+          <li><span>5</span>Plan the next return.</li>
+        </ol>
+        <p class="lab-caption">The point is not to fill 45 minutes. It is to leave with a better next question.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section id="course-map" class="lab-block lab-course-block" aria-labelledby="course-title">
+    <div class="lab-block-head">
+      <div>
+        <p class="lab-kicker">THE COURSE · 10 LESSONS</p>
+        <h2 id="course-title">Take the whole path</h2>
+        <p>Each lesson combines reading, a worked example, retrieval, a myth or evidence check, a practice ladder, and a reflective checkpoint. The path lives in Learn beside the language tracks.</p>
+        <p class="lab-course-meta" id="course-meta"></p>
+      </div>
+      <a class="lab-button primary" id="course-start" href="./learn.html?lesson=ltl-01-loop&amp;language=javascript">Start lesson 01</a>
+    </div>
+    <div id="course-grid" class="course-grid"></div>
+    <div class="lab-block-foot">
+      <p class="lab-caption">The course is also a normal Learn path, so it keeps progress, recall cards, and the Study Board. The Learning Lab is the practice wing.</p>
+      <a class="lab-button" href="./learn.html?lesson=ltl-10-system&amp;language=javascript">Jump to the capstone ↗</a>
+    </div>
+  </section>
+
+  <section id="sources" class="lab-sources" aria-labelledby="sources-title">
+    <p class="lab-kicker">THE EVIDENCE BASE</p>
+    <h2 id="sources-title">Read the research, not just the summary</h2>
+    <p>The course and lab draw on the following reviews and experiments. The claims are deliberately hedged where the evidence is mixed. Use the links to inspect the original work.</p>
+    <div class="source-grid" id="source-grid"></div>
+  </section>
+</main>
+
+<footer class="lab-footer">
+  <span>Codefield · Learning Lab</span>
+  <span>Local-first. No accounts, no uploads, no streak guilt.</span>
+</footer>
+
+<script type="module" src="./route-learning-lab.9282067C92.bundle.js" data-modules="unified-nav.js,learning-lab.js"></script>
+
+</body>
+</html>

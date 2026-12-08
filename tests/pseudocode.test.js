@@ -4,6 +4,7 @@ import {runInNewContext} from 'node:vm';
 import {parseAlgorithm,generateAlgorithm,sample} from '../app/pseudocode.js';
 import {twoSumPlan} from '../app/algorithm-examples.js';
 import {roadmaps,structuredPaths,nextPathStep} from '../app/roadmaps.js';
+import {contentPaths} from '../app/content/path-index.js';
 import {readFileSync} from 'node:fs';
 test('positive sum and PRD map example generate executable, mapped implementations',()=>{
   for(const [source,call,expected] of [[sample,'total([-3,4,2])','6'],[twoSumPlan,'two_sum([2,7,4],9)','[0,1]']]){
@@ -18,11 +19,12 @@ test('positive sum and PRD map example generate executable, mapped implementatio
 test('all curated roadmap steps point to available catalog entries',()=>{
   const catalog=JSON.parse(readFileSync(new URL('../app/catalog.json',import.meta.url)));
   const eligible=new Set(catalog.questions.filter(q=>!q.paidOnly).map(q=>q.slug));
+  const contentEligible=new Set(contentPaths.flatMap(path=>path.stages.flatMap(stage=>stage.slice(2))));
   for(const route of Object.values(roadmaps))for(const slug of route)assert.ok(eligible.has(slug),slug);
   for(const path of structuredPaths){
-    assert.ok(path.steps.length>=8,path.id);
+    assert.ok(path.steps.length>=(path.minimumSteps||8),path.id);
     assert.equal(new Set(path.steps.map(step=>step.slug)).size,path.steps.length,path.id);
-    for(const step of path.steps){assert.ok(eligible.has(step.slug),step.slug);assert.ok(step.why.length>20,step.slug);}
+    for(const step of path.steps){assert.ok(eligible.has(step.slug)||contentEligible.has(step.slug),step.slug);assert.ok(step.why.length>20,step.slug);}
   }
 });
 

@@ -98,7 +98,7 @@ def __codefield_error_info(error)
     first
   end
   summary = class_name if summary.empty?
-  { 'class' => class_name, 'message' => summary, 'detail' => text, 'line' => line, 'frames' => frames }
+  { 'runtime' => 'ruby', 'class' => class_name, 'message' => summary, 'detail' => text, 'line' => line, 'frames' => frames }
 end
 
 def __codefield_run(source, observe)

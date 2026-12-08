@@ -16,6 +16,8 @@ import {problemStarter} from './problem-starter.js';
 import {planVoiceEdit} from '../src/voice-compose.js';
 import {findSavedFile,saveNamedFile} from './file-manager.js';
 import {chooseVoiceProvider,createBrowserVoiceProvider,createVoiceProviderRegistry,installVoiceProviderBridge,normalizeRecognitionError} from '../src/voice-recognition.js';
+import {renderRunOutput} from './run-output.js';
+import {applyCompilerBaseline, clearCompilerBaseline, revealCompilerNode} from './compiler-baseline-view.js';
 const $ = selector => document.querySelector(selector);
 const voiceProviders=createVoiceProviderRegistry();
 const browserVoiceProvider=createBrowserVoiceProvider(window);
@@ -101,8 +103,16 @@ function updateKeyboardMode() {
   const input = $('#editor textarea');
   if (input) input.setAttribute('inputmode', wantsListening ? 'none' : 'text');
 }
+function paintCompilerFailure(text, lang) {
+  if (!text) return false;
+  const baseline = applyCompilerBaseline(output, {ok: false, phase: 'compile', stderr: text, error: 'Compilation failed.', language: lang}, lang);
+  if (baseline?.line) editor?.showErrorLine?.(baseline.line);
+  if (baseline) revealCompilerNode(output);
+  return Boolean(baseline);
+}
 function queuePreview() {
   cancelPreview();
+  clearCompilerBaseline(output);
   const lang=language.value;
   if(!['ruby','python','javascript'].includes(lang) || !editor?.getValue().trim()) return;
   if(problem && !plan?.tests?.length){output.textContent='This problem has no runnable published examples.';return;}
@@ -118,14 +128,20 @@ function queuePreview() {
       if(revision!==previewRevision)return;
       runner.dispose();previewRunner=null;
       const known=results.filter(row=>row.passed!==null),passed=known.filter(row=>row.passed).length;
-      output.textContent=report.loadError || passed+'/'+known.length+' known examples pass\n\n'+results.map((row,i)=>'Example '+(i+1)+' · '+(row.passed===null?'self-check':row.passed?'passes':'needs work')+'\nInput '+row.input+'\n'+(row.logs||[]).join('\n')+'\n'+(row.error?'Error '+row.error:'Returned '+JSON.stringify(row.actual)+(row.passed===null?'':'\nExpected '+JSON.stringify(row.expected)))).join('\n\n');
+      const reportText=report.loadError || passed+'/'+known.length+' known examples pass\n\n'+results.map((row,i)=>'Example '+(i+1)+' · '+(row.passed===null?'self-check':row.passed?'passes':'needs work')+'\nInput '+row.input+'\n'+(row.logs||[]).join('\n')+'\n'+(row.error?'Error '+row.error:'Returned '+JSON.stringify(row.actual)+(row.passed===null?'':'\nExpected '+JSON.stringify(row.expected)))).join('\n\n');
+      if (!paintCompilerFailure(report.loadError, 'javascript')) output.textContent=reportText;
       return;
     }
     previewController=new AbortController();
     const result=await runProgram(lang,source,{signal:previewController.signal});
     if(revision!==previewRevision)return;
-    if(problem){const preview=describeExamplesTrace(result,plan.tests,plan.returns?.type,plan.unordered===true);output.textContent=preview.verdict+'\n\n'+preview.text;}
-    else output.textContent=[result.output,result.stderr,result.ok?result.value:result.error].filter(Boolean).join('\n') || '(no output)';
+        if (problem){const preview=describeExamplesTrace(result,plan.tests,plan.returns?.type,plan.unordered===true);output.textContent=preview.verdict+'\n\n'+preview.text;}
+    else {
+      renderRunOutput(output,result,{language:lang,onBaseline:baseline=>{
+        if(baseline?.line)editor?.showErrorLine?.(baseline.line);
+      }});
+      if(result.ok)editor?.clearErrorLine?.();
+    }
   },1600);
 }
 language.addEventListener('change', updateKeyboardMode);
@@ -155,7 +171,9 @@ async function suggestMethods() {
 }
 async function run() {
   if (['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language.value) && !remoteConsent.has(language.value)) { askConfirmation('run-remote','This sends your code to '+(language.value==='rust'?'Rust Playground':'Compiler Explorer')+'. Say “confirm” to run or “cancel”.'); return; }
+  setVoiceTab('output');
   cancelPreview();controller?.abort(); controller = new AbortController();
+  clearCompilerBaseline(output);
   const current = controller;
   output.textContent = 'Running…';
   if(problem && plan?.tests?.length && language.value==='javascript'){
@@ -164,7 +182,8 @@ async function run() {
     const {report,results}=await runner.run({code:instrumentPracticeJavaScript(editor.getValue()).code,functionName:plan.functionName,params:plan.params,returns:plan.returns,tests:plan.tests.map(test=>({args:test.args,expected:test.known===false?undefined:test.expected})),unordered:plan.unordered===true});
     if(controller!==current){runner.dispose();return;}
     runner.dispose();previewRunner=null;
-    output.textContent=report.loadError || results.map(row=>'Input '+row.input+'\n'+(row.error?'Error '+row.error:'Returned '+JSON.stringify(row.actual)+(row.passed===null?' · self-check':row.passed?' · passes':' · expected '+JSON.stringify(row.expected)))).join('\n\n');
+    const reportText=report.loadError || results.map(row=>'Input '+row.input+'\n'+(row.error?'Error '+row.error:'Returned '+JSON.stringify(row.actual)+(row.passed===null?' · self-check':row.passed?' · passes':' · expected '+JSON.stringify(row.expected)))).join('\n\n');
+    if (!paintCompilerFailure(report.loadError, 'javascript')) output.textContent=reportText;
     return;
   }
   const source=problem && plan?.tests?.length ? buildScript(language.value,editor.getValue(),plan) : null;
@@ -178,9 +197,11 @@ async function run() {
       return;
     }
   }
-  output.textContent = [result.output, result.stderr, result.ok ? result.value : result.error].filter(value=>value && value !== 'undefined').join('\n') || '(no output)';
-}
-$('#run').onclick=run;
+    renderRunOutput(output, result, {language: language.value, onBaseline: baseline => {
+      if (baseline?.line) editor?.showErrorLine?.(baseline.line);
+    }});
+    if (result.ok) editor?.clearErrorLine?.();
+}$('#run').onclick=run;
 if(initialQuery.get('problem')) loadProblem(initialQuery.get('problem'));
 function commandPlan(text) {
   const start=editor.getCaret();

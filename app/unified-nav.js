@@ -6,11 +6,28 @@
 // navigation.
 
 import './signature.js';
-import './core-foundation.js';
 import './brain.js';
 
 import {mountAppAttributes} from './app-attributes.js';
-import {openDisplaySettings, preloadDisplayStyles} from './display-setup.js';
+
+// The display dialog and the non-essential shell enhancements are not needed
+// for first paint. Load them on intent or after the page is interactive so
+// every route does not parse the same 36 KB of feature code up front.
+let displaySetupPromise;
+const loadDisplaySetup = () => (displaySetupPromise ??= import('./display-setup.js'));
+let motionPromise;
+let motionLoaded = false;
+const loadMotionMode = () => (motionPromise ??= import('./motion-mode.js'));
+let enhancementPromise;
+function loadEnhancements() {
+  enhancementPromise ??= import('./core-foundation.js').catch(() => {});
+  return enhancementPromise;
+}
+if ('requestIdleCallback' in window) {
+  requestIdleCallback(() => loadEnhancements(), {timeout: 2500});
+} else {
+  setTimeout(loadEnhancements, 1800);
+}
 
 const path = location.pathname.split('/').pop() || 'index.html';
 
@@ -27,13 +44,17 @@ const GROUPS = [
 // Only unique destinations live here. Group links above already cover the
 // canonical Playground, Learn, Practice, Programs, Board, and Voice routes.
 const DESTINATIONS = [
+  ['Learning Lab', './learning-lab.html'],
   ['Bug Hunt', './bug-hunt.html'],
   ['Language reference', './language-reference.html'],
+  ['UI history', './ui-history.html'],
+  ['Rustlings, compared', './rustlings.html'],
   ['Files', './projects.html'],
   ['Algorithm Studio', './algorithm.html'],
   ['Visual Studio', './visualization.html'],
   ['Ruby Trail', './ruby-trail.html'],
   ['Original challenges', './original-track.html'],
+  ['The Forge Line', './learn.html?lesson=forge-line-keeper-lamp'],
   ['Problem Maker', './problem-maker.html'],
   ['Content Pack Maker', './content-pack-maker.html'],
   ['Phase One demo', './demo.html'],
@@ -78,13 +99,14 @@ function buildNav() {
   display.className = 'unified-more-display';
   display.title = 'Configure a second monitor (Alt + Shift + M)';
   display.innerHTML = '<span class="unified-more-display-icon" aria-hidden="true">▣</span><span>Second display</span><kbd>Alt ⇧ M</kbd>';
-  display.onclick = () => {
+  display.onclick = async () => {
     more.open = false;
+    const { openDisplaySettings } = await loadDisplaySetup();
     openDisplaySettings();
   };
   // Warm the dialog stylesheet on intent so the first open never flashes
   // unstyled markup.
-  const warm = () => preloadDisplayStyles();
+  const warm = () => loadDisplaySetup().then(module => module.preloadDisplayStyles()).catch(() => {});
   display.addEventListener('pointerenter', warm, {once: true});
   display.addEventListener('focus', warm, {once: true});
   menu.append(display);
@@ -303,6 +325,93 @@ function mount() {
     }
     actions.prepend(attributes);
   }
+
+  // Motion is opt-in and lazy. Every route gets the same launcher, but the
+  // guide module is only requested once the learner asks for it (or has left
+  // Motion on from a previous page). That keeps the shared boot graph small.
+  const motionButton = document.createElement('button');
+  motionButton.type = 'button';
+  motionButton.className = 'motion-toggle';
+  motionButton.setAttribute('aria-label', 'Motion mode');
+  motionButton.setAttribute('aria-controls', 'motion-guide');
+  motionButton.setAttribute('aria-expanded', 'false');
+  let storedMotion = false;
+  try {
+    storedMotion = JSON.parse(localStorage.getItem('codefield.motion.v1') || 'null')?.active === true;
+  } catch {}
+  motionButton.setAttribute('aria-pressed', String(storedMotion));
+  if (storedMotion) motionButton.classList.add('is-active');
+  motionButton.title = storedMotion ? 'Motion mode is on (Alt+M)' : 'Open Motion mode (Alt+M)';
+  motionButton.innerHTML = '<span class="motion-toggle-glyph" aria-hidden="true">◈</span><span class="motion-toggle-label">Motion</span><span class="motion-toggle-dot" aria-hidden="true"></span>';
+  motionButton.addEventListener('click', async () => {
+    try {
+      const module = await loadMotionMode();
+      motionLoaded = true;
+      module.mountMotionMode(motionButton).toggle();
+    } catch {
+      // A failed lazy import should still leave the learner a way forward.
+      location.assign('./learn.html');
+    }
+  });
+  if (actions) {
+    if (attributes) actions.insertBefore(motionButton, attributes);
+    else actions.append(motionButton);
+  } else {
+    actions = document.createElement('div');
+    actions.className = 'unified-actions';
+    actions.append(motionButton);
+    header.append(actions);
+  }
+
+  // At phone width the header action rail is already full. Keep Motion in the
+  // More menu there so the launcher cannot push navigation off-screen.
+  const menuMotion = document.createElement('button');
+  menuMotion.type = 'button';
+  menuMotion.className = 'unified-more-display motion-more-toggle';
+  menuMotion.setAttribute('aria-label', 'Motion mode');
+  menuMotion.setAttribute('aria-controls', 'motion-guide');
+  menuMotion.setAttribute('aria-pressed', motionButton.getAttribute('aria-pressed') || 'false');
+  menuMotion.title = 'Open Motion mode (Alt+M)';
+  menuMotion.innerHTML = '<span class="unified-more-display-icon" aria-hidden="true">◈</span><span>Motion mode</span><kbd>Alt M</kbd>';
+  menuMotion.addEventListener('click', () => {
+    more.open = false;
+    motionButton.click();
+  });
+  menu?.insertBefore(menuMotion, menu.querySelector('.unified-more-display'));
+  const syncMenuMotion = () => {
+    const active = motionButton.getAttribute('aria-pressed') === 'true';
+    menuMotion.setAttribute('aria-pressed', String(active));
+    menuMotion.setAttribute('aria-expanded', motionButton.getAttribute('aria-expanded') || 'false');
+    menuMotion.classList.toggle('is-active', active);
+    menuMotion.title = active ? 'Motion mode is on (Alt+M)' : 'Open Motion mode (Alt+M)';
+  };
+  syncMenuMotion();
+  if ('MutationObserver' in window) {
+    new MutationObserver(syncMenuMotion).observe(motionButton, {
+      attributes: true,
+      attributeFilter: ['aria-pressed', 'aria-expanded', 'class']
+    });
+  }
+  const motionRequested = new URLSearchParams(location.search).get('motion') === '1';
+  if (storedMotion || motionRequested) {
+    const load = () => loadMotionMode()
+      .then(module => {
+        motionLoaded = true;
+        module.mountMotionMode(motionButton);
+      })
+      .catch(() => {});
+    if (motionRequested) setTimeout(load, 0);
+    else if ('requestIdleCallback' in window) requestIdleCallback(load, {timeout: 1200});
+    else setTimeout(load, 350);
+  }
+
+  document.addEventListener('keydown', event => {
+    if (motionLoaded) return;
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key.toLowerCase() !== 'm') return;
+    event.preventDefault();
+    motionButton.click();
+  });
 }
 
 if (document.readyState === 'loading') {

@@ -1,6 +1,9 @@
 import {askModel, listModels, providerBases} from './ai-client.js';
+import {ambientChat, ambientStatus} from './ai-ambient.js';
+import {OFFLINE_PROVIDER, offlineReplyAsync, offlineTaskForLabel} from './offline-coach.js';
 
 export const browserProviders = [
+  OFFLINE_PROVIDER,
   {id:'hosted', label:'Hosted OpenAI-compatible', kind:'openai', baseUrl:''},
   {id:'gemini', label:'Google Gemini', kind:'gemini', baseUrl:providerBases.gemini}
 ];
@@ -28,6 +31,13 @@ async function post(path, body, signal) {
 }
 
 export async function discover(options) {
+  if (options.provider === 'offline') {
+    return {ok:true, models:['offline'], suggested:'offline', label:OFFLINE_PROVIDER.label, baseUrl:''};
+  }
+  if (options.provider === 'ambient') {
+    const status = await ambientStatus({ signal: options.signal });
+    return {ok:Boolean(status.ready), models:status.model ? [status.model] : [], suggested:status.model || '', label:status.label || 'Server AI'};
+  }
   if (direct(options)) {
     const models = await listModels(directOptions(options));
     return {ok:true, models, suggested:models[0], label:options.provider};
@@ -36,6 +46,13 @@ export async function discover(options) {
 }
 
 export async function chatResponse(options) {
+  if (options.provider === 'offline') {
+    const messages = Array.isArray(options.messages) ? options.messages : [];
+    const question = String([...messages].reverse().find(message => message?.role === 'user')?.content || '');
+    const task = offlineTaskForLabel(options.label, question) || options.ambientTask || 'chat';
+    return Response.json({text:await offlineReplyAsync({question, task, context:options.ambientContext, messages, includeCode:options.includeCode !== false})});
+  }
+  if (options.provider === 'ambient') return Response.json({text:await ambientChat(options)});
   if (direct(options)) return Response.json({text:await askModel(directOptions(options))});
   return post('chat', options, options.signal);
 }

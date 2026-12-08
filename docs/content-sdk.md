@@ -2,6 +2,8 @@
 
 The Content SDK is one small, declarative format for adding learning material without touching the Learn, practice, or judge code.
 
+> **Sharing content or handing it to another author?** Use the [Open Learning Pack format](learning-pack-format.md). It is the universal `.learning-pack.json` interchange format for tutorials, problems, problem sets, and paths. Codefield's native `codefield-content-pack` remains the runtime shape; `app/learning-pack.js` converts between the two in either direction.
+
 It supports three things:
 
 | Kind | What it is | Where it appears |
@@ -142,6 +144,7 @@ Backtick code becomes `<code>`, and blank lines become paragraphs. If you need m
 { type: 'quiz', question: 'What prints?', options: ['2', '5'], answer: 1, explain: 'Ruby adds first.' }
 { type: 'retrieval', prompt: 'Why does 7 / 2 return 3?', answer: 'Both operands are integers.', hint: 'Think about the receiver.' }
 { type: 'lab', title: 'Book Lab · Print 5', task: 'Print `5`.', starter: 'puts 0', expected: '5', hints: ['Use 5.'], solution: 'puts 5', loot: '`puts` adds a newline.' }
+{ type: 'lab', title: 'Book Lab · Harness marker', task: 'Make the original tests pass.', starter: '// broken', expected: '__PASS__', match: 'contains', hints: ['Read the first assertion.'], solution: '// fixed' }
 ```
 
 - `code` is runnable by default. Set `runnable: false` for shell, ERB, or anything the browser cannot execute.
@@ -149,7 +152,7 @@ Backtick code becomes `<code>`, and blank lines become paragraphs. If you need m
 - `callout` tones are `tip`, `warn`, and `note`.
 - `quiz.answer` is the zero-based index of the correct option. A letter such as `'B'` is also accepted.
 - `retrieval` is a free-recall card: the learner writes an answer, reveals a model answer, and self-rates. The answer is rendered as prose; the draft is saved locally by lesson id and section index.
-- `lab` is an editable mini-editor with a Run and Check button. `expected` is compared with trimmed stdout. A pass saves the draft, awards sparks, and reveals `loot`; the reference `solution` stays hidden in the data so it can be used by validation tools.
+- `lab` is an editable mini-editor with a Run and Check button. By default `expected` is compared with trimmed stdout. Set `match: 'contains'` when the program also prints diagnostic or progress output and success is the presence of a marker; the Rustlings port uses this for exercises whose original tests or `main` print arbitrary text. A pass saves the draft, awards sparks, and reveals `loot`; the reference `solution` stays hidden in the data so it can be used by validation tools.
 
 ### Checkpoint
 
@@ -216,6 +219,34 @@ Use `readContentPack(value)` for JSON or untrusted input. It accepts an object o
 
 A problems-only pack is still just a problem pack. Use `makeProblemPack` and `readProblemPack` from `app/problem-sdk.js`; the problem schema is the same, but it skips the path requirement.
 
+## Universal Open Learning Pack
+
+The native content pack is intentionally optimized for Codefield's Learn screen. When content needs to leave this repository, be reviewed by another team, or be produced by another agent, use the universal format:
+
+```bash
+node tools/learning-pack.js validate my-course.learning-pack.json
+node tools/learning-pack.js convert my-course.learning-pack.json --to content --out my-course.content.json
+node tools/learning-pack.js convert legacy-content-pack.json --to universal --out my-course.learning-pack.json
+```
+
+The universal format adds first-class problem sets, glossary terms, prerequisites, references, constraints, follow-ups, hidden tests, and content revision metadata. The Codefield adapter flattens problem sets into native path stages and preserves the rest where the current UI can show it.
+
+- [Open Learning Pack specification](learning-pack-format.md)
+- [Authoring brief for another agent](learning-pack-agent-brief.md)
+- [SDK README](../sdk/learning-pack/README.md)
+- [Complete example pack](../examples/learning-packs/python-arrays.learning-pack.json)
+
+In code:
+
+```js
+import { readLearningPack, toContentPack } from '../app/learning-pack.js';
+
+const universal = readLearningPack(jsonText);
+const native = toContentPack(universal);
+```
+
+`readAnyLearningPack` also accepts the legacy `codefield-content-pack` and `codefield-problem-pack` shapes.
+
 ## Authoring with an AI
 
 Give the model the schema above and this assignment:
@@ -249,18 +280,22 @@ The shipped paths are deliberately more than a list of syntax examples:
 - **Rails** (`app/content/rails-path.js`) follows one request through MVC, routing, ActiveRecord, forms, validations, associations, authentication, tests, jobs, storage, and deployment.
 - **Rust** (`app/content/rust-path.js`) starts with the compiler and ownership, then covers structs, enums, matching, collections, iterators, `Result`, traits, generics, lifetimes, modules, tests, concurrency, and a capstone.
 - **Rust Mastery** (`app/content/rust-mastery-path.js`) is a 30-mission, 40-hour course: toolchain, ownership, borrowing, data modeling, iterators, closures, traits, generics, lifetimes, errors, smart pointers, tests, crates, I/O, CLI tools, threads, `Send`/`Sync`, async, macros, unsafe code, performance, architecture, and two capstones.
+- **Rust: The Deep Path** (`app/content/rust-deep-path.js`) is a 30-seminar, 57-hour course across six stages: the machine and ownership model, data and abstraction, lifetimes/errors/architecture, systems and concurrency, expert Rust, and one capstone built across five seminars. Every seminar has a runnable lab, a compiler-error study, retrieval practice, a checkpoint, and a graded problem; each stage adds three challenge problems, for 48 problems total. Stage 6's shared project, `examples/rust-deep-capstone`, has an `Expr` AST and parser, a transport-free service with an admission limit, a token-bucket/deadline/retry policy, and a CLI with tested streams and exit codes; `rsd-s6-pipeline` exercises the integrated service contract.
 - **Go** (`app/content/go-path.js`) starts with packages and errors, then covers slices, maps, structs, interfaces, pointers, strings, generics, testing, goroutines, context, HTTP JSON, and a CLI capstone.
+- **Go: The Deep Path** (`app/content/go-deep-path.js`) is a 36-seminar, 72-hour course across six stages: the machine and the model, data and abstraction, architecture and evidence, concurrency and ownership, services and operations, and expert Go with a capstone. Every seminar has multiple runnable programs, a deliberate compile error or runtime trap, at least three quizzes, an editable lab, free-recall practice, a 120-minute plan, a Book map, a checkpoint, and a graded problem. Each stage adds six challenge problems, for 72 problems total. Stage 6's service lives in `examples/go-deep-capstone` as a runnable module with handler tests and graceful shutdown; `go test ./...` there is part of the course check. The 72 graded problems are algorithmic drills; the service, SQL, HTTP, reflection, and unsafe project work lives in the seminars and the capstone module rather than in the scalar judge harness.
 
-Each path has three or four stages, one matching problem per tutorial, and language-specific starters and reference solutions. Rust and Go examples that require a real project, a file, the network, or a framework are marked `runnable: false`; the prose and checkpoint still teach the idea with code that can run here.
+Paths have three to six stages, language-specific starters and reference solutions, and a primary problem linked from every tutorial. Rust: The Deep Path adds three stage challenge problems beyond its five primary problems per stage; Go: The Deep Path adds six. Rust and Go examples that require a real project, a file, the network, or a framework are marked `runnable: false`; the prose and checkpoint still teach the idea with code that can run here.
 
 The language-path checks compile and execute the Rust and Go checkpoints and problem solutions when `rustc` and `go` are installed:
 
 ```bash
 node --test tests/content-language-paths.test.js
 node --test tests/rust-mastery.test.js
+node --test tests/rust-deep.test.js
+node --test tests/go-deep.test.js
 ```
 
-The Rust Mastery check compiles every runnable example, checkpoint, and Book Lab, then runs every graded problem through the same harness the practice page uses. It takes about half a minute on a warm machine.
+The Rust Mastery, Rust: The Deep Path, and Go: The Deep Path checks compile every runnable example, checkpoint, lab, broken example, and problem starter, then run every graded problem through the same harness the practice page uses. The Go Deep check takes about a minute on a warm machine.
 
 ## Files
 
@@ -270,7 +305,11 @@ The Rust Mastery check compiles every runnable example, checkpoint, and Book Lab
 - `app/content/rust-path.js` — the short Rust path.
 - `app/content/rust-mastery-path.js` — the 30-mission Rust Mastery course and its path.
 - `app/content/rust-mastery/` — mission lessons, Book Labs, and graded problems for Rust Mastery.
+- `app/content/rust-deep-path.js` — the 30-seminar, 48-problem Rust: The Deep Path course and its path.
+- `app/content/rust-deep/` — seminar files, authoring helpers, and stage problem files for Rust: The Deep Path.
 - `app/content/go-path.js` — the Go path.
+- `app/content/go-deep-path.js` — the 36-seminar, 72-problem Go: The Deep Path course and its path.
+- `app/content/go-deep/` — seminar files, authoring helpers, and stage problem files for Go: The Deep Path.
 - `app/content/building-blocks.js` — small authoring helpers shared by the language paths.
 - `app/content/index.js` — the list of shipped packs.
 - `app/content/problem-index.js` — generated IDs used by the Practice resolver without loading the curriculum.
@@ -279,4 +318,6 @@ The Rust Mastery check compiles every runnable example, checkpoint, and Book Lab
 - `tests/content-sdk.test.js` — schema and reference tests.
 - `tests/content-language-paths.test.js` — optional Rust/Go compiler checks.
 - `tests/rust-mastery.test.js` — structure, compiler, checkpoint, lab, and problem checks for Rust Mastery.
+- `tests/rust-deep.test.js` — structure, compiler, starter, broken-example, checkpoint, lab, and problem checks for Rust: The Deep Path.
+- `tests/go-deep.test.js` — structure, compiler, runtime-trap, starter, capstone `go test`, checkpoint, lab, and 72-problem checks for Go: The Deep Path.
 - `tests/practice-resolver.test.js` — bundled, catalog, and locally authored problem resolution.

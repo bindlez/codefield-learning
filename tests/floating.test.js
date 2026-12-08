@@ -14,6 +14,6 @@ test('cancelling a pending run terminates its worker and ignores later messages'
   const controller = new AbortController();
   const pending = runProgram('javascript', 'while(true) {}', {signal:controller.signal});
   controller.abort();
-  assert.deepEqual(await pending, {ok:false,error:'Cancelled.',output:''});
+  assert.deepEqual(await pending, {provider:'browser-worker',tool:'javascript',phase:'run',ok:false,error:'Cancelled.',output:''});
   assert.equal(worker.stopped,true);
 });

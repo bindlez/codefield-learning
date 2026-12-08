@@ -106,6 +106,15 @@ body.learn-page .lesson-main > .lesson-foot { margin-top: 28px; }
 body.learn-page .lesson-main h1 { font-size: clamp(28px, 3.2vw, 43px); letter-spacing: -.045em; }
 body.learn-page .lesson-summary { font-size: 15.5px; max-width: 70ch; }
 body.learn-page .lesson-top { margin-bottom: 14px; }
+body.learn-page .lesson-lab-chip {
+  color: #b8f0dc;
+  text-decoration: none;
+}
+body.learn-page .lesson-lab-chip:hover { color: #effff8; border-color: #5f9b86; }
+body.learn-page .lesson-foot a.pill-button {
+  color: inherit;
+  text-decoration: none;
+}
 
 body.learn-page .learn-workbench {
   display: flex;
@@ -567,6 +576,33 @@ body.learn-page .learn-workbench .learning-output.has-replay .checkpoint-result 
   body.learn-page .learn-workbench .learning-output.has-replay { max-height: 430px; }
 }
 
+/* A real header link, distinct from the intentionally hidden offline controls. */
+.rust-atlas-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 9px;
+  border: 1px solid #35424c;
+  border-radius: 7px;
+  background: #131d25;
+  color: #d9e7e2;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.rust-atlas-link::after { content: '↗'; color: #b9a5ef; font-size: 10px; }
+.rust-atlas-link:hover { border-color: #6d5a9a; color: #f1e9ff; }
+.rust-atlas-link:focus-visible { outline: 2px solid #d8c5ff; outline-offset: 2px; }
+
+.rust-atlas-track-link {
+  margin-top: 4px;
+  border: 1px solid #2f3c49;
+  text-decoration: none;
+}
+.rust-atlas-track-link:hover { border-color: #6d5a9a; }
+.rust-atlas-track-link .lesson-dot { background: #b9a5ef; }
+.rust-atlas-track-link small { color: #b9a5ef; }
+
 @media (prefers-reduced-motion: reduce) {
   .lc-node.is-current .lc-halo,
   .lc-node.is-new .lc-star,
@@ -576,4 +612,48 @@ body.learn-page .learn-workbench .learning-output.has-replay .checkpoint-result 
   .cpr.is-fail .cpr-value.is-mismatch,
   .cpr.is-error .cpr-value.is-mismatch { animation: none !important; }
   .cpr-value { opacity: 1; }
+}
+
+/* Instructional tables in SDK-authored prose. The Learning to Learn course
+   uses compact comparison tables; keep them readable without horizontal
+   scrolling by allowing cells to wrap and share the width. */
+.lesson-prose table,
+.lesson-callout table {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.lesson-prose th,
+.lesson-callout th {
+  padding: 9px 10px;
+  border: 1px solid #2f4050;
+  background: #18242f;
+  color: #d9fff0;
+  text-align: left;
+  font-weight: 700;
+  vertical-align: top;
+}
+.lesson-prose td,
+.lesson-callout td {
+  padding: 9px 10px;
+  border: 1px solid #2a3947;
+  color: #c6d7d2;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.lesson-prose tbody tr:nth-child(even) td,
+.lesson-callout tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .018); }
+.lesson-prose table a,
+.lesson-callout table a { color: #a8f0d4; }
+
+@media (max-width: 620px) {
+  .lesson-prose table,
+  .lesson-callout table { font-size: 11.5px; }
+  .lesson-prose th,
+  .lesson-prose td,
+  .lesson-callout th,
+  .lesson-callout td { padding: 7px 8px; }
 }

@@ -13,8 +13,16 @@ export function sanitizeHtml(html = '') {
       if (tag.startsWith('</')) return `</${lower}>`;
       if (lower === 'a') {
         const href = /href\s*=\s*["']([^"']+)["']/i.exec(rest)?.[1] || '';
-        if (!/^https:\/\//i.test(href)) return '<a>';
-        return `<a href="${href.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">`;
+        const external = /^https:\/\//i.test(href);
+        // Course content also needs local links such as ./learning-lab.html.
+        // Accept only same-origin-looking relative paths; protocol-relative
+        // URLs, scripts, controls and backslashes stay rejected.
+        const relative = /^(?:\.{1,2}\/|\/|#|\?)/.test(href)
+          && !href.startsWith('//')
+          && !/[\u0000-\u001f\\]/.test(href);
+        if (!external && !relative) return '<a>';
+        const target = external ? ' target="_blank" rel="noopener noreferrer"' : '';
+        return `<a href="${href.replace(/"/g, '&quot;')}"${target}>`;
       }
       if (lower === 'br' || lower === 'hr') return `<${lower}>`;
       return tag.startsWith('</') ? `</${lower}>` : `<${lower}>`;

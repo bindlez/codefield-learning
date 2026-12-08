@@ -1,0 +1,4 @@
+Main.java:3: error: cannot find symbol
+        System.out.println(missing);
+                           ^
+  symbol:   variable missing

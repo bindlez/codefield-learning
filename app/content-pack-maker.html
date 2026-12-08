@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Content Pack Maker · Codefield</title>
-<link rel="stylesheet" href="./route-content-pack-maker.455B29594B.css" data-sources="problem-trails.css,content-pack-maker.css,./unified-nav.css,./board-ui.css,./ui-system.css">
+<link rel="stylesheet" href="./route-content-pack-maker.5CA874F31D.css" data-sources="problem-trails.css,content-pack-maker.css,./unified-nav.css,./board-ui.css,./ui-system.css">
 
 
 
 
-<script type="module" src="./route-content-pack-maker.2692275A72.bundle.js" data-modules="unified-nav.js,content-pack-maker.js"></script>
+<script type="module" src="./route-content-pack-maker.CEE4EAC91C.bundle.js" data-modules="unified-nav.js,content-pack-maker.js"></script>
 </head><body>
 <header><a class="brand" href="index.html">⌘ codefield</a><nav><a href="problem-maker.html">Problem Maker</a><a href="problem-trails.html?browse=1">Problems</a><a href="problem-trails.html">Programs</a></nav></header>
 <main class="pack-main">
@@ -21,11 +21,13 @@
         <button id="load-starter" type="button">Load starter pack</button>
         <button id="validate" class="action" type="button">Validate pack</button>
         <button id="download" type="button" disabled>Download normalized</button>
+        <button id="download-universal" type="button" disabled>Download universal</button>
       </div>
       <label class="pack-source-label">Content pack JSON<textarea id="pack-source" spellcheck="false" rows="26" placeholder="Paste a content pack here, or import a .json file."></textarea></label>
       <p id="pack-status" class="pack-status" role="status" aria-live="polite">Paste a pack or load the starter example to begin.</p>
       <details class="pack-help"><summary>Pack rules and format</summary>
         <p>A pack needs an <code>id</code>, a <code>title</code>, at least one path, and unique ids across problems, tutorials, and paths. Normalized packs include <code>format: "codefield-content-pack"</code> and <code>version: 1</code>; raw authoring objects from the SDK guide are accepted too.</p>
+        <p>Open Learning Pack files (<code>format: "open-learning-pack"</code>) are accepted and previewed as content packs. Use <strong>Download universal</strong> to export the validated pack as <code>.learning-pack.json</code>, including first-class problem sets. Practice-only packs have no tutorials; import those in <a href="problem-maker.html">Problem Maker</a>.</p>
         <p>Every path must point to tutorials and problems in the same pack. Every tutorial belongs to exactly one path. Invalid references, quiz answers, and checkpoint shapes are reported without replacing your draft.</p>
       </details>
     </section>

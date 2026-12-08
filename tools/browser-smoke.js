@@ -123,6 +123,26 @@ async function main() {
       await sleep(1200); // let deferred coach mounts settle
       check(`${route}.html never mounts two coaches`, await client.evaluate('document.querySelectorAll("#coach").length <= 1'));
     }
+    // The keyless coach is the primary fallback. Check that its lazy bundle
+    // mounts, a question runs without a key, and the answer cites a real lesson.
+    await client.page('Page.navigate', { url: `${base}/app/learn.html?lesson=hash-maps&language=javascript` });
+    await client.waitFor('document.readyState === "complete"', 15000, 'offline coach page to load');
+    await client.waitFor('!!window.codefieldCoach', 20000, 'offline coach facade');
+    await client.evaluate('window.codefieldCoach.open()');
+    await client.waitFor('document.querySelector("#coach")?.classList.contains("open")', 15000, 'coach to open');
+    await client.evaluate(`(() => {
+      const select = document.querySelector('#coach-provider');
+      select.value = 'offline';
+      select.dispatchEvent(new Event('change', {bubbles: true}));
+      const input = document.querySelector('#coach-input');
+      input.value = 'What is a sliding window?';
+      document.querySelector('#coach-form').requestSubmit();
+    })()`);
+    await client.waitFor('document.querySelector("#coach-log")?.innerText.includes("What it is.")', 20000, 'offline concept answer');
+    check('offline coach answers without a key and cites a lesson', await client.evaluate(`(() => {
+      const log = document.querySelector('#coach-log');
+      return Boolean(log?.innerText.includes('Sliding windows') && log.querySelector('a[href^="./learn.html?lesson=sliding-window"]'));
+    })()`));
   } finally {
     try { client?.close(); } catch {}
     child.kill();

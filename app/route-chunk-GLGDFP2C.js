@@ -1,0 +1,1 @@
+var a="codefield://atlas",s="./language-reference.html?"+new URLSearchParams({language:"rust",doc:a}),o="./learn.html?"+new URLSearchParams({lesson:"rsd-01-cargo",language:"rust"});function n(e){return e?.language==="rust"}function l(e,r){if(!e)return!1;let t=n(r);return e.hidden=!t,e.style.display=t?"inline-flex":"none",t}export{a,s as b,o as c,l as d};

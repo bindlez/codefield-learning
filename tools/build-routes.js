@@ -3,36 +3,43 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PurgeCSS } from 'purgecss';
+import { routes } from './route-catalog.js';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const appDirectory = join(root, 'app');
-
-// Keep one entry per HTML route, in the order the page used to load its
-// modules. The bundle is written beside the source modules so page-relative
-// worker and document URLs keep the same meaning after bundling.
-const routes = {
-  algorithm: ['unified-nav.js', 'algorithm.js', 'section-coach.js'],
-  'bug-hunt': ['unified-nav.js', 'bug-hunt.js'],
-  'content-pack-maker': ['unified-nav.js', 'content-pack-maker.js'],
-  demo: ['demo.js','brain.js'],
-  'documentation-lab': ['unified-nav.js', 'documentation-lab.js'],
-  floating: ['floating.js','brain.js'],
-  index: ['unified-nav.js', 'app.js', 'resume.js', 'appearance.js'],
-  'language-reference': ['unified-nav.js', 'language-reference.js'],
-  learn: ['unified-nav.js', 'learn.js', 'appearance.js'],
-  'learning-paths': ['unified-nav.js', 'learning-paths.js'],
-  'original-track': ['unified-nav.js', 'original-track.js'],
-  'problem-maker': ['unified-nav.js', 'problem-maker.js'],
-  'problem-trails': ['unified-nav.js', 'problem-trails.js'],
-  'problems-v2': ['unified-nav.js', 'practice.js', 'appearance.js'],
-  projects: ['unified-nav.js', 'projects.js', 'section-coach.js'],
-  'ruby-trail': ['unified-nav.js', 'ruby-trail.js', 'section-coach.js'],
-  'script-board': ['unified-nav.js', 'script-board.js'],
-  'skill-explorer': ['unified-nav.js', 'skill-explorer.js'],
-  visualization: ['unified-nav.js', 'visualization.js', 'section-coach.js'],
-  voice: ['unified-nav.js', 'voice.js', 'section-coach.js'],
-  'web-lab': ['unified-nav.js', 'web-lab.js', 'appearance.js']
+const purgeSafelist = {
+  standard: [
+    // State classes assembled at runtime. Everything else must appear literally
+    // in the route's HTML or its module graph, or it is genuinely unused.
+    /^is-/, /^has-/, /^theme-/, /^chip--/, /^code-token-/, /^dot--/
+  ]
 };
+async function routeSources(modules) {
+  const seen = new Set();
+  const contents = [];
+  const importPattern = /(?:from\s*|import\s*\(\s*|import\s*)['"]([^'"]+)['"]/g;
+  async function visit(file) {
+    if (seen.has(file)) return;
+    let source;
+    let resolved = file;
+    for (const candidate of [file, file + '.js', join(file, 'index.js')]) {
+      try { source = await readFile(candidate, 'utf8'); resolved = candidate; break; } catch {}
+    }
+    if (!source) return;
+    seen.add(file);
+    seen.add(resolved);
+    contents.push({ raw: source, extension: 'js' });
+    for (const match of source.matchAll(importPattern)) {
+      const specifier = match[1];
+      if (!specifier.startsWith('.')) continue;
+      const base = resolve(dirname(resolved), specifier);
+      if (base.startsWith(root + sep)) await visit(base);
+    }
+  }
+  for (const module of modules) await visit(join(appDirectory, module));
+  return contents;
+}
 
 const moduleScriptPattern = () => /<script\b[^>]*\btype\s*=\s*["']module["'][^>]*>[\s\S]*?<\/script>/gi;
 const sourcePattern = /\bsrc\s*=\s*["']([^"']+)["']/i;
@@ -46,7 +53,7 @@ function sourceOf(tag) {
   return tag.match(sourcePattern)?.[1]?.replace(/^\.\//, '') || null;
 }
 
-async function syncStyles(route) {
+async function syncStyles(route, modules) {
   const htmlPath = join(appDirectory, route + '.html');
   const markup = await readFile(htmlPath, 'utf8');
   const tags = [...markup.matchAll(stylePattern)].map(match => match[0]);
@@ -73,7 +80,16 @@ async function syncStyles(route) {
     if (!sourcePath.startsWith(root + sep)) throw new Error(`${route}.html stylesheet escapes the project: ${href}`);
     sheets.push(await readFile(sourcePath, 'utf8'));
   }
-  const output = await transform(sheets.join('\n'), { loader: 'css', minify: true });
+  let css = sheets.join('\n');
+  if (process.env.CODEFIELD_PURGE_CSS !== '0') {
+    const purged = await new PurgeCSS().purge({
+      content: [{ raw: markup, extension: 'html' }, ...await routeSources(modules)],
+      css: [{ raw: css }],
+      safelist: purgeSafelist
+    });
+    css = purged[0]?.css || css;
+  }
+  const output = await transform(css, { loader: 'css', minify: true });
   const digest = createHash('sha256').update(output.code).digest('hex').slice(0, 10).toUpperCase();
   const name = `route-${route}.${digest}.css`;
   await writeFile(join(appDirectory, name), output.code);
@@ -207,7 +223,7 @@ async function main() {
   const changedMarkup = new Set();
   const styleNames = [];
   for (const [route, modules] of Object.entries(routes)) {
-    const styles = await syncStyles(route);
+    const styles = await syncStyles(route, modules);
     if (styles.name) styleNames.push(styles.name);
     if (styles.changed) changedMarkup.add(route + '.html');
     if (await syncPalette(route, paletteName)) changedMarkup.add(route + '.html');

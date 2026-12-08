@@ -288,7 +288,24 @@ func main() {
           {title: 'Traits', url: 'https://doc.rust-lang.org/book/ch10-02-traits.html'},
           {title: 'Iterators', url: 'https://doc.rust-lang.org/book/ch13-02-iterators.html'},
           {title: 'Smart pointers', url: 'https://doc.rust-lang.org/book/ch15-00-smart-pointers.html'},
-          {title: 'Concurrency', url: 'https://doc.rust-lang.org/book/ch16-00-concurrency.html'}
+          {title: 'Concurrency', url: 'https://doc.rust-lang.org/book/ch16-00-concurrency.html'},
+          {title: 'Packages, crates and modules', url: 'https://doc.rust-lang.org/book/ch07-00-managing-growing-projects-with-packages-crates-and-modules.html'},
+          {title: 'Generic types and traits', url: 'https://doc.rust-lang.org/book/ch10-00-generics.html'},
+          {title: 'Lifetime syntax', url: 'https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html'},
+          {title: 'Async and await', url: 'https://doc.rust-lang.org/book/ch17-00-async-await.html'}
+        ]
+      },
+      {
+        title: 'Books and references',
+        pages: [
+          {title: 'Rust by Example', url: 'https://doc.rust-lang.org/rust-by-example/'},
+          {title: 'The Rustonomicon', url: 'https://doc.rust-lang.org/nomicon/'},
+          {title: 'The Cargo Book', url: 'https://doc.rust-lang.org/cargo/'},
+          {title: 'The rustc Book', url: 'https://doc.rust-lang.org/rustc/'},
+          {title: 'The Rust Reference', url: 'https://doc.rust-lang.org/reference/'},
+          {title: 'The Edition Guide', url: 'https://doc.rust-lang.org/edition-guide/'},
+          {title: 'The Rustdoc Book', url: 'https://doc.rust-lang.org/rustdoc/'},
+          {title: 'The Rust Style Guide', url: 'https://doc.rust-lang.org/style-guide/'}
         ]
       },
       {
@@ -301,7 +318,23 @@ func main() {
           {title: 'Result', url: 'https://doc.rust-lang.org/std/result/enum.Result.html'},
           {title: 'String', url: 'https://doc.rust-lang.org/std/string/struct.String.html'},
           {title: 'BTreeMap', url: 'https://doc.rust-lang.org/std/collections/struct.BTreeMap.html'},
-          {title: 'std', url: 'https://doc.rust-lang.org/std/'}
+          {title: 'std', url: 'https://doc.rust-lang.org/std/'},
+          {title: 'Collections overview', url: 'https://doc.rust-lang.org/std/collections/'},
+          {title: 'VecDeque', url: 'https://doc.rust-lang.org/std/collections/struct.VecDeque.html'},
+          {title: 'HashSet', url: 'https://doc.rust-lang.org/std/collections/struct.HashSet.html'},
+          {title: 'BinaryHeap', url: 'https://doc.rust-lang.org/std/collections/struct.BinaryHeap.html'},
+          {title: 'Rc', url: 'https://doc.rust-lang.org/std/rc/struct.Rc.html'},
+          {title: 'RefCell', url: 'https://doc.rust-lang.org/std/cell/struct.RefCell.html'},
+          {title: 'Cell', url: 'https://doc.rust-lang.org/std/cell/struct.Cell.html'},
+          {title: 'Arc', url: 'https://doc.rust-lang.org/std/sync/struct.Arc.html'},
+          {title: 'Mutex', url: 'https://doc.rust-lang.org/std/sync/struct.Mutex.html'},
+          {title: 'Atomics', url: 'https://doc.rust-lang.org/std/sync/atomic/'},
+          {title: 'Threads', url: 'https://doc.rust-lang.org/std/thread/'},
+          {title: 'Future', url: 'https://doc.rust-lang.org/std/future/trait.Future.html'},
+          {title: 'Pin', url: 'https://doc.rust-lang.org/std/pin/struct.Pin.html'},
+          {title: 'Error', url: 'https://doc.rust-lang.org/std/error/trait.Error.html'},
+          {title: 'FFI', url: 'https://doc.rust-lang.org/std/ffi/'},
+          {title: 'Alloc', url: 'https://doc.rust-lang.org/std/alloc/'}
         ]
       }
     ],
@@ -332,6 +365,198 @@ fn main() {
         *counts.entry(word).or_insert(0) += 1;
     }
     println!("{} {}", counts["rust"], counts["crab"]);
+}`
+      },
+      {
+        title: 'Ownership ledger',
+        caption: 'A move changes the owner; a borrow leaves it in place; clone makes a second owned value.',
+        code: `#[derive(Clone, Debug)]
+struct Ticket {
+    id: u32,
+    owner: String,
+}
+
+fn main() {
+    let ticket = Ticket { id: 7, owner: String::from("ada") };
+    let moved = ticket;
+    let borrowed = &moved;
+    let cloned = borrowed.clone();
+    println!("{} {} {}", moved.id, borrowed.owner, cloned.owner);
+}`
+      },
+      {
+        title: 'Trait objects and dispatch',
+        caption: 'A Box<dyn Shape> stores a value and its vtable. The call site stays open to new shapes.',
+        code: `trait Shape {
+    fn area(&self) -> f64;
+    fn name(&self) -> &'static str;
+}
+
+struct Circle(f64);
+struct Rect { width: f64, height: f64 }
+
+impl Shape for Circle {
+    fn area(&self) -> f64 { 3.141_592_6 * self.0 * self.0 }
+    fn name(&self) -> &'static str { "circle" }
+}
+
+impl Shape for Rect {
+    fn area(&self) -> f64 { self.width * self.height }
+    fn name(&self) -> &'static str { "rectangle" }
+}
+
+fn main() {
+    let shapes: Vec<Box<dyn Shape>> = vec![
+        Box::new(Circle(1.5)),
+        Box::new(Rect { width: 2.0, height: 3.0 }),
+    ];
+    for shape in &shapes {
+        println!("{}: {:.2}", shape.name(), shape.area());
+    }
+    let total: f64 = shapes.iter().map(|shape| shape.area()).sum();
+    println!("total: {:.2}", total);
+}`
+      },
+      {
+        title: 'Threads and channels',
+        caption: 'Cloning the sender lets each worker report independently; dropping the original lets the receiver finish.',
+        code: `use std::sync::mpsc;
+use std::thread;
+
+fn main() {
+    let (sender, receiver) = mpsc::channel();
+    for worker in 0..3 {
+        let sender = sender.clone();
+        thread::spawn(move || {
+            sender.send((worker, worker * worker)).unwrap();
+        });
+    }
+    drop(sender);
+    let mut results: Vec<_> = receiver.iter().collect();
+    results.sort_unstable();
+    for (worker, square) in results {
+        println!("{worker}: {square}");
+    }
+}`
+      },
+      {
+        title: 'Shared mutation with Rc<RefCell>',
+        caption: 'Rc shares ownership; RefCell moves the borrow check to run time. Both are single-threaded tools.',
+        code: `use std::cell::RefCell;
+use std::rc::Rc;
+
+#[derive(Debug)]
+struct Counter { hits: u32 }
+
+fn main() {
+    let counter = Rc::new(RefCell::new(Counter { hits: 0 }));
+    let observers = vec![Rc::clone(&counter), Rc::clone(&counter)];
+    for observer in &observers {
+        observer.borrow_mut().hits += 1;
+    }
+    println!("hits: {}", counter.borrow().hits);
+    println!("owners: {}", Rc::strong_count(&counter));
+}`
+      },
+      {
+        title: 'Errors that compose',
+        caption: 'A domain error can preserve its source while still presenting a short message to the caller.',
+        code: `use std::error::Error;
+use std::fmt;
+use std::num::ParseIntError;
+
+#[derive(Debug)]
+enum ConfigError {
+    Missing(&'static str),
+    BadPort(ParseIntError),
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing(name) => write!(formatter, "missing {name}"),
+            Self::BadPort(error) => write!(formatter, "invalid port: {error}"),
+        }
+    }
+}
+
+impl Error for ConfigError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::BadPort(error) => Some(error),
+            Self::Missing(_) => None,
+        }
+    }
+}
+
+fn port(raw: Option<&str>) -> Result<u16, ConfigError> {
+    let raw = raw.ok_or(ConfigError::Missing("port"))?;
+    raw.parse().map_err(ConfigError::BadPort)
+}
+
+fn main() {
+    for raw in [Some("8080"), Some("nope"), None] {
+        match port(raw) {
+            Ok(port) => println!("port {port}"),
+            Err(error) => println!("error: {error}"),
+        }
+    }
+}`
+      },
+      {
+        title: 'Iterator state machine',
+        caption: 'scan carries state between items; windows exposes neighbors without manual indexing.',
+        code: `fn main() {
+    let values = [3, 1, 4, 1, 5, 9, 2, 6];
+    let running: Vec<i32> = values
+        .iter()
+        .scan(0, |sum, value| {
+            *sum += *value;
+            Some(*sum)
+        })
+        .collect();
+    let peaks: Vec<i32> = values
+        .windows(3)
+        .filter_map(|window| {
+            (window[1] > window[0] && window[1] > window[2]).then_some(window[1])
+        })
+        .collect();
+    println!("{running:?}");
+    println!("{peaks:?}");
+}`
+      },
+      {
+        title: 'Async from first principles',
+        caption: 'A future is polled by an executor. This tiny block_on supplies a no-op waker and drives one future to completion.',
+        code: `use std::future::Future;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+
+struct NoopWaker;
+
+impl Wake for NoopWaker {
+    fn wake(self: Arc<Self>) {}
+}
+
+fn block_on<F: Future>(future: F) -> F::Output {
+    let waker = Waker::from(Arc::new(NoopWaker));
+    let mut context = Context::from_waker(&waker);
+    let mut future = Box::pin(future);
+    loop {
+        match future.as_mut().poll(&mut context) {
+            Poll::Ready(value) => return value,
+            Poll::Pending => std::thread::yield_now(),
+        }
+    }
+}
+
+async fn add(left: i32, right: i32) -> i32 {
+    left + right
+}
+
+fn main() {
+    let answer = block_on(add(20, 22));
+    println!("{answer}");
 }`
       }
     ]

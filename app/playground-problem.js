@@ -1,6 +1,7 @@
 import {practiceData} from './practice-data.js';
 import {testsFromProblem,createJudgeRunner} from './judge.js';
-import {describeExamplesTrace} from './multilang-judge.js';
+import {buildScriptWithMap,describeExamplesTrace} from './multilang-judge.js';
+import {mapResultWithOfficial} from '../src/official-error.js';
 import {traceFromPracticeLogs} from './practice-trace.js';
 import {interpretedExample} from './interpreted-examples.js';
 import {compiledScript} from './compiled-practice.js';
@@ -9,6 +10,8 @@ import {textOf} from './sanitize.js';
 import {variants} from './variants.js';
 import {problemStarter} from './problem-starter.js';
 import {loadLibrary,saveLibrary,saveProblemDraft,findProblemFolder,childFile,extensionFor} from './workspace-library.js';
+import {displayErrorText} from '../src/official-error.js';
+import {applyCompilerBaseline, clearCompilerBaseline, revealCompilerNode} from './compiler-baseline-view.js';
 
 const key='codefield.practice.v1';
 function draftKey(slug,language,variant=false){return slug+(language==='javascript'?'':':'+language)+(variant?':harder':'');}
@@ -111,6 +114,7 @@ export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
       link.href='./problems-v2.html?mode=problem&p='+encodeURIComponent(problem.slug)+'&language='+encodeURIComponent(lang)+(variant?'&variant=harder':'');
       bar.querySelector('[data-check]').textContent=isRemote(lang)?'Check examples remotely':'Check examples';
       bar.querySelector('[data-remote]').hidden=!isRemote(lang)||remoteConsent.has(lang);
+      clearCompilerBaseline(output);
       output.textContent=!plan.tests.length?'Open the problem in practice to load supported examples.':isRemote(lang)&&!remoteConsent.has(lang)?'Enable remote auto-check to send your code to the compiler as you pause.':'Checking published examples after you pause…';
       const url=new URL(location.href);url.searchParams.set('problem',problem.slug);url.searchParams.set('language',lang);if(variant)url.searchParams.set('variant','harder');else url.searchParams.delete('variant');history.replaceState(null,'',url);
       bar.hidden=false;editor().focus();
@@ -128,7 +132,8 @@ export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
     if(!active)return;
     runner?.dispose();runner=null;controller?.abort();controller=null;
     const task=active, code=editor().getValue(), current=++revision;
-    if(!task.plan.tests.length){output.textContent='No runnable published examples are available for this problem.';return;}
+    if(!task.plan.tests.length){clearCompilerBaseline(output);output.textContent='No runnable published examples are available for this problem.';return;}
+    clearCompilerBaseline(output);
     output.textContent='Checking published examples…';bar.querySelector('[data-check]').disabled=true;
     try{
       // Parsing instrumentation is only needed once a problem actually runs.
@@ -142,29 +147,41 @@ export function initPlaygroundProblem({editor,language,changeLanguage,backup}) {
         traceLogs=results?.[0]?.logs || [];
       }else{
         controller=new AbortController();
-        const source=isRemote(task.language)?compiledScript(task.language,code,task.plan,true):interpretedExample(task.language,code,task.plan,{instrument:(lang,src)=>instrumentInterpreted(lang,src,true)});
+        const built=isRemote(task.language)?buildScriptWithMap(task.language,code,task.plan,true):null;
+        const source=built?.source || (isRemote(task.language)?compiledScript(task.language,code,task.plan,true):interpretedExample(task.language,code,task.plan,{instrument:(lang,src)=>instrumentInterpreted(lang,src,true)}));
         if(!source){output.textContent='This signature needs a custom test call. Continue in practice for more options.';return;}
-        const checked=await runProgram(task.language,source,{signal:controller.signal});
+        let checked=await runProgram(task.language,source,{signal:controller.signal});
+        if(built?.lineOffset)checked=mapResultWithOfficial(checked,built.lineOffset,task.language);
         if(current!==revision || active!==task || code!==editor().getValue())return;
-        if(!checked.ok){output.textContent=checked.error || 'Execution failed.';return;}
+        if(!checked.ok){
+          const baseline=applyCompilerBaseline(output,checked,task.language);
+          if(!baseline)output.textContent=displayErrorText(checked) || checked.error || 'Execution failed.';
+          if(baseline?.line)editor().showErrorLine?.(baseline.line);
+          if(baseline)revealCompilerNode(output);
+          return;
+        }
+        clearCompilerBaseline(output);
+        editor().clearErrorLine?.();
         const preview=describeExamplesTrace(checked,task.plan.tests,task.plan.returns?.type,task.plan.unordered===true);
         error=preview.results?null:preview.verdict;results=preview.results;
         traceText=preview.text;traceLogs=(checked.output||'').split(/\r?\n/);
       }
       if(current!==revision || active!==task || code!==editor().getValue())return;
-      if(error){output.textContent=error;return;}
+      if(error){clearCompilerBaseline(output);output.textContent=error;return;}
       setTrace(traceText);
       setCanonicalTrace(traceLogs,code);
+      clearCompilerBaseline(output);
+      editor().clearErrorLine?.();
       const known=results.filter(row=>row.passed!==null),passes=known.filter(row=>row.passed).length;
       output.textContent=passes+'/'+known.length+' published examples pass\n'+results.map((row,i)=>'Example '+(i+1)+' · '+(row.passed===null?'self-check':row.passed?'passes':'needs work')+' · returned '+JSON.stringify(row.actual)+(row.passed===false?' · expected '+JSON.stringify(row.expected):'')).join('\n');
-    }catch(error){if(current===revision)output.textContent=error.message;}
+    }catch(error){if(current===revision){clearCompilerBaseline(output);output.textContent=error.message;}}
     finally{if(current===revision)bar.querySelector('[data-check]').disabled=false;}
   }
   bar.querySelector('[data-check]').onclick=()=>{clearTimeout(checkTimer);check();};
-  bar.querySelector('[data-remote]').onclick=()=>{if(!active)return;remoteConsent.add(active.language);bar.querySelector('[data-remote]').hidden=true;output.textContent='Remote auto-check enabled for '+active.language+'.';scheduleCheck();};
+  bar.querySelector('[data-remote]').onclick=()=>{if(!active)return;remoteConsent.add(active.language);bar.querySelector('[data-remote]').hidden=true;clearCompilerBaseline(output);output.textContent='Remote auto-check enabled for '+active.language+'.';scheduleCheck();};
   bar.querySelector('[data-close]').onclick=close;
   link.onclick=event=>{if(!saveDraft()){event.preventDefault();return;} };
   const params=new URLSearchParams(location.search),slug=params.get('problem'),lang=params.get('language');
   if(slug && ['javascript','ruby','python','rust','cpp','csharp','java','crystal','go','elixir'].includes(lang))open(slug,lang,params.get('variant')==='harder');
-  return {onEdit(){if(active){revision++;runner?.dispose();runner=null;controller?.abort();controller=null;clearTrace();bar.querySelector('[data-check]').disabled=false;saveDraft();output.textContent=isRemote(active.language)&&!remoteConsent.has(active.language)?'Draft saved. Enable remote auto-check to send code to the compiler as you pause.':'Draft saved. Checking examples after you pause…';scheduleCheck();}},onLanguageChange(){if(active && language()!==active.language){const {problem,variant}=active,lang=language();active=null;revision++;clearTimeout(checkTimer);runner?.dispose();runner=null;controller?.abort();controller=null;queueMicrotask(()=>open(problem.slug,lang,variant));}}};
+  return {onEdit(){if(active){revision++;runner?.dispose();runner=null;controller?.abort();controller=null;clearTrace();bar.querySelector('[data-check]').disabled=false;saveDraft();clearCompilerBaseline(output);output.textContent=isRemote(active.language)&&!remoteConsent.has(active.language)?'Draft saved. Enable remote auto-check to send code to the compiler as you pause.':'Draft saved. Checking examples after you pause…';scheduleCheck();}},onLanguageChange(){if(active && language()!==active.language){const {problem,variant}=active,lang=language();active=null;revision++;clearTimeout(checkTimer);runner?.dispose();runner=null;controller?.abort();controller=null;queueMicrotask(()=>open(problem.slug,lang,variant));}}};
 }

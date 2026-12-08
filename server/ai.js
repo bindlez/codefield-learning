@@ -60,11 +60,12 @@ function networkMessage(error, provider) {
   return `${provider.label} request failed: ${error.message}`;
 }
 
-export async function listModels(providerId, overrides = {}) {
+export async function listModels(providerId, overrides = {}, options = {}) {
   const provider = resolveProvider(providerId, overrides);
   const url = provider.kind === 'ollama' ? `${provider.base}/api/tags` : `${provider.base}/models`;
+  const timeoutMs = Number.isFinite(options.timeoutMs) ? Math.max(250, Math.min(options.timeoutMs, 8000)) : 8000;
   try {
-    const response = await timeoutFetch(url, { headers: authHeaders(provider) }, 8000);
+    const response = await timeoutFetch(url, { headers: authHeaders(provider) }, timeoutMs);
     if (!response.ok) throw new AiError(`${provider.label} returned HTTP ${response.status}.`);
     const data = await response.json();
     const models = provider.kind === 'ollama'

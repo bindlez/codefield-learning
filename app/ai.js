@@ -1,9 +1,11 @@
 import {coachPanel} from './coach-panel.js';
-import {formatCoachContext} from './ai-context.js';
+import {formatCoachContext, shareableCoachContext} from './ai-context.js';
 import {reviewBrainChange} from './brain.js';
 import {activeEditor} from '../src/editor.js';
 import {brainRecovery} from './brain-model.js';
 import {browserProviders, chatResponse, discover, askConnected} from './connection.js';
+import {ambientStatus, ambientTaskForLabel} from './ai-ambient.js';
+import {OFFLINE_PROVIDER, resetOfflineSession} from './offline-coach.js';
 import { drills } from './ai-drills.js';
 import { CHAT_KEY, SUMMARY_KEY, compactHistory, summaryText } from './chat-history.js';
 import { LOCAL_PROVIDERS, probeLocalModels, describeLocal } from './local-models.js';
@@ -105,6 +107,10 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
   let conversationSummary = readSummary();
   let providers = [...fallbackProviders, ...browserProviders];
   let backend = false;
+  let ambient = { ready: false, provider: null, model: null, label: '' };
+  let ambientCheckedAt = 0;
+  let ambientRefreshing = null;
+  const ambientProvider = () => ({ id: 'ambient', label: 'Codefield AI (server)', kind: 'ambient', baseUrl: '', note: 'Uses the model available on this server. No browser key needed.' });
   let models = [];
   let streaming = false;
   let controller = null;
@@ -297,10 +303,22 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
 
   const updateKeyVisibility = () => {
     const provider = providers.find(item => item.id === providerSelect.value);
-    keyField.hidden = !provider || provider.kind === 'ollama';
-    $('#gemini-setup').hidden=provider?.id!=='gemini';
-    $('#coach-address').hidden=provider?.id==='gemini';
-    baseInput.disabled = provider?.id === 'gemini';
+    const serverAI = provider?.id === 'ambient';
+    const offline = provider?.id === OFFLINE_PROVIDER.id;
+    keyField.hidden = serverAI || offline || !provider || provider.kind === 'ollama';
+    $('#gemini-setup').hidden = serverAI || offline || provider?.id !== 'gemini';
+    $('#coach-address').hidden = serverAI || offline || provider?.id === 'gemini';
+    baseInput.disabled = serverAI || offline || provider?.id === 'gemini';
+    modelInput.readOnly = serverAI || offline;
+    connect.hidden = serverAI || offline;
+    const detect = $('#coach-detect');
+    if (detect) detect.hidden = serverAI || offline;
+    const note = $('#coach-offline-note');
+    if (note) note.hidden = !offline;
+    const preferences = $('#coach-settings');
+    if (preferences) preferences.hidden = offline;
+    const heading = $('#coach-connection h2');
+    if (heading) heading.textContent = offline ? 'Free coach · no key needed' : serverAI ? 'Server AI is ready' : 'Connect your tutor';
   };
 
   function renderQuick() {
@@ -309,20 +327,28 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
       mode = context().mode || 'playground';
     } catch {}
     const actions = [...(quickActions[mode] || quickActions.playground)];
-    actions.push(['Syntax lesson','Teach one useful feature of my current language with a runnable example and a practice question.'],['Recommend a problem','Recommend a specific LeetCode problem for my current topic and level. Explain the skill it practices and give a first hint.']);
+    actions.push(
+      ['Session recap','Summarize what I have attempted, what the evidence shows, and one next step. Do not claim a run that did not happen.'],
+      ['Quick briefing','Give me two sentences: what this task practices and one thing to notice while starting. Do not reveal a solution.'],
+      ['Syntax lesson','Teach one useful feature of my current language with a runnable example and a practice question.'],
+      ['Recommend a problem','Recommend a specific LeetCode problem for my current topic and level. Explain the skill it practices and give a first hint.']
+    );
     if (mode !== 'playground') actions.push(...drills);
     $('#coach-quick').innerHTML = '';
+    const offline = providerSelect.value === OFFLINE_PROVIDER.id;
+    const offlineLabels = {'Add tests': 'Plan tests', 'Make it clearer': 'Readability checks'};
     for (const [label, prompt] of actions) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'coach-quick-button';
-      button.textContent = label;
+      button.textContent = offline ? offlineLabels[label] || label : label;
       button.onclick = () => ask(prompt, label);
       $('#coach-quick').append(button);
     }
   }
 
   function addMessage(role, text, { pending = false } = {}) {
+    log.querySelector('.coach-empty')?.remove();
     const article = document.createElement('article');
     article.className = `coach-message coach-message--${role}`;
     const meta = document.createElement('div');
@@ -417,7 +443,9 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     if (!settings.messages.length) {
       const empty = document.createElement('div');
       empty.className = 'coach-empty';
-      empty.innerHTML = `<p><strong>What are you working on?</strong></p><p>Ask about your code, explore a language, or choose a practice problem.</p>`;
+      empty.innerHTML = providerSelect.value === OFFLINE_PROVIDER.id
+        ? `<p><strong>The free coach is ready.</strong></p><p>No API key and no model server. Ask a concept question, request a quiz, or get a practice recommendation grounded in this workspace.</p><div class="coach-empty-examples" aria-label="Try one of these questions">${['What is a sliding window?', 'How do I loop in Rust?', 'Quiz me', 'Recommend a problem for hash maps'].map(text => `<button type="button" class="coach-example" data-coach-example="${text}">${text}</button>`).join('')}</div>`
+        : `<p><strong>What are you working on?</strong></p><p>Ask about your code, explore a language, or choose a practice problem.</p>`;
       log.append(empty);
       return;
     }
@@ -447,28 +475,166 @@ Accuracy rules:
 ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}${memory ? `\n\n${memory}` : ''}`;
   }
 
-  function buildContext(focusContext) {
+  function contextFor(focusContext) {
     let current = {};
     try {
       current = context() || {};
     } catch {}
-    return formatCoachContext({...current,...focusContext,details:[current.details,focusContext?.details].filter(Boolean).join('\n')}, includeCode.checked);
+    return {...current,...focusContext,details:[current.details,focusContext?.details].filter(Boolean).join('\n')};
+  }
+
+  function buildContext(focusContext) {
+    return formatCoachContext(contextFor(focusContext), includeCode.checked);
   }
 
   function connection() {
     const provider = providers.find(item => item.id === providerSelect.value);
+    if (provider?.id === 'ambient') {
+      return {backend:true, provider:'ambient', baseUrl:'', apiKey:'', model:ambient.model || modelInput.value.trim(), think:false, level:levelSelect.value, includeCode:includeCode.checked};
+    }
+    if (provider?.id === OFFLINE_PROVIDER.id) {
+      return {backend:false, provider:'offline', baseUrl:'', apiKey:'', model:'offline', think:false, level:levelSelect.value, includeCode:includeCode.checked};
+    }
     const address = baseInput.value.trim() || provider?.baseUrl;
     return {backend, provider:providerSelect.value, baseUrl:provider?.kind === 'openai' ? apiBase(address) : address,
-      apiKey:keyInput.value.trim(), model:modelInput.value.trim(), think:$('#coach-think').checked};
+      apiKey:keyInput.value.trim(), model:modelInput.value.trim(), think:$('#coach-think').checked, level:levelSelect.value, includeCode:includeCode.checked};
   }
 
-  async function ask(text, label = '', focusContext = null) {
+  function switchToOffline(reason = '') {
+    if (!providers.some(provider => provider.id === OFFLINE_PROVIDER.id)) return false;
+    providerSelect.value = OFFLINE_PROVIDER.id;
+    settings.provider = OFFLINE_PROVIDER.id;
+    settings.model = 'offline';
+    modelInput.value = 'offline';
+    verified = true;
+    updateKeyVisibility();
+    showView('chat');
+    setStatus('✓ Offline coach · no key', 'ok');
+    renderQuick();
+    persist();
+    if (reason) notify(reason);
+    return true;
+  }
+
+  function restoreModelConnection(saved) {
+    if (!saved || !providers.some(provider => provider.id === saved.provider)) return false;
+    providerSelect.value = saved.provider;
+    settings.provider = saved.provider;
+    settings.model = saved.model || '';
+    settings.baseUrl = saved.baseUrl || '';
+    baseInput.value = saved.baseUrl || '';
+    modelInput.value = saved.model || '';
+    keyInput.value = saved.apiKey || '';
+    updateKeyVisibility();
+    showView('chat');
+    persist();
+    return true;
+  }
+
+  async function answerOfflineInPlace(pending, question, label, focusContext, notice = '', retryConnection = null) {
+    const evidenceContext = contextFor(focusContext);
+    // Keep the conversation available to the fallback so a follow-up such as
+    // "what about in Rust?" still knows what was being discussed. If code
+    // sharing is off, send only the current question, exactly as the opt-in
+    // boundary promises.
+    const fallbackMessages = includeCode.checked
+      ? settings.messages.filter(message => message.content).slice(-12).map(message => ({role: message.role, content: message.content}))
+      : [];
+    if (fallbackMessages.at(-1)?.role === 'user') fallbackMessages[fallbackMessages.length - 1] = {role: 'user', content: question};
+    else fallbackMessages.push({role: 'user', content: question});
+    const response = await chatResponse({
+      backend: false,
+      provider: OFFLINE_PROVIDER.id,
+      baseUrl: '',
+      apiKey: '',
+      model: 'offline',
+      stream: false,
+      label,
+      ambientTask: ambientTaskForLabel(label),
+      ambientContext: shareableCoachContext(evidenceContext, includeCode.checked),
+      includeCode: includeCode.checked,
+      messages: fallbackMessages
+    });
+    if (!response.ok) throw new Error(`Offline coach returned HTTP ${response.status}.`);
+    const data = await response.json().catch(() => ({}));
+    const answer = String(data.text || '').trim();
+    if (!answer) throw new Error('The offline coach returned no text.');
+    const shown = notice ? `> ${notice}\n\n${answer}` : answer;
+    pending.body.dataset.raw = shown;
+    pending.body.innerHTML = renderMarkdown(shown);
+    decorateCodeBlocks(pending.body);
+    if (!pending.article.querySelector('.coach-message-actions')) {
+      const actions = document.createElement('div');
+      actions.className = 'coach-message-actions';
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'text-button';
+      copy.textContent = 'Copy';
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(shown);
+          copy.textContent = 'Copied';
+          setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
+        } catch { copy.textContent = 'Copy failed'; }
+      };
+      actions.append(copy);
+      if (notice) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'text-button';
+        retry.textContent = 'Retry with model';
+        retry.onclick = () => {
+          if (retryConnection) restoreModelConnection(retryConnection);
+          ask(question, label, focusContext);
+        };
+        actions.append(retry);
+      }
+      pending.article.append(actions);
+    }
+    if (lastAssistant) lastAssistant.content = shown;
+    persist();
+    return shown;
+  }
+
+  async function ask(text, label = '', focusContext = null, task = '') {
     if (streaming) { open(); if(!input.value.trim())input.value=String(text || ''); notify('A response is running. Your next request is in the composer.'); return; }
     const question = String(text || '').trim();
     if (!question) return;
     if (!focusContext && stagedRequest?.question===question)focusContext=stagedRequest.focusContext;
-    const model = modelInput.value.trim();
-    if (!model || (providerSelect.value==='gemini' && !keyInput.value.trim())) {
+    let model = providerSelect.value === OFFLINE_PROVIDER.id ? 'offline' : modelInput.value.trim();
+    // A remote provider cannot answer while the browser is offline. Switch to
+    // the local coach before spending a request and a timeout on it.
+    if (!navigator.onLine && ['gemini', 'hosted'].includes(providerSelect.value)) {
+      if (switchToOffline('You are offline. Answered locally by the free offline coach.')) model = 'offline';
+    }
+    if (providerSelect.value === 'ambient' && !ambient.ready) {
+      if (switchToOffline('Server AI is unavailable. Answered locally by the free offline coach.')) {
+        model = 'offline';
+      } else {
+        stagedRequest={question,focusContext};
+        open();
+        input.value = question;
+        showView('setup');
+        notify('Server AI is not available. Start a local model server or choose another provider.', true);
+        return;
+      }
+    }
+    if (providerSelect.value === 'gemini' && !keyInput.value.trim()) {
+      if (switchToOffline('No Gemini key is connected. Answered locally by the free offline coach.')) {
+        model = 'offline';
+      }
+    }
+    if (providerSelect.value === 'hosted' && !keyInput.value.trim()) {
+      if (switchToOffline('No hosted API key is connected. Answered locally by the free offline coach.')) {
+        model = 'offline';
+      }
+    }
+    if (!model && providerSelect.value !== OFFLINE_PROVIDER.id) {
+      if (switchToOffline('No model is connected. Answered locally by the free offline coach.')) {
+        model = 'offline';
+      }
+    }
+    if (providerSelect.value !== OFFLINE_PROVIDER.id && (!model || (providerSelect.value==='gemini' && !keyInput.value.trim()))) {
       stagedRequest={question,focusContext};
       open();
       input.value = question;
@@ -501,11 +667,29 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       log.scrollTop = log.scrollHeight;
     };
     try {
+      const evidenceContext = contextFor(focusContext);
+      const evidence = formatCoachContext(evidenceContext, includeCode.checked);
+      const ambientRequest = requestedConnection.provider === 'ambient';
+      const history = settings.messages.slice(-12).filter(message => message.content);
+      // With code sharing off, only the current question may cross the wire.
+      // Earlier turns can contain the same source and output the switch hides.
+      const visibleHistory = includeCode.checked ? history : history.slice(-1);
       const response = await chatResponse({ ...requestedConnection, signal:controller.signal, stream:true,
-          messages: [
-            { role: 'system', content: systemPrompt(buildContext(focusContext), summaryText(conversationSummary)) },
-            ...settings.messages.slice(-12).filter(message => message.content).map(message => ({ role: message.role, content: message.content }))
-          ]
+          label,
+          ambientTask: task || ambientTaskForLabel(label),
+          ambientContext: shareableCoachContext(evidenceContext, includeCode.checked),
+          // Ambient evidence is only the workspace block. The full coach prompt
+          // is for direct providers; sending it as evidence blurs the boundary
+          // and burns the server's context budget.
+          messages: ambientRequest
+            ? [
+                { role: 'system', content: evidence },
+                ...visibleHistory.map(message => ({ role: message.role, content: message.content }))
+              ]
+            : [
+                { role: 'system', content: systemPrompt(evidence, includeCode.checked ? summaryText(conversationSummary) : '') },
+                ...visibleHistory.map(message => ({ role: message.role, content: message.content }))
+              ]
       });
       if (!response.ok) {
         const detail = await response.json().catch(() => ({}));
@@ -556,7 +740,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       pending.body.dataset.raw = answer;
       pending.body.innerHTML = renderMarkdown(answer);
       decorateCodeBlocks(pending.body);
-      if(connectionIsCurrent()){verified=true;setStatus('✓ Verified · '+model,'ok');}
+      if(connectionIsCurrent()){verified=true;setStatus(providerSelect.value==='offline' ? '✓ Offline coach · no key' : providerSelect.value==='ambient' ? '✓ Server AI · '+(ambient.model||ambient.label) : '✓ Verified · '+model,'ok');}
       lastAssistant.content = answer;
       persist();
       const finished = addMessage('assistant', answer);
@@ -565,6 +749,26 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     } catch (error) {
       const aborted = error.name === 'AbortError';
       const recovery=brainRecovery(error.message);
+      // A quota limit, an offline network, a stopped local server or an empty
+      // reply should still leave the learner with useful feedback. Fall back
+      // automatically when the model produced no text and the failure is not
+      // an authentication problem; otherwise keep the retry/connection UI.
+      const transient = !aborted && requestedConnection.provider !== 'offline' && !answer.trim()
+        && !/HTTP 40[13]/.test(error.message) && !/rejected the API key|Access denied/i.test(error.message);
+      if (transient) {
+        try {
+          await answerOfflineInPlace(pending, question, label, focusContext, 'The model request did not complete, so this answer comes from the free offline coach.', requestedConnection);
+          if (connectionIsCurrent()) {
+            // Stay on the free coach for the next turn. "Retry with model"
+            // restores this exact connection and tries again deliberately.
+            switchToOffline();
+            verified = false;
+            setStatus('✓ Offline fallback · free coach', 'warn');
+          }
+          persist();
+          return;
+        } catch {}
+      }
       if(!aborted && connectionIsCurrent()){verified=false;setStatus(recovery.title,'warn');}
       const message = aborted
         ? 'Stopped.'
@@ -576,8 +780,12 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
         const actions=document.createElement('div');actions.className='coach-message-actions';
         const retry=document.createElement('button');retry.type='button';retry.className='md-code-action';retry.textContent=recovery.action==='connection'?'Open connection settings':'Retry request';
         retry.onclick=()=>{if(recovery.action==='connection')showView('setup');else ask(question,label,focusContext);};
-        const local=document.createElement('button');local.type='button';local.className='md-code-action';local.textContent='Keep going without AI';
-        local.onclick=()=>{let tip=pending.body.querySelector('.brain-local-tip');if(!tip){tip=document.createElement('p');tip.className='brain-local-tip';tip.textContent=recovery.tip;pending.body.append(tip);}};
+        const local=document.createElement('button');local.type='button';local.className='md-code-action';local.textContent='Use free offline coach';
+        local.onclick=async()=>{
+          if(!switchToOffline('Switched to the free offline coach. No key or model server needed.'))return;
+          try { await answerOfflineInPlace(pending,question,label,focusContext); }
+          catch(error){pending.body.innerHTML=`<div class="coach-error">${escapeHtml(error.message)}</div>`;}
+        };
         actions.append(retry,local);pending.body.append(actions);
       }
       if (lastAssistant) lastAssistant.content = message;
@@ -593,6 +801,17 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   }
 
   async function loadProviders() {
+    let status = null;
+    try { status = await ambientStatus(); } catch {}
+    ambientCheckedAt = Date.now();
+    if (status?.ready) {
+      ambient = { ready:true, provider:status.provider, model:status.model, label:status.label || 'Server AI' };
+    } else {
+      ambient = { ready:false, provider:null, model:null, label:'' };
+    }
+    const withAmbient = list => status?.ready
+      ? [ambientProvider(), ...list.filter(item => item.id !== 'ambient')]
+      : list.filter(item => item.id !== 'ambient');
     try {
       const localServer = /^(?:127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname) || location.port === '8765';
       if (!localServer) throw new Error('offline');
@@ -600,24 +819,114 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       if (!response.ok) throw new Error('offline');
       const data = await response.json();
       backend = Array.isArray(data.providers);
-      providers = [...(backend ? data.providers : fallbackProviders), ...browserProviders];
+      providers = withAmbient([...(backend ? data.providers : fallbackProviders), ...browserProviders]);
       const current = providerSelect.value;
+      // An explicit #gemini link is a request for Gemini setup, not a cue to
+      // auto-select the keyless coach or the server model.
+      const explicitGemini = location.hash === '#gemini';
+      const useAmbient = !explicitGemini && Boolean(status?.ready) && (!settings.model || settings.provider === 'ambient' || (settings.provider === 'gemini' && !settings.model));
       providerSelect.innerHTML = providers.map(provider => `<option value="${provider.id}">${escapeHtml(provider.label)}</option>`).join('');
-      providerSelect.value = providers.some(provider => provider.id === current) ? current : providers[0].id;
+      // A fresh workspace has no Gemini key. Prefer the free local coach rather
+      // than opening on a key prompt; the learner can pick Gemini at any time.
+      const preferOffline = !explicitGemini && !useAmbient && !keyInput.value.trim()
+        && (settings.provider === 'gemini' || settings.provider === 'hosted' || settings.provider === 'offline' || current === 'offline');
+      providerSelect.value = useAmbient ? 'ambient' : preferOffline ? 'offline' : providers.some(provider => provider.id === current) ? current : providers[0].id;
+      if (providerSelect.value === 'ambient') {
+        settings.provider = 'ambient';
+        settings.model = ambient.model;
+        modelInput.value = ambient.model || '';
+      } else if (providerSelect.value === 'offline') {
+        settings.provider = 'offline';
+        settings.model = 'offline';
+        modelInput.value = 'offline';
+      } else if (!modelInput.value && settings.model) {
+        modelInput.value = settings.model;
+      }
       updateKeyVisibility();
     } catch {
-      providers = [...fallbackProviders, ...browserProviders];
+      providers = withAmbient([...fallbackProviders, ...browserProviders]);
       providerSelect.innerHTML = providers.map(provider => `<option value="${provider.id}">${escapeHtml(provider.label)}</option>`).join('');
-      providerSelect.value = providers.some(item => item.id === settings.provider) ? settings.provider : 'ollama';
+      const preferOffline = location.hash !== '#gemini' && !status?.ready && !keyInput.value.trim()
+        && (settings.provider === 'gemini' || settings.provider === 'hosted' || settings.provider === 'offline' || providerSelect.value === 'offline');
+      providerSelect.value = preferOffline ? 'offline' : providers.some(item => item.id === settings.provider) ? settings.provider : status?.ready ? 'ambient' : 'ollama';
+      if (providerSelect.value === 'ambient') modelInput.value = ambient.model || '';
+      if (providerSelect.value === 'offline') {
+        settings.provider = 'offline';
+        settings.model = 'offline';
+        modelInput.value = 'offline';
+      }
       updateKeyVisibility();
 
     }
     await loadModels();
   }
 
+  // A model can be started after the page loaded. Refresh only when the
+  // learner asks for the coach and the earlier probe is stale, so opening the
+  // panel does not add a provider probe to every click.
+  async function refreshAmbient() {
+    if (ambient.ready) return true;
+    ambientCheckedAt = Date.now();
+    try {
+      const status = await ambientStatus({ refresh: true });
+      if (!status?.ready) return false;
+      ambient = { ready: true, provider: status.provider, model: status.model, label: status.label || 'Server AI' };
+      if (!providers.some(provider => provider.id === 'ambient')) {
+        providers = [ambientProvider(), ...providers];
+        const option = document.createElement('option');
+        option.value = 'ambient';
+        option.textContent = 'Codefield AI (server)';
+        providerSelect.prepend(option);
+      }
+      if (!settings.model || settings.provider === 'ambient' || providerSelect.value === 'ambient') {
+        providerSelect.value = 'ambient';
+        settings.provider = 'ambient';
+        settings.model = ambient.model;
+        modelInput.value = ambient.model || '';
+        verified = true;
+        setStatus('✓ Server AI · ' + (ambient.model || ambient.label), 'ok');
+        showView('chat');
+        persist();
+      }
+      updateKeyVisibility();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function refreshAmbientWhenStale() {
+    if (ambient.ready) return Promise.resolve(true);
+    if (ambientRefreshing) return ambientRefreshing;
+    if (Date.now() - ambientCheckedAt <= 15000) return Promise.resolve(false);
+    ambientRefreshing = refreshAmbient().finally(() => { ambientRefreshing = null; });
+    return ambientRefreshing;
+  }
+
   async function loadModels(verify=false) {
     verified=false;
     const request = ++modelRequest;
+    if (providerSelect.value === OFFLINE_PROVIDER.id) {
+      verified = true;
+      modelInput.value = 'offline';
+      settings.model = 'offline';
+      setStatus('Free · local analysis, no API key', 'ok');
+      showView('chat');
+      renderQuick();
+      if (!settings.messages.length) renderHistory();
+      persist();
+      return;
+    }
+    if (providerSelect.value === 'ambient') {
+      if (!ambient.ready) {
+        setStatus('Server AI is unavailable. Start a local model server or choose another provider.', 'warn');
+        return;
+      }
+      verified = true;
+      modelInput.value = ambient.model || '';
+      setStatus('✓ Server AI · ' + (ambient.model || ambient.label), 'ok');
+      return;
+    }
     if(providerSelect.value==='gemini'){
       if(!navigator.onLine){setStatus('Offline · reconnect to check Gemini.','warn');return;}
       if(!keyInput.value.trim()){setStatus('Key needed · paste your Gemini API key.');return;}
@@ -720,10 +1029,12 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   function open() {
     updateKeyVisibility();
     showView(verified?'chat':'setup');
-        if (!verified && !triedLocal) {
-      triedLocal = true;
-      providersReady.then(()=>{
+    if (!verified) {
+      providersReady.then(async()=>{
         if(verified || !aside.classList.contains('open') || location.hash==='#gemini')return;
+        if(await refreshAmbientWhenStale()) return;
+        if(verified || triedLocal || !aside.classList.contains('open') || location.hash==='#gemini')return;
+        triedLocal = true;
         if(providerSelect.value==='gemini' && !keyInput.value.trim()){
           setStatus('Connect Gemini, or find a local model already running.');
           probeLocal().catch(()=>{});
@@ -755,6 +1066,7 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   aside.querySelector('#coach-close').onclick = close;
   $('#coach-new').onclick = () => {
     if (streaming) return;
+    resetOfflineSession();
     settings.messages = [];
     conversationSummary = {};
     persist();
@@ -763,13 +1075,22 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
   };
 
   providerSelect.onchange = () => {
+    resetOfflineSession();
     settings.provider = providerSelect.value;
     modelInput.value = '';
     baseInput.value = '';
     keyInput.value = '';
     settings.baseUrl = '';
     settings.apiKey = '';
+    if (providerSelect.value === 'ambient') {
+      modelInput.value = ambient.model || '';
+      settings.model = ambient.model || '';
+    } else if (providerSelect.value === OFFLINE_PROVIDER.id) {
+      modelInput.value = 'offline';
+      settings.model = 'offline';
+    }
     updateKeyVisibility();
+    renderQuick();
     persist();
     loadModels();
   };
@@ -887,6 +1208,12 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     try{session.start();microphone.textContent='Listening…';microphone.setAttribute('aria-pressed','true');}
     catch{recognition=null;notify('Microphone could not start.',true);}
   };
+  log.addEventListener('click', event => {
+    const example = event.target.closest('[data-coach-example]');
+    if (!example || streaming) return;
+    input.value = example.dataset.coachExample || '';
+    $('#coach-form').requestSubmit();
+  });
   $('#coach-form').onsubmit = event => {
     event.preventDefault();
     const text = input.value;

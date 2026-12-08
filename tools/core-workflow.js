@@ -319,9 +319,9 @@ await ev(`(() => {
   return true;
 })()`);
 await sleep(2400);
-const friction = await ev(`(() => { const strip = document.querySelector('#codefield-friction'); return strip ? { hidden: strip.hidden, text: (strip.textContent || '').trim().replace(/ +/g, ' ').slice(0, 140) } : { missing: true }; })()`);
+const friction = await ev(`(() => { const strip = document.querySelector('#codefield-strict-review'); return strip ? { hidden: strip.hidden, text: (strip.textContent || '').trim().replace(/ +/g, ' ').slice(0, 140) } : { missing: true }; })()`);
 check('small friction is named quietly after typing', friction.hidden === false && /spareValue/.test(friction.text || '') && /never used/.test(friction.text || ''), JSON.stringify(friction));
-await ev(`document.querySelector('#codefield-friction .friction-dismiss')?.click()`);
+await ev(`document.querySelector('#codefield-strict-review .strict-strip-hide')?.click()`);
 
 // Floating tutor: opening the chat must not move the page at all.
 const pageBefore = await ev(`(() => {

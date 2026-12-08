@@ -22,6 +22,14 @@ export function createEditor(target, options = {}) {
   const language = options.language || '';
   const root = document.createElement('div');
   root.className = 'code-editor';
+  // Review markers are deliberately separate from the compiler/runtime error
+  // line. A strict hint can sit on a line that runs fine, and a real error
+  // still needs the stronger red treatment.
+  const reviewLines = document.createElement('div');
+  reviewLines.className = 'code-review-lines';
+  reviewLines.setAttribute('aria-hidden', 'true');
+  let reviewMarkers = [];
+  let reviewNodes = new Map();
   const currentLine = document.createElement('div');
   currentLine.className = 'code-current-line';
   currentLine.setAttribute('aria-hidden', 'true');
@@ -33,7 +41,7 @@ export function createEditor(target, options = {}) {
   const gutter = document.createElement('pre');
   gutter.className = 'code-gutter';
   gutter.setAttribute('aria-hidden', 'true');
-  root.append(errorLine, currentLine, gutter);
+  root.append(reviewLines, errorLine, currentLine, gutter);
   const input = document.createElement('textarea');
   input.className = 'code-input';
   input.setAttribute('aria-label', options.label || 'Code editor');
@@ -115,6 +123,21 @@ export function createEditor(target, options = {}) {
     errorLine.hidden = false;
     errorLine.style.top = top + 'px';
     errorLine.style.height = lineHeight + 'px';
+  };
+  const positionReviewLines = () => {
+    if (!reviewNodes.size) return;
+    const style = getComputedStyle(input);
+    const lineHeight = parseFloat(style.lineHeight) || 26;
+    const paddingTop = parseFloat(style.paddingTop) || 16;
+    for (const [line, node] of reviewNodes) {
+      const top = paddingTop + (line - 1) * lineHeight - input.scrollTop;
+      const outside = top + lineHeight < 0 || top > input.clientHeight;
+      node.hidden = outside;
+      if (!outside) {
+        node.style.top = top + 'px';
+        node.style.height = lineHeight + 'px';
+      }
+    }
   };
   // Escape followed by Tab lets keyboard users leave an editor that traps Tab.
   const allowTabOut = () => {
@@ -279,6 +302,7 @@ export function createEditor(target, options = {}) {
     gutter.scrollTop = input.scrollTop;
     positionCurrentLine();
     positionErrorLine();
+    positionReviewLines();
     renderedValue = input.value;
     renderedCaret = input.selectionStart;
     if (!display) return;
@@ -329,6 +353,9 @@ export function createEditor(target, options = {}) {
     });
   };
   const onInput = (event) => {
+    // Old review marks describe the previous text. Clear them immediately;
+    // the strict-review pass will add fresh ones after the learner pauses.
+    clearReviewLines();
     // Typing after a command keeps the command in the journal: the first Ctrl+Z
     // then steps back over the typing and the next one undoes the AI edit,
     // instead of the browser silently discarding the whole edit.
@@ -347,7 +374,7 @@ export function createEditor(target, options = {}) {
     }
     render(); options.onChange?.(input.value, { caret: input.selectionStart }); requestCompletion();
   };
-  const onScroll = () => { gutter.scrollTop = input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCurrentLine(); positionErrorLine(); positionCompletion(); };
+  const onScroll = () => { gutter.scrollTop = input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCurrentLine(); positionErrorLine(); positionReviewLines(); positionCompletion(); };
   const notifySelection = (value, start) => {
     const before = input.value.slice(0, start);
     const parent = before.endsWith('.') ? completionContext(before) : null;
@@ -528,6 +555,18 @@ export function createEditor(target, options = {}) {
   const showErrorLine = line => {
     const number = Number(line);
     if (!Number.isInteger(number) || number < 1) { errorLineNumber = null; errorLine.hidden = true; return; }
+    // Marking an error in a long file is only useful if the highlighted line is
+    // actually in view. Scroll the editor text once when the mark is set; plain
+    // scrolling afterwards must not snap back to the line.
+    const style = getComputedStyle(input);
+    const lineHeight = parseFloat(style.lineHeight) || 26;
+    const paddingTop = parseFloat(style.paddingTop) || 16;
+    const absoluteTop = paddingTop + (number - 1) * lineHeight;
+    if (absoluteTop < input.scrollTop) {
+      input.scrollTop = Math.max(0, absoluteTop - lineHeight * 2);
+    } else if (absoluteTop + lineHeight > input.scrollTop + input.clientHeight) {
+      input.scrollTop = Math.max(0, absoluteTop - input.clientHeight + lineHeight * 2);
+    }
     errorLineNumber = number;
     positionErrorLine();
   };
@@ -535,7 +574,39 @@ export function createEditor(target, options = {}) {
     errorLineNumber = null;
     errorLine.hidden = true;
   };
+  function setReviewLines(markers = []) {
+    const byLine = new Map();
+    const rank = {safety: 0, strict: 1, style: 2};
+    for (const marker of Array.isArray(markers) ? markers : []) {
+      const line = Number(marker?.line);
+      if (!Number.isInteger(line) || line < 1) continue;
+      const severity = ['safety', 'strict', 'style'].includes(marker.severity) ? marker.severity : 'style';
+      const previous = byLine.get(line);
+      if (previous && (rank[previous.severity] ?? 9) <= (rank[severity] ?? 9)) continue;
+      byLine.set(line, {line, severity, message: String(marker.message || marker.title || 'Strict review note')});
+    }
+    reviewMarkers = [...byLine.values()].sort((left, right) => left.line - right.line);
+    reviewLines.replaceChildren();
+    reviewNodes = new Map();
+    for (const marker of reviewMarkers) {
+      const node = document.createElement('div');
+      node.className = 'code-review-line';
+      node.dataset.severity = marker.severity;
+      node.title = marker.message;
+      reviewLines.append(node);
+      reviewNodes.set(marker.line, node);
+    }
+    positionReviewLines();
+  }
+  function clearReviewLines() {
+    reviewMarkers = [];
+    reviewNodes = new Map();
+    reviewLines.replaceChildren();
+  }
   render();
+  const announceValueChange = () => {
+    try { window.dispatchEvent(new CustomEvent('codefield:editor-value', {detail: {input}})); } catch {}
+  };
   const api = {
     getValue: () => input.value,
     getSelection: () => input.value.slice(input.selectionStart, input.selectionEnd),
@@ -544,7 +615,9 @@ export function createEditor(target, options = {}) {
     getLanguage: () => language,
     showErrorLine,
     clearErrorLine,
-    revealLine(line, column = 1) {
+    setReviewLines,
+    clearReviewLines,
+    revealLine(line, column = 1, {markError = true} = {}) {
       const number = Number(line);
       if (!Number.isInteger(number) || number < 1) return false;
       const source = input.value;
@@ -554,7 +627,7 @@ export function createEditor(target, options = {}) {
       for (let index = 0; index < lineIndex; index += 1) offset += lines[index].length + 1;
       const lineText = lines[lineIndex] || '';
       const columnIndex = Math.max(0, Math.min(lineText.length, (Number(column) || 1) - 1));
-      showErrorLine(number);
+      if (markError) showErrorLine(number);
       input.focus();
       input.setSelectionRange(offset + columnIndex, offset + columnIndex);
       const style = getComputedStyle(input);
@@ -571,7 +644,7 @@ export function createEditor(target, options = {}) {
     replaceRange(start, end, text) { replaceRange(start, end, text); },
     undo() { input.focus(); if(!restoreCommand(false))document.execCommand('undo'); },
     redo() { input.focus(); if(!restoreCommand(true))document.execCommand('redo'); },
-    setValue(value) { closeCompletion(); commandJournal.reset(); input.value = String(value); render(); options.onSetValue?.(input.value); },
+    setValue(value) { closeCompletion(); commandJournal.reset(); input.value = String(value); clearReviewLines(); render(); options.onSetValue?.(input.value); announceValueChange(); },
     focus: () => input.focus(),
     find(text, backwards = false) {
       if (!text) return false;
@@ -587,8 +660,10 @@ export function createEditor(target, options = {}) {
     replaceAll(text, { start = 0, end = input.value.length } = {}) {
       const before=input.value;
       input.focus();input.setRangeText(String(text),start,end,'end');
+      clearReviewLines();
       render();options.onChange?.(input.value,{caret:input.selectionStart});
       commandJournal.record(before,input.value);typingCheckpoint=null;
+      announceValueChange();
     },
     duplicateLine: duplicateSelection,
     selectNextOccurrence,

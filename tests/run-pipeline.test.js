@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {createRunGuard, DIAGNOSTIC_LIMIT, formatDiagnostics, normalizeDiagnostics, normalizeRunResult, RUN_OUTPUT_LIMIT} from '../app/run-pipeline.js';
+import {createRunGuard, DIAGNOSTIC_LIMIT, formatDiagnostics, HISTORY_TEXT_LIMIT, historyEntry, historyResult, normalizeDiagnostics, normalizeErrorInfo, normalizeRunResult, RUN_OUTPUT_LIMIT} from '../app/run-pipeline.js';
+import {rustCompilerBaseline} from '../src/compiler-baseline.js';
 
 test('run results are normalized and errors stay explicit', () => {
   const success = normalizeRunResult({ok: true, output: 'hello', value: '3', type: 'number', methods: ['toFixed', 7]});
@@ -25,6 +26,10 @@ test('run output is bounded before it reaches the page', () => {
   const workerBounded = normalizeRunResult({ok: true, output: 'x'.repeat(20), outputLimited: true});
   assert.equal(workerBounded.outputLimited, true);
   assert.match(workerBounded.output, /output truncated/);
+
+  const longError = normalizeRunResult({ok: false, error: 'x'.repeat(300000)});
+  assert.ok(longError.error.length < 13000);
+  assert.match(longError.error, /output truncated/);
 });
 
 test('structured diagnostics survive normalization with a bound', () => {
@@ -90,6 +95,44 @@ test('a structured Ruby exception survives normalization', () => {
   assert.equal('rubyError' in normalizeRunResult({ok: false, error: 'Runtime failed.'}), false);
 });
 
+test('structured non-Ruby runtime details survive normalization', () => {
+  const result = normalizeRunResult({
+    ok: false,
+    error: 'TypeError: Cannot read properties of null',
+    errorInfo: {
+      class: 'TypeError',
+      message: 'Cannot read properties of null',
+      detail: 'TypeError: Cannot read properties of null\n    at main.js:2:13',
+      line: 2,
+      column: 13,
+      frames: [{line: 2, column: 13, label: 'main'}, null, {line: 0}]
+    }
+  });
+  assert.equal(result.errorInfo.className, 'TypeError');
+  assert.equal(result.errorInfo.line, 2);
+  assert.equal(result.errorInfo.column, 13);
+  assert.deepEqual(result.errorInfo.frames, [{line: 2, label: 'main', path: ''}]);
+  assert.equal(normalizeErrorInfo({class: 'NameError'}).className, 'NameError');
+  assert.equal(normalizeErrorInfo(null), null);
+  assert.equal(normalizeErrorInfo({frames: []}), null);
+});
+
+test('a non-Ruby runtime never borrows the Ruby error card', () => {
+  const result = normalizeRunResult({
+    ok: false,
+    error: 'TypeError: Cannot read properties of null',
+    errorInfo: {runtime: 'javascript', class: 'TypeError', message: 'Cannot read properties of null', line: 2}
+  });
+  assert.equal('rubyError' in result, false);
+  assert.equal(result.errorInfo.className, 'TypeError');
+  const legacy = normalizeRunResult({
+    ok: false,
+    error: 'TypeError: nope',
+    errorInfo: {className: 'TypeError', message: 'nope', line: 1}
+  });
+  assert.equal('rubyError' in legacy, false);
+});
+
 test('formatDiagnostics prints location, severity, message and help', () => {
   const block = formatDiagnostics(normalizeDiagnostics([
     {severity: 'error', message: 'cannot find value `missing`', file: 'main.rs', line: 2, column: 20, help: 'a local variable with a similar name exists: `message`'},
@@ -103,6 +146,64 @@ test('formatDiagnostics prints location, severity, message and help', () => {
   assert.equal(lines[3], 'line 7  warning: unused variable');
   assert.equal(formatDiagnostics([]), '');
   assert.equal(formatDiagnostics(null), '');
+});
+
+test('history keeps bounded excerpts of verbose error text', () => {
+  const error = 'e'.repeat(HISTORY_TEXT_LIMIT + 100);
+  const stderr = 's'.repeat(HISTORY_TEXT_LIMIT + 100);
+  const officialRaw = 'r'.repeat(HISTORY_TEXT_LIMIT + 100);
+  const officialMapped = 'm'.repeat(HISTORY_TEXT_LIMIT + 100);
+  const source = normalizeRunResult({ok: false, error, stderr, officialRaw, officialMapped});
+  const saved = historyResult(source);
+  for (const [key, prefix] of [['error', 'e'], ['stderr', 's'], ['officialRaw', 'r'], ['officialMapped', 'm']]) {
+    assert.ok(saved[key].startsWith(prefix.repeat(100)), key + ' keeps the excerpt prefix');
+    assert.match(saved[key], /history excerpt truncated/, key + ' marks the truncation');
+    assert.equal(saved[key].length, HISTORY_TEXT_LIMIT, key + ' stays bounded');
+  }
+  assert.notEqual(saved, source, 'the saved copy is a separate object');
+  assert.equal(historyResult({output: 'short'}).output, 'short');
+  const entry = historyEntry({language: 'rust', code: 'c'.repeat(HISTORY_TEXT_LIMIT + 100), result: source});
+  assert.equal(entry.code.length, HISTORY_TEXT_LIMIT);
+  assert.equal(entry.result.officialRaw.length, HISTORY_TEXT_LIMIT);
+
+  const nested = historyResult({
+    official: {issues: Array.from({length: 20}, () => ({message: 'm'.repeat(1_000), help: 'h'.repeat(1_000), file: 'f'.repeat(500)}))},
+    observations: Array.from({length: 60}, () => ({value: 'v'.repeat(1_000)}))
+  });
+  assert.equal(nested.official.issues.length, 5);
+  assert.ok(nested.official.issues[0].message.length <= 401);
+  assert.equal(nested.observations.length, 40);
+  assert.ok(nested.observations[0].value.length <= 401);
+});
+
+test('history preserves the rustc diagnostic that the UI displays', () => {
+  const diagnostic = [
+    'error[E0502]: cannot borrow `values` as mutable',
+    ' --> main.rs:6:5',
+    ...Array.from({length: 240}, (_, index) => `help: read the borrow at line ${index + 1}`),
+    'TAIL OF THE EXACT DIAGNOSTIC'
+  ].join('\n');
+  assert.ok(diagnostic.length > HISTORY_TEXT_LIMIT);
+  const source = normalizeRunResult({ok: false, language: 'rust', stderr: diagnostic, error: 'Compilation failed.'});
+  const saved = historyResult(source);
+  const preserved = saved.officialMapped || saved.officialRaw || saved.stderr;
+
+  assert.equal(preserved, diagnostic);
+  assert.doesNotMatch(preserved, /history excerpt truncated/);
+  assert.match(preserved, /TAIL OF THE EXACT DIAGNOSTIC$/);
+  assert.equal(rustCompilerBaseline(saved, 'rust').text, diagnostic);
+
+  const entry = historyEntry({language: 'rust', code: 'fn main() {}', result: source});
+  assert.match(entry.result.officialMapped || entry.result.officialRaw || entry.result.stderr, /TAIL OF THE EXACT DIAGNOSTIC$/);
+
+  // A language that lives only on the history entry still gets the exact
+  // compiler policy, and the submitted source stays exact so line focus and
+  // reveal work for files longer than the normal 4,000-character excerpt.
+  const withoutLanguage = normalizeRunResult({ok: false, stderr: diagnostic, error: 'Compilation failed.'});
+  const longCode = '// keep this source exact\n'.repeat(260) + 'fn main() {}';
+  const legacy = historyEntry({language: 'rust', code: longCode, result: withoutLanguage});
+  assert.equal(legacy.code, longCode);
+  assert.equal(legacy.result.officialMapped || legacy.result.officialRaw || legacy.result.stderr, diagnostic);
 });
 
 test('a cached run is reported only when the runner says so', () => {

@@ -13,10 +13,29 @@ import {MANUAL_METHOD_GROUPS, manualFor} from './language-manuals.js';
 import {instanceMembers} from './shared-completion.js';
 import {methodInfo} from './method-info.js';
 import {documentationUrl} from './documentation.js';
+import {RUST_ATLAS, RUST_ATLAS_STOP_COUNT} from './rust-atlas.js';
+import {applyCompilerBaseline, clearCompilerBaseline, revealCompilerNode} from './compiler-baseline-view.js';
+import {displayErrorText} from '../src/official-error.js';
+import {RUST_ATLAS_COURSE_HREF, RUST_ATLAS_DOC} from './rust-atlas-link.js';
 
 const $ = selector => document.querySelector(selector);
 const storageKey = 'codefield.reference.v1';
+const atlasProgressKey = 'codefield.rustAtlas.v1';
+const mobileLayoutQuery = '(max-width: 1080px)';
+const pageFlowQuery = '(max-width: 1360px)';
+const splitLayoutQuery = '(min-width: 600px)';
 const params = new URLSearchParams(location.search);
+let atlasProgress = {done: {}};
+try {
+  const raw = JSON.parse(localStorage.getItem(atlasProgressKey) || '{}');
+  if (raw && raw.done && typeof raw.done === 'object') {
+    for (const [url, value] of Object.entries(raw.done)) if (value === true) atlasProgress.done[url] = true;
+  }
+} catch {}
+
+function saveAtlasProgress() {
+  try { localStorage.setItem(atlasProgressKey, JSON.stringify(atlasProgress)); } catch {}
+}
 
 let saved = {language: 'javascript', drafts: {}, pages: {}};
 try {
@@ -33,6 +52,8 @@ const initialLanguage = REFERENCE_ORDER.includes(params.get('language')) ? param
 let language = initialLanguage;
 let page = null;
 let editor = null;
+let editorObserver = null;
+let editorLazyCheck = null;
 let readerAvailable = null;
 let wiredDoc = null;
 let readerTimer = null;
@@ -58,10 +79,14 @@ function button(text, className, action) {
 }
 
 function manualPages(id) {
-  return [
+  const pages = [
     {title: 'Core language guide', url: 'codefield://manual', kind: 'manual'},
     {title: 'Full method index', url: 'codefield://methods', kind: 'methods'}
   ];
+  if (id === 'rust') {
+    pages.splice(1, 0, {title: 'The Rust Atlas', url: RUST_ATLAS_DOC, kind: 'atlas'});
+  }
+  return pages;
 }
 
 function manualPage(id, url) {
@@ -267,6 +292,312 @@ function manualHeading(article, kicker, title, intro) {
   article.append(head);
 }
 
+function atlasLink(text, href) {
+  const link = node('a', 'lr-atlas-link', text);
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function renderRustAtlas(article) {
+  article.classList.add('lr-atlas');
+  manualHeading(article, RUST_ATLAS.kicker, RUST_ATLAS.title, RUST_ATLAS.lede);
+
+  const allSteps = RUST_ATLAS.routes.flatMap(route => route.steps.map(step => ({route, step})));
+  const stepUrls = new Set(allSteps.map(({step}) => step.url));
+  let pruned = false;
+  for (const url of Object.keys(atlasProgress.done)) {
+    if (!stepUrls.has(url)) {
+      delete atlasProgress.done[url];
+      pruned = true;
+    }
+  }
+  if (pruned) saveAtlasProgress();
+  const scrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  const routeDetails = new Map();
+  const routeCounts = new Map();
+  const stepNodes = new Map();
+  const stepButtons = new Map();
+
+  const doneCount = () => allSteps.filter(({step}) => atlasProgress.done[step.url] === true).length;
+
+  function paintStep(entry) {
+    const {button, step} = entry;
+    const done = atlasProgress.done[step.url] === true;
+    button.classList.toggle('is-done', done);
+    button.setAttribute('aria-pressed', String(done));
+    button.setAttribute('aria-label', `${done ? 'Unmark' : 'Mark'} ${step.title} as done`);
+    button.textContent = done ? 'Done ✓' : 'Mark done';
+  }
+
+  function setStepDone(step) {
+    const next = atlasProgress.done[step.url] !== true;
+    if (next) atlasProgress.done[step.url] = true;
+    else delete atlasProgress.done[step.url];
+    saveAtlasProgress();
+    updateAtlasProgress();
+    setStatus(next ? `${step.title} marked done` : `${step.title} marked not done`);
+  }
+
+  function openRoute(routeId) {
+    const details = routeDetails.get(routeId);
+    if (!details) return;
+    details.open = true;
+    if (jumpSelect) jumpSelect.value = routeId;
+    details.scrollIntoView({behavior: scrollBehavior, block: 'start'});
+    details.querySelector('summary')?.focus({preventScroll: true});
+  }
+
+  function updateAtlasProgress() {
+    const done = doneCount();
+    progressLabel.textContent = `${done} of ${RUST_ATLAS_STOP_COUNT} stops done`;
+    progressFill.style.width = `${Math.round((done / RUST_ATLAS_STOP_COUNT) * 100)}%`;
+    progressBar.setAttribute('aria-valuenow', String(done));
+    reset.hidden = done === 0;
+    for (const entry of stepButtons.values()) paintStep(entry);
+    for (const route of RUST_ATLAS.routes) {
+      const count = route.steps.filter(step => atlasProgress.done[step.url] === true).length;
+      const label = routeCounts.get(route.id);
+      if (label) label.textContent = `${route.steps.length} stops · ${route.level} · ${count}/${route.steps.length} done`;
+    }
+    const next = allSteps.find(({step}) => atlasProgress.done[step.url] !== true);
+    nextPanel.replaceChildren();
+    if (next) {
+      const copy = node('div', 'lr-atlas-next-copy');
+      copy.append(
+        node('span', 'lr-atlas-next-kicker', 'NEXT UP'),
+        node('strong', undefined, `${next.route.number} · ${next.step.title}`),
+        node('span', 'lr-atlas-next-hint', `${next.route.title} · do the exercise, then mark it done.`)
+      );
+      const go = button('Jump to stop', 'lr-atlas-next-jump', () => {
+        openRoute(next.route.id);
+        const item = stepNodes.get(next.step.url);
+        if (item) {
+          item.scrollIntoView({behavior: scrollBehavior, block: 'center'});
+          item.focus({preventScroll: true});
+        }
+      });
+      nextPanel.append(copy, go);
+    } else {
+      nextPanel.append(node('strong', 'lr-atlas-next-kicker', 'ATLAS COMPLETE'), node('span', 'lr-atlas-next-hint', 'Every stop is marked done. Now build something without a tutorial.'));
+    }
+  }
+
+  const stats = node('div', 'lr-atlas-stats');
+  for (const [value, label] of [
+    [String(RUST_ATLAS.routes.length), 'routes'],
+    [String(RUST_ATLAS_STOP_COUNT), 'curated stops'],
+    ['4 weeks', 'field plan'],
+    [String(RUST_ATLAS.drills.length), 'build drills']
+  ]) {
+    const stat = node('div', 'lr-atlas-stat');
+    stat.append(node('strong', undefined, value), node('span', undefined, label));
+    stats.append(stat);
+  }
+  article.append(stats);
+
+  const how = node('div', 'lr-atlas-how');
+  for (const [heading, copy] of [
+    ['Pick a route.', 'Choose by what you want to build, not by how much you can read.'],
+    ['Do the exercise.', 'A stop is finished when you can explain the idea and do its task without the tab.'],
+    ['Log the stop.', 'Mark it done when the exercise is done; the next nudge follows your progress.']
+  ]) {
+    const point = node('p');
+    point.append(node('strong', undefined, heading), document.createTextNode(copy));
+    how.append(point);
+  }
+
+  const progressPanel = node('section', 'lr-atlas-progress');
+  const progressTop = node('div', 'lr-atlas-progress-top');
+  const progressCopy = node('div', 'lr-atlas-progress-copy');
+  const progressLabel = node('strong', 'lr-atlas-progress-label', `0 of ${RUST_ATLAS_STOP_COUNT} stops done`);
+  progressLabel.id = 'lr-atlas-progress-label';
+  progressLabel.setAttribute('role', 'status');
+  progressLabel.setAttribute('aria-live', 'polite');
+  const progressHint = node('span', 'lr-atlas-progress-hint', 'Saved in this browser. Mark a stop done when you can do its exercise without the tab.');
+  const reset = button('Reset progress', 'lr-atlas-reset', () => {
+    if (!window.confirm('Reset all Rust Atlas progress in this browser?')) return;
+    atlasProgress = {done: {}};
+    try { localStorage.removeItem(atlasProgressKey); } catch {}
+    updateAtlasProgress();
+    setStatus('Atlas progress reset');
+  });
+  reset.setAttribute('aria-label', 'Reset Rust Atlas progress');
+  reset.hidden = true;
+  progressCopy.append(progressLabel, progressHint);
+  progressTop.append(progressCopy, reset);
+  const progressBar = node('div', 'lr-atlas-bar');
+  progressBar.setAttribute('role', 'progressbar');
+  progressBar.setAttribute('aria-labelledby', 'lr-atlas-progress-label');
+  progressBar.setAttribute('aria-valuemin', '0');
+  progressBar.setAttribute('aria-valuemax', String(RUST_ATLAS_STOP_COUNT));
+  const progressFill = node('i');
+  progressBar.append(progressFill);
+  progressPanel.append(progressTop, progressBar);
+  const nextPanel = node('div', 'lr-atlas-next');
+  nextPanel.setAttribute('aria-live', 'polite');
+  article.append(how, progressPanel, nextPanel);
+
+  const routeList = node('div', 'lr-atlas-routes');
+  for (const [index, route] of RUST_ATLAS.routes.entries()) {
+    const details = document.createElement('details');
+    details.className = 'lr-atlas-route';
+    details.id = `atlas-route-${route.id}`;
+    details.open = index === 0;
+    routeDetails.set(route.id, details);
+    const summary = document.createElement('summary');
+    const number = node('span', 'lr-atlas-route-number', route.number);
+    const title = node('h3', 'lr-atlas-route-title');
+    const routeCount = node('small', 'lr-atlas-route-count', `${route.steps.length} stops · ${route.level} · 0/${route.steps.length} done`);
+    routeCounts.set(route.id, routeCount);
+    title.append(node('strong', undefined, route.title), routeCount);
+    summary.append(number, title);
+    details.append(summary);
+
+    const body = node('div', 'lr-atlas-route-body');
+    body.append(node('p', 'lr-atlas-route-summary', route.summary));
+    const steps = node('ol', 'lr-atlas-steps');
+    for (const [stepIndex, step] of route.steps.entries()) {
+      const item = node('li', 'lr-atlas-step');
+      const copy = node('div', 'lr-atlas-step-copy');
+      const host = new URL(step.url).hostname.replace(/^www\./, '');
+      copy.append(node('p', 'lr-atlas-step-kicker', `${String(stepIndex + 1).padStart(2, '0')} · ${step.kind} · ${host}`));
+      const heading = node('h4', 'lr-atlas-step-title');
+      heading.append(atlasLink(step.title + ' ↗', step.url));
+      copy.append(heading, node('p', 'lr-atlas-note', step.note));
+      const task = node('p', 'lr-atlas-do');
+      task.append(node('strong', undefined, 'Do this. '), document.createTextNode(step.exercise));
+      copy.append(task);
+      item.tabIndex = -1;
+      stepNodes.set(step.url, item);
+      const actions = node('div', 'lr-atlas-step-actions');
+      if (new URL(step.url).hostname === 'doc.rust-lang.org') {
+        const read = button('Read here', 'lr-atlas-read', () => {
+          openPage({title: step.title, url: step.url});
+          setStatus('Reading official docs');
+        });
+        read.setAttribute('aria-label', `Read ${step.title} in Codefield`);
+        actions.append(read);
+      }
+      const done = button('Mark done', 'lr-atlas-done', () => setStepDone(step));
+      const entry = {button: done, step};
+      stepButtons.set(step.url, entry);
+      paintStep(entry);
+      actions.append(done);
+      item.append(copy, actions);
+      steps.append(item);
+    }
+    body.append(steps);
+
+    const foot = node('div', 'lr-atlas-route-foot');
+    foot.append(node('p', 'lr-atlas-outcome', route.outcome));
+    const example = route.example ? referenceFor('rust').examples.find(item => item.title === route.example) : null;
+    if (example) {
+      const load = button(`Load “${example.title}”`, 'lr-manual-load', () => {
+        loadIntoEditor(example.code, example.title, load);
+        setStatus('Atlas example loaded · press Run');
+      });
+      foot.append(load);
+    }
+    body.append(foot);
+    details.append(body);
+    routeList.append(details);
+  }
+
+  const controls = node('div', 'lr-atlas-controls');
+  const controlsLabel = node('span', 'lr-atlas-controls-label', 'Jump to');
+  const jumps = node('nav', 'lr-atlas-jumps');
+  jumps.setAttribute('aria-label', 'Rust Atlas routes');
+  for (const route of RUST_ATLAS.routes) {
+    const jump = button(`${route.number} ${route.title}`, 'lr-atlas-jump', () => openRoute(route.id));
+    jump.title = route.summary;
+    jumps.append(jump);
+  }
+  const jumpSelect = document.createElement('select');
+  jumpSelect.className = 'lr-atlas-jump-select';
+  jumpSelect.setAttribute('aria-label', 'Jump to a Rust Atlas route');
+  for (const route of RUST_ATLAS.routes) {
+    const option = document.createElement('option');
+    option.value = route.id;
+    option.textContent = `${route.number} ${route.title}`;
+    jumpSelect.append(option);
+  }
+  jumpSelect.value = RUST_ATLAS.routes[0].id;
+  jumpSelect.addEventListener('change', () => openRoute(jumpSelect.value));
+  const controlTools = node('div', 'lr-atlas-control-tools');
+  const expandAll = button('Expand all', 'lr-atlas-control', () => {
+    for (const details of routeDetails.values()) details.open = true;
+  });
+  const collapseAll = button('Collapse all', 'lr-atlas-control', () => {
+    for (const details of routeDetails.values()) details.open = false;
+  });
+  controlTools.append(expandAll, collapseAll);
+  controls.append(controlsLabel, jumps, jumpSelect, controlTools);
+  article.append(controls, routeList);
+  updateAtlasProgress();
+
+  const plan = node('section', 'lr-atlas-plan');
+  const planTitle = node('h3', 'lr-atlas-section-title', 'A four-week field plan');
+  planTitle.id = 'lr-atlas-plan-title';
+  plan.append(planTitle);
+  plan.append(node('p', 'lr-atlas-section-copy', 'Weeks are a pace, not a deadline. The build is the point: each week ends with something another person can run, read, or review.'));
+  const table = node('table', 'lr-atlas-table');
+  table.setAttribute('aria-labelledby', 'lr-atlas-plan-title');
+  const head = node('thead');
+  const headRow = node('tr');
+  for (const label of ['Week', 'Focus', 'Read', 'Build', 'Proof']) {
+    const header = node('th', undefined, label);
+    header.scope = 'col';
+    headRow.append(header);
+  }
+  head.append(headRow);
+  const body = node('tbody');
+  for (const week of RUST_ATLAS.plan) {
+    const row = node('tr');
+    for (const [label, value] of [['Week', week.week], ['Focus', week.focus], ['Read', week.read], ['Build', week.build], ['Proof', week.proof]]) {
+      const cell = node('td', undefined, value);
+      cell.dataset.label = label;
+      row.append(cell);
+    }
+    body.append(row);
+  }
+  table.append(head, body);
+  const tableWrap = node('div', 'lr-atlas-table-wrap');
+  tableWrap.append(table);
+  plan.append(tableWrap);
+  article.append(plan);
+
+  const drills = node('section', 'lr-atlas-drills-section');
+  drills.append(node('h3', 'lr-atlas-section-title', 'Six builds that teach more than another chapter'));
+  drills.append(node('p', 'lr-atlas-section-copy', 'These are deliberately underspecified. The constraints are the lesson; the proof is how you know you are done.'));
+  const drillGrid = node('div', 'lr-atlas-drills');
+  for (const drill of RUST_ATLAS.drills) {
+    const card = node('article', 'lr-atlas-drill');
+    card.append(node('p', 'lr-atlas-drill-tier', drill.tier), node('h4', undefined, drill.title), node('p', 'lr-atlas-drill-brief', drill.brief));
+    const rules = node('ul', 'lr-atlas-drill-rules');
+    for (const rule of drill.rules) rules.append(node('li', undefined, rule));
+    card.append(rules);
+    const proof = node('p', 'lr-atlas-drill-proof');
+    proof.append(node('strong', undefined, 'Done when. '), document.createTextNode(drill.proof));
+    card.append(proof);
+    drillGrid.append(card);
+  }
+  drills.append(drillGrid);
+  article.append(drills);
+
+  const cta = node('div', 'lr-atlas-cta');
+  const deepPath = node('a', 'lr-primary', 'Open Rust: The Deep Path');
+  deepPath.href = RUST_ATLAS_COURSE_HREF;
+  const practice = node('a', 'lr-quiet', 'Practice Rust');
+  practice.href = './problems-v2.html?language=rust';
+  const backToTop = node('a', 'lr-quiet lr-atlas-top', 'Back to top ↑');
+  backToTop.href = '#lr-main-content';
+  cta.append(deepPath, practice, backToTop);
+  article.append(cta);
+  article.append(node('p', 'lr-manual-foot', 'The atlas is original Codefield curation and commentary. Every linked book, course, and documentation page belongs to its authors; the official source remains the authority.'));
+}
+
 function renderManual(page) {
   const host = $('#lr-manual');
   const manual = manualFor(language);
@@ -274,7 +605,9 @@ function renderManual(page) {
   host.replaceChildren();
   host.scrollTop = 0;
   const article = node('article', 'lr-manual-article');
-  if (page.kind === 'methods') {
+  if (page.kind === 'atlas') {
+    renderRustAtlas(article);
+  } else if (page.kind === 'methods') {
     renderMethodIndex(article);
   } else {
     manualHeading(article, 'CODEFIELD FIELD GUIDE · ' + reference.name.toUpperCase(), manual.title, manual.intro);
@@ -315,7 +648,7 @@ function renderManual(page) {
       article.append(section);
     }
     const methodLink = button('Open the full method index', 'lr-manual-method-link', () => {
-      openPage(manualPages(language)[1]);
+      openPage(manualPages(language).find(item => item.kind === 'methods'));
     });
     article.append(methodLink);
     article.append(node('p', 'lr-manual-foot', 'This field guide is original Codefield material. The official pages in the tree remain the authority for exact signatures and edge cases.'));
@@ -429,6 +762,8 @@ function updateToolbar() {
   $('#lr-page-kicker').textContent = local
     ? `CODEFIELD FIELD GUIDE · ${referenceFor(language).name.toUpperCase()}`
     : `OFFICIAL DOCUMENTATION · ${referenceFor(language).name.toUpperCase()}`;
+  const mobileLanguage = $('#lr-mobile-lang');
+  if (mobileLanguage) mobileLanguage.textContent = referenceFor(language).name;
 }
 
 function frameUrl(target) {
@@ -439,6 +774,12 @@ async function openPage(next, {initial = false, historyMode = 'push'} = {}) {
   if (!next) return;
   const request = ++pageRequest;
   page = next;
+  document.body.dataset.referenceMode = next.kind === 'atlas' ? 'atlas' : '';
+  if (window.matchMedia(pageFlowQuery).matches) {
+    const resetScroll = () => window.scrollTo({top: 0, behavior: 'auto'});
+    if (document.body.style.position === 'fixed') requestAnimationFrame(resetScroll);
+    else resetScroll();
+  }
   saved.pages[language] = next.url;
   save();
   renderTree();
@@ -513,8 +854,31 @@ function wireFrame() {
   setStatus('Official page');
 }
 
+function disconnectEditorObserver() {
+  editorObserver?.disconnect();
+  editorObserver = null;
+  if (editorLazyCheck) {
+    window.removeEventListener('scroll', editorLazyCheck);
+    window.removeEventListener('resize', editorLazyCheck);
+    editorLazyCheck = null;
+  }
+}
+
+function resetOutput(text = 'Output appears here.') {
+  const output = $('#lr-output');
+  if (!output) return;
+  clearCompilerBaseline(output);
+  output.textContent = text;
+  output.classList.remove('is-error');
+  editor?.clearErrorLine?.();
+}
+
 function mountEditor() {
+  disconnectEditorObserver();
   editor?.destroy();
+  // A language or page change invalidates both the output and any rustc line
+  // mark. Remove them together so an old diagnostic cannot follow new code.
+  resetOutput();
   const host = $('#lr-editor');
   const reference = referenceFor(language);
   $('#lr-lang-label').textContent = languages[language] || reference.name;
@@ -538,8 +902,37 @@ function mountEditor() {
   });
 }
 
+function mountEditorWhenNeeded() {
+  if (editor) return;
+  if (window.matchMedia(splitLayoutQuery).matches || !('IntersectionObserver' in window)) {
+    mountEditor();
+    return;
+  }
+  const workbench = document.querySelector('.lr-workbench');
+  if (!workbench) {
+    mountEditor();
+    return;
+  }
+  disconnectEditorObserver();
+  editorObserver = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    mountEditor();
+  }, {rootMargin: '600px 0px'});
+  editorObserver.observe(workbench);
+  const check = () => {
+    if (editor) return;
+    if (workbench.getBoundingClientRect().top < window.innerHeight + 600) mountEditor();
+  };
+  editorLazyCheck = check;
+  window.addEventListener('scroll', check, {passive: true});
+  window.addEventListener('resize', check, {passive: true});
+  check();
+}
+
 function loadIntoEditor(code, label = 'Example', sourceButton = null) {
+  if (!editor) mountEditor();
   if (!editor) return;
+  resetOutput();
   editor.setValue(String(code || ''));
   saved.drafts[language] = editor.getValue();
   save();
@@ -554,16 +947,18 @@ function loadStarter() {
 }
 
 function clearOutput() {
-  $('#lr-output').textContent = 'Output appears here.';
-  $('#lr-output').classList.remove('is-error');
+  resetOutput();
   setStatus('Output cleared');
 }
 
 async function run() {
+  if (!editor) mountEditor();
   if (!editor) return;
   const buttonRun = $('#lr-run');
   const output = $('#lr-output');
   buttonRun.disabled = true;
+  clearCompilerBaseline(output);
+  editor.clearErrorLine?.();
   output.textContent = 'Running…';
   setStatus('Running…');
   let result;
@@ -573,11 +968,164 @@ async function run() {
     result = {ok: false, error: error.message, output: ''};
   }
   buttonRun.disabled = false;
-  output.textContent = result.ok
-    ? [result.output, result.value && result.value !== 'undefined' ? `⇒ ${result.value}` : ''].filter(Boolean).join('\n') || '(no output)'
-    : [result.error, result.output].filter(Boolean).join('\n') || 'The program failed.';
+  if (result.ok) {
+    output.textContent = [result.output, result.value && result.value !== 'undefined' ? `⇒ ${result.value}` : ''].filter(Boolean).join('\n') || '(no output)';
+  } else {
+    const baseline = applyCompilerBaseline(output, result, language);
+    if (!baseline) output.textContent = [displayErrorText(result) || result.error, result.output].filter(Boolean).join('\n') || 'The program failed.';
+    if (baseline?.line) editor.showErrorLine?.(baseline.line);
+  }
   output.classList.toggle('is-error', !result.ok);
   setStatus(result.ok ? 'Finished' : 'Run failed');
+  revealCompilerNode(output);
+}
+
+function setupMobileRail() {
+  const rail = $('#lr-rail');
+  const toggle = $('#lr-mobile-browse');
+  const close = $('#lr-rail-close');
+  const backdrop = $('#lr-rail-backdrop');
+  const content = $('.lr-main');
+  if (!rail || !toggle || !close || !backdrop || !content) return;
+  document.documentElement.classList.add('lr-mobile-nav-ready');
+  const siteHeader = document.querySelector('header.top');
+  const setHeaderHeight = () => {
+    if (!siteHeader) return;
+    const height = Math.round(siteHeader.getBoundingClientRect().height);
+    if (height > 0) document.documentElement.style.setProperty('--lr-header-h', `${height}px`);
+  };
+  setHeaderHeight();
+  if (siteHeader && 'ResizeObserver' in window) new ResizeObserver(setHeaderHeight).observe(siteHeader);
+  if (document.fonts?.ready) document.fonts.ready.then(setHeaderHeight).catch(() => {});
+  const phone = window.matchMedia(mobileLayoutQuery);
+  const isPhone = () => window.innerWidth <= 1080;
+  let open = false;
+  let lastPhone = isPhone();
+  let viewportGuard = null;
+  let lockedScrollY = null;
+  const clearViewportGuard = () => {
+    if (!viewportGuard) return;
+    window.clearInterval(viewportGuard);
+    viewportGuard = null;
+  };
+  const lockScroll = () => {
+    if (lockedScrollY !== null) return;
+    lockedScrollY = window.scrollY;
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${lockedScrollY}px`;
+    document.body.style.width = '100%';
+  };
+  const unlockScroll = () => {
+    if (lockedScrollY === null) return;
+    const y = lockedScrollY;
+    lockedScrollY = null;
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.width = '';
+    window.scrollTo(0, y);
+  };
+
+  function setOpen(next, {restoreFocus = false} = {}) {
+    open = Boolean(next) && isPhone();
+    document.documentElement.classList.toggle('lr-rail-open', open);
+    document.body.classList.toggle('lr-rail-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    backdrop.hidden = !open;
+    content.inert = open;
+    const siteHeader = document.querySelector('header.top');
+    if (siteHeader) siteHeader.inert = open;
+    rail.inert = isPhone() && !open;
+    if (isPhone()) rail.setAttribute('aria-hidden', String(!open));
+    else rail.removeAttribute('aria-hidden');
+    if (open) {
+      lockScroll();
+      rail.getBoundingClientRect();
+      const focusClose = () => {
+        if (open && !rail.contains(document.activeElement)) close.focus({preventScroll: true});
+      };
+      focusClose();
+      requestAnimationFrame(focusClose);
+      window.setTimeout(focusClose, 60);
+      if (!viewportGuard) viewportGuard = window.setInterval(() => { if (!isPhone()) sync(); }, 500);
+    } else {
+      unlockScroll();
+      clearViewportGuard();
+      if (restoreFocus) toggle.focus({preventScroll: true});
+    }
+  }
+
+  function sync() {
+    lastPhone = isPhone();
+    if (!lastPhone) {
+      clearViewportGuard();
+      open = false;
+      document.documentElement.classList.remove('lr-rail-open');
+      document.body.classList.remove('lr-rail-open');
+      toggle.setAttribute('aria-expanded', 'false');
+      backdrop.hidden = true;
+      content.inert = false;
+      const siteHeader = document.querySelector('header.top');
+      if (siteHeader) siteHeader.inert = false;
+      rail.inert = false;
+      rail.removeAttribute('aria-hidden');
+      unlockScroll();
+      return;
+    }
+    setOpen(open);
+  }
+
+  toggle.addEventListener('click', () => setOpen(!open, {restoreFocus: true}));
+  close.addEventListener('click', () => setOpen(false, {restoreFocus: true}));
+  backdrop.addEventListener('click', () => setOpen(false, {restoreFocus: true}));
+  document.addEventListener('keydown', event => {
+    if (!open) return;
+    if (event.key === 'Escape') {
+      setOpen(false, {restoreFocus: true});
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const items = [...rail.querySelectorAll('a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !rail.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus({preventScroll: true});
+    } else if (!event.shiftKey && (document.activeElement === last || !rail.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus({preventScroll: true});
+    }
+  });
+  $('#lr-tree')?.addEventListener('click', event => {
+    if (event.target.closest?.('a, .lr-page') && open) setOpen(false, {restoreFocus: true});
+  });
+  $('#lr-language')?.addEventListener('change', () => {
+    if (open) setOpen(false, {restoreFocus: true});
+  });
+  $('#lr-example-list')?.addEventListener('click', event => {
+    if (event.target.closest?.('.lr-example') && open) setOpen(false, {restoreFocus: true});
+  });
+  const syncIfBreakpointChanged = () => {
+    if (isPhone() === lastPhone) return;
+    sync();
+  };
+  if (phone.addEventListener) phone.addEventListener('change', sync);
+  else phone.addListener(sync);
+  let resizeFrame = 0;
+  window.addEventListener('resize', () => {
+    if (resizeFrame) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      setHeaderHeight();
+      sync();
+      if (!editor && window.matchMedia(splitLayoutQuery).matches) mountEditor();
+    });
+  }, {passive: true});
+  window.visualViewport?.addEventListener('resize', syncIfBreakpointChanged);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncIfBreakpointChanged(); });
+  window.addEventListener('pageshow', syncIfBreakpointChanged);
+  if ('ResizeObserver' in window) new ResizeObserver(syncIfBreakpointChanged).observe(document.documentElement);
+  sync();
 }
 
 function refreshLanguage(next) {
@@ -592,7 +1140,7 @@ function refreshLanguage(next) {
   renderTree();
   renderExamples();
   updateToolbar();
-  mountEditor();
+  if (editor) mountEditor();
 }
 
 function setLanguage(next) {
@@ -625,6 +1173,7 @@ function buildLanguagePicker() {
 }
 
 function boot() {
+  setupMobileRail();
   buildLanguagePicker();
   const reference = referenceFor(language);
   $('#lr-blurb').textContent = reference.blurb;
@@ -632,11 +1181,11 @@ function boot() {
   renderTree();
   renderExamples();
   updateToolbar();
-  mountEditor();
   showFallback(false);
   if (page.kind) {
     openPage(page, {initial: true, historyMode: 'replace'});
   }
+  mountEditorWhenNeeded();
   $('#lr-frame').addEventListener('load', () => {
     setReaderState('ready');
     wireFrame();
