@@ -705,7 +705,7 @@ export const uiHistory = Object.freeze({
           "bytes": 434901
         }
       ],
-      "visualFingerprint": "8e5dbe4f75c068216bbe3990304eedfa772ad3333a68cedb7c6ef95c148e7fec"
+      "visualFingerprint": "aff86c9a212c732fc1b7b8de2d463f77d8f906fc214a0c9388bd5e7c93ae30b0"
     }
   ]
 });

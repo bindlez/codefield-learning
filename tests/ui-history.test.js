@@ -58,6 +58,7 @@ test('snapshots are bounded and structurally complete', async () => {
   const latest = uiHistory.snapshots.at(-1);
   assert.equal(latest.routes, uiHistory.current.routes);
   assert.equal(latest.sourceFiles, uiHistory.current.sourceFiles);
+  assert.equal(latest.visualFingerprint, latest.fingerprint, 'the latest captures belong to the current UI fingerprint');
   const latestImages = latest.images || [];
   assert.equal(latestImages.length, uiCaptures.length, 'the latest snapshot has every captured frame');
   for (const capture of uiCaptures) {
