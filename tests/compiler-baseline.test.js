@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {normalizeRunResult} from '../app/run-pipeline.js';
 import {rustCompilerBaseline} from '../src/compiler-baseline.js';
+import {readOfficialFixture} from './official-fixtures.js';
 
-const rustBorrow = readFileSync(new URL('./fixtures/official-errors/rust-borrow.txt', import.meta.url), 'utf8');
+const rustBorrow = readOfficialFixture('rust-borrow.txt');
 
 test('a rust compiler diagnostic becomes the verbatim baseline', () => {
   const result = normalizeRunResult(

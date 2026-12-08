@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {
   extractOfficial,
   firstActionableIssue,
@@ -11,9 +10,10 @@ import {
 } from '../src/official-error.js';
 import {normalizeRunResult} from '../app/run-pipeline.js';
 import {runLocalProgram} from '../app/local-execution.js';
+import {readOfficialFixture} from './official-fixtures.js';
 
 function fixture(name) {
-  return readFileSync(new URL('./fixtures/official-errors/' + name, import.meta.url), 'utf8');
+  return readOfficialFixture(name);
 }
 
 test('official parsers cover the priority compiler and runtime families', () => {
