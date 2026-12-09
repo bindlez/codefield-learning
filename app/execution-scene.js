@@ -1160,11 +1160,15 @@ function drawScene(context, model, width, height, time, padding, full = false, m
   const cardValues = hiddenNames ? model.variables.filter(value => !hiddenNames.has(value.name)) : model.variables;
   const columns = Math.min(desiredColumns, Math.max(1, cardValues.length || 1));
   const gap = 7;
-  const rowCapacity = Math.max(0, Math.floor((cardsHeight + gap) / 65));
+  // The band under the cockpit is shorter than the full scene. A 65px row
+  // threshold there collapsed a real value into the misleading "No local
+  // values" note, even though the trace carried the binding.
+  const minCardHeight = full ? 58 : compact ? 44 : 52;
+  const rowCapacity = Math.max(0, Math.floor((cardsHeight + gap) / minCardHeight));
   const maxCards = Math.max(0, Math.min(full ? 8 : compact ? 4 : 6, rowCapacity * columns));
   const shown = cardValues.slice(0, maxCards);
   const rows = Math.max(1, Math.ceil(shown.length / columns));
-  const cardHeight = Math.min(full ? 140 : 82, Math.max(58, (cardsHeight - gap * (rows - 1)) / rows));
+  const cardHeight = Math.min(full ? 140 : 82, Math.max(minCardHeight, (cardsHeight - gap * (rows - 1)) / rows));
   const columnWidth = (valuesWidth - gap * (columns - 1)) / columns;
   const cardWidth = columns === 1 && full ? Math.min(valuesWidth, 560) : columnWidth;
   const gridWidth = columns * cardWidth + gap * (columns - 1);
@@ -1233,8 +1237,10 @@ function drawScene(context, model, width, height, time, padding, full = false, m
     context.fillStyle = alpha(model.changed ? COLORS.mint : COLORS.muted, model.changed ? .8 : .58);
     context.textAlign = 'right';
     const more = cardValues.length > shown.length ? '+' + (cardValues.length - shown.length) + ' MORE' : '';
-    const detail = [model.changed ? model.changed + ' CHANGED' : '', more].filter(Boolean).join(' · ');
-    if (detail) context.fillText(detail, valuesX + valuesWidth - 10, paneTop + 18);
+    const tightValues = cardValues.length > 0 && cardsHeight < minCardHeight;
+    const valueSummary = tightValues ? cardValues.slice(0, 2).map(value => value.name + ' = ' + value.display).join(' · ') : '';
+    const detail = valueSummary || [model.changed ? model.changed + ' CHANGED' : '', more].filter(Boolean).join(' · ');
+    if (detail) context.fillText(fitText(context, detail, Math.max(80, valuesWidth - 118)), valuesX + valuesWidth - 10, paneTop + 18);
     context.textAlign = 'left';
   }
 
@@ -1257,7 +1263,21 @@ function drawScene(context, model, width, height, time, padding, full = false, m
       ? {from: previousIteration, progress: localProgress(clamp01(motion.progress), 0)}
       : null;
     drawIterationBlock(context, iteration, {x: blockX, y: contentTop, w: blockWidth, h: iterationHeight}, time, output, iterationMotion);
-  } else if (!shown.length) {
+  } else if (!shown.length && cardValues.length && !(cardsHeight < minCardHeight)) {
+    // The cockpit band can be too short for a full value card even when the
+    // trace has bindings. Keep the values visible as one honest line instead
+    // of claiming there are no locals.
+    context.save();
+    const summary = cardValues.slice(0, 3).map(value => value.name + ' = ' + value.display).join('   ·   ');
+    const lineY = cardsTop + Math.max(12, Math.min(cardsHeight / 2, 20));
+    context.font = '700 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    context.fillStyle = alpha(COLORS.mint, .78);
+    context.fillText('VALUES', valuesX + 12, lineY);
+    context.font = '500 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    context.fillStyle = alpha(COLORS.ink, .86);
+    context.fillText(fitText(context, summary, valuesWidth - 90), valuesX + 70, lineY);
+    context.restore();
+  } else if (!shown.length && !cardValues.length) {
     context.save();
     context.textAlign = 'center';
     context.font = '500 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';

@@ -516,9 +516,61 @@ html body.playground-page .insights-panel .insights-heading { min-height: 30px !
   html body.playground-page .method-rail > .method-explorer-head {
     padding-right: 38px !important;
   }
+
+  /* Keep the code tools on one line. A lone Download button on a second row
+     wasted a full code line at every wide size. */
+  html body.playground-page .editor-panel > .editor-tools {
+    gap: 3px !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+  }
+  html body.playground-page .editor-panel > .editor-tools::-webkit-scrollbar { display: none; }
+  html body.playground-page .editor-panel > .editor-tools .text-button { padding-inline: 6px !important; }
+  /* The last action was the first to fall off the one-row toolbar. Keep it
+     reachable as a compact download icon with its full name in the title. */
+  html body.playground-page .editor-panel > .editor-tools #download {
+    width: 30px !important;
+    min-width: 30px !important;
+    padding-inline: 0 !important;
+    font-size: 0 !important;
+  }
+  html body.playground-page .editor-panel > .editor-tools #download::before {
+    content: '↓';
+    font-size: 14px;
+    line-height: 1;
+  }
+}
+
+@media (max-width: 1199px) {
+  html body.playground-page .editor-panel > .editor-tools #download {
+    width: 30px !important;
+    min-width: 30px !important;
+    padding-inline: 0 !important;
+    font-size: 0 !important;
+  }
+  html body.playground-page .editor-panel > .editor-tools #download::before {
+    content: '↓';
+    font-size: 14px;
+    line-height: 1;
+  }
+  html body.playground-page .editor-panel > .editor-tools #copy {
+    width: 30px !important;
+    min-width: 30px !important;
+    padding-inline: 0 !important;
+    font-size: 0 !important;
+  }
+  html body.playground-page .editor-panel > .editor-tools #copy::before {
+    content: '⧉';
+    font-size: 13px;
+    line-height: 1;
+  }
 }
 
 @media (min-width: 1200px) and (max-height: 820px) {
+  /* The header keeps Brain reachable. The fixed pill otherwise covers the
+     Atlas values and scrubber when the cockpit is short. */
+  html body.playground-page .brain-launch { display: none !important; }
   html body.playground-page .workspace .editor-area {
     grid-template-rows: 42px clamp(390px, 46dvh, 420px) clamp(210px, 26dvh, 240px) auto !important;
   }

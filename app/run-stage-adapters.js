@@ -364,7 +364,9 @@ export function mountPlaygroundStage(options = {}) {
       const trace = session?.trace;
       const source = String(session?.source || options.getEditor?.()?.getValue?.() || '');
       const ok = next !== 'fail' && trace?.status !== 'error';
-      scene.play({restart: true});
+      // Keep the Atlas on the same step as the live result. Restarting playback
+      // here walked it back to step 0 after the model had selected the last beat.
+      if (Number.isInteger(session?.stepIndex)) scene.syncIndex(session.stepIndex);
       const outcome = runOutcome(trace, ok, source);
       if (!outcome) return;
       if (ok) {

@@ -508,10 +508,15 @@ function markMethodsUpdated(){
  if(!rail||!tab||rail.dataset.sigActive==='methods')return;
  tab.classList.add('has-update');
 }
-function keepMethodRowVisible(button){
+function keepMethodRowVisible(button, center=false){
  const pane=button?.closest('.method-dock-pane');
  if(!button||!pane)return;
  const row=button.getBoundingClientRect(),box=pane.getBoundingClientRect();
+ if(center){
+  const target=pane.scrollTop+(row.top-box.top)-(box.height-row.height)/2;
+  pane.scrollTop=Math.max(0,Math.min(target,pane.scrollHeight-pane.clientHeight));
+  return;
+ }
  if(row.top<box.top)pane.scrollTop-=box.top-row.top+8;
  else if(row.bottom>box.bottom)pane.scrollTop+=row.bottom-box.bottom+8;
 }
@@ -521,16 +526,15 @@ function previewCompletion(item){
  revealRailPane('methods');const {context,result,inferred}=item.explore;
  const chain=item.label && !(context.chain||[]).includes(item.label)?[...(context.chain||[]),item.label]:(context.chain||[]);
  const previewExpression=context.receiver+chain.map(step=>step.startsWith('[')?step:'.'+step).join('');
- const previewType=inferContext(editor.getValue(),editor.getCaret(),state.language,context.receiver,chain)?.type||'';
  const ownerType=result.receiverType||inferred?.type||'';
- const methodIsBoolean=BOOLEAN_METHODS.has(item.label);
  const receiverExpression=context.receiver+(context.chain||[]).map(step=>step.startsWith('[')?step:'.'+step).join('');
- const shownType=previewType||ownerType;
- // `word.chars.all?` returns a Boolean, but the method list still belongs to
- // the Array receiver. Show that receiver as the header instead of claiming
- // an Array result; the path chip carries `all? · Boolean`.
- const shownExpression=methodIsBoolean?receiverExpression:(previewType?previewExpression:context.receiver);
- const shownItems=previewType?memberMethods(state.language,previewType):result.methods;
+ // Keep the explorer on the receiver the learner is browsing. `chars` belongs
+ // to String even though it returns Array. Switching the list to Array here
+ // removed the highlighted row while the completion popup still showed it.
+ // The path chip carries the result type instead.
+ const shownExpression=receiverExpression;
+ const shownItems=result.methods;
+ const shownType=ownerType;
  const key=JSON.stringify([state.language,shownExpression,shownType]);
  selectionId++;selectedIsInferred=false;selectedItems=shownItems;selectedOwners=result.owners||{};selectedType=shownType;
  selectedReceiver=shownExpression;item.previewExpression=previewExpression;
@@ -547,6 +551,9 @@ function previewCompletion(item){
  // not replace the method list. The learner opens the reader with a click,
  // tap or keyboard focus; the list stays visible while typing.
  showMethodDetail(item.label,documentationFor(item.label,ownerType),false,ownerType);
+ // Put the highlighted method in the middle of the list, not at its bottom
+ // edge, so the learner can see it and the methods around it while typing.
+ setTimeout(()=>keepMethodRowVisible($('#selected-methods .selected-method.is-active'),true),0);
 }
 function restorePreviewParent(){
  const preview=lastPreview;
@@ -591,6 +598,9 @@ function queueInference(value,caret){
   // covers a pending inference from the keystroke that opened the list.
   const keepAccepted=!!acceptedExpression && (acceptedText.endsWith(acceptedExpression)||acceptedText.endsWith(acceptedExpression+'()')||acceptedText.endsWith(acceptedExpression+'('));
   const acceptedName=keepAccepted?(acceptedCompletion?.label || (heldAccept?acceptedHold.label:'')):'';
+  // `chars` belongs to String even though the accepted expression returns Array.
+  // The explorer lists Array next, but the reader must keep the method's owner.
+  const acceptedOwner=keepAccepted?(acceptedCompletion?.explore?.result?.receiverType || (heldAccept?acceptedHold.ownerType:'')):'';
   if(acceptedHold && !heldAccept)acceptedHold=null;
   acceptedCompletion=null;
   if(!inferred || inferred.unknown){
@@ -630,7 +640,7 @@ function queueInference(value,caret){
   // the parentheses. Re-open the accepted method after the inference pass so
   // JavaScript and Python behave exactly like Ruby's `word.chars`.
   if(acceptedName && (!selectedMethodName || selectedMethodName===acceptedName)){
-   showMethodDetail(acceptedName,documentationFor(acceptedName,selectedType),true,selectedType);
+   showMethodDetail(acceptedName,documentationFor(acceptedName,acceptedOwner||selectedType),true,acceptedOwner||selectedType);
   }
  },220);
 }
@@ -732,7 +742,10 @@ function renderSelectedMethods(){
  }
  const first=list.querySelector('button.selected-method');
  if(first&&!list.querySelector('button.selected-method[tabindex="0"]'))first.tabIndex=0;
- if(selectedMethodName)setTimeout(()=>keepMethodRowVisible(list.querySelector('.selected-method.is-active')),0);
+ if(selectedMethodName){
+  const completionOpen=document.querySelector('.code-completions')?.hidden===false;
+  setTimeout(()=>keepMethodRowVisible(list.querySelector('.selected-method.is-active'),completionOpen),0);
+ }
 }
 /* Keep documentation in its own window instead of a modal that covers the
    editor. The window carries a working method explorer, so the learner can
@@ -905,7 +918,10 @@ function showMethodDetail(name,doc,scroll=true,methodType=selectedType){
  // The reader changes the dock height. Wait for that layout before keeping
  // the clicked or highlighted row inside the pane; scrolling the pane avoids
  // moving the whole page away from the editor.
- if(!suppressMethodScroll)setTimeout(()=>keepMethodRowVisible(activeButton),0);
+ if(!suppressMethodScroll){
+  const completionOpen=document.querySelector('.code-completions')?.hidden===false;
+  setTimeout(()=>keepMethodRowVisible(activeButton,completionOpen),0);
+ }
  const methodReceiver=selectedReceiver.endsWith('.'+name)?selectedReceiver.slice(0,-(name.length+1)):selectedReceiver;
  const info=methodInfo(state.language,methodType,name,doc,selectedOwners[name]);
  const methods=(selectedItems||[]).filter(visibleMethod).sort((a,b)=>a.localeCompare(b));
@@ -1323,7 +1339,6 @@ function showRunValues(result) {
     inspectSelection(known.at(-1)||observed.at(-1));
   }
 }
-const LIVE_TRACE_SOURCE = /\b(?:each|map|flat_map|select|filter|times|upto|downto|while|until|for|if|unless|elsif|case|forEach|reduce|inject)\b/;
 let liveInsightOff = null, liveInsightModel = null;
 function bindLiveInsightSteps(model) {
   if (liveInsightModel === model && liveInsightOff) return;
@@ -1345,7 +1360,9 @@ function showLiveTrace(trace, source) {
   if (status && trace?.steps?.length) status.textContent = $('#live-preview-toggle')?.checked ? 'Fresh trace after you pause' : 'Run trace';
 }
 function traceLivePreview(code, language) {
-  if (!['ruby', 'javascript'].includes(language) || !LIVE_TRACE_SOURCE.test(code)) {
+  // Map every complete auto-run, not just loops and branches. A short program
+  // such as `word.chars` still has useful line and value beats in the Atlas.
+  if (!['ruby', 'javascript'].includes(language) || !String(code || '').trim()) {
     // A previous preview may have started mapping and then lost its source; do
     // not leave the Atlas spinning on a program that no longer has a trace.
     if (!activeRun && playgroundStage?.isRunning()) playgroundStage.traceSettled?.('Preview updated');
@@ -1443,6 +1460,15 @@ function queueLivePreview(){
  if(!['ruby','javascript'].includes(state.language)){output.textContent='Use Run code for this language.';return}
  const language=state.language,code=editor.getValue();output.textContent=hint || 'Waiting for you to pause…';
  previewTimer=setTimeout(()=>{
+  // Do not execute a half-typed member such as `word.ch` while the completion
+  // list is open. Ruby would report an undefined method and replace the useful
+  // preview with a red error card. Wait for the learner to accept or close it.
+  if(document.querySelector('.code-completions')?.hidden===false){
+   if(previewStatus)previewStatus.textContent='Choose a method';
+   output.textContent='Choose a method to finish this expression.';
+   editor.valueHistory?.clear('Waiting for a method');
+   return;
+  }
   output.textContent=hint || (language==='ruby'?'Starting a fresh Ruby preview…':'Running preview…');
   let w;try{w=new Worker((language==='ruby'?'./ruby-worker.js':'./javascript-worker.js')+'?v=20261207-17',{type:'module'});previewWorker=w}catch(error){output.textContent='Could not start preview: '+error.message;editor.valueHistory?.clear('Run unavailable');return}
   const expire=()=>{if(previewWorker===w){w.terminate();previewWorker=null;output.textContent='Preview timed out.';editor.valueHistory?.clear('Run unavailable')}};
@@ -1506,7 +1532,7 @@ function timeoutRun(id){
  status('TIMEOUT');$('#execution-note').textContent='Execution stopped after 10 seconds. The runtime was reset; press Run to start a fresh session.';
  if(playgroundStage?.isRunning())playgroundStage.fail('Execution timed out');
 }
-function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();clearLiveRubyError();playgroundStage?.reset();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;selectedMethodName='';if(methodReaderTitle)methodReaderTitle.textContent='Method details';if(methodReaderMeta)methodReaderMeta.textContent='';if(methodReaderEmpty)methodReaderEmpty.hidden=false;setMethodReaderOpen(false);$('#method-list-empty').hidden=false;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,surface:'playground',playground:true,ctrlEnter:'run',value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onCompletionAccept:item=>{acceptedCompletion=item||null;acceptedHold=item?{label:item.label,expression:item.previewExpression,until:performance.now()+1200}:null;lastPreview=null;},onCompletionClose:({accepted,reason}={})=>{if(!accepted && reason==='escape')restorePreviewParent();},onSelection:inspectSelection,onEscape:()=>restorePreviewParent(),onSetValue:()=>{problemControl?.onEdit();clearLiveRubyError();editor?.clearErrorLine?.();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:autoIndentEnabled(),formatOnEnter:formatOnEnterEnabled(),onChange:(value,info)=>{problemControl?.onEdit();editor?.clearErrorLine?.();state.code[state.language]=value;save();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});mountRunAtlasAfterEditor();mountInsightsInFlow();playgroundStage?.attach?.();refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · local rustc when available':language==='elixir'?'Elixir · execution unavailable':['c','cpp','go'].includes(language)?data.filename+' · local compiler when available':data.filename+' · run sends code to Compiler Explorer';$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#selected-search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result,false);showReference();save();setTimeout(()=>{if(latestCompilerFailure(language))revealCompilerOutput();},0);
+function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();clearLiveRubyError();playgroundStage?.reset();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;selectedMethodName='';if(methodReaderTitle)methodReaderTitle.textContent='Method details';if(methodReaderMeta)methodReaderMeta.textContent='';if(methodReaderEmpty)methodReaderEmpty.hidden=false;setMethodReaderOpen(false);$('#method-list-empty').hidden=false;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,surface:'playground',playground:true,ctrlEnter:'run',value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onCompletionAccept:item=>{acceptedCompletion=item||null;acceptedHold=item?{label:item.label,expression:item.previewExpression,ownerType:item.explore?.result?.receiverType||'',until:performance.now()+1200}:null;lastPreview=null;},onCompletionClose:({accepted,reason}={})=>{if(!accepted && reason==='escape')restorePreviewParent();},onSelection:inspectSelection,onEscape:()=>restorePreviewParent(),onSetValue:()=>{problemControl?.onEdit();clearLiveRubyError();editor?.clearErrorLine?.();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:autoIndentEnabled(),formatOnEnter:formatOnEnterEnabled(),onChange:(value,info)=>{problemControl?.onEdit();editor?.clearErrorLine?.();state.code[state.language]=value;save();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});mountRunAtlasAfterEditor();mountInsightsInFlow();playgroundStage?.attach?.();refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · local rustc when available':language==='elixir'?'Elixir · execution unavailable':['c','cpp','go'].includes(language)?data.filename+' · local compiler when available':data.filename+' · run sends code to Compiler Explorer';$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#selected-search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result,false);showReference();save();setTimeout(()=>{if(latestCompilerFailure(language))revealCompilerOutput();},0);
  const previewHint=probePreview(editor.getValue());
  const previewOutput=$('#live-preview-output');
  if(previewOutput)previewOutput.textContent=previewHint||($('#live-preview-toggle').checked?'Press Run or start typing to preview.':'Auto-run is off');
@@ -1537,6 +1563,7 @@ function formatOnEnterEnabled(){return formatOnEnterToggle?formatOnEnterToggle.c
 if(formatOnEnterToggle){formatOnEnterToggle.checked=formatOnEnterPreference();formatOnEnterToggle.onchange=()=>{try{localStorage.setItem('codefield.formatonenter',formatOnEnterToggle.checked?'1':'0')}catch{};editor?.setFormatOnEnter(formatOnEnterToggle.checked);editor?.focus()}}
 $('#indent').onclick=()=>editor.insert('  ');
 $('#format-code').onclick=()=>{editor?.format();editor?.focus()};
+$('#download').title='Download source';$('#copy').title='Copy source';
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(editor.getValue());$('#copy').textContent='Copied';setTimeout(()=>$('#copy').textContent='Copy',1800)}catch{$('#copy').textContent='Copy unavailable';setTimeout(()=>$('#copy').textContent='Copy',2200)}};
 $('#download').onclick=()=>{const blob=new Blob([editor.getValue()],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=content[state.language].filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 // Problems are local drafts. Checking compares printed output from the last run;
