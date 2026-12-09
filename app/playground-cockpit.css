@@ -527,6 +527,9 @@ html body.playground-page .insights-panel .insights-heading { min-height: 30px !
   }
   html body.playground-page .editor-panel > .editor-tools::-webkit-scrollbar { display: none; }
   html body.playground-page .editor-panel > .editor-tools .text-button { padding-inline: 6px !important; }
+}
+
+@media (min-width: 1200px) and (max-width: 1399px) {
   /* The last action was the first to fall off the one-row toolbar. Keep it
      reachable as a compact download icon with its full name in the title. */
   html body.playground-page .editor-panel > .editor-tools #download {

@@ -15,7 +15,7 @@ sheet.rel = 'stylesheet';
   sheet.href = new URL('./core-foundation.css?v=20261209-18', import.meta.url).href;
 const cockpit = document.createElement('link');
 cockpit.rel = 'stylesheet';
-cockpit.href = new URL('./playground-cockpit.css?v=20261209-17', import.meta.url).href;
+cockpit.href = new URL('./playground-cockpit.css?v=20261209-18', import.meta.url).href;
 document.head.append(sheet, cockpit);
 
 // A small, stable command surface for the forthcoming voice client. All edits
