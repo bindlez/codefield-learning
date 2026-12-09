@@ -394,13 +394,13 @@ html body.playground-page .insights-panel .insights-body {
 
 html body.playground-page .insights-panel .insights-heading { min-height: 30px !important; }
 
-/* Desktop: top map, then editor and insights on the left, methods in the
-   middle, and the visualizer on the right. All three working columns share
-   one height so the runner is never below the fold. */
+/* Desktop: top map, then editor and methods beside the live result. The
+   Atlas / Run output surface sits directly under the editor so the trace
+   reads as the next step after the code. Insights follow underneath. */
 @media (min-width: 1200px) {
   html body.playground-page .workspace .editor-area {
-    grid-template-columns: minmax(0, 1fr) clamp(300px, 23vw, 340px) clamp(320px, 26vw, 380px) !important;
-    grid-template-rows: 42px clamp(500px, 60dvh, 560px) auto !important;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 23vw, 340px) clamp(280px, 22vw, 340px) !important;
+    grid-template-rows: 42px clamp(400px, 47dvh, 440px) clamp(240px, 28dvh, 300px) auto !important;
   }
 
   html body.playground-page .workspace .editor-area > .editor-panel {
@@ -410,8 +410,8 @@ html body.playground-page .insights-panel .insights-heading { min-height: 30px !
   }
 
   html body.playground-page .workspace .editor-area > .insights-panel {
-    grid-column: 1 !important;
-    grid-row: 3 !important;
+    grid-column: 1 / -1 !important;
+    grid-row: 4 !important;
     max-height: 112px !important;
   }
 
@@ -429,11 +429,61 @@ html body.playground-page .insights-panel .insights-heading { min-height: 30px !
     max-height: none !important;
   }
 
+  /* Let the live card and the output panel enter the main desktop grid as
+     separate surfaces. The wrapper still stacks them on smaller screens. */
   html body.playground-page .workspace .editor-area > .execution-rail > .playground-visualizer {
+    display: contents !important;
+  }
+
+  html body.playground-page .playground-visualizer > .live-preview {
     grid-column: 3 !important;
     grid-row: 2 !important;
     height: 100% !important;
     min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  html body.playground-page .playground-visualizer > .output-panel {
+    grid-column: 1 / -1 !important;
+    grid-row: 3 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  /* The wide bottom band is the run surface the learner returns to. Keep its
+     identity and run status in view, then the Atlas / Run output tabs. */
+  html body.playground-page .output-panel .compact-runner-head {
+    display: flex !important;
+    flex: none !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    min-height: 30px !important;
+    padding: 4px 8px !important;
+  }
+  html body.playground-page .output-panel .compact-runner-title {
+    display: flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+    min-width: 0 !important;
+  }
+  html body.playground-page .output-panel .compact-runner-title > span {
+    flex: none !important;
+    font-size: 10px !important;
+    letter-spacing: .1em !important;
+  }
+  html body.playground-page .output-panel .compact-runner-title .run-stage-chip {
+    font-size: 10px !important;
+  }
+  html body.playground-page .output-panel .compact-runner-title strong {
+    overflow: hidden !important;
+    font-size: 10.5px !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  html body.playground-page .output-panel .compact-runner-actions {
+    display: flex !important;
+    margin-left: auto !important;
   }
 
   html body.playground-page .method-rail.is-reading .method-dock {
@@ -470,7 +520,7 @@ html body.playground-page .insights-panel .insights-heading { min-height: 30px !
 
 @media (min-width: 1200px) and (max-height: 820px) {
   html body.playground-page .workspace .editor-area {
-    grid-template-rows: 42px clamp(470px, 65dvh, 500px) auto !important;
+    grid-template-rows: 42px clamp(390px, 46dvh, 420px) clamp(210px, 26dvh, 240px) auto !important;
   }
   html body.playground-page .workspace .editor-area > .insights-panel { max-height: 96px !important; }
   html body.playground-page .workspace .editor-area > .insights-panel .insights-body {
