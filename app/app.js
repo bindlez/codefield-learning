@@ -1,4 +1,5 @@
 import {mountResultLinks} from './result-links.js';
+import {readBookHandoff} from './book-handoff.js';
 import {publishBrainState} from './brain-model.js';
 import {activeEditor as findActiveEditor} from '../src/editor.js';
 import {debugSource,probePreview} from '../src/debug-print.js';
@@ -31,6 +32,8 @@ import { rustProgram } from './rust-snippet.js';
 import { displayErrorText, mapResultWithOfficial } from '../src/official-error.js';
 import { rustCompilerBaseline } from '../src/compiler-baseline.js';
 import { applyCompilerBaseline, clearCompilerBaseline } from './compiler-baseline-view.js';
+import { mountCompilerToast } from './compiler-toast.js';
+import { visibleMethodName } from './method-filter.js';
 import { initStudio } from './studio.js';
 import { mountPanelDrawer } from './panel-drawer.js';
 import { initAI } from './ai-studio.js';
@@ -41,6 +44,7 @@ import {requestOpenDisplay} from './second-display.js';
 import { clearLiveInsight, renderLiveInsight } from './live-insight.js';
 import {renderRubyErrorCard} from './ruby-error-card.js';
 import {openDocReader} from './doc-reader.js';
+import {methodGuide} from './method-guides.js';
 import {renderNextMoveCard} from './error-guidance.js';
 import {debugReport, renderDebugLadder} from './debug-ladder.js';
 let traceRecorderPromise;
@@ -66,6 +70,23 @@ if(new URLSearchParams(location.search).get('from')==='blocks'){
   }
  }catch{}
 }
+let bookHandoff=null;
+const entryParams=new URLSearchParams(location.search);
+if(entryParams.get('from')==='book'){
+ const token=entryParams.get('bookHandoff');
+ try{
+  const draft=readBookHandoff(token);
+  if(draft && Object.hasOwn(content,draft.language) && typeof draft.code==='string'){
+   state.language=draft.language;state.code[draft.language]=draft.code;bookHandoff=draft;
+  }
+ }catch{}
+ // A handoff is one-shot. Drop the entry parameters so a reload edits the
+ // Playground workspace rather than silently restoring an older listing.
+ const clean=new URL(location.href);
+ clean.searchParams.delete('from');
+ clean.searchParams.delete('bookHandoff');
+ history.replaceState({},'',clean.pathname+clean.search+clean.hash);
+}
 let editor, worker, timer, ready=false, pending=false, booting=false, currentMethods=[], submittedCode="", completionId=0, playgroundStage=null, playgroundTraceVersion=0, methodDock=null;
 let liveRubyErrorPreview=false;
 let liveRunWantsOutput=false;
@@ -74,8 +95,9 @@ const runGuard = createRunGuard();
 let queuedRun = null;
 let activeRun = null;
 let runButtonLabel = '';
-let selectionId=0, selectedItems=null, selectedReceiver='', selectedType='', selectedOwners={}, selectedIsInferred=false, selectedMethodName='';
+let selectionId=0, selectedItems=null, selectedReceiver='', selectedType='', selectedOwners={}, selectedIsInferred=false, selectedMethodName='', acceptedCompletion=null, lastPreview=null, acceptedHold=null;
 let methodReaderTitle=null, methodReaderMeta=null, methodReaderEmpty=null, methodReaderBody=null, methodReaderBack=null, methodReaderPrev=null, methodReaderNext=null;
+let methodHoverPoint=null, suppressMethodPreview=false, suppressMethodScroll=false;
 let inferTimer, rustAbort;
 let activeProblem=null, editingProblemId=null, problemControl;
 let previewTimer, previewWorker, previewTimeout, explorationKey='', liveTraceToken=0;
@@ -94,6 +116,14 @@ $('#selected-clear').textContent='Clear';
 selectedPanel.insertBefore(selectedFilter,$('#selected-methods'));
 learningPanel.insertBefore(selectedPanel,learningDetail);
 selectedFilter.querySelector('#selected-search').addEventListener('input',()=>renderSelectedMethods());
+selectedFilter.querySelector('#selected-search').addEventListener('keydown',event=>{
+ if(event.key!=='ArrowDown')return;
+ const first=$('#selected-methods .selected-method');
+ if(!first)return;
+ event.preventDefault();
+ showMethodDetail(first.dataset.method,documentationFor(first.dataset.method,selectedType));
+ first.focus({preventScroll:true});
+});
 const previewPanel=document.createElement('section');
 previewPanel.className='panel live-preview';
 previewPanel.innerHTML='<div class="panel-bar"><div><span class="section-label">LIVE RESULT</span><p id="live-preview-status">Fresh run after you pause</p></div><label class="preview-toggle"><input id="live-preview-toggle" type="checkbox"> Auto-run</label></div><div class="live-preview-body"><div id="live-preview-insight" class="live-insight" hidden></div><div class="live-output-wrap"><span class="live-output-label">OUTPUT</span><pre id="live-preview-output" role="status">Enable auto-run to preview your code as you type.</pre><div id="live-preview-diagnostic" class="live-diagnostic" aria-live="polite" hidden></div></div></div><p class="live-note">Use p age on its own line to inspect a value. Simple Go probes preview locally. Compiled auto-runs use online services.</p>';
@@ -109,7 +139,6 @@ function mountInsightsInFlow(){
   const insights=document.querySelector('.editor-panel .insights-panel');
   if(insights && insights.parentElement!==editorArea) editorArea.append(insights);
 }
-$('.output-panel').before(previewPanel);
 const codeMap=document.createElement('section');codeMap.className='panel code-map';codeMap.setAttribute('aria-label','Code map');
 codeMap.innerHTML='<div class="code-map-head"><div><span class="section-label">CODE MAP</span><p>Click a variable to explore methods or use ↗ to select its assignment. Types are inferred.</p></div><span class="code-map-badge">LIVE</span></div><div class="code-map-body"><div><span class="selected-caption">VARIABLES</span><div id="code-map-vars" class="code-map-chips"></div></div><div><span class="selected-caption">EXPRESSION PATH</span><div id="code-map-path" class="code-map-chips"></div></div></div>';
 const editorArea=document.createElement('div');editorArea.className='editor-area';$('.editor-panel').before(editorArea);editorArea.append(codeMap,$('.editor-panel'));
@@ -119,8 +148,13 @@ const methodRail=document.createElement('section');methodRail.className='method-
 // stack them as one rail. On the wide layout display:contents lets the same
 // panels sit in their three separate desktop columns.
 const executionRail=document.createElement('div');executionRail.className='execution-rail';
+const visualizerRail=document.createElement('div');visualizerRail.className='playground-visualizer';
 const outputPanel=$('.output-panel');
-if(outputPanel){editorArea.append(executionRail);executionRail.append(outputPanel,methodRail,previewPanel)}
+if(outputPanel){
+  editorArea.append(executionRail);
+  visualizerRail.append(previewPanel,outputPanel);
+  executionRail.append(methodRail,visualizerRail);
+}
 mountResultLinks($('.editor-panel'),$('#live-preview-output'),$('#output'));
 const alignSidePanels = () => {
   const gap = parseFloat(getComputedStyle(editorArea.parentElement).rowGap) || 0;
@@ -133,6 +167,7 @@ layoutObserver.observe(previewPanel);
 layoutObserver.observe(document.querySelector('.editor-panel'));
 alignSidePanels();
 const outputView = $('#output');
+const compilerToast = mountCompilerToast({onGoToLine:goToErrorLine,onShowDetails:showLatestCompilerOutput});
 function mirrorAutoRunOutput(text){
  if(!$('#live-preview-toggle')?.checked) return;
  const runOutput=$('#output');
@@ -196,10 +231,13 @@ function updateCodeMap(){
 // chain (for example `word.chars.tally`) cannot linger over new variables.
 function syncExpressionPath(){
   if(!editor)return;
+  // Completion owns the path while its list is open: it can show the
+  // highlighted method before the source contains the full name.
+  if(document.querySelector('.code-completions')?.hidden===false)return;
   const map=$('#code-map-path');if(!map)return;
   const source=editor.getValue(),caret=editor.getCaret(),language=state.language;
   const inferred=inferCurrent(source,caret,language);
-  if(inferred?.label){renderParents(selectionContext(inferred.known||inferred.label));return}
+  if(inferred?.label){const receiver=String(inferred.label).split('=')[0].trim();renderParents(selectionContext(receiver)||{receiver,chain:[]});return}
   const vars=inferVariables(source,caret,language);
   const last=[...vars.keys()].at(-1);
   if(last){renderParents(selectionContext(last));return}
@@ -310,6 +348,48 @@ const METHOD_SNIPPETS=Object.freeze({
  sort:'[3, 1, 2].sort()\n// [1, 2, 3]',
  length:'"hello".length\n// 5'
 });
+const RUBY_BLOCK_METHODS=new Set(['all?','any?','none?','one?','each','each_with_index','each_with_object','map','collect','select','filter','reject','find','detect','count','sum','min_by','max_by','sort_by','group_by','partition','take_while','drop_while','flat_map','reduce','inject']);
+const BOOLEAN_METHODS=new Set(['all?','any?','none?','one?','include?','empty?','eql?','equal?','nil?','is_a?','kind_of?','instance_of?','match?','between?','start_with?','end_with?','casecmp?','valid_encoding?','ascii_only?','frozen?','respond_to?']);
+const RUBY_SNIPPETS=Object.freeze({
+ take:'[1, 2, 3].take(2)\n# => [1, 2]',
+ drop:'[1, 2, 3].drop(1)\n# => [2, 3]',
+ first:'[1, 2, 3].first\n# => 1',
+ last:'[1, 2, 3].last\n# => 3',
+ 'include?':'[1, 2, 3].include?(2)\n# => true',
+ index:'[1, 2, 3].index(2)\n# => 1',
+ join:'["red", "blue"].join(" / ")\n# => "red / blue"',
+ sort:'[3, 1, 2].sort\n# => [1, 2, 3]',
+ reverse:'[1, 2, 3].reverse\n# => [3, 2, 1]',
+ compact:'[1, nil, 2].compact\n# => [1, 2]',
+ uniq:'[1, 2, 1].uniq\n# => [1, 2]',
+ 'empty?':'[].empty?\n# => true',
+ push:'list = [1]\nlist.push(2)\n# => [1, 2]',
+ pop:'[1, 2].pop\n# => 2',
+ shift:'[1, 2].shift\n# => 1',
+ unshift:'[2].unshift(1)\n# => [1, 2]',
+ append:'[1, 2].append(3)\n# => [1, 2, 3]',
+ concat:'[1, 2].concat([3, 4])\n# => [1, 2, 3, 4]',
+ delete:'[1, 2, 1].delete(1)\n# => 1',
+ delete_at:'[1, 2, 3].delete_at(1)\n# => 2',
+ prepend:'[2, 3].prepend(1)\n# => [1, 2, 3]',
+ insert:'[1, 3].insert(1, 2)\n# => [1, 2, 3]',
+ length:'"hello".length\n# => 5',
+ size:'"hello".size\n# => 5'
+});
+function methodExample(language,type,name,info,guide){
+  if(info.example)return info.example;
+  if(guide?.example)return guide.example;
+  if(language==='ruby'){
+   if(RUBY_SNIPPETS[name])return RUBY_SNIPPETS[name];
+   if(!RUBY_BLOCK_METHODS.has(name))return '';
+   const literal=type==='Hash'?'{a: 1, b: 2}':type==='String'?'"hello"':'[1, 2, 3]';
+   if(name==='each_with_object')return `${literal}.each_with_object({}) { |item, memo| memo[item] = true }`;
+   if(name==='each_with_index')return `${literal}.each_with_index { |item, index| p [item, index] }`;
+   if(name==='reduce'||name==='inject')return `${literal}.reduce(0) { |sum, item| sum + item }`;
+   return `${literal}.${name} { |item| item }`;
+  }
+  return language==='javascript'?METHOD_SNIPPETS[name]||'':'';
+}
 function documentationFor(label,type){
  const doc=content[state.language].docs.find(d=>{
   const parts=d.name.split(/[.#]/), owner=parts[0], method=parts.at(-1).replace(/\(\)$/,'');
@@ -345,9 +425,12 @@ async function complete(context){
  // Prefix forms like Rust `Some(...)` replace the receiver, so only offer them
  // when there is no receiver to replace; otherwise they read as broken methods.
  const builtins=result.methods.length?local.filter(item=>item.replaceReceiver && !context.receiver):local;
- return [...builtins,...result.methods.filter(visibleMethod).map(label=>{
+ return [...builtins.filter(visibleMethod),...result.methods.filter(visibleMethod).map(label=>{
   const call=methodInsert(state.language,result.receiverType,label);
-  return {label,display:call?label+'()':label,insert:call?call.insert:label,cursorOffset:call?call.cursorOffset:undefined,detail:(inferred?.uncertain?'Tentative type · ':'')+(documentationFor(label,result.receiverType)?.description||'method'),explore:{context,result,inferred,language:state.language}};
+  const documentation=documentationFor(label,result.receiverType);
+  const owner=result.receiverType?`${result.receiverType}#${label}`:'';
+  const description=documentation?.description||'method';
+  return {label,display:call?label+'()':label,insert:call?call.insert:label,cursorOffset:call?call.cursorOffset:undefined,detail:[inferred?.uncertain?'Tentative type':'' , owner, description].filter(Boolean).join(' · '),explore:{context,result,inferred,language:state.language}};
  })];
 }
 function renderParents(context){
@@ -435,13 +518,57 @@ function keepMethodRowVisible(button){
 function previewCompletion(item){
  if(!item?.explore||item.explore.language!==state.language)return;
  clearTimeout(inferTimer);
- revealRailPane('methods');const {context,result,inferred}=item.explore;const key=JSON.stringify([state.language,context.receiver,context.chain,result.receiverType]);
- selectionId++;selectedIsInferred=false;selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||inferred?.type||'';
- selectedReceiver=context.receiver+context.chain.map(step=>step.startsWith('[')?step:'.'+step).join('');
- if(key!==explorationKey){explorationKey=key;selectedMethodName='';setMethodReaderOpen(false);$('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;$('#selected-message').textContent=`${selectedReceiver} · ${inferred?.uncertain?'Tentative · ':''}${selectedType} · ${selectedItems.length} methods`;$('#search').value='';$('#selected-search').value='';renderSelectedMethods();renderParents(context)}
- showMethodDetail(item.label,documentationFor(item.label,selectedType),false);
+ revealRailPane('methods');const {context,result,inferred}=item.explore;
+ const chain=item.label && !(context.chain||[]).includes(item.label)?[...(context.chain||[]),item.label]:(context.chain||[]);
+ const previewExpression=context.receiver+chain.map(step=>step.startsWith('[')?step:'.'+step).join('');
+ const previewType=inferContext(editor.getValue(),editor.getCaret(),state.language,context.receiver,chain)?.type||'';
+ const ownerType=result.receiverType||inferred?.type||'';
+ const methodIsBoolean=BOOLEAN_METHODS.has(item.label);
+ const receiverExpression=context.receiver+(context.chain||[]).map(step=>step.startsWith('[')?step:'.'+step).join('');
+ const shownType=previewType||ownerType;
+ // `word.chars.all?` returns a Boolean, but the method list still belongs to
+ // the Array receiver. Show that receiver as the header instead of claiming
+ // an Array result; the path chip carries `all? · Boolean`.
+ const shownExpression=methodIsBoolean?receiverExpression:(previewType?previewExpression:context.receiver);
+ const shownItems=previewType?memberMethods(state.language,previewType):result.methods;
+ const key=JSON.stringify([state.language,shownExpression,shownType]);
+ selectionId++;selectedIsInferred=false;selectedItems=shownItems;selectedOwners=result.owners||{};selectedType=shownType;
+ selectedReceiver=shownExpression;item.previewExpression=previewExpression;
+ if(key!==explorationKey){
+  explorationKey=key;selectedMethodName='';setMethodReaderOpen(false);$('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;$('#selected-message').textContent=`${selectedReceiver} · ${inferred?.uncertain?'Tentative · ':''}${selectedType} · ${selectedItems.length} methods`;$('#search').value='';$('#selected-search').value='';renderSelectedMethods();
+  // Show the highlighted method as the next transform in the path while the
+  // prefix is still being typed. The chip remains clickable and resolves the
+  // complete chain once the learner pauses.
+ }
+ const pathContext=item?.label && !(context.chain||[]).includes(item.label)?{...context,chain:[...(context.chain||[]),item.label]}:context;
+ lastPreview={context,result,inferred,ownerType};
+ renderParents(pathContext);
+ // A highlighted suggestion updates the selected row and path, but it must
+ // not replace the method list. The learner opens the reader with a click,
+ // tap or keyboard focus; the list stays visible while typing.
+ showMethodDetail(item.label,documentationFor(item.label,ownerType),false,ownerType);
 }
-function visibleMethod(name){return $('#show-operators').checked || (/^[A-Za-z]/.test(name) && !name.startsWith('__'))}
+function restorePreviewParent(){
+ const preview=lastPreview;
+ lastPreview=null;
+ if(!preview)return;
+ const {context,result,inferred}=preview;
+ const parentExpression=context.receiver+(context.chain||[]).map(step=>step.startsWith('[')?step:'.'+step).join('');
+ const parentType=result.receiverType||inferred?.type||'';
+ selectionId++;
+ selectedIsInferred=false;selectedMethodName='';selectedReceiver=parentExpression;selectedType=parentType;
+ selectedItems=result.methods||[];selectedOwners=result.owners||{};explorationKey='';
+ setMethodReaderOpen(false);
+ $('#selected-panel').hidden=false;$('#reference-list').hidden=false;
+ $('#selected-expression').textContent=parentExpression;
+ $('#selected-message').textContent=`${parentExpression} · ${parentType} · ${selectedItems.length} methods`;
+ $('#selected-detail').hidden=true;
+ renderParents(context);
+ renderSelectedMethods();
+}
+function visibleMethod(name){
+ return visibleMethodName(name, $('#show-operators').checked);
+}
 function queueInference(value,caret){
  clearTimeout(inferTimer);const language=state.language;
  inferTimer=setTimeout(async()=>{
@@ -450,8 +577,24 @@ function queueInference(value,caret){
   // cancel the inspection that selection just started.
   const range=editor?.getSelectionRange();
   if(range && range.start!==range.end)return;
+  // A visible completion list is actively driving the explorer through
+  // previewCompletion; passive inference must not replace its method path
+  // with the bare receiver a moment later.
+  if(document.querySelector('.code-completions')?.hidden===false)return;
   const inferred=inferCurrent(value,caret,language);
+  const receiver=inferred?.label?String(inferred.label).split('=')[0].trim():'';
+  const heldAccept=acceptedHold && performance.now()<acceptedHold.until;
+  const acceptedExpression=acceptedCompletion?.previewExpression || (heldAccept?acceptedHold.expression:'');
+  const acceptedText=value.slice(0,caret).trimEnd();
+  // JavaScript and Python insert `method()` while Ruby inserts `method`.
+  // Both forms should keep the accepted method open. The short hold also
+  // covers a pending inference from the keystroke that opened the list.
+  const keepAccepted=!!acceptedExpression && (acceptedText.endsWith(acceptedExpression)||acceptedText.endsWith(acceptedExpression+'()')||acceptedText.endsWith(acceptedExpression+'('));
+  const acceptedName=keepAccepted?(acceptedCompletion?.label || (heldAccept?acceptedHold.label:'')):'';
+  if(acceptedHold && !heldAccept)acceptedHold=null;
+  acceptedCompletion=null;
   if(!inferred || inferred.unknown){
+   selectedMethodName='';setMethodReaderOpen(false);
    if(selectedIsInferred){
     selectedReceiver='';selectedItems=[];
     $('#selected-message').textContent='No type can be determined here yet.';
@@ -466,20 +609,29 @@ function queueInference(value,caret){
   if(id!==selectionId || language!==state.language)return;
   if(!result.methods.length){
    if(selectedIsInferred){
-    selectedReceiver=inferred.label;selectedItems=[];selectedType=result.receiverType||inferred.type;
+    selectedReceiver=receiver;selectedItems=[];selectedType=result.receiverType||inferred.type;
+    if(!keepAccepted){selectedMethodName='';setMethodReaderOpen(false);}
     $('#selected-expression').textContent=selectedReceiver;
-    $('#selected-message').textContent=`${inferred.label} · ${selectedType} · No methods found`;
+    $('#selected-message').textContent=`${receiver} · ${selectedType} · No methods found`;
     $('#selected-methods').replaceChildren();$('#selected-detail').hidden=true;
-    renderParents(selectionContext(inferred.known||''));
+    renderParents(selectionContext(receiver)||{receiver,chain:[]});
    }
    return;
   }
-  selectedIsInferred=true;selectedReceiver=inferred.label;selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||inferred.type;
-  renderParents(selectionContext(inferred.known||''));
+  selectedIsInferred=true;selectedReceiver=receiver;selectedItems=result.methods;selectedOwners=result.owners||{};selectedType=result.receiverType||inferred.type;
+  if(!keepAccepted){selectedMethodName='';setMethodReaderOpen(false);}
+  renderParents(selectionContext(receiver)||{receiver,chain:[]});
   $('#selected-panel').hidden=false;$('#reference-list').hidden=false;$('#selected-expression').textContent=selectedReceiver;
-  $('#selected-detail').hidden=true;$('#search').value='';$('#selected-search').value='';
+  if(!keepAccepted)$('#selected-detail').hidden=true;
+  $('#search').value='';$('#selected-search').value='';
   $('#selected-message').textContent=`${inferred.uncertain?'Tentative':'Inferred'} ${selectedReceiver} · ${selectedType} · ${selectedItems.length} methods`;
   renderSelectedMethods();markMethodsUpdated();
+  // An accepted call-style insertion (`word.charAt()`) moves the caret inside
+  // the parentheses. Re-open the accepted method after the inference pass so
+  // JavaScript and Python behave exactly like Ruby's `word.chars`.
+  if(acceptedName && (!selectedMethodName || selectedMethodName===acceptedName)){
+   showMethodDetail(acceptedName,documentationFor(acceptedName,selectedType),true,selectedType);
+  }
  },220);
 }
 async function inspectSelection(value,parent=null,overrideType=null){
@@ -514,19 +666,72 @@ async function inspectSelection(value,parent=null,overrideType=null){
  renderSelectedMethods();
  if(parent && selectedItems.includes(value))showMethodDetail(value,documentationFor(value,selectedType));
 }
+function methodReaderIsOpen(){
+ const reader=methodReaderBody?.closest('.method-reader');
+ return !!reader&&!reader.hidden;
+}
+function previewMethodRow(button){
+ if(!button||suppressMethodPreview)return;
+ const name=button.dataset.method;
+ if(name===selectedMethodName&&methodReaderIsOpen())return;
+ suppressMethodScroll=true;
+ // Hover and arrow previews update the row and the path. The reader opens
+ // only on a click, tap or explicit filter action; on the smaller split the
+ // reader would otherwise replace the list the learner is navigating.
+ try{showMethodDetail(name,documentationFor(name,selectedType),innerWidth>=1200)}
+ finally{suppressMethodScroll=false}
+}
+function shortMethodSummary(text){
+ const clean=String(text||'').replace(/\s+/g,' ').trim();
+ if(!clean)return '';
+ const sentence=clean.match(/^.*?[.!?](?=\s|$)/)?.[0]||clean;
+ return sentence.length>47?sentence.slice(0,44).trimEnd()+'…':sentence;
+}
+function isGenericMethodSummary(text){
+ const clean=String(text||'').trim();
+ return /^Performs the .+ operation on this /i.test(clean)||/^Performs the [A-Za-z_]\w*[!?]?\.?$/i.test(clean)||/^Returns the .+ form of this /i.test(clean);
+}
 function renderSelectedMethods(){
- const list=$('#selected-methods');list.replaceChildren();const query=$('#selected-search').value.trim().toLowerCase();
+ const list=$('#selected-methods');list.replaceChildren();methodHoverPoint=null;list.onpointerleave=()=>{methodHoverPoint=null};const query=$('#selected-search').value.trim().toLowerCase();
  const placeholder=$('#method-list-empty');if(placeholder)placeholder.hidden=true;
  const matches=(selectedItems||[]).filter(name=>name.toLowerCase().includes(query) && (visibleMethod(name)||!!query)).sort((a,b)=>Number(!/^[A-Za-z]/.test(a))-Number(!/^[A-Za-z]/.test(b))||a.localeCompare(b));
  if(!matches.length){const p=document.createElement('p');p.className='selected-empty';p.textContent=query?'No matching methods.':'No methods to show yet.';list.append(p);return}
    if((state.language==='ruby'||state.language==='python') && matches.length) hydrateSelectedMethodDescriptions();
   for(const name of matches){
-  const button=document.createElement('button');button.type='button';button.className='selected-method';button.dataset.method=name;button.textContent=name;
+  const button=document.createElement('button');button.type='button';button.className='selected-method';button.dataset.method=name;
+  const label=document.createElement('span');label.className='selected-method-name';label.textContent=name;label.title=name;button.append(label);
   const doc=documentationFor(name,selectedType);
   const info=methodInfo(state.language,selectedType,name,doc,selectedOwners[name]);
-  const desc=document.createElement('small');desc.className='selected-method-description';desc.textContent=info.description;button.append(desc);
-  const active=name===selectedMethodName;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));button.onclick=()=>showMethodDetail(name,doc);button.onfocus=()=>showMethodDetail(name,doc,false);button.onkeydown=event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const buttons=[...list.querySelectorAll('button')],i=buttons.indexOf(button),next=buttons[(i+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length];next.focus()}};list.append(button)
+  const fullSummary=info.description||info.signature||'';
+  const summary=shortMethodSummary(fullSummary);
+  const desc=document.createElement('small');desc.className='selected-method-description';desc.textContent=summary;if(fullSummary)desc.title=fullSummary;button.append(desc);
+  const active=name===selectedMethodName;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));button.tabIndex=active?0:-1;button.onclick=()=>showMethodDetail(name,doc);
+  // Hovering the table is a preview, not an insert. It updates the same reader
+  // as the autocomplete highlight, so mouse and arrow exploration stay in
+  // sync. Touch waits for the tap, and narrow layouts keep the list visible.
+  button.onpointerenter=event=>{
+   if(event.pointerType==='touch'||innerWidth<760)return;
+   if(methodHoverPoint&&Math.hypot(event.clientX-methodHoverPoint.x,event.clientY-methodHoverPoint.y)<3)return;
+   methodHoverPoint={x:event.clientX,y:event.clientY};
+   previewMethodRow(button);
+  };
+  button.onpointerdown=()=>{methodHoverPoint=null};
+  button.onfocus=()=>{if(innerWidth>=760&&button.matches(':focus-visible'))previewMethodRow(button)};
+  button.onkeydown=event=>{
+   if(!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+   const buttons=[...list.querySelectorAll('button.selected-method')];
+   if(!buttons.length)return;
+   if(event.key==='ArrowLeft'||event.key==='ArrowRight')return;
+   event.preventDefault();
+   const i=buttons.indexOf(button);
+   const step=event.key==='ArrowDown'?1:event.key==='ArrowUp'?-1:0;
+   const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(i+step+buttons.length)%buttons.length;
+   previewMethodRow(buttons[next]);
+   buttons[next]?.focus({preventScroll:true});
+  };list.append(button)
  }
+ const first=list.querySelector('button.selected-method');
+ if(first&&!list.querySelector('button.selected-method[tabindex="0"]'))first.tabIndex=0;
  if(selectedMethodName)setTimeout(()=>keepMethodRowVisible(list.querySelector('.selected-method.is-active')),0);
 }
 /* Keep documentation in its own window instead of a modal that covers the
@@ -625,7 +830,6 @@ async function hydrateSelectedMethodDescriptions(){
    const message=$('#selected-message'), visible=selectedItems.filter(visibleMethod).length;
    if(message)message.textContent=`${selectedIsInferred?'Inferred · ':''}${selectedReceiver?selectedReceiver+' · ':''}${type} · ${visible} methods`;
    renderSelectedMethods();
-   return;
   }
  }
  for(const button of $('#selected-methods').querySelectorAll('.selected-method')){
@@ -640,24 +844,52 @@ async function hydrateSelectedMethodDescriptions(){
   }
   if(!description)continue;
   const small=button.querySelector('.selected-method-description');
-  if(small)small.textContent=language==='python'?pythonDescription(description):String(description).split('\n')[0];
+  if(!small)continue;
+  const current=small.textContent.trim();
+  if(current&&!isGenericMethodSummary(current))continue;
+  const official=language==='python'?pythonDescription(description):String(description).split('\n')[0];
+  small.textContent=shortMethodSummary(official);
+  if(official)small.title=official;
  }
 }
+function placeParentPath(open){
+ const path=$('#parent-path');
+ if(!path)return;
+ const inReader=path.parentElement?.classList?.contains('method-reader');
+ // On a phone the reading pane owns the rail, so keep the expression path
+ // with the method. On wider layouts it belongs above the list, even while
+ // a method is open.
+ if(open && innerWidth<=759 && !inReader)methodReaderBody?.before(path);
+ else if((!open || innerWidth>759) && inReader)$('#method-pane-methods .learning-panel')?.prepend(path);
+}
 function setMethodReaderOpen(open){
+ // Accepting a completion must not be undone by a stale inference or a
+ // completion request that was already in flight. Keep the accepted reader
+ // open for a short hand-off window; the learner's Back click still works
+ // after it, and any later edit is free to close it normally.
+ if(!open && acceptedHold && performance.now()<acceptedHold.until)return;
+ if(!open)methodHoverPoint=null;
  const reader=methodReaderBody?.closest('.method-reader');
  if(reader)reader.hidden=!open;
  $('#method-rail')?.classList.toggle('is-reading',open);
+ placeParentPath(open);
 }
+window.addEventListener('resize',()=>{
+ const reader=methodReaderBody?.closest('.method-reader');
+ if(reader)placeParentPath(!reader.hidden);
+});
 function closeMethodReader(){
  setMethodReaderOpen(false);
+ suppressMethodPreview=true;
  setTimeout(()=>{
   const active=$('#selected-methods .is-active');
   if(active){keepMethodRowVisible(active);active.focus({preventScroll:true})}
   else $('#selected-search')?.focus({preventScroll:true});
   methodDock?.show('methods');
+  suppressMethodPreview=false;
  },0);
 }
-function showMethodDetail(name,doc,scroll=true){
+function showMethodDetail(name,doc,scroll=true,methodType=selectedType){
  selectedMethodName=name;
  revealRailPane('methods');
  const detail=$('#selected-detail');detail.replaceChildren();detail.hidden=false;
@@ -666,33 +898,55 @@ function showMethodDetail(name,doc,scroll=true){
  $('#selected-panel').hidden=false;
  if(!$('#selected-expression').textContent.trim()){$('#selected-expression').textContent=selectedType?`${selectedType}#${name}`:name;$('#selected-message').textContent='Quick reference';}
  const methodButtons=[...$('#selected-methods').querySelectorAll('button')];
- for(const button of methodButtons){const active=button.dataset.method===name;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active))}
+ for(const button of methodButtons){const active=button.dataset.method===name;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));button.tabIndex=active?0:-1}
  const activeButton=methodButtons.find(button=>button.dataset.method===name);
+ if(!methodButtons.some(button=>button.tabIndex===0)){const first=methodButtons[0];if(first)first.tabIndex=0}
  if(scroll)setMethodReaderOpen(true);
  // The reader changes the dock height. Wait for that layout before keeping
  // the clicked or highlighted row inside the pane; scrolling the pane avoids
  // moving the whole page away from the editor.
- setTimeout(()=>keepMethodRowVisible(activeButton),0);
- const info=methodInfo(state.language,selectedType,name,doc,selectedOwners[name]);
+ if(!suppressMethodScroll)setTimeout(()=>keepMethodRowVisible(activeButton),0);
+ const methodReceiver=selectedReceiver.endsWith('.'+name)?selectedReceiver.slice(0,-(name.length+1)):selectedReceiver;
+ const info=methodInfo(state.language,methodType,name,doc,selectedOwners[name]);
  const methods=(selectedItems||[]).filter(visibleMethod).sort((a,b)=>a.localeCompare(b));
  const index=methods.indexOf(name);
  if(methodReaderPrev){methodReaderPrev.disabled=index<=0;methodReaderPrev.onclick=index>0?()=>showMethodDetail(methods[index-1],documentationFor(methods[index-1],selectedType)):null}
  if(methodReaderNext){methodReaderNext.disabled=index<0||index>=methods.length-1;methodReaderNext.onclick=index>=0&&index<methods.length-1?()=>showMethodDetail(methods[index+1],documentationFor(methods[index+1],selectedType)):null}
- const docsTitle=doc?.name||(selectedType?`${selectedType}#${name}`:name);
+ const docsTitle=doc?.name||(methodType?`${methodType}#${name}`:name);
+ // Keep the selected method visible in the typed path even while the source
+ // still ends in the prefix (`word.ch`). The chip is the next transform, not
+ // just a label: clicking it inspects the complete chain.
+ const pathParts=(methodReceiver||'').split('.').filter(Boolean);
+ if(pathParts.length){
+  const resultType=inferContext(editor.getValue(),editor.getCaret(),state.language,pathParts[0],[...pathParts.slice(1),name])?.type||'';
+  const booleanReturn=BOOLEAN_METHODS.has(name)||/\b(?:true|false|boolean)\b/i.test([info.returns,info.signature,doc?.signature].filter(Boolean).join(' '));
+  const chipType=booleanReturn?'Boolean':resultType;
+  const chipText=name+(chipType?' · '+chipType:'');
+  for(const target of [$('#parent-path'),$('#code-map-path')]){
+   if(!target)continue;
+   const last=target.querySelector('button:last-of-type');
+   if(last?.dataset.method===name || last?.textContent?.split(' · ')[0]===name){
+    if(chipType&&last){last.textContent=chipText;last.dataset.type=chipType;}
+    continue;
+   }
+   target.querySelectorAll('button[data-method]').forEach(button=>button.remove());
+   const chip=document.createElement('button');chip.type='button';chip.className='map-chip';chip.dataset.method=name;chip.dataset.type=chipType;chip.textContent=chipText;chip.title='Inspect '+methodReceiver+'.'+name;
+   chip.onclick=()=>inspectSelection(methodReceiver+'.'+name);target.append(chip);
+  }
+ }
  if(methodReaderTitle)methodReaderTitle.textContent=docsTitle;
- if(methodReaderMeta)methodReaderMeta.textContent=[selectedType,info.returns?`returns ${info.returns}`:''].filter(Boolean).join(' · ');
+ if(methodReaderMeta)methodReaderMeta.textContent=[methodType,info.returns?`returns ${info.returns}`:''].filter(Boolean).join(' · ');
  if(methodReaderEmpty)methodReaderEmpty.hidden=true;
  const signature=document.createElement('code');signature.className='method-signature';signature.textContent=info.signature||'';signature.hidden=!signature.textContent;
- detail.append(signature);
- const previewParts=(selectedReceiver || '').split('.');
+ const kicker=document.createElement('span');kicker.className='method-kicker';kicker.textContent='METHOD';
+ detail.append(kicker,signature);
+ const previewParts=(methodReceiver || '').split('.');
  const previewValue=previewText(methodPreview({source:editor.getValue(),caret:editor.getCaret(),language:state.language,receiver:previewParts[0],chain:previewParts.slice(1),method:name,observed:editor.getObservedValues?.()}));
- // A "preview needs a literal" notice is setup noise, not documentation.
- if(previewValue && !/^Preview needs\b/.test(previewValue)){const preview=document.createElement('pre');preview.className='method-value-preview';preview.textContent=previewValue;detail.append(preview)}
  const text=document.createElement('p');text.className='method-description';text.textContent=info.description||'';text.hidden=!text.textContent;
  detail.append(text);
- const selectedLanguage=state.language,selectedOwner=selectedOwners[name],selectedReceiverType=selectedType;
+ const selectedLanguage=state.language,selectedOwner=selectedOwners[name],selectedReceiverType=methodType;
  officialGuide(selectedLanguage,selectedReceiverType,name,selectedOwner).then(reference=>{
-  if(!reference || !signature.isConnected || state.language!==selectedLanguage || selectedType!==selectedReceiverType)return;
+  if(!reference || !signature.isConnected || state.language!==selectedLanguage || selectedMethodName!==name)return;
   if(reference.signature){signature.textContent=reference.signature;signature.hidden=false;}
   if(reference.description){text.textContent=reference.description;text.hidden=false;}
   if(methodReaderMeta){
@@ -701,16 +955,19 @@ function showMethodDetail(name,doc,scroll=true){
   }
  });
  if(selectedLanguage==='python')pythonDocs(selectedReceiverType).then(docs=>{
-  if(text.isConnected && state.language===selectedLanguage && selectedType===selectedReceiverType && docs[name]){
+  if(text.isConnected && state.language===selectedLanguage && selectedMethodName===name && docs[name]){
    text.textContent=pythonDescription(docs[name]);text.hidden=false;
   }
  }).catch(()=>{});
- const exampleText=info.example||METHOD_SNIPPETS[name]||'';
+ const exampleText=methodExample(state.language,methodType,name,info,methodGuide(state.language,name,doc));
  if(exampleText){const example=document.createElement('pre');example.className='method-example';example.setAttribute('aria-label','Example for '+name);example.textContent=exampleText;detail.append(example)}
+ // Learning material comes first; the transformed value follows as the payoff.
+ // On a short phone reader this keeps the description and example visible.
+ if(previewValue && !/^Preview needs\b/.test(previewValue)){const preview=document.createElement('pre');preview.className='method-value-preview';preview.textContent=previewValue;detail.append(preview)}
  const actions=document.createElement('div');actions.className='method-reader-actions';
  if(doc){const use=document.createElement('button');use.className='text-button method-use';use.type='button';use.textContent='Use example';use.onclick=()=>{editor.setValue(doc.insert);state.code[state.language]=doc.insert;save();editor.focus()};actions.append(use)}
- const docsUrl=documentationUrl(state.language,selectedType,name,selectedOwners[name]||doc?.name?.split('#')[0]);
- if(docsUrl){const docs=document.createElement('button');docs.type='button';docs.className='method-docs-link';docs.textContent='Open docs';docs.onclick=()=>openDocReader({title:docsTitle,subtitle:[selectedLanguage,selectedReceiverType].filter(Boolean).join(' · '),url:docsUrl,signature:info.signature||'',summary:info.description||'',example:exampleText,source:info.source||'Official documentation'});actions.append(docs)}
+ const docsUrl=documentationUrl(state.language,methodType,name,selectedOwners[name]||doc?.name?.split('#')[0]);
+ if(docsUrl){const docs=document.createElement('button');docs.type='button';docs.className='method-docs-link';docs.textContent='Read here';docs.onclick=()=>openDocReader({title:docsTitle,subtitle:[selectedLanguage,selectedReceiverType].filter(Boolean).join(' · '),url:docsUrl,signature:info.signature||'',summary:info.description||'',example:exampleText,source:info.source||'Official documentation'});actions.append(docs)}
  if(actions.children.length)detail.append(actions);
  if(scroll && methodDock)methodDock.show('methods');
  if(scroll && methodReaderBody){
@@ -718,6 +975,12 @@ function showMethodDetail(name,doc,scroll=true){
   // the selected method instead of scrolling the whole page.
   methodReaderBody.scrollTop=0;
  }
+}
+function showLatestCompilerOutput(){
+  revealRailPane('run');
+  playgroundStage?.showOutput?.({reveal:false});
+  const pane=outputView.closest('.output-panel') || outputView;
+  pane.scrollIntoView?.({block:'nearest',behavior:'smooth'});
 }
 function status(text){$('#output-status').textContent='/ '+text}
 function goToErrorLine(line){
@@ -807,6 +1070,11 @@ function markRunError(result,code){
   else {
     const baseline=rustCompilerBaseline(result,result.language||state.language);
     if(baseline?.line)editor.showErrorLine?.(baseline.line);
+    else {
+      const issue=(result.diagnostics||[]).find(item=>item?.severity==='error'&&Number.isInteger(item.line))
+        || (result.official?.issues||[]).find(item=>item?.severity==='error'&&Number.isInteger(item.line));
+      if(issue?.line)editor.showErrorLine?.(issue.line);
+    }
   }
 }
 // The Playground owns the page's bundled editor module. Exposing its factory
@@ -814,7 +1082,7 @@ function markRunError(result,code){
 window.codefieldEditors = {createEditor, activeEditor: findActiveEditor};
 
 function uniqueTextParts(values){const seen=new Set();return values.filter(value=>{if(!value||seen.has(value))return false;seen.add(value);return true})}
-function appendEntry(code,result){
+function appendEntry(code,result,announce=true){
   // A history card belongs to the saved run, not whichever code is currently
   // in the editor. Open that run before revealing a line or starting strict
   // review, otherwise an old entry can inspect a newer program.
@@ -856,6 +1124,9 @@ function appendEntry(code,result){
   div.append(submitted);
   div.dataset.resultSummary=rubyError?('Line '+(rubyError.line||'?')+': '+rubyError.message):baseline?baseline.headline:(result.ok?(shown?'⇒ '+shown:''):(result.error||''));
   markRunError(result,code);
+  // History rebuilds are silent; a fresh run gets one compact compiler toast.
+  // The full compiler text remains in the output card below.
+  if(announce)compilerToast.show(result,{language:result.language||state.language,code,currentCode:editor?.getValue()});
   const atEnd = followOutput;
   outputView.append(div);
   if (atEnd) {
@@ -1235,7 +1506,7 @@ function timeoutRun(id){
  status('TIMEOUT');$('#execution-note').textContent='Execution stopped after 10 seconds. The runtime was reset; press Run to start a fresh session.';
  if(playgroundStage?.isRunning())playgroundStage.fail('Execution timed out');
 }
-function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();clearLiveRubyError();playgroundStage?.reset();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;selectedMethodName='';if(methodReaderTitle)methodReaderTitle.textContent='Method details';if(methodReaderMeta)methodReaderMeta.textContent='';if(methodReaderEmpty)methodReaderEmpty.hidden=false;setMethodReaderOpen(false);$('#method-list-empty').hidden=false;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,surface:'playground',playground:true,ctrlEnter:'run',value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onSelection:inspectSelection,onSetValue:()=>{problemControl?.onEdit();clearLiveRubyError();editor?.clearErrorLine?.();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:autoIndentEnabled(),formatOnEnter:formatOnEnterEnabled(),onChange:(value,info)=>{problemControl?.onEdit();editor?.clearErrorLine?.();state.code[state.language]=value;save();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});mountRunAtlasAfterEditor();mountInsightsInFlow();playgroundStage?.attach?.();refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · local rustc when available':language==='elixir'?'Elixir · execution unavailable':['c','cpp','go'].includes(language)?data.filename+' · local compiler when available':data.filename+' · run sends code to Compiler Explorer';$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#selected-search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result);showReference();save();setTimeout(()=>{if(latestCompilerFailure(language))revealCompilerOutput();},0);
+function selectLanguage(language){if(language!==state.language){if(['rust','c','cpp','csharp','java','crystal','go','elixir'].includes(language))$('#live-preview-toggle').checked=false;else{try{$('#live-preview-toggle').checked=localStorage.getItem('codefield.playground.autorun')!=='0'}catch{$('#live-preview-toggle').checked=true}}}activeProblem=null;stop();stopLivePreview();clearLiveRubyError();playgroundStage?.reset();explorationKey='';selectedItems=null;$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-detail').hidden=true;selectedMethodName='';if(methodReaderTitle)methodReaderTitle.textContent='Method details';if(methodReaderMeta)methodReaderMeta.textContent='';if(methodReaderEmpty)methodReaderEmpty.hidden=false;setMethodReaderOpen(false);$('#method-list-empty').hidden=false;$('#parent-path').replaceChildren();state.language=language;problemControl?.onLanguageChange();const data=content[language];if(editor)editor.destroy();editor=createEditor('#editor',{language,surface:'playground',playground:true,ctrlEnter:'run',value:typeof state.code[language]==='string'?state.code[language]:data.starter,label:`${language} code editor`,tokenize:tokenizers[language],complete,onCompletionHighlight:previewCompletion,onCompletionAccept:item=>{acceptedCompletion=item||null;acceptedHold=item?{label:item.label,expression:item.previewExpression,until:performance.now()+1200}:null;lastPreview=null;},onCompletionClose:({accepted,reason}={})=>{if(!accepted && reason==='escape')restorePreviewParent();},onSelection:inspectSelection,onEscape:()=>restorePreviewParent(),onSetValue:()=>{problemControl?.onEdit();clearLiveRubyError();editor?.clearErrorLine?.();refreshRustWrapper();updateCodeMap();queueLivePreview();},autoIndent:autoIndentEnabled(),formatOnEnter:formatOnEnterEnabled(),onChange:(value,info)=>{problemControl?.onEdit();editor?.clearErrorLine?.();state.code[state.language]=value;save();refreshRustWrapper();updateCodeMap();queueInference(value,info.caret);queueLivePreview();}});mountRunAtlasAfterEditor();mountInsightsInFlow();playgroundStage?.attach?.();refreshRustWrapper();updateCodeMap();$('#language').value=language;$('#file-name').textContent=data.filename;$('#editor-hint').textContent=language==='ruby'?'Ruby · persistent session':language==='python'?'Python · browser worker':language==='javascript'?'JavaScript · persistent worker':language==='rust'?'Rust · local rustc when available':language==='elixir'?'Elixir · execution unavailable':['c','cpp','go'].includes(language)?data.filename+' · local compiler when available':data.filename+' · run sends code to Compiler Explorer';$('#challenge-title').textContent=data.exercise.title;$('#challenge-text').textContent=data.exercise.text;$('#hint-text').textContent=data.exercise.hint;$('#hint-text').hidden=true;$('#hint').textContent='Show hint';$('#search').value='';$('#selected-search').value='';$('#inspection').hidden=true;$('#output').replaceChildren();for(const item of state.history.filter(h=>h.language===language))appendEntry(item.code,item.result,false);showReference();save();setTimeout(()=>{if(latestCompilerFailure(language))revealCompilerOutput();},0);
  const previewHint=probePreview(editor.getValue());
  const previewOutput=$('#live-preview-output');
  if(previewOutput)previewOutput.textContent=previewHint||($('#live-preview-toggle').checked?'Press Run or start typing to preview.':'Auto-run is off');
@@ -1244,6 +1515,7 @@ function selectLanguage(language){if(language!==state.language){if(['rust','c','
  $('#execution-note').textContent='Runtime starts on your first Run or edit.';
 }
 $('#language').onchange=e=>selectLanguage(e.target.value);$('#search').oninput=showReference;$('#method-search').oninput=renderMethods;
+$('#show-operators').onchange=()=>{renderSelectedMethods();editor?.focus?.()};
 $('#selected-clear').onclick=()=>{selectionId++;selectedItems=null;selectedReceiver='';selectedType='';selectedMethodName='';$('#selected-panel').hidden=true;$('#reference-list').hidden=false;$('#selected-expression').textContent='';$('#selected-message').textContent='';$('#search').value='';$('#selected-search').value='';$('#method-list-empty').hidden=false;setMethodReaderOpen(false);showReference()};
 $('#starter').onclick=()=>{const text=activeProblem?.language===state.language?activeProblem.starter:content[state.language].exercise.starter;editor.setValue(text);state.code[state.language]=text;save();editor.focus()};
 $('#hint').onclick=()=>{const el=$('#hint-text');el.hidden=!el.hidden;$('#hint').textContent=el.hidden?'Show hint':'Hide hint'};
@@ -1337,9 +1609,44 @@ async function mapPlaygroundRun(code,language,ok=true){
 }
 
 selectLanguage(state.language);
+if(bookHandoff){
+ const row=document.createElement('div');row.className='book-handoff-banner';
+ row.setAttribute('role','status');
+ const copy=document.createElement('div');const title=document.createElement('strong');title.textContent='From Book Studio';
+ const detail=document.createElement('span');detail.textContent=[bookHandoff.title,bookHandoff.chapter,bookHandoff.section].filter(Boolean).join(' · ')||'A listing is open in the Playground.';
+ copy.append(title,detail);
+ const returnUrl=typeof bookHandoff.returnUrl==='string' && /^\.\/book-studio\.html(?:\?|$)/.test(bookHandoff.returnUrl)
+   ? bookHandoff.returnUrl
+   : './book-studio.html'+(bookHandoff.bookId?'?book='+encodeURIComponent(bookHandoff.bookId):'');
+ const back=document.createElement('a');back.href=returnUrl;back.textContent='Back to Book Studio →';
+ row.append(copy,back);
+ const anchor=document.querySelector('.learning-shortcuts');
+ if(anchor)anchor.after(row);else document.querySelector('.layout')?.prepend(row);
+}
 playgroundStage=mountPlaygroundStage({getEditor:()=>editor,onRun:execute,onMethods:showMethods,onFullScene:()=>{editor.openScene?.().catch(()=>{});}});
 setTimeout(()=>{if(latestCompilerFailure())revealCompilerOutput();},0);
+const methodExplorerHead=document.createElement('header');
+methodExplorerHead.className='method-explorer-head';
+methodExplorerHead.innerHTML='<p class="eyebrow">LEARN AS YOU TYPE</p><h2>Method explorer</h2><p>Type a dot. Hover or use arrows.</p>';
+// Keep the explorer label to one line. The rail is deliberately narrow, so the
+// title and the hover hint share a row instead of stacking three blocks.
+methodExplorerHead.style.cssText='display:flex;align-items:baseline;flex-wrap:nowrap;gap:8px;padding:5px 9px;border-radius:8px;';
+const methodExplorerEyebrow=methodExplorerHead.querySelector('.eyebrow');
+const methodExplorerTitle=methodExplorerHead.querySelector('h2');
+const methodExplorerHint=methodExplorerHead.querySelector('p:last-child');
+if(methodExplorerEyebrow)methodExplorerEyebrow.style.display='none';
+if(methodExplorerTitle)methodExplorerTitle.style.cssText='margin:0;font-size:14px;line-height:1.2;white-space:nowrap;';
+if(methodExplorerHint)methodExplorerHint.style.cssText='margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.5px;line-height:1.2;color:#cbbbe6;';
+methodRail.prepend(methodExplorerHead);
 methodDock=mountMethodDock({host:methodRail,methods:learningPanel,inspector:$('#inspection')});
+// Open the explorer on the first live binding instead of making a learner
+// click before the page explains anything. This runs once per language mount;
+// completion highlights replace it as soon as they type.
+setTimeout(()=>{
+ if(!editor || $('#selected-expression').textContent.trim())return;
+ const firstName=[...visibleBindings(editor.getValue(),state.language).keys()][0];
+ if(firstName)inspectSelection(firstName);
+},180);
 const methodsToolbarButton=document.createElement('button');
 methodsToolbarButton.type='button';
 methodsToolbarButton.className='text-button methods-toggle';
@@ -1358,6 +1665,7 @@ methodReaderMeta=document.createElement('span');methodReaderMeta.className='meth
 const methodReaderNav=document.createElement('div');methodReaderNav.className='method-reader-nav';
 methodReaderPrev=document.createElement('button');methodReaderPrev.type='button';methodReaderPrev.textContent='‹';methodReaderPrev.setAttribute('aria-label','Previous method');
 methodReaderNext=document.createElement('button');methodReaderNext.type='button';methodReaderNext.textContent='›';methodReaderNext.setAttribute('aria-label','Next method');
+methodReaderPrev.title='Previous method';methodReaderNext.title='Next method';
 methodReaderNav.append(methodReaderPrev,methodReaderNext);
 methodReaderHead.append(methodReaderBack,methodReaderTitle,methodReaderNav,methodReaderMeta);
 methodReaderBody=document.createElement('div');methodReaderBody.className='method-reader-body';methodReaderBody.id='method-reader-body';

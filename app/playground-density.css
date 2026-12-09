@@ -1,0 +1,192 @@
+/* Playground density. The writing surface gets the space that headings,
+   duplicated tool strips and decorative footers were taking. Everything here
+   is scoped to the Playground so the book and practice benches keep their
+   own rhythm. */
+
+@media (min-width: 1100px) {
+  body.playground-page .workspace {
+    padding: 8px clamp(8px, 1.2vw, 18px) 24px;
+  }
+  body.playground-page .workspace .heading {
+    align-items: center;
+    margin: 0 0 7px;
+  }
+  body.playground-page .workspace .heading .eyebrow,
+  body.playground-page .workspace .heading .subtitle,
+  body.playground-page .learning-shortcuts,
+  body.playground-page .editor-panel .editor-foot { display: none; }
+  body.playground-page .workspace .heading h1 {
+    margin: 0;
+    font-size: clamp(19px, 1.7vw, 24px);
+    letter-spacing: -.7px;
+  }
+  body.playground-page .workspace .editor-area { gap: 6px; }
+  body.playground-page .workspace .editor-area .code-map { max-height: 72px; }
+  body.playground-page .editor-panel > .panel-bar {
+    min-height: 38px;
+    height: 38px;
+    padding: 0 8px;
+  }
+  body.playground-page .editor-panel > .panel-bar .panel-title { gap: 6px; }
+  body.playground-page .editor-panel > .panel-bar .saved { display: none; }
+  body.playground-page .editor-panel > .editor-tools {
+    min-height: 30px;
+    padding: 3px 6px;
+    gap: 2px;
+    row-gap: 2px;
+  }
+  body.playground-page .editor-tools .text-button,
+  body.playground-page .editor-tools .key-help,
+  body.playground-page .editor-tools label {
+    padding: 3px 5px;
+    font-size: 10.5px;
+  }
+  body.playground-page .editor-tools .key-help { display: none; }
+  body.playground-page .workspace .editor-area .code-editor {
+    height: clamp(470px, 66dvh, 900px);
+    min-height: 300px;
+    max-height: none;
+  }
+  body.playground-page .code-editor .code-input,
+  body.playground-page .code-editor .code-highlight {
+    padding: 10px 8px 10px 4.25rem;
+    line-height: 1.6;
+  }
+  body.playground-page .code-editor .code-gutter {
+    padding: 10px 6px 10px 0;
+    line-height: 1.6;
+  }
+  body.playground-page .editor-preview-layout {
+    grid-template-rows: 26px minmax(0, 1fr) !important;
+    gap: 4px !important;
+  }
+  body.playground-page .editor-current-value {
+    height: 26px;
+    padding: 0 6px;
+    gap: 8px;
+    border-radius: 5px;
+  }
+  body.playground-page .editor-current-value > span { font-size: 9px; }
+  body.playground-page .editor-current-value code { font-size: 11.5px; }
+  body.playground-page .editor-current-value small { font-size: 10px; }
+  body.playground-page .workspace .editor-area .method-rail {
+    height: clamp(590px, calc(100dvh - 66px), 900px);
+    gap: 5px;
+  }
+  body.playground-page .workspace .editor-area .live-preview {
+    height: clamp(590px, calc(100dvh - 80px), 900px) !important;
+    max-height: calc(100dvh - 80px) !important;
+  }
+  body.playground-page .workspace .editor-area .insights-panel { max-height: 118px; }
+  body.playground-page .insights-heading { padding: 4px 8px; }
+  body.playground-page .insights-body { max-height: 82px; padding: 5px 8px; }
+  body.playground-page .method-rail .method-dock { min-height: 240px; }
+  body.playground-page .method-peek { font-size: 11px; }
+}
+
+/* Write mode used to hide the values strip entirely. The caret's value is the
+   one thing that must survive a focused writing surface. The layout height and
+   code minimum live in core-foundation.css, which is attached last. */
+html body.playground-page .writing-focus #editor.editor-host .editor-preview-layout > .editor-current-value.editor-current-value {
+  display: flex !important;
+  order: 0;
+  flex: 0 0 26px !important;
+  width: 100% !important;
+  min-height: 26px;
+  padding: 0 6px;
+}
+html body.playground-page .writing-focus #editor.editor-host .editor-preview-layout > .code-editor {
+  order: 1;
+  flex: 1 1 auto !important;
+}
+/* Motion mode attaches a near-zero transition to every property, which can
+   freeze a just-mounted flex item at its old height. The editor does not need
+   to transition its own box; it only needs to be tall. */
+html body.playground-page .writing-focus #editor.editor-host .editor-preview-layout > .code-editor {
+  transition: none !important;
+}
+
+@media (min-width: 761px) and (max-width: 1099px) {
+  body.playground-page .workspace { padding: 8px 10px 24px; }
+  body.playground-page .workspace .heading { margin: 0 0 7px; }
+  body.playground-page .workspace .heading .eyebrow,
+  body.playground-page .workspace .heading .subtitle,
+  body.playground-page .learning-shortcuts,
+  body.playground-page .editor-panel .editor-foot { display: none; }
+  body.playground-page .workspace .heading h1 { margin: 0; font-size: 21px; }
+  body.playground-page .editor-panel > .panel-bar { min-height: 38px; height: 38px; }
+  body.playground-page .workspace .editor-area .code-editor { height: clamp(420px, 60dvh, 760px); }
+  body.playground-page .code-editor .code-input,
+  body.playground-page .code-editor .code-highlight { padding: 10px 8px 10px 4.25rem; line-height: 1.6; }
+  body.playground-page .code-editor .code-gutter { padding: 10px 6px 10px 0; line-height: 1.6; }
+  body.playground-page .editor-preview-layout { grid-template-rows: 28px minmax(0, 1fr); gap: 4px; }
+  body.playground-page .editor-current-value { height: 28px; }
+}
+
+/* Ctrl+D replace bar. It floats just above the code, not in the page flow. */
+.code-replace-bar {
+  position: absolute;
+  z-index: 9;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 6px 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--cf-5fc9a4,#5fc9a4) 55%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cf-111c25,#111c25) 92%, transparent);
+  box-shadow: 0 8px 22px #0008;
+  backdrop-filter: blur(8px);
+  font: 12px/1.3 system-ui, sans-serif;
+}
+.code-replace-bar[hidden] { display: none; }
+.code-replace-label { flex: none; max-width: 16ch; overflow: hidden; color: var(--cf-b7ffdf,#b7ffdf); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+.code-replace-input { flex: 1; min-width: 60px; height: 25px; padding: 2px 7px; border: 1px solid var(--cf-456356,#456356); border-radius: 4px; background: var(--cf-0d1a1c,#0d1a1c); color: #effff8; font: 12px ui-monospace, monospace; }
+.code-replace-apply, .code-replace-close { flex: none; height: 25px; border: 1px solid var(--cf-4f806d,#4f806d); border-radius: 4px; background: var(--cf-1d3c32,#1d3c32); color: #d9ffef; font: 650 11px system-ui, sans-serif; cursor: pointer; }
+.code-replace-apply { padding: 0 9px; }
+.code-replace-close { width: 25px; padding: 0; border-color: transparent; background: transparent; color: #b9d8ca; font-size: 16px; }
+.code-replace-input:focus-visible, .code-replace-apply:focus-visible, .code-replace-close:focus-visible { outline: 2px solid var(--cf-a8ecd3,#a8ecd3); outline-offset: 1px; }
+
+/* One compiler voice across languages: compact, translucent, dismissible. */
+.compiler-toast {
+  position: fixed;
+  z-index: 70;
+  top: calc(var(--ui-header-height, 56px) + 10px);
+  right: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(440px, calc(100vw - 24px));
+  padding: 9px 10px 9px 12px;
+  border: 1px solid color-mix(in srgb, #ffb4a8 48%, transparent);
+  border-left: 3px solid #ff9f91;
+  border-radius: 8px;
+  background: color-mix(in srgb, #211316 88%, transparent);
+  box-shadow: 0 14px 38px #0009;
+  backdrop-filter: blur(12px) saturate(125%);
+  color: #ffe9e4;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity .16s ease, transform .16s ease;
+  pointer-events: none;
+}
+.compiler-toast[hidden] { display: none; }
+.compiler-toast.is-visible { opacity: 1; transform: translateY(0); pointer-events: auto; }
+.compiler-toast-body { flex: 1; min-width: 0; }
+.compiler-toast-kicker { display: block; margin-bottom: 2px; color: #ffb9aa; font: 700 9px/1.2 ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; }
+.compiler-toast-title { display: block; overflow: hidden; color: #fff3ef; font: 650 12.5px/1.4 ui-monospace, monospace; text-overflow: ellipsis; }
+.compiler-toast-detail { display: block; margin-top: 2px; overflow: hidden; color: #d9b5ad; font: 10.5px/1.35 system-ui, sans-serif; text-overflow: ellipsis; }
+.compiler-toast-detail[hidden] { display: none; }
+.compiler-toast-actions { display: flex; flex: none; align-items: center; gap: 2px; }
+.compiler-toast-actions button { border: 0; background: transparent; color: #ffd4ca; font: 600 10px system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.compiler-toast-go, .compiler-toast-more { padding: 4px 5px; border-radius: 4px; }
+.compiler-toast-go:hover, .compiler-toast-more:hover { background: #ffffff12; color: #fff; }
+.compiler-toast-actions button[hidden] { display: none; }
+.compiler-toast-close { width: 22px; height: 22px; padding: 0; border-radius: 4px; font-size: 15px !important; line-height: 1; }
+.compiler-toast-close:hover { background: #ffffff14; }
+@media (max-width: 600px) {
+  .compiler-toast { top: auto; right: 8px; bottom: 10px; left: 8px; width: auto; }
+}

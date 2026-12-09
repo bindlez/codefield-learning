@@ -5,10 +5,18 @@ import './friction-strip.js';
 import {applySavedPalette} from './theme-editor.js';
 try { applySavedPalette(); } catch {}
 
+// Declare this layer before the older sheets so its important cockpit rules
+// win the reversed important-layer order.
+const layerOrder = document.createElement('style');
+layerOrder.textContent = '@layer playground-cockpit;';
+document.head.append(layerOrder);
 const sheet = document.createElement('link');
 sheet.rel = 'stylesheet';
-sheet.href = new URL('./core-foundation.css?v=20261207-16', import.meta.url).href;
-document.head.append(sheet);
+  sheet.href = new URL('./core-foundation.css?v=20261209-18', import.meta.url).href;
+const cockpit = document.createElement('link');
+cockpit.rel = 'stylesheet';
+cockpit.href = new URL('./playground-cockpit.css?v=20261209-10', import.meta.url).href;
+document.head.append(sheet, cockpit);
 
 // A small, stable command surface for the forthcoming voice client. All edits
 // use the editor's normal insertion/undo pipeline; no simulated keystrokes.
@@ -96,7 +104,7 @@ function mountExpanders() {
     const panel = document.querySelector(selector);
     if (!panel || panel.querySelector(':scope > .core-expand')) continue;
     const action = document.createElement('button'); action.className = 'core-expand'; action.type = 'button';
-    action.textContent = '⤢ Expand'; action.dataset.panelTitle = title;
+    action.textContent = '⤢'; action.dataset.panelTitle = title;
     action.setAttribute('aria-label', 'Expand ' + title);
     action.onclick = () => expandPanel(panel, action); panel.prepend(action);
   }

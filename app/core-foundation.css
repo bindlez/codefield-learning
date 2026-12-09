@@ -1360,7 +1360,10 @@ html body.playground-page .methods-toggle:hover { border-color: rgba(168, 240, 2
 html body.playground-page .writing-focus #editor.editor-host .editor-preview-layout {
   display: flex !important;
   flex-direction: column !important;
-  height: clamp(440px, 58dvh, 620px) !important;
+  /* The writing surface is the page. Keep one declaration here because this
+     sheet is attached after the route bundle; a lower-specificity duplicate
+     in playground-density.css would be dead. */
+  height: clamp(480px, 68dvh, 900px) !important;
   min-height: 0 !important;
 }
 html body.playground-page .writing-focus #editor.editor-host .editor-preview-layout > .code-editor {
@@ -1368,7 +1371,7 @@ html body.playground-page .writing-focus #editor.editor-host .editor-preview-lay
   flex: 1 1 auto !important;
   width: 100% !important;
   height: auto !important;
-  min-height: 320px !important;
+  min-height: 380px !important;
 }
 html body.playground-page .writing-focus #editor.editor-host .editor-preview-layout > .value-history-panel {
   display: flex !important;
@@ -1382,7 +1385,7 @@ html body.playground-page .writing-focus #editor.editor-host .editor-preview-lay
   overflow: auto !important;
   border-top: 1px solid #4c3960;
 }
-html body.playground-page .writing-focus #editor.editor-host .editor-preview-layout > :is(.method-peek, .editor-current-value) {
+html body.playground-page .writing-focus #editor.editor-host .editor-preview-layout > .method-peek {
   display: none !important;
 }
 html body.playground-page .writing-focus #editor.editor-host.editor-host { height: auto !important; min-height: 0 !important; }
@@ -1423,3 +1426,968 @@ html body.playground-page .writing-focus .editor-area > .editor-panel { min-heig
   }
 }
 } /* final playground rail */
+
+@layer core-visibility {
+/* ── Method-first Playground ───────────────────────────────────────────────
+   A learner should never have to choose between the code and the explanation.
+   The writing column, the method explorer and the live runner are separate
+   grid items; the runner drops below the method explorer when there is not
+   room for three columns, and everything stacks in reading order on phones. */
+html body.playground-page .workspace .editor-area {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(292px, 320px) minmax(250px, 290px) !important;
+  grid-template-rows: auto auto auto auto !important;
+  gap: 8px !important;
+  align-items: start !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail {
+  display: contents !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail,
+html body.playground-page .workspace .editor-area .execution-rail > .live-preview,
+html body.playground-page .workspace .editor-area .execution-rail > .output-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+html body.playground-page .workspace .editor-area .sig-rail-tabs {
+  display: none !important;
+}
+html body.playground-page .workspace .editor-area > .code-map {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  display: flex !important;
+  max-height: none !important;
+}
+html body.playground-page .workspace .editor-area > .editor-panel {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  min-width: 0 !important;
+}
+html body.playground-page .workspace .editor-area > .execution-rail > .output-panel {
+  grid-column: 1 !important;
+  grid-row: 3 !important;
+  min-height: 0 !important;
+  max-height: 300px !important;
+}
+html body.playground-page .workspace .editor-area > .execution-rail > .output-panel .compact-runner {
+  min-height: 0 !important;
+  max-height: 300px !important;
+}
+html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
+  grid-column: 2 !important;
+  grid-row: 1 / 4 !important;
+  position: sticky !important;
+  top: 64px !important;
+  height: calc(100dvh - 150px) !important;
+  min-height: 520px !important;
+}
+html body.playground-page .workspace .editor-area > .execution-rail > .live-preview {
+  grid-column: 3 !important;
+  grid-row: 1 / 4 !important;
+  position: sticky !important;
+  top: 64px !important;
+  height: calc(100dvh - 150px) !important;
+  min-height: 420px !important;
+}
+html body.playground-page .workspace .editor-area > .insights-panel {
+  grid-column: 1 !important;
+  grid-row: 4 !important;
+  display: block !important;
+  height: auto !important;
+  max-height: none !important;
+}
+/* The compact runner is the explicit Run surface; let it scroll inside its
+   column instead of forcing the page to grow around a second long pane. */
+html body.playground-page .workspace .editor-area > .execution-rail > .output-panel,
+html body.playground-page .workspace .editor-area > .execution-rail > .output-panel .compact-runner {
+  overflow: auto !important;
+}
+
+/* The rail now has one clear learning job. */
+html body.playground-page .method-explorer-head {
+  flex: none;
+  display: grid;
+  gap: 2px;
+  padding: 9px 10px 8px;
+  border: 1px solid rgba(201, 182, 255, .2);
+  border-radius: 10px;
+  background: linear-gradient(145deg, #171025, #120b20);
+}
+html body.playground-page .method-rail .method-explorer-head .eyebrow {
+  margin: 0;
+  color: #a8f0d4;
+  font: 750 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  letter-spacing: .14em;
+}
+html body.playground-page .method-rail .method-explorer-head h2 {
+  margin: 0;
+  color: #f8f3ff;
+  font: 650 16px/1.15 system-ui, sans-serif !important;
+  letter-spacing: -.25px;
+}
+html body.playground-page .method-rail .method-explorer-head p:last-child {
+  margin: 0;
+  color: #b7aacb;
+  font-size: 10.5px !important;
+  line-height: 1.35 !important;
+}
+html body.playground-page .method-rail .method-dock {
+  flex: 1 1 45% !important;
+  min-height: 220px !important;
+  max-height: none !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(201, 182, 255, .18) !important;
+  border-radius: 10px !important;
+  background: #171025 !important;
+}
+html body.playground-page .method-rail.is-reading .method-dock {
+  flex: 0 1 36% !important;
+  min-height: 170px !important;
+}
+html body.playground-page .method-rail .method-dock-bar {
+  padding: 3px 6px !important;
+}
+html body.playground-page .method-rail .method-dock-tab {
+  padding: 4px 7px !important;
+  font-size: 10px !important;
+}
+html body.playground-page .method-rail .method-reader {
+  flex: 1 1 54% !important;
+  min-height: 250px !important;
+  max-height: none !important;
+  border: 1px solid rgba(201, 182, 255, .18) !important;
+  border-radius: 10px !important;
+  background: linear-gradient(145deg, #171025, #120b20) !important;
+}
+html body.playground-page .method-rail .method-reader[hidden] { display: none !important; }
+/* The reader is the method card while typing; do not show the same card twice
+   in the list above it. */
+html body.playground-page .method-rail.is-reading .method-dock .selected-detail {
+  display: none !important;
+}
+html body.playground-page .method-rail .method-reader-body {
+  overflow: auto !important;
+  padding: 8px 10px 12px !important;
+}
+html body.playground-page .method-kicker {
+  display: block;
+  margin: 0 0 4px;
+  color: #c9b6ff;
+  font: 750 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .14em;
+}
+html body.playground-page .method-reader .method-signature {
+  display: block;
+  margin: 0 0 6px;
+  padding: 6px 7px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 6px;
+  background: rgba(12, 8, 22, .55);
+  color: #c8f5e2;
+  font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+html body.playground-page .method-reader .method-value-preview {
+  max-height: 120px;
+  margin: 0 0 7px;
+  padding: 6px 7px;
+  overflow: auto;
+  border-radius: 6px;
+  background: rgba(12, 8, 22, .55);
+  color: #ffe2ae;
+  font: 10.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+html body.playground-page .method-reader .method-description {
+  margin: 0 0 7px;
+  color: #d8cce9;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+html body.playground-page .method-reader .method-example {
+  margin: 0 0 8px;
+  padding: 7px;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 6px;
+  background: rgba(12, 8, 22, .62);
+  color: #b9f3d6;
+  font: 10.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+html body.playground-page .method-reader-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+html body.playground-page .method-reader .parent-path {
+  padding: 5px 8px 3px !important;
+}
+html body.playground-page .method-reader .selected-heading,
+html body.playground-page .method-reader .selected-message { display: none !important; }
+
+/* Two-column tablet: methods stay beside the code, the runner moves below the
+   method card. */
+@media (min-width: 760px) and (max-width: 1199px) {
+  html body.playground-page .workspace .editor-area {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px) !important;
+    grid-template-rows: auto auto auto auto auto !important;
+  }
+  html body.playground-page .workspace .editor-area > .code-map { grid-column: 1 !important; grid-row: 1 !important; }
+  html body.playground-page .workspace .editor-area > .editor-panel { grid-column: 1 !important; grid-row: 2 !important; }
+  html body.playground-page .workspace .editor-area > .execution-rail > .output-panel { grid-column: 1 !important; grid-row: 3 !important; }
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
+    grid-column: 2 !important;
+    grid-row: 1 / 4 !important;
+    position: sticky !important;
+    top: 62px !important;
+    height: calc(100dvh - 148px) !important;
+    min-height: 500px !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .live-preview {
+    grid-column: 2 !important;
+    grid-row: 4 !important;
+    position: static !important;
+    height: min(52dvh, 460px) !important;
+    min-height: 280px !important;
+  }
+  html body.playground-page .workspace .editor-area > .insights-panel { grid-column: 1 !important; grid-row: 4 !important; }
+}
+
+/* Phone and narrow split: a vertical code → methods → runner stack. */
+@media (max-width: 759px) {
+  html body.playground-page .workspace .editor-area {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto !important;
+    gap: 6px !important;
+  }
+  /* The phone is a real vertical split: the code and the explorer own the
+     viewport together. Secondary chrome moves below the split or collapses. */
+  html body.playground-page .workspace .editor-area > .code-map { display: none !important; }
+  html body.playground-page .workspace .editor-area > .editor-panel { grid-column: 1 !important; grid-row: 2 !important; }
+  html body.playground-page .workspace .editor-area > .editor-panel > .core-tools,
+  html body.playground-page .workspace .editor-area > .editor-panel > .editor-foot { display: none !important; }
+  html body.playground-page .workspace .editor-area > .editor-panel > .editor-tools {
+    max-height: 64px !important;
+    overflow-y: auto !important;
+  }
+  html body.playground-page .workspace .editor-area > .editor-panel .editor-host {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  html body.playground-page .workspace .editor-area > .editor-panel .editor-preview-layout {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  html body.playground-page .workspace .editor-area > .editor-panel .code-editor {
+    height: 220px !important;
+    min-height: 220px !important;
+    max-height: 220px !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+    position: static !important;
+    height: min(40dvh, 360px) !important;
+    min-height: 300px !important;
+    max-height: 360px !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .output-panel {
+    grid-column: 1 !important;
+    grid-row: 4 !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .live-preview {
+    grid-column: 1 !important;
+    grid-row: 5 !important;
+    position: static !important;
+    height: auto !important;
+    min-height: 260px !important;
+  }
+  html body.playground-page .workspace .editor-area > .insights-panel { grid-column: 1 !important; grid-row: 6 !important; }
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail > .method-dock {
+    flex: 1 1 54% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail.is-reading > .method-dock {
+    flex: 1 1 42% !important;
+    min-height: 0 !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail > .method-reader {
+    flex: 1 1 58% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  html body.playground-page .method-rail .method-dock-body {
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .method-rail .method-dock-pane {
+    min-height: 0 !important;
+    overflow: auto !important;
+  }
+  /* A caret-anchored popup used to run off the bottom of a phone. The sheet
+     stays fully visible and scrolls internally instead of being clipped. */
+  html body.playground-page .code-editor .code-completions {
+    position: fixed !important;
+    top: auto !important;
+    right: 8px !important;
+    bottom: 8px !important;
+    left: 8px !important;
+    width: auto !important;
+    max-height: 38dvh !important;
+    z-index: 95 !important;
+  }
+  html body.playground-page .method-explorer-head {
+    padding: 5px 8px 5px;
+  }
+  html body.playground-page .method-explorer-head h2 { font-size: 15px; }
+  html body.playground-page .method-explorer-head p:last-child { display: none !important; }
+}
+} /* method-first playground */
+
+/* Phone split: layered overrides for the base compact rules above. */
+@layer core-visibility {
+  @media (max-width: 759px) {
+    html body.playground-page .workspace .editor-area > .code-map { display: none !important; }
+    html body.playground-page .workspace .editor-area > .editor-panel { min-height: 0 !important; height: auto !important; }
+    html body.playground-page .workspace .editor-area > .editor-panel > .core-tools,
+    html body.playground-page .workspace .editor-area > .editor-panel > .editor-foot { display: none !important; }
+    html body.playground-page .workspace .editor-area > .editor-panel > .editor-tools {
+      max-height: 42px !important;
+      overflow-y: auto !important;
+    }
+    html body.playground-page #editor,
+    html body.playground-page #editor .editor-preview-layout {
+      min-height: 0 !important;
+      height: auto !important;
+      max-height: none !important;
+    }
+    html body.playground-page #editor .editor-preview-layout {
+      grid-template-rows: auto auto auto !important;
+    }
+    html body.playground-page #editor .editor-preview-layout > .value-history-panel { display: none !important; }
+    html body.playground-page #editor .code-editor {
+      height: 220px !important;
+      min-height: 220px !important;
+      max-height: 220px !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
+      height: 330px !important;
+      min-height: 300px !important;
+      max-height: 340px !important;
+    }
+  }
+}
+
+@layer core-visibility {
+  html body.playground-page .method-explorer-head .eyebrow {
+    font: 750 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  }
+  html body.playground-page .method-explorer-head h2 {
+    font: 650 16px/1.15 system-ui, sans-serif !important;
+  }
+  html body.playground-page .method-explorer-head p:last-child {
+    font-size: 10.5px !important;
+    line-height: 1.35 !important;
+  }
+  @media (max-width: 759px) {
+    html body.playground-page #editor .code-editor {
+      height: clamp(180px, 26dvh, 220px) !important;
+      min-height: 180px !important;
+      max-height: 220px !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
+      height: clamp(280px, 40dvh, 330px) !important;
+      min-height: 280px !important;
+      max-height: 340px !important;
+    }
+    /* While a method is being read on a phone, the reading pane owns the whole
+       rail. The list comes back when the reader closes. */
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail.is-reading > .method-dock {
+      display: none !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail.is-reading > .method-reader {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+    }
+  }
+}
+
+@layer core-visibility {
+  @media (max-width: 759px) {
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
+      height: clamp(240px, calc(100dvh - 460px), 330px) !important;
+      min-height: 240px !important;
+      max-height: 340px !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail > .core-expand {
+      display: none !important;
+    }
+  }
+}
+
+@layer core-visibility {
+  @media (max-width: 759px) {
+    html body.playground-page .workspace:has(.method-rail.is-reading) #editor .editor-current-value {
+      display: none !important;
+    }
+    html body.playground-page .method-reader > #parent-path {
+      margin: 0 !important;
+      padding: 6px 8px !important;
+      border-bottom: 1px solid #4c3960 !important;
+    }
+  }
+}
+
+/* The explorer's expression path is the "where am I?" trail from the old
+   method explorer. An older workspace rule hid it; keep it visible above the
+   method list and, on phones, above the reading pane. */
+html body.playground-page .execution-rail .method-rail #parent-path {
+  display: flex !important;
+  flex-wrap: wrap !important;
+}
+
+@layer core-visibility {
+  @media (max-width: 759px) {
+    html body.playground-page #editor .code-editor {
+      height: clamp(180px, 24dvh, 200px) !important;
+      max-height: 200px !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
+      height: clamp(240px, calc(100dvh - 475px), 315px) !important;
+      max-height: 315px !important;
+    }
+    /* The path is the shortest possible label row on a phone. Keep every chip
+       reachable by horizontal scroll instead of wrapping to two lines. */
+    html body.playground-page .method-reader > #parent-path {
+      flex-wrap: nowrap !important;
+      overflow-x: auto !important;
+      padding: 5px 8px !important;
+    }
+    html body.playground-page .method-reader > #parent-path .parent-label {
+      display: none !important;
+    }
+    html body.playground-page .method-reader > #parent-path .map-chip {
+      flex: none !important;
+    }
+    /* The code map is not part of the split; it stays available below it. */
+    html body.playground-page .workspace .editor-area > .code-map {
+      display: block !important;
+      grid-column: 1 !important;
+      grid-row: 7 !important;
+    }
+  }
+  @media (min-width: 380px) and (max-width: 759px) {
+    /* Keep the ASSIST actions on normal phones as one scrollable row. */
+    html body.playground-page .workspace .editor-area > .editor-panel > .core-tools {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      max-height: 34px !important;
+      overflow-x: auto !important;
+      padding: 2px 5px !important;
+      gap: 3px !important;
+    }
+    html body.playground-page .workspace .editor-area > .editor-panel > .core-tools > * {
+      flex: none !important;
+    }
+    html body.playground-page .workspace .editor-area > .editor-panel > .core-tools button {
+      min-height: 26px !important;
+      padding: 2px 6px !important;
+      font-size: 10px !important;
+    }
+    html body.playground-page .workspace .editor-area > .editor-panel > .core-tools strong {
+      display: none !important;
+    }
+  }
+  @media (max-width: 360px) {
+    /* Reading focus: at 320px the toolbar and a full editor crowd out the
+       description. While a method is open, hand that space to the reader. The
+       code stays visible above it and the toolbar returns on close. */
+    html body.playground-page .workspace:has(.method-rail.is-reading) .editor-panel > .editor-tools {
+      display: none !important;
+    }
+    html body.playground-page .workspace:has(.method-rail.is-reading) #editor .code-editor {
+      height: 120px !important;
+      min-height: 120px !important;
+      max-height: 120px !important;
+    }
+    html body.playground-page .workspace:has(.method-rail.is-reading) .editor-area > .execution-rail > .method-rail {
+      height: 300px !important;
+      min-height: 300px !important;
+      max-height: 300px !important;
+    }
+  }
+}
+
+@layer core-visibility {
+  @media (min-width: 380px) and (max-width: 759px) {
+    html body.playground-page .workspace .editor-area > .editor-panel > .core-tools {
+      box-sizing: border-box !important;
+      height: 34px !important;
+      min-height: 34px !important;
+      max-height: 34px !important;
+      overflow-y: hidden !important;
+    }
+  }
+}
+
+@layer core-visibility {
+  @media (max-width: 759px) {
+    /* The reader header already names the owner and return type; the raw
+       signature would use the little reading room the description needs. */
+    html body.playground-page .method-reader .method-kicker,
+    html body.playground-page .method-reader .method-signature {
+      display: none !important;
+    }
+    html body.playground-page .method-reader .method-example {
+      max-height: 64px !important;
+      overflow: auto !important;
+    }
+  }
+}
+
+@layer core-visibility {
+  @media (max-width: 759px) {
+    html body.playground-page .method-reader > #parent-path .map-chip {
+      min-height: 26px !important;
+      padding: 3px 6px !important;
+      font-size: 10px !important;
+    }
+  }
+}
+
+@layer core-visibility {
+/* Compact method index: the explorer keeps its place beside the code, but the
+   list becomes a dense single-column index. Each row keeps the method name and
+   a short description on one line; the reader below is the detail layer. */
+html body.playground-page .method-rail {
+  gap: 4px !important;
+}
+html body.playground-page .method-rail .method-explorer-head {
+  gap: 1px !important;
+  padding: 6px 9px 5px !important;
+  border-radius: 8px !important;
+}
+html body.playground-page .method-rail .method-explorer-head .eyebrow {
+  display: none !important;
+}
+html body.playground-page .method-rail .method-explorer-head h2 {
+  font-size: 14px !important;
+  line-height: 1.1 !important;
+}
+html body.playground-page .method-rail .method-explorer-head p:last-child {
+  color: #cbbbe6 !important;
+  font-size: 9.5px !important;
+  line-height: 1.25 !important;
+}
+html body.playground-page .method-rail #parent-path {
+  gap: 3px !important;
+  padding: 3px 8px 2px !important;
+}
+html body.playground-page .method-rail #parent-path .parent-label {
+  display: none !important;
+}
+html body.playground-page .method-rail #parent-path .map-chip {
+  padding: 2px 5px !important;
+  font-size: 9px !important;
+  line-height: 1.2 !important;
+}
+html body.playground-page .method-rail .method-dock {
+  flex: 1 1 45% !important;
+  min-height: 190px !important;
+  border-radius: 8px !important;
+}
+html body.playground-page .method-rail.is-reading .method-dock {
+  flex: 0 1 40% !important;
+  min-height: 170px !important;
+}
+html body.playground-page .method-rail .method-dock-bar {
+  padding: 2px 5px !important;
+}
+html body.playground-page .method-rail .method-dock-tabs {
+  min-height: 24px !important;
+  padding: 2px 6px 0 !important;
+}
+html body.playground-page .method-rail .method-dock-tab {
+  min-height: 24px !important;
+  padding: 3px 6px !important;
+  font-size: 9.5px !important;
+}
+html body.playground-page .method-rail .selected-message {
+  padding: 0 8px 1px !important;
+  overflow: hidden !important;
+  font-size: 9px !important;
+  line-height: 1.2 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+html body.playground-page .method-rail .selected-filter {
+  gap: 0 !important;
+  padding: 2px 8px 3px !important;
+}
+html body.playground-page .method-rail .selected-filter input {
+  padding: 3px 6px !important;
+  border-radius: 4px !important;
+  font-size: 10.5px !important;
+}
+html body.playground-page .method-rail #selected-methods {
+  display: block !important;
+  padding: 3px 6px 6px !important;
+}
+html body.playground-page .method-rail .selected-method {
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 7px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 26px !important;
+  margin: 0 0 2px !important;
+  padding: 4px 7px !important;
+  overflow: hidden !important;
+  border-left-width: 2px !important;
+  border-radius: 5px !important;
+  font-size: 10.5px !important;
+  line-height: 1.2 !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+}
+html body.playground-page .method-rail .selected-method-name {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: 56% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-weight: 650 !important;
+}
+html body.playground-page .method-rail .selected-method small {
+  display: block !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  color: #b7aacb !important;
+  font: 10px/1.2 system-ui, sans-serif !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  -webkit-line-clamp: unset !important;
+}
+html body.playground-page .method-rail .selected-method.is-active small {
+  color: #e4d7ff !important;
+}
+html body.playground-page .method-rail .selected-method:hover {
+  border-color: #4b376b !important;
+  background: #241737 !important;
+}
+html body.playground-page .method-rail .selected-method.is-active {
+  border-color: #7d6d96 !important;
+  border-left-color: #a8f0d4 !important;
+  background: #2f2048 !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 0 0 1px rgba(168, 240, 212, .14) !important;
+}
+html body.playground-page .method-rail .method-reader {
+  flex: 1 1 60% !important;
+  min-height: 280px !important;
+  border-radius: 8px !important;
+}
+html body.playground-page .method-rail .method-reader-head {
+  min-height: 32px !important;
+  gap: 2px 6px !important;
+  padding: 4px 8px !important;
+}
+html body.playground-page .method-rail .method-reader-back {
+  min-height: 24px !important;
+  padding: 3px 6px !important;
+  font-size: 9px !important;
+}
+html body.playground-page .method-rail .method-reader-title {
+  font-size: 13px !important;
+}
+html body.playground-page .method-rail .method-reader-meta {
+  padding: 1px 5px !important;
+  font-size: 8.5px !important;
+}
+html body.playground-page .method-rail .method-reader-nav button {
+  width: 24px !important;
+  height: 24px !important;
+  font-size: 13px !important;
+}
+html body.playground-page .method-rail .method-reader-body {
+  padding: 6px 8px 8px !important;
+  scroll-padding-bottom: 44px;
+}
+html body.playground-page .method-rail .method-kicker {
+  display: none !important;
+}
+html body.playground-page .method-rail .method-signature {
+  margin: 0 0 5px !important;
+  padding: 5px 6px !important;
+  font-size: 10.5px !important;
+  line-height: 1.35 !important;
+}
+html body.playground-page .method-rail .method-description {
+  margin: 0 0 5px !important;
+  color: #e6f7f0 !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+}
+html body.playground-page .method-rail .method-example {
+  max-height: 96px !important;
+  margin: 0 0 6px !important;
+  padding: 6px !important;
+  font-size: 10.5px !important;
+  line-height: 1.45 !important;
+}
+html body.playground-page .method-rail .method-value-preview {
+  max-height: 80px !important;
+  margin: 0 0 6px !important;
+  padding: 5px 6px !important;
+  font-size: 10.5px !important;
+  line-height: 1.4 !important;
+}
+html body.playground-page .method-rail .method-reader-actions {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 2;
+  gap: 6px !important;
+  margin: 6px 0 0 !important;
+  padding: 5px 0 1px !important;
+  background: linear-gradient(to top, #141021 72%, rgba(20, 16, 33, 0)) !important;
+}
+html body.playground-page .method-rail .method-reader-actions .method-use,
+html body.playground-page .method-rail .method-reader-actions .method-docs-link {
+  padding: 4px 7px !important;
+  font-size: 10px !important;
+}
+
+@media (max-width: 759px) {
+  html body.playground-page .method-rail #selected-methods {
+    display: block !important;
+    padding: 2px 6px 6px !important;
+  }
+  html body.playground-page .method-rail .selected-method {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 30px !important;
+    margin: 0 0 2px !important;
+    padding: 6px 8px !important;
+    font-size: 11px !important;
+  }
+  html body.playground-page .method-rail .selected-method-name {
+    max-width: 44% !important;
+  }
+  html body.playground-page .method-rail .selected-method small {
+    font-size: 10.5px !important;
+  }
+  html body.playground-page .method-rail .method-reader {
+    min-height: 0 !important;
+  }
+}
+
+/* The older rail rules are more specific than the compact block above. These
+   final selectors win without raising the whole sheet's specificity. */
+@media (min-width: 1200px) {
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail {
+    min-height: 640px !important;
+  }
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock {
+  flex: 1 1 45% !important;
+  min-height: 250px !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail.is-reading .method-dock {
+  flex: 0 1 40% !important;
+  min-height: 250px !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader {
+  flex: 1 1 60% !important;
+  min-height: 300px !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock-bar {
+  padding: 2px 5px !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock-tabs {
+  min-height: 24px !important;
+  padding: 2px 6px 0 !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock-tab {
+  min-height: 24px !important;
+  padding: 3px 6px !important;
+  font-size: 9.5px !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .selected-message {
+  padding: 0 8px 1px !important;
+  overflow: hidden !important;
+  font-size: 9px !important;
+  line-height: 1.2 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .selected-filter {
+  gap: 0 !important;
+  padding: 2px 8px 3px !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .selected-filter input {
+  padding: 3px 6px !important;
+  border-radius: 4px !important;
+  font-size: 10.5px !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader .method-reader-body {
+  padding: 6px 8px 8px !important;
+  scroll-padding-bottom: 44px;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader .method-reader-head {
+  min-height: 32px !important;
+  gap: 2px 6px !important;
+  padding: 4px 8px !important;
+}
+html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader .method-reader-actions {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 2;
+  gap: 6px !important;
+  margin: 6px 0 0 !important;
+  padding: 5px 0 1px !important;
+  background: linear-gradient(to top, #141021 72%, rgba(20, 16, 33, 0)) !important;
+}
+@media (min-width: 1200px) {
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail {
+    align-self: start !important;
+    height: 648px !important;
+    min-height: 648px !important;
+    max-height: 648px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail:not(.is-reading) .method-dock {
+    flex: 1 1 auto !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail.is-reading .method-dock {
+    flex: 0 0 310px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader {
+    flex: 1 1 320px !important;
+  }
+}
+@media (max-width: 759px) {
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock,
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader {
+    min-height: 0 !important;
+  }
+}
+
+/* The floating expand control and the compact rail height stay in the layer so
+   their important declarations beat the older unlayered rail rules. */
+@media (min-width: 1200px) {
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail {
+    position: relative !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail > .core-expand {
+    position: absolute !important;
+    top: 3px !important;
+    right: 4px !important;
+    z-index: 5;
+    display: inline-grid !important;
+    place-items: center;
+    width: 24px !important;
+    height: 24px !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 6px !important;
+    font-size: 0 !important;
+    line-height: 1 !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail > .core-expand::before {
+    content: '\2922';
+    font-size: 12px !important;
+    font-weight: 700;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail > .method-explorer-head {
+    padding-right: 32px !important;
+  }
+}
+@media (min-width: 760px) and (max-width: 1199px) {
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
+    position: relative !important;
+    align-self: start !important;
+    height: 648px !important;
+    min-height: 648px !important;
+    max-height: 648px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail > .core-expand {
+    position: absolute !important;
+    top: 3px !important;
+    right: 4px !important;
+    z-index: 5;
+    display: inline-grid !important;
+    place-items: center;
+    width: 36px !important;
+    height: 36px !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 6px !important;
+    font-size: 0 !important;
+    line-height: 1 !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail > .core-expand::before {
+    content: '\2922';
+    font-size: 14px !important;
+    font-weight: 700;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail > .method-explorer-head {
+    padding-right: 44px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .selected-method {
+    min-height: 30px !important;
+    padding: 6px 8px !important;
+    font-size: 11px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .selected-method-name {
+    max-width: 48% !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .selected-method small {
+    font-size: 10.5px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail.is-reading .method-dock {
+    flex: 0 0 300px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader {
+    flex: 1 1 320px !important;
+  }
+}
+@media (max-width: 1199px) {
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader-nav button {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader-back {
+    min-height: 36px !important;
+    padding: 6px 8px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock-tabs,
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock-tab {
+    min-height: 36px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .core-expand {
+    min-height: 36px !important;
+  }
+}
+} /* compact method index layer */
