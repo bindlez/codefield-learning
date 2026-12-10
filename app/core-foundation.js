@@ -82,6 +82,7 @@ function mountTools() {
 
 function expandPanel(panel, trigger) {
   if (document.querySelector('.core-panel-dialog[open]')) return;
+  const home = { parent: panel.parentElement, next: panel.nextSibling };
   const marker = document.createComment('expanded panel position');
   panel.before(marker);
   const dialog = document.createElement('dialog');
@@ -90,12 +91,26 @@ function expandPanel(panel, trigger) {
   const header = document.createElement('header');
   const title = document.createElement('strong'); title.textContent = trigger.dataset.panelTitle;
   const close = document.createElement('button'); close.textContent = 'Close · Esc'; close.type = 'button';
-  close.onclick = () => dialog.close(); header.append(title, close);
+  let restored = false;
+  const restore = () => {
+    if (restored) return;
+    restored = true;
+    panel.classList.remove('core-expanded-panel');
+    if (home.parent?.isConnected) {
+      const next = home.next?.parentNode === home.parent ? home.next : null;
+      home.parent.insertBefore(panel, next);
+    } else if (marker.isConnected) {
+      marker.replaceWith(panel);
+    }
+    if (dialog.open) dialog.close();
+    dialog.remove();
+    trigger.focus();
+  };
+  close.onclick = restore; header.append(title, close);
   panel.classList.add('core-expanded-panel');
   dialog.append(header, panel); document.body.append(dialog);
-  dialog.addEventListener('close', () => {
-    panel.classList.remove('core-expanded-panel'); marker.replaceWith(panel); dialog.remove(); trigger.focus();
-  }, {once: true});
+  dialog.addEventListener('close', restore, {once: true});
+  dialog.addEventListener('cancel', event => { event.preventDefault(); restore(); }, {once: true});
   dialog.showModal(); close.focus();
 }
 

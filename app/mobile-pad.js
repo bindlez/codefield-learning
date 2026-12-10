@@ -19,11 +19,18 @@ export function mobilePad(layout, editor, language) {
   }
   const area=layout.querySelector('.code-input');
   bar.querySelector('[data-method]').onclick=()=>{
-    const explorer=layout.querySelector('.method-peek');
+    // The desktop rail owns methods on the Playground, but it can be hidden by
+    // the compact layout. Use it only when it is actually on screen; otherwise
+    // reveal the editor-side explorer rather than leaving this button dead.
+    const visible=element=>Boolean(element && !element.hidden && element.getClientRects().length && getComputedStyle(element).display!=='none');
+    const rail=layout.closest('.workspace')?.querySelector('.method-rail') || document.querySelector('.workspace .method-rail');
+    const peek=layout.querySelector('.method-peek');
+    const explorer=visible(rail)?rail:peek;
     if(!explorer)return;
     area.blur();
+    if(explorer===peek){peek.hidden=false;peek.style.setProperty('display','block','important');}
     explorer.scrollIntoView({block:'center'});
-    explorer.querySelector('select')?.focus({preventScroll:true});
+    (explorer.querySelector('select, .methods-toggle, button, [tabindex]') || explorer).focus?.({preventScroll:true});
   };
   const swipe=mountCodeSwipe(bar,editor,language,area);
   const swipeToggle=bar.querySelector('[data-swipe]');

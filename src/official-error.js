@@ -134,7 +134,9 @@ export function parseOfficial(language, raw = '') {
   }
 
   if (language === 'java') {
-    const pattern = /^(.*?\.java):(\d+):\s*(error|warning):\s*(.+)$/;
+    // Godbolt runs Java from a virtual `<source>` file, while javac locally
+    // reports `Main.java`. Both use the same `file:line: error: message` shape.
+    const pattern = /^(.*?):(\d+):\s*(error|warning):\s*(.+)$/;
     for (const line of lines) {
       const match = line.match(pattern);
       if (match) push(found, issue(match[3], match[4], match[1], Number(match[2])));
@@ -205,6 +207,22 @@ export function parseOfficial(language, raw = '') {
   }
 
   if (language === 'crystal') {
+    // Crystal's compiler prints a two-line diagnostic:
+    //   In example.cr:1:5
+    //   Error: unexpected token: EOF
+    // The location line has no message of its own, so pair it with the next
+    // Error line instead of treating the column as the message.
+    for (let index = 0; index < lines.length; index += 1) {
+      const header = lines[index].match(/^\s*In\s+(.+?):(\d+):(\d+)\s*$/);
+      if (!header) continue;
+      let message = '';
+      for (let look = index + 1; look < Math.min(index + 14, lines.length); look += 1) {
+        const error = lines[look].match(/^\s*Error:\s*(.+)$/);
+        if (error) { message = error[1]; break; }
+      }
+      if (message) push(found, issue('error', message, header[1], Number(header[2]), Number(header[3])));
+    }
+    if (found.length) return found;
     const pattern = /^(.*?):(\d+):(\d+):?\s*(?:error:\s*)?(.+)$/i;
     for (const line of lines) {
       const match = line.match(pattern);

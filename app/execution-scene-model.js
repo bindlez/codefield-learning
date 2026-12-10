@@ -258,7 +258,9 @@ export function loopDescriptor(source = '', line = 1) {
       };
     }
 
-    const method = text.match(/([A-Za-z_$][\w$]*)(?:\s*\.\s*[A-Za-z_$][\w$]*[!?]?(?:\s*\([^)]*\))?)*\s*\.\s*(each(?:_with_index|_pair|_char|_entry)?|map|flat_map|select|filter|times|upto|downto|step|forEach)\b/);
+    // A literal collection can head a loop. Do not mistake an index such as
+    // matrix[0] for a literal array: a bracket after an identifier is lookup.
+    const method = text.match(/((?<![A-Za-z0-9_$\]\)])\[[^\]\n]*\]|[A-Za-z_$][\w$]*)(?:\s*\.\s*[A-Za-z_$][\w$]*[!?]?(?:\s*\([^)]*\))?)*\s*\.\s*(each(?:_with_index|_pair|_char|_entry)?|map|flat_map|select|filter|times|upto|downto|step|forEach)\b/);
     if (!method) continue;
     const name = method[2];
     const params = text.match(/(?:\bdo|\{)\s*\|([^|]+)\|/);
@@ -271,7 +273,7 @@ export function loopDescriptor(source = '', line = 1) {
     }
     return {
       line: cursor,
-      parentName: method[1],
+      parentName: method[1].trim(),
       itemNames,
       index: false
     };
@@ -287,7 +289,18 @@ export function loopDescriptor(source = '', line = 1) {
 export function iterationExpression(source = '', line = 1) {
   const lines = String(source ?? '').replace(/\r\n?/g, '\n').split('\n');
   let text = String(lines[Math.max(0, (Number(line) || 1) - 1)] || '').trim();
-  if (!text || /^(?:#|end\b|else\b|elsif\b|when\b|rescue\b|\}\s*;?$)/.test(text)) return '';
+  if (!text || /^(?:#|end\b|else\b|elsif\b|when\b|rescue\b|\}\s*;?$)/.test(text)) {
+    // Ruby reports the block result on the `end` line. Walk back to the body
+    // of that loop so the scene can still name the calculation that produced
+    // the value instead of showing only a bare result.
+    const descriptor = loopDescriptor(source, line);
+    if (!descriptor) return '';
+    for (let cursor = Math.max(descriptor.line + 1, line - 1); cursor > descriptor.line; cursor -= 1) {
+      const candidate = iterationExpression(source, cursor);
+      if (candidate) return candidate;
+    }
+    return '';
+  }
 
   // One-line blocks still carry a useful body expression.
   const block = text.match(/(?:\bdo\b|\{)\s*\|[^|]*\|\s*([\s\S]*?)(?:\s+end\b|\s*\})\s*$/);
@@ -361,6 +374,15 @@ function parentCells(value) {
   return null;
 }
 
+/** A visible literal collection is source text, not a value invented by the scene. */
+function literalParent(name) {
+  const text = String(name || '').trim();
+  if (!text.startsWith('[') || !text.endsWith(']')) return null;
+  const cells = arrayCells(text);
+  if (!cells?.length) return null;
+  return {...sceneValue({name: text, type: 'Array', display: text}), literal: true};
+}
+
 function itemToken(item) {
   if (!item || item.missing) return '';
   if (item.kind === 'array' && Array.isArray(item.cells) && item.cells.length) {
@@ -401,9 +423,11 @@ export function iterationContext(values = [], options = {}) {
   if (!options.repeated && options.event !== 'iteration') return null;
   const descriptor = loopDescriptor(options.source, options.line);
   const collections = list.filter(value => parentCells(value)?.length);
+  const literal = descriptor ? literalParent(descriptor.parentName) : null;
+  if (literal) collections.unshift(literal);
   if (!collections.length) return null;
   const describedParent = descriptor?.parentName
-    ? collections.find(value => value.name === descriptor.parentName)
+    ? collections.find(value => value.name === descriptor.parentName) || literal
     : null;
   const itemOrder = new Map((descriptor?.itemNames || []).map((name, index) => [name, index]));
   const candidates = [];
@@ -556,13 +580,27 @@ export function buildSceneModel({source = '', steps = [], index = 0} = {}) {
     const line = Number(item.line);
     if (Number.isInteger(line) && line > 0) counts.set(line, (counts.get(line) || 0) + 1);
   }
-  const iteration = iterationContext(variables, {
+  let iteration = iterationContext(variables, {
     source: text,
     line: activeLine,
     event: step.event,
     repeated: (counts.get(activeLine) || 0) > 1,
     result: step.event === 'iteration' ? resultText(step) : ''
   });
+  // The run's final `end` step has no snapshot of its own. Keep the last
+  // observed iteration on screen so the finished run still names the value it
+  // produced instead of dropping the block at the end of playback.
+  if (!iteration && step.event === 'end' && previous) {
+    const settled = sceneVariables(previous, at > 1 ? list[at - 2] : null);
+    iteration = iterationContext(settled, {
+      source: text,
+      line: stepLine(previous, activeLine),
+      event: 'iteration',
+      repeated: true,
+      result: previous.event === 'iteration' ? resultText(previous) : ''
+    });
+    if (iteration) iteration.settled = true;
+  }
   const condition = step.event === 'condition'
     ? { truth: conditionTruth(step.result), text: conditionText(text, activeLine) }
     : inferredCondition(list, at, text);
@@ -632,6 +670,14 @@ export function buildSceneModel({source = '', steps = [], index = 0} = {}) {
   };
 }
 
+/** One definition of "the loop transformed this value" for every surface. */
+export function iterationOutcome(iteration) {
+  const result = iteration?.result ? String(iteration.result) : '';
+  const expression = iteration?.expression ? String(iteration.expression) : '';
+  const transformed = Boolean(result && expression && result !== String(iteration?.item?.display));
+  return {result, expression, transformed};
+}
+
 /**
  * A short, plain-language caption for the compact living HUD. This is kept
  * separate from sceneSummary so the visual HUD can stay conversational while
@@ -641,11 +687,15 @@ export function sceneCaption(model) {
   if (!model || model.empty) return 'Run the code to see each step.';
 
   if (model.iteration?.parent && model.iteration?.item) {
-    const {parent, item, expression, result} = model.iteration;
-    const produced = result && String(result) !== String(item.display)
-      ? ` ${expression ? expression + ' → ' : 'Result: '}${result}.`
-      : '';
-    return `Looping over ${parent.name}. ${item.name} is ${item.display}.${produced}`;
+    const {parent, item} = model.iteration;
+    const {result, expression, transformed} = iterationOutcome(model.iteration);
+    const produced = transformed
+      ? ` It becomes ${result} with ${expression}.`
+      : result && result !== String(item.display) ? ` Result: ${result}.` : '';
+    const subject = parent.literal ? parent.display : parent.name;
+    return model.iteration.settled
+      ? `The loop over ${subject} finished. Last ${item.name} was ${item.display}.${produced}`
+      : `Looping over ${subject}. ${item.name} is ${item.display}.${produced}`;
   }
 
   if (model.condition) {
@@ -683,10 +733,17 @@ export function sceneSummary(model) {
     .slice(0, 4)
     .map(value => value.name + ' ' + value.display)
     .join(', ');
+  const {result: iterationResult, expression: iterationExpression, transformed: iterationTransformed} = iterationOutcome(model.iteration);
   const iteration = model.iteration
-    ? ` Iterating ${model.iteration.parent.name}; current ${model.iteration.item.name} ${model.iteration.item.display}.`
-      + (model.iteration.expression ? ` Body ${model.iteration.expression}.` : '')
-      + (model.iteration.result ? ` Produced ${model.iteration.result}.` : '')
+    ? (model.iteration.settled
+      ? ` Last observed iteration over ${model.iteration.parent.literal ? model.iteration.parent.display : model.iteration.parent.name}; last ${model.iteration.item.name} ${model.iteration.item.display}.`
+      : ` Iterating ${model.iteration.parent.literal ? model.iteration.parent.display : model.iteration.parent.name}; current ${model.iteration.item.name} ${model.iteration.item.display}.`)
+      + (iterationExpression ? ` Body ${iterationExpression}.` : '')
+      + (iterationResult
+        ? iterationTransformed
+          ? ` Transformed by ${iterationExpression || 'the block'} to ${iterationResult}.`
+          : ` Produced ${iterationResult}.`
+        : '')
     : '';
   const condition = model.condition
     ? ` Condition ${model.condition.text} was ${model.condition.truth ? 'true' : 'false'}.`

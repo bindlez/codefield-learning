@@ -1,4 +1,5 @@
 import {codeInsights} from './code-insights.js';
+import {analyzeOverview,overviewDashboard,signalsView} from './insights-overview.js';
 import {lineOverview} from './line-overview.js';
 import {traceCharts} from './value-charts.js';
 import {themeEditor} from './theme-editor.js';
@@ -9,27 +10,29 @@ import {createTraceView} from '../src/trace-view.js';
 // This panel never evaluates the learner's code. Trace data is supplied by its host.
 export function mountInsights(host,language,getEditor,getObservation){
   const root=document.createElement('section');root.className='insights-panel';root.setAttribute('aria-label','Code insights');
-  root.innerHTML='<div class="insights-heading"><strong>Code insights</strong><span class="insights-position"></span></div><div class="insights-tabs" role="tablist" aria-label="Insight views"></div><div class="insights-body" role="tabpanel"></div>';
+  root.innerHTML='<div class="insights-heading"><strong>Code insights</strong><span class="insights-health" data-tone="good">—</span><span class="insights-position"></span></div><div class="insights-tabs" role="tablist" aria-label="Insight views"></div><div class="insights-body" role="tabpanel"></div>';
   const pad = host.querySelector('.editor-preview-layout') || host.querySelector('.code-editor');
   if (pad) pad.after(root);
   else host.append(root);
   const tabs=root.querySelector('.insights-tabs'),body=root.querySelector('.insights-body');
-  const names=['Overview','Code structure','Dissect','Chains','Trace','Skills','Edit','Appearance'];let active='Overview',steps=[],index=0,onStep=null,marker=0,timer,renderRevision=0,traceView=null,disposeView=()=>{};
+  const names=['Overview','Signals','Execution','Code structure','Dissect','Chains','Trace','Skills','Edit','Appearance'];let active='Overview',steps=[],index=0,onStep=null,marker=0,timer,renderRevision=0,traceView=null,disposeView=()=>{};
   const expand=document.createElement('button');
   expand.type='button';expand.className='insights-expand';expand.textContent='Expand';expand.setAttribute('aria-expanded','false');
   expand.onclick=()=>{const open=root.classList.toggle('insights-expanded');expand.textContent=open?'Compact':'Expand';expand.setAttribute('aria-expanded',String(open));};
   root.querySelector('.insights-heading').append(expand);
   const historyPreference={};
   const replay={};
-  names.splice(1,0,'Execution');
   const themes=themeEditor(host);
   const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
   function button(text,action){const node=make('button',text);node.type='button';node.onclick=action;return node;}
   function tabbar(){tabs.replaceChildren();for(const name of names){const b=button(name,()=>{active=name;render();});b.setAttribute('role','tab');b.setAttribute('aria-selected',String(name===active));tabs.append(b);}}
-  function analyze(source){const lines=source.split('\n');let blank=0,comment=0;for(const line of lines){if(!line.trim())blank++;else if(/^\s*(#|\/\/|\*)/.test(line))comment++;}return {lines,blank,comment,code:lines.length-blank-comment};}
   function render(){
     disposeView();disposeView=()=>{};
-    const revision=++renderRevision;tabbar();body.replaceChildren();const editor=getEditor();if(!editor)return;const source=editor.getValue(),stats=analyze(source);
+    const revision=++renderRevision;tabbar();body.replaceChildren();const editor=getEditor();if(!editor)return;const source=editor.getValue();
+    const inferred=[...inferVariables(source,source.length,language)];
+    const overview=analyzeOverview(source,language,inferred);
+    const health=root.querySelector('.insights-health');
+    if(health){health.textContent=overview.score+' · '+overview.grade.label;health.dataset.tone=overview.grade.tone;}
     const caret=editor.getCaret();
     const before=source.slice(0,caret);
     root.querySelector('.insights-position').textContent='Ln '+before.split('\n').length+' · Col '+(caret-before.lastIndexOf('\n'));
@@ -39,13 +42,10 @@ export function mountInsights(host,language,getEditor,getObservation){
       else import('./execution-explorer.js').then(({executionExplorer})=>{if(active==='Execution' && revision===renderRevision){const cleanup=executionExplorer(body,editor,replay,language);if(typeof cleanup==='function')disposeView=cleanup;}});
     }
     else if(active==='Overview'){
-      const total=stats.lines.length,parts=[['Code',stats.code,'var(--cf-85ddba,#85ddba)'],['Comments',stats.comment,'var(--cf-aa9bec,#aa9bec)'],['Blank',stats.blank,'var(--cf-687b91,#687b91)']];
-      const grid=make('div',undefined,'insights-overview'),donut=make('div',undefined,'insights-donut');let angle=0;const segments=parts.map(([,count,color])=>{const start=angle;angle+=count/total*100;return `${color} ${start}% ${angle}%`;});donut.style.background=`conic-gradient(${segments.join(',')})`;donut.setAttribute('role','img');donut.setAttribute('aria-label',parts.map(([name,count])=>`${name}: ${count} lines`).join(', '));donut.append(make('span',String(total)+' lines'));grid.append(donut);
-      const legend=make('div',undefined,'insights-legend');for(const [name,count,color] of parts){const row=make('div');const dot=make('i');dot.style.background=color;row.append(dot,make('span',name),make('strong',String(count)));legend.append(row);}grid.append(legend);body.append(grid);
-      const inferred=[...inferVariables(source,source.length,language)],counts=new Map();for(const [,type] of inferred)counts.set(type,(counts.get(type)||0)+1);
-      const focus=lineOverview(editor,language,inferred,getObservation?.());if(focus)body.prepend(focus);
-      if(counts.size){const chart=make('div',undefined,'insights-bars');chart.append(make('strong','Inferred binding types'));for(const [type,count] of counts){const row=make('div'),label=make('span',String(type)),bar=make('i'),number=make('small',String(count));bar.style.width=(100*count/inferred.length)+'%';row.append(label,bar,number);chart.append(row);}body.append(chart);}
-      body.append(make('p','Line and type breakdowns are approximate; they do not execute the program.','insights-note'));
+      const focus=lineOverview(editor,language,inferred,getObservation?.());
+      body.append(overviewDashboard({editor,analysis:overview,focus}));
+    } else if(active==='Signals'){
+      body.append(signalsView({editor,analysis:overview}));
     } else if(active==='Code structure'){
       const analysis=codeInsights(source),entries=Object.entries(analysis.counts).filter(([,count])=>count>0);
       const chart=make('div',undefined,'insights-structure');
@@ -60,7 +60,7 @@ export function mountInsights(host,language,getEditor,getObservation){
       chart.append(legend);body.append(chart);
       body.append(make('p','Lexical estimate · counts are not measures of code quality.','insights-note'));
     } else if(active==='Dissect'){
-      const vars=[...inferVariables(source,source.length,language)];body.append(make('p',`${stats.lines.length} lines · ${vars.length} inferred bindings`,'insights-note'));
+      const vars=inferred;body.append(make('p',`${overview.lines} lines · ${vars.length} inferred bindings`,'insights-note'));
       const list=make('div',undefined,'insights-items');for(const [name,type] of vars.slice(0,30)){list.append(button(name+' · '+type,()=>editor.find(name)));}if(!vars.length)list.append(make('p','Add a simple assignment to see inferred names here.'));body.append(list,make('p','Types are inferred from source and can be uncertain. Select a name to find it in the editor.','insights-note'));
     } else if(active==='Chains'){
       const lines=source.split('\n'),at=source.slice(0,editor.getCaret()).split('\n').length-1,line=(lines[at] || '').trim();const chain=line.match(/\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*[!?]?(?:\(\))?)+/);
@@ -90,10 +90,11 @@ export function mountInsights(host,language,getEditor,getObservation){
     }
   }
   function schedule(event){
+    if(event.target.closest?.('#reset')){clearTimeout(timer);timer=setTimeout(()=>render(),60);return;}
     if(!event.target.matches('.code-input'))return;
     clearTimeout(timer);
     timer=setTimeout(()=>{
-      if(['Overview','Code structure','Dissect','Chains'].includes(active))render();
+      if(['Overview','Signals','Code structure','Dissect','Chains'].includes(active))render();
       else {
         const editor=getEditor();if(!editor)return;
         const before=editor.getValue().slice(0,editor.getCaret());

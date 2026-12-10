@@ -1,9 +1,11 @@
 import {askModel, listModels, providerBases} from './ai-client.js';
 import {ambientChat, ambientStatus} from './ai-ambient.js';
 import {OFFLINE_PROVIDER, offlineReplyAsync, offlineTaskForLabel} from './offline-coach.js';
+import {FREE_ONLINE_PROVIDER} from './free-ai.js';
 
 export const browserProviders = [
   OFFLINE_PROVIDER,
+  FREE_ONLINE_PROVIDER,
   {id:'hosted', label:'Hosted OpenAI-compatible', kind:'openai', baseUrl:''},
   {id:'gemini', label:'Google Gemini', kind:'gemini', baseUrl:providerBases.gemini}
 ];
@@ -33,6 +35,9 @@ async function post(path, body, signal) {
 export async function discover(options) {
   if (options.provider === 'offline') {
     return {ok:true, models:['offline'], suggested:'offline', label:OFFLINE_PROVIDER.label, baseUrl:''};
+  }
+  if (options.provider === FREE_ONLINE_PROVIDER.id) {
+    return {ok:true, models:[FREE_ONLINE_PROVIDER.model], suggested:FREE_ONLINE_PROVIDER.model, label:FREE_ONLINE_PROVIDER.label, baseUrl:FREE_ONLINE_PROVIDER.baseUrl};
   }
   if (options.provider === 'ambient') {
     const status = await ambientStatus({ signal: options.signal });

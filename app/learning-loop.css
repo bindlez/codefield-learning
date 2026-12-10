@@ -212,7 +212,9 @@
 .loop-signal-line span { font-size: 10px; color: var(--cf-8fa1a0, #8fa1a0); }
 .loop-signal small { color: var(--cf-778986, #778986); font-size: 10px; }
 .loop-stage-link {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   margin: 0 11px 10px;
   color: var(--cf-85ddba, #85ddba);
   font-size: 10.5px;

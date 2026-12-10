@@ -4,6 +4,7 @@ import {reviewBrainChange} from './brain.js';
 import {activeEditor} from '../src/editor.js';
 import {brainRecovery} from './brain-model.js';
 import {browserProviders, chatResponse, discover, askConnected} from './connection.js';
+import {FREE_ONLINE_PROVIDER, FREE_ONLINE_MODEL} from './free-ai.js';
 import {ambientStatus, ambientTaskForLabel} from './ai-ambient.js';
 import {OFFLINE_PROVIDER, resetOfflineSession} from './offline-coach.js';
 import { drills } from './ai-drills.js';
@@ -305,20 +306,23 @@ export function initCoach({ context = () => ({}), insert = null } = {}) {
     const provider = providers.find(item => item.id === providerSelect.value);
     const serverAI = provider?.id === 'ambient';
     const offline = provider?.id === OFFLINE_PROVIDER.id;
-    keyField.hidden = serverAI || offline || !provider || provider.kind === 'ollama';
-    $('#gemini-setup').hidden = serverAI || offline || provider?.id !== 'gemini';
-    $('#coach-address').hidden = serverAI || offline || provider?.id === 'gemini';
-    baseInput.disabled = serverAI || offline || provider?.id === 'gemini';
-    modelInput.readOnly = serverAI || offline;
-    connect.hidden = serverAI || offline;
+    const free = provider?.id === FREE_ONLINE_PROVIDER.id;
+    keyField.hidden = serverAI || offline || free || !provider || provider.kind === 'ollama';
+    $('#gemini-setup').hidden = serverAI || offline || free || provider?.id !== 'gemini';
+    $('#coach-address').hidden = serverAI || offline || free || provider?.id === 'gemini';
+    baseInput.disabled = serverAI || offline || free || provider?.id === 'gemini';
+    modelInput.readOnly = serverAI || offline || free;
+    connect.hidden = serverAI || offline || free;
     const detect = $('#coach-detect');
-    if (detect) detect.hidden = serverAI || offline;
+    if (detect) detect.hidden = serverAI || offline || free;
     const note = $('#coach-offline-note');
     if (note) note.hidden = !offline;
+    const freeNote = $('#coach-free-note');
+    if (freeNote) freeNote.hidden = !free;
     const preferences = $('#coach-settings');
-    if (preferences) preferences.hidden = offline;
+    if (preferences) preferences.hidden = offline || free;
     const heading = $('#coach-connection h2');
-    if (heading) heading.textContent = offline ? 'Free coach · no key needed' : serverAI ? 'Server AI is ready' : 'Connect your tutor';
+    if (heading) heading.textContent = offline ? 'Free coach · no key needed' : free ? 'Free public AI · no key' : serverAI ? 'Server AI is ready' : 'Connect your tutor';
   };
 
   function renderQuick() {
@@ -495,6 +499,9 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     if (provider?.id === OFFLINE_PROVIDER.id) {
       return {backend:false, provider:'offline', baseUrl:'', apiKey:'', model:'offline', think:false, level:levelSelect.value, includeCode:includeCode.checked};
     }
+    if (provider?.id === FREE_ONLINE_PROVIDER.id) {
+      return {backend:false, provider:FREE_ONLINE_PROVIDER.id, baseUrl:FREE_ONLINE_PROVIDER.baseUrl, apiKey:'', model:FREE_ONLINE_MODEL, think:false, level:levelSelect.value, includeCode:includeCode.checked};
+    }
     const address = baseInput.value.trim() || provider?.baseUrl;
     return {backend, provider:providerSelect.value, baseUrl:provider?.kind === 'openai' ? apiBase(address) : address,
       apiKey:keyInput.value.trim(), model:modelInput.value.trim(), think:$('#coach-think').checked, level:levelSelect.value, includeCode:includeCode.checked};
@@ -525,6 +532,12 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     baseInput.value = saved.baseUrl || '';
     modelInput.value = saved.model || '';
     keyInput.value = saved.apiKey || '';
+    if (saved.provider === FREE_ONLINE_PROVIDER.id) {
+      modelInput.value = FREE_ONLINE_MODEL;
+      baseInput.value = FREE_ONLINE_PROVIDER.baseUrl;
+      includeCode.checked = false;
+      settings.includeCode = false;
+    }
     updateKeyVisibility();
     showView('chat');
     persist();
@@ -826,11 +839,14 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       const explicitGemini = location.hash === '#gemini';
       const useAmbient = !explicitGemini && Boolean(status?.ready) && (!settings.model || settings.provider === 'ambient' || (settings.provider === 'gemini' && !settings.model));
       providerSelect.innerHTML = providers.map(provider => `<option value="${provider.id}">${escapeHtml(provider.label)}</option>`).join('');
-      // A fresh workspace has no Gemini key. Prefer the free local coach rather
-      // than opening on a key prompt; the learner can pick Gemini at any time.
-      const preferOffline = !explicitGemini && !useAmbient && !keyInput.value.trim()
-        && (settings.provider === 'gemini' || settings.provider === 'hosted' || settings.provider === 'offline' || current === 'offline');
-      providerSelect.value = useAmbient ? 'ambient' : preferOffline ? 'offline' : providers.some(provider => provider.id === current) ? current : providers[0].id;
+      // A fresh workspace has no Gemini key. Use the keyless public model when
+      // online; the local offline coach remains the explicit no-network choice.
+      const noKey = !keyInput.value.trim();
+      const preferFree = !explicitGemini && !useAmbient && noKey && navigator.onLine
+        && (settings.provider === FREE_ONLINE_PROVIDER.id || settings.provider === 'gemini' || settings.provider === 'hosted' || !settings.provider);
+      const preferOffline = !explicitGemini && !useAmbient && noKey && !preferFree
+        && (settings.provider === 'offline' || current === 'offline' || !navigator.onLine);
+      providerSelect.value = useAmbient ? 'ambient' : preferFree ? FREE_ONLINE_PROVIDER.id : preferOffline ? 'offline' : providers.some(provider => provider.id === current) ? current : providers[0].id;
       if (providerSelect.value === 'ambient') {
         settings.provider = 'ambient';
         settings.model = ambient.model;
@@ -839,6 +855,15 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
         settings.provider = 'offline';
         settings.model = 'offline';
         modelInput.value = 'offline';
+      } else if (providerSelect.value === FREE_ONLINE_PROVIDER.id) {
+        settings.provider = FREE_ONLINE_PROVIDER.id;
+        settings.model = FREE_ONLINE_MODEL;
+        settings.baseUrl = FREE_ONLINE_PROVIDER.baseUrl;
+        modelInput.value = FREE_ONLINE_MODEL;
+        baseInput.value = FREE_ONLINE_PROVIDER.baseUrl;
+        // The public service is never a safe default recipient for source code.
+        includeCode.checked = false;
+        settings.includeCode = false;
       } else if (!modelInput.value && settings.model) {
         modelInput.value = settings.model;
       }
@@ -846,9 +871,21 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     } catch {
       providers = withAmbient([...fallbackProviders, ...browserProviders]);
       providerSelect.innerHTML = providers.map(provider => `<option value="${provider.id}">${escapeHtml(provider.label)}</option>`).join('');
-      const preferOffline = location.hash !== '#gemini' && !status?.ready && !keyInput.value.trim()
-        && (settings.provider === 'gemini' || settings.provider === 'hosted' || settings.provider === 'offline' || providerSelect.value === 'offline');
-      providerSelect.value = preferOffline ? 'offline' : providers.some(item => item.id === settings.provider) ? settings.provider : status?.ready ? 'ambient' : 'ollama';
+      const noKey = !keyInput.value.trim();
+      const preferFree = location.hash !== '#gemini' && !status?.ready && noKey && navigator.onLine
+        && (settings.provider === FREE_ONLINE_PROVIDER.id || settings.provider === 'gemini' || settings.provider === 'hosted' || !settings.provider);
+      const preferOffline = location.hash !== '#gemini' && !status?.ready && noKey && !preferFree
+        && (settings.provider === 'offline' || providerSelect.value === 'offline' || !navigator.onLine);
+      providerSelect.value = preferFree ? FREE_ONLINE_PROVIDER.id : preferOffline ? 'offline' : providers.some(item => item.id === settings.provider) ? settings.provider : status?.ready ? 'ambient' : 'ollama';
+      if (providerSelect.value === FREE_ONLINE_PROVIDER.id) {
+        settings.provider = FREE_ONLINE_PROVIDER.id;
+        settings.model = FREE_ONLINE_MODEL;
+        settings.baseUrl = FREE_ONLINE_PROVIDER.baseUrl;
+        modelInput.value = FREE_ONLINE_MODEL;
+        baseInput.value = FREE_ONLINE_PROVIDER.baseUrl;
+        includeCode.checked = false;
+        settings.includeCode = false;
+      }
       if (providerSelect.value === 'ambient') modelInput.value = ambient.model || '';
       if (providerSelect.value === 'offline') {
         settings.provider = 'offline';
@@ -911,6 +948,20 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
       modelInput.value = 'offline';
       settings.model = 'offline';
       setStatus('Free · local analysis, no API key', 'ok');
+      showView('chat');
+      renderQuick();
+      if (!settings.messages.length) renderHistory();
+      persist();
+      return;
+    }
+    if (providerSelect.value === FREE_ONLINE_PROVIDER.id) {
+      if (!navigator.onLine) { setStatus('Offline · reconnect to use the free public AI.', 'warn'); return; }
+      verified = true;
+      modelInput.value = FREE_ONLINE_MODEL;
+      settings.model = FREE_ONLINE_MODEL;
+      settings.baseUrl = FREE_ONLINE_PROVIDER.baseUrl;
+      baseInput.value = FREE_ONLINE_PROVIDER.baseUrl;
+      setStatus('Free public AI · no key · public and rate-limited', 'ok');
       showView('chat');
       renderQuick();
       if (!settings.messages.length) renderHistory();
@@ -1088,6 +1139,11 @@ ${extra ? `Workspace context:\n${extra}` : 'No workspace context was provided.'}
     } else if (providerSelect.value === OFFLINE_PROVIDER.id) {
       modelInput.value = 'offline';
       settings.model = 'offline';
+    } else if (providerSelect.value === FREE_ONLINE_PROVIDER.id) {
+      modelInput.value = FREE_ONLINE_MODEL;
+      settings.model = FREE_ONLINE_MODEL;
+      // The public service is not a safe default recipient for source code.
+      includeCode.checked = false;
     }
     updateKeyVisibility();
     renderQuick();

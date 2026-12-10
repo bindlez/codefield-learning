@@ -20,6 +20,7 @@ import {completionContext,selectionContext} from '../src/completion.js';
 import {methodPreview,previewText,expressionPreview,visibleBindings,previewKnownValue} from '../src/method-preview.js';
 import {mountFileManager} from './file-manager.js';
 import {mountValueExplorer} from './value-explorer.js';
+import {visibleMethodName,showOperatorsNow} from './method-filter.js';
 import {mountInsights} from './insights-panel.js';
 import {createValueHistoryPanel} from './value-history-panel.js';
 import {focusForStep} from './iteration-card.js';
@@ -84,6 +85,9 @@ export function createEditor(target,options) {
   const currentValue=document.createElement('div');
   currentValue.className='editor-current-value';
   currentValue.setAttribute('aria-label','Current value');
+  // The value for the caret is the one strip that must survive every mode,
+  // including writing-focus CSS that historically hid this panel.
+  currentValue.style.setProperty('display','flex','important');
   const currentLabel=document.createElement('span');
   currentLabel.textContent='CURRENT VALUE';
   const currentText=document.createElement('code');
@@ -91,6 +95,7 @@ export function createEditor(target,options) {
   const currentOrigin=document.createElement('small');
   currentValue.append(currentLabel,currentText,currentOrigin);
   let snapshot, latestBindings=new Map(), browseItems=[], browseContext=null, observedSnapshot;
+  let lastMethodWord='', lastMethodType='';
   function observation(){return options.getObservedValues?.() || observedSnapshot}
   function showValue(target,value){
     target.replaceChildren();
@@ -116,9 +121,10 @@ export function createEditor(target,options) {
     return'Unknown';
   }
   function syncObservedLabel(){
-    const tracePlaying=Boolean(session.steps?.length && !session.stale);
-    currentLabel.textContent=tracePlaying?'LAST OBSERVED':'CURRENT VALUE';
-    currentValue.setAttribute('aria-label',tracePlaying?'Last observed value':'Current value');
+    // The strip always reports the value for the caret. A trace contributes a
+    // last-observed value only as a fallback, never a different mode.
+    currentLabel.textContent='CURRENT VALUE';
+    currentValue.setAttribute('aria-label','Current value');
   }
   function refreshBinding(force=false,linePreview){
     if(!has('values'))return;
@@ -127,6 +133,11 @@ export function createEditor(target,options) {
     const current=completionContext(source,caret);
     const values=visibleBindings(source.slice(0,caret),language,observation());
     const all=visibleBindings(source,language,observation());
+    const inferred=new Map(inferVariables(source,caret,language));
+    for(const [itemName,itemType] of inferred){
+      if(!values.has(itemName))values.set(itemName,{known:false,inferredType:itemType,origin:'Inferred from context'});
+      if(!all.has(itemName))all.set(itemName,{known:false,inferredType:itemType,origin:'Inferred from context'});
+    }
     const preview=linePreview===undefined?expressionPreview(source,caret,language,observation()):linePreview;
     const barePreview=!force&&preview&&preview.assignment===false?preview:null;
     const names=[...values.keys()];
@@ -135,7 +146,8 @@ export function createEditor(target,options) {
     // At the end of an assignment, show the variable being written even when
     // the caret still sits on a receiver in the right-hand side.
     const assignment=caret>=(lineEnd<0?source.length:lineEnd)?currentLine.match(/^\s*(?:(?:let|const|var|auto|final|int|long|short|byte|double|float|bool|boolean|string|String|char)\s+)?(?:mut\s+)?([A-Za-z_$][\w$]*)\b[^=]*?(?<![<>!])=(?!=|>)/)?.[1]:'';
-    const name=force && values.has(valueName.value)?valueName.value:assignment && values.has(assignment)?assignment:current?.receiver && values.has(current.receiver)?current.receiver:names.at(-1);
+    const bareWord=currentLine.match(/([A-Za-z_$][\w$]*)\s*$/)?.[1];
+    const name=force && values.has(valueName.value)?valueName.value:assignment && values.has(assignment)?assignment:current?.receiver && values.has(current.receiver)?current.receiver:bareWord && values.has(bareWord)?bareWord:names.at(-1);
     const next=JSON.stringify([name,names,[...all],values.get(name),current?.chain,currentLine,preview?.expression,preview?.after,preview?.assignment]);
     if(next===snapshot&&!force)return;
     snapshot=next;latestBindings=values;
@@ -144,8 +156,8 @@ export function createEditor(target,options) {
     for(const [itemName,item] of all){
       const row=document.createElement('button');row.type='button';row.className='editor-value-row';
       const key=document.createElement('strong');key.textContent=itemName;
-      const value=document.createElement('code');value.textContent=item.known?(JSON.stringify(item.value) ?? String(item.value)):'Awaiting observation';
-      const origin=document.createElement('small');origin.textContent=item.known?item.origin:(runObserves?'Run to observe':'Typing preview only');
+      const value=document.createElement('code');value.textContent=item.known?(JSON.stringify(item.value) ?? String(item.value)):(item.inferredType?'unknown · '+item.inferredType:'Awaiting observation');
+      const origin=document.createElement('small');origin.textContent=item.known?item.origin:(item.inferredType?'Inferred from context':(runObserves?'Run to observe':'Typing preview only'));
       row.append(key,value,origin);
       row.onclick=()=>{editor.find(itemName);editor.exploreValue(itemName)};
       allList.append(row);
@@ -156,18 +168,20 @@ export function createEditor(target,options) {
     peekDocs.hidden=true;peekDocs.onclick=null;
     methodList.replaceChildren(new Option('Loading operations…',''));
     valueName.replaceChildren(...names.map(n=>new Option(n,n)));
+    peekClose.hidden=false;
     valueArea.hidden=!name;
     if(!name){
       // No binding on this line, but the line itself may still produce a value.
       // Keeping it in the strip makes computed expressions visible while typing.
       currentValue.dataset.live=barePreview?'typing':'';
       if(barePreview){const text=barePreview.expression+' → '+(JSON.stringify(barePreview.after)??String(barePreview.after));currentText.textContent=text;currentText.title=text;currentOrigin.textContent=barePreview.label;}
-      else{currentText.textContent='Select or define a value';currentText.title='';currentOrigin.textContent='';}
+      else if(currentLine.trim()){currentText.textContent=currentLine.trim()+' → ?';currentText.title=currentText.textContent;currentOrigin.textContent='Type a complete expression';}
+      else{currentText.textContent='No expression on this line';currentText.title='';currentOrigin.textContent='Move the caret to a value';}
       return;
     }
     valueName.value=name;
     const binding=values.get(name);
-    const inferredType=new Map(inferVariables(source,caret,language)).get(name);
+    const inferredType=inferred.get(name) || binding.inferredType;
     const type=binding.known?valueTypeName(binding.value):(inferredType || 'Unknown');
     valueType.textContent='Type · '+type;
     if(barePreview){
@@ -187,7 +201,11 @@ export function createEditor(target,options) {
     else methodList.replaceChildren(new Option('Run or click to browse methods',''));
   }
   valueName.onchange=()=>{userEngaged=true;refreshBinding(true);};
+  document.querySelector('#show-operators')?.addEventListener('change',()=>{if(userEngaged)refreshBinding(true);});
   methodList.onchange=()=>{const item=browseItems[Number(methodList.value)];if(methodList.value!==''&&item)inspect(item.label,item,browseContext)};
+  const closePeek=()=>{peek.hidden=true;peek.style.removeProperty('display');peekClose.hidden=true;editor.focus();};
+  peekClose.onclick=closePeek;
+  peek.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closePeek();}});
   let previewContext=null;
   picker.add(new Option('Method reference',''));
   for(const doc of docs) picker.add(new Option(doc.name,doc.name));
@@ -255,15 +273,16 @@ export function createEditor(target,options) {
     const bindings=options.getBindings?.() || {};
     try {
       const completions=await completeWithRuntime(language,code,caret,{receiver,chain:context.chain || [],prefix:''},bindings);
-      const methods=completions.map(item=>item.label);
+      const visible=completions.filter(item=>visibleMethodName(item.label,showOperatorsNow()));
+      const methods=visible.map(item=>item.label);
       if(revision!==selectionRevision || code!==editor.getValue() || !host.isConnected)return;
-      browseItems=completions;
+      browseItems=visible;
       methodList.replaceChildren(new Option('Browse '+methods.length+' operations',''),...methods.map((n,i)=>new Option(n,String(i))));
       if(!methods.length){picker.replaceChildren(new Option('No known methods',''));detail.textContent='No methods could be inferred for this selection. Try a known value or consult the language reference.';options.onReferenceMethods?.([],{receiver,chain:context.chain || []});return;}
-      referenceType=completions[0]?.receiverType || inferred?.type || bindings[receiver] || '';
+      referenceType=visible[0]?.receiverType || inferred?.type || bindings[receiver] || '';
       picker.replaceChildren(new Option((referenceType || 'Available')+' methods',''),...methods.filter(n=>/^[a-zA-Z_]/.test(n)).map(n=>new Option(n,n)));
       detail.textContent='Select a '+(referenceType || 'matching')+' method to explore it.';
-      options.onReferenceMethods?.(completions,{receiver,chain:context.chain || []});
+      options.onReferenceMethods?.(visible,{receiver,chain:context.chain || []});
     } catch { /* Keep the local reference available if Ruby cannot load. */ }
   }
   picker.onchange=()=>inspect(picker.value);
@@ -284,10 +303,26 @@ export function createEditor(target,options) {
       const info=methodInfo(language,language === 'c' ? 'String' : '',fn.label,doc);
       return usefulMethodCopy(info.description) || doc?.description || '';
     },
-    onCompletionHighlight:item=>{if(item?.label && has('values')){referenceType=item.receiverType || item.preview?.owner || referenceType;peek.hidden=false;inspect(item.label,item);}options.onCompletionHighlight?.(item);},
-    onCompletionClose:()=>{options.onCompletionClose?.();},
+    onCompletionHighlight:(item,meta)=>{if(item?.label && has('values')){referenceType=item.receiverType || item.preview?.owner || referenceType;peek.hidden=false;inspect(item.label,item);}options.onCompletionHighlight?.(item,meta);},
+    onCompletionClose:data=>{options.onCompletionClose?.(data);},
+    onEscape:()=>{closePeek();options.onEscape?.();},
+    onCaret:(value,caret)=>{
+      userEngaged=true;if(has('values'))refreshBinding();if(has('preview'))updateExpression();
+      // The persistent Methods pane follows the caret's live binding too. A
+      // click already selects a word; this makes moving into a Ruby block (or
+      // any other local) update the same pane without a second click.
+      if(!options.onSelection || !Number.isInteger(caret))return;
+      const source=editor.getValue();let start=caret,end=caret;
+      while(start>0 && /[A-Za-z0-9_$]/.test(source[start-1]))start--;
+      while(end<source.length && /[A-Za-z0-9_$!?]/.test(source[end]))end++;
+      const word=source.slice(start,end),binding=word?latestBindings.get(word):null;
+      const type=binding?.known?valueTypeName(binding.value):'';
+      if(type && (word!==lastMethodWord || type!==lastMethodType)){
+        lastMethodWord=word;lastMethodType=type;options.onSelection(word,null,type);
+      }
+    },
     onSelection:(name,parent)=>{const context=parent || selectionContext(name) || {receiver:name,chain:[]};previewContext=context;const selected=parent?name:(context.chain?.at(-1) || name);inspect(selected);listMethods(name,context);model?.select(name);options.onSelection?.(name,parent);},
-    onChange:(value,info)=>{session.setSource(value,info);observedSnapshot=null;model?.clearObserved();typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();displayBridge?.sync();if(has('preview')) queueMicrotask(updateExpression);},
+    onChange:(value,info)=>{session.setSource(value,info);observedSnapshot=null;model?.clearObserved();typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onChange?.(value,info);model?.schedule();if(tools.open) renderMap();displayBridge?.sync();if(has('preview')||has('values')) queueMicrotask(updateExpression);},
     onSetValue:value=>{session.setSource(value);observedSnapshot=null;model?.clearObserved();queueMicrotask(updateExpression);typeActions?.schedule();previewContext=null;preview.textContent='Highlight a method to preview the updated code.';options.onSetValue?.(value);model?.schedule();displayBridge?.sync();}
   });
   if(options.surface!=='popout')displayBridge=connectDisplayHost({
@@ -334,9 +369,9 @@ export function createEditor(target,options) {
   if(has('values'))typeActions=mountTypeActions(host,language,editor,observation);
   let expressionCard;
   function updateExpression(){
-    if(!expressionCard)return;
     const result=expressionPreview(editor.getValue(),editor.getCaret(),language,observation());
     refreshBinding(false,result);
+    if(!expressionCard)return;
     expressionCard.hidden=!result;
     if(!result)return;
     expressionCard.replaceChildren();
@@ -348,8 +383,10 @@ export function createEditor(target,options) {
     expressionCard.title=result.label+' · updates as you type';
   }
   const wakeExpression=()=>{userEngaged=true;updateExpression();};
-  if(has('preview')){
+  if(has('preview')||has('values')){
+    if(has('preview')){
     expressionCard=document.createElement('div');expressionCard.className='expression-preview';expressionCard.setAttribute('aria-live','off');expressionCard.hidden=true;host.append(expressionCard);
+    }
     host.addEventListener('input',wakeExpression);host.addEventListener('keyup',wakeExpression);host.addEventListener('click',wakeExpression);
     queueMicrotask(updateExpression);
   }
@@ -493,8 +530,10 @@ export function createEditor(target,options) {
       // Explore is the working default: it keeps the old analysis pipeline
       // (current value, value history, method peek, code map, insights) in
       // view. Write remains available as the deliberately clean reading mode.
+      // Explore is the page's resting state. Write remains available for a
+      // deliberate clean pass, but it must not survive a reload and silently
+      // remove the method explorer from a learner's workspace.
       let writingFocus=false;
-      try{writingFocus=localStorage.getItem('codefield.writefocus')==='1';}catch{}
       viewSwitch=document.createElement('div');
       viewSwitch.className='editor-view-switch';
       viewSwitch.setAttribute('role','group');
@@ -509,8 +548,8 @@ export function createEditor(target,options) {
         panel?.classList.toggle('writing-focus',writingFocus);
         host.closest('.layout')?.classList.toggle('writing-focus-layout',writingFocus);
       };
-      write.onclick=()=>{writingFocus=true;applyWriting();try{localStorage.setItem('codefield.writefocus','1');}catch{}};
-      explore.onclick=()=>{writingFocus=false;applyWriting();try{localStorage.setItem('codefield.writefocus','0');}catch{}};
+      write.onclick=()=>{writingFocus=true;applyWriting();};
+      explore.onclick=()=>{writingFocus=false;applyWriting();};
       applyWriting();
       const spacer=toolbar.querySelector('.tool-spacer');
       toolbar.insertBefore(viewSwitch,spacer || null);

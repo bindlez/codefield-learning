@@ -4,12 +4,12 @@ export const uiHistory = Object.freeze({
   "version": 1,
   "startedAt": "2026-12-08",
   "current": {
-    "routes": 24,
-    "surfaces": 10,
-    "sourceFiles": 311,
-    "bytes": 4695414,
-    "fingerprint": "aff86c9a212c732fc1b7b8de2d463f77d8f906fc214a0c9388bd5e7c93ae30b0",
-    "capturedAt": "2026-12-08"
+    "routes": 25,
+    "surfaces": 11,
+    "sourceFiles": 332,
+    "bytes": 5261215,
+    "fingerprint": "ecec45fbb7c6ae47173ddbe8eeffbad0c5e67dc9c2b1e50b746018d8328bf2d6",
+    "capturedAt": "2026-12-10"
   },
   "surfaces": [
     {
@@ -22,10 +22,10 @@ export const uiHistory = Object.freeze({
         {
           "file": "index.html",
           "href": "./index.html",
-          "title": "Codefield — Learning workspace",
-          "bytes": 13693,
+          "title": "Codefield — See your code think.",
+          "bytes": 15740,
           "modules": 4,
-          "styles": 14,
+          "styles": 15,
           "label": "Playground",
           "surface": "playground"
         }
@@ -52,7 +52,7 @@ export const uiHistory = Object.freeze({
           "file": "learning-paths.html",
           "href": "./learning-paths.html",
           "title": "Problem paths · Codefield",
-          "bytes": 1664,
+          "bytes": 2434,
           "modules": 2,
           "styles": 12,
           "label": "Learning paths",
@@ -111,7 +111,7 @@ export const uiHistory = Object.freeze({
           "file": "problems-v2.html",
           "href": "./problems-v2.html",
           "title": "Problems 2.0 — Codefield",
-          "bytes": 17694,
+          "bytes": 17915,
           "modules": 3,
           "styles": 12,
           "label": "Practice",
@@ -284,6 +284,25 @@ export const uiHistory = Object.freeze({
       ]
     },
     {
+      "id": "books",
+      "label": "Book Studio",
+      "kicker": "IMPORT · READ · RUN",
+      "accent": "#a8ecd3",
+      "blurb": "A local book importer and reading workbench that turns PDFs and EPUBs into editable, runnable chapters.",
+      "routes": [
+        {
+          "file": "book-studio.html",
+          "href": "./book-studio.html",
+          "title": "Book Studio · Codefield",
+          "bytes": 30287,
+          "modules": 2,
+          "styles": 7,
+          "label": "Book Studio",
+          "surface": "books"
+        }
+      ]
+    },
+    {
       "id": "workspace",
       "label": "Workspace",
       "kicker": "FILES · CAPTURE · DISPLAY",
@@ -294,7 +313,7 @@ export const uiHistory = Object.freeze({
           "file": "projects.html",
           "href": "./projects.html",
           "title": "Files · Codefield",
-          "bytes": 7294,
+          "bytes": 7351,
           "modules": 3,
           "styles": 6,
           "label": "Files",
@@ -347,10 +366,10 @@ export const uiHistory = Object.freeze({
     {
       "file": "index.html",
       "href": "./index.html",
-      "title": "Codefield — Learning workspace",
-      "bytes": 13693,
+      "title": "Codefield — See your code think.",
+      "bytes": 15740,
       "modules": 4,
-      "styles": 14,
+      "styles": 15,
       "label": "Playground",
       "surface": "playground"
     },
@@ -368,7 +387,7 @@ export const uiHistory = Object.freeze({
       "file": "learning-paths.html",
       "href": "./learning-paths.html",
       "title": "Problem paths · Codefield",
-      "bytes": 1664,
+      "bytes": 2434,
       "modules": 2,
       "styles": 12,
       "label": "Learning paths",
@@ -418,7 +437,7 @@ export const uiHistory = Object.freeze({
       "file": "problems-v2.html",
       "href": "./problems-v2.html",
       "title": "Problems 2.0 — Codefield",
-      "bytes": 17694,
+      "bytes": 17915,
       "modules": 3,
       "styles": 12,
       "label": "Practice",
@@ -535,10 +554,20 @@ export const uiHistory = Object.freeze({
       "surface": "voice"
     },
     {
+      "file": "book-studio.html",
+      "href": "./book-studio.html",
+      "title": "Book Studio · Codefield",
+      "bytes": 30287,
+      "modules": 2,
+      "styles": 7,
+      "label": "Book Studio",
+      "surface": "books"
+    },
+    {
       "file": "projects.html",
       "href": "./projects.html",
       "title": "Files · Codefield",
-      "bytes": 7294,
+      "bytes": 7351,
       "modules": 3,
       "styles": 6,
       "label": "Files",
@@ -661,51 +690,68 @@ export const uiHistory = Object.freeze({
   ],
   "snapshots": [
     {
-      "id": "aff86c9a212c",
-      "capturedAt": "2026-12-08",
-      "routes": 24,
-      "surfaces": 10,
-      "sourceFiles": 311,
-      "bytes": 4695414,
-      "fingerprint": "aff86c9a212c732fc1b7b8de2d463f77d8f906fc214a0c9388bd5e7c93ae30b0",
+      "id": "0d16c52f568d",
+      "capturedAt": "2026-12-09",
+      "routes": 25,
+      "surfaces": 11,
+      "sourceFiles": 329,
+      "bytes": 5026185,
+      "fingerprint": "0d16c52f568d33fe30066fc685e4f0e22b84405e9646da1643c4af1925e1704a",
       "images": [
         {
           "id": "playground",
           "label": "Playground",
-          "src": "./ui-history/2026-12-08/playground.png",
+          "src": "./ui-history/2026-12-09/playground.png",
           "alt": "The editor, live run rail, and reference shelf.",
-          "bytes": 356891
+          "bytes": 503619
         },
         {
           "id": "practice",
           "label": "Practice",
-          "src": "./ui-history/2026-12-08/practice.png",
+          "src": "./ui-history/2026-12-09/practice.png",
           "alt": "A problem, examples, and the run rail.",
-          "bytes": 451657
+          "bytes": 457855
         },
         {
           "id": "learn",
           "label": "Learn",
-          "src": "./ui-history/2026-12-08/learn.png",
+          "src": "./ui-history/2026-12-09/learn.png",
           "alt": "A lesson with its workbench and study tools.",
-          "bytes": 397325
+          "bytes": 398491
+        },
+        {
+          "id": "book-studio",
+          "label": "Book Studio",
+          "src": "./ui-history/2026-12-09/book-studio.png",
+          "alt": "The Book Studio shelf, with import and a private local library.",
+          "bytes": 407375
         },
         {
           "id": "reference",
           "label": "Language Reference",
-          "src": "./ui-history/2026-12-08/reference.png",
+          "src": "./ui-history/2026-12-09/reference.png",
           "alt": "Official docs beside a runnable editor.",
-          "bytes": 309203
+          "bytes": 309382
         },
         {
           "id": "ui-history",
           "label": "UI History",
-          "src": "./ui-history/2026-12-08/ui-history.png",
+          "src": "./ui-history/2026-12-09/ui-history.png",
           "alt": "The living map itself.",
-          "bytes": 434901
+          "bytes": 436478
         }
       ],
-      "visualFingerprint": "aff86c9a212c732fc1b7b8de2d463f77d8f906fc214a0c9388bd5e7c93ae30b0"
+      "visualFingerprint": "0d16c52f568d33fe30066fc685e4f0e22b84405e9646da1643c4af1925e1704a"
+    },
+    {
+      "id": "ecec45fbb7c6",
+      "capturedAt": "2026-12-10",
+      "routes": 25,
+      "surfaces": 11,
+      "sourceFiles": 332,
+      "bytes": 5261215,
+      "fingerprint": "ecec45fbb7c6ae47173ddbe8eeffbad0c5e67dc9c2b1e50b746018d8328bf2d6",
+      "images": []
     }
   ]
 });

@@ -10,8 +10,9 @@ import {tokenizeGo,tokenizeElixir} from '../src/languages/go-elixir.js';
 import {runLocalProgram} from './local-execution.js';
 import {mapResultWithOfficial} from '../src/official-error.js';
 import {rustCompilerBaseline} from '../src/compiler-baseline.js';
+import {CODE_LANGUAGES} from './code-languages.js';
 
-export const languages = {javascript:'JavaScript', ruby:'Ruby', python:'Python', go:'Go', rust:'Rust', c:'C', cpp:'C++', csharp:'C#',java:'Java',crystal:'Crystal',elixir:'Elixir'};
+export const languages = CODE_LANGUAGES;
 export const tokenizers = {javascript:tokenizeJavaScript, ruby:tokenizeRuby, python:tokenizePython, rust:tokenizeRust, c:tokenizeCpp, cpp:tokenizeCpp, csharp:tokenizeCpp,java:tokenizeCpp,crystal:tokenizeRuby,go:tokenizeGo,elixir:tokenizeElixir};
 export function languageOptions(select, selected = 'javascript') {
   for (const [id, name] of Object.entries(languages)) select.add(new Option(name, id));
@@ -86,11 +87,24 @@ export async function runProgram(language, code, {signal} = {}) {
     }
     const lines = entries => (entries || []).map(item => item.text || '').join('\n').replace(/\x1b\[[0-9;]*[A-Za-z]/g,'');
     const output = lines(result.execResult?.stdout || result.stdout);
-    const errors = [lines(result.buildResult?.stderr),lines(result.execResult?.stderr),lines(result.stderr)].filter(Boolean).join('\n');
+    // Several compilers (dotnet in particular) put diagnostics in the build
+    // stdout stream and leave build stderr empty. Keep both streams so the
+    // shared toast parser sees the same error text the full output does.
+    const streams = [lines(result.buildResult?.stdout),lines(result.buildResult?.stderr),lines(result.execResult?.stderr),lines(result.stderr)].filter(Boolean);
+    // Java repeats the same diagnostic on stdout and stderr. Keep the first
+    // occurrence of each line so the toast and full output do not stutter.
+    const seenLines = new Set();
+    const errors = streams.flatMap(stream => stream.split('\n')).filter(line => {
+      const key = line.trim();
+      if (!key) return true;
+      if (seenLines.has(key)) return false;
+      seenLines.add(key);
+      return true;
+    }).join('\n');
     const exitCode = result.execResult?.code ?? (result.didExecute === true ? result.code : undefined);
     const provenance = {provider:'godbolt.org',tool:({c:'gcc',cpp:'g++',csharp:'dotnet',java:'javac',crystal:'crystal',go:'go'})[language] || language,stderr:errors,phase:typeof exitCode === 'number' ? 'run' : 'compile'};
-    if(typeof exitCode !== 'number')return {ok:false,output,...provenance,error:errors || 'The compiler did not return an execution result.'};
-    return {ok:exitCode === 0,output,...provenance,exitCode,error:exitCode === 0 ? '' : errors || 'Compilation or execution failed.'};
+    if(typeof exitCode !== 'number')return mapResultWithOfficial({ok:false,output,...provenance,error:errors || 'The compiler did not return an execution result.'},lineOffset,language);
+    return mapResultWithOfficial({ok:exitCode === 0,output,...provenance,exitCode,error:exitCode === 0 ? '' : errors || 'Compilation or execution failed.'},lineOffset,language);
   } catch(error) {
     return {ok:false,output:'',error:error.name === 'AbortError' ? 'Execution timed out.' : error.message};
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }

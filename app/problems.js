@@ -41,7 +41,7 @@ export const problems = [
   },
   {
     id: 'valid-parentheses',
-    number: 2,
+    number: 20,
     title: 'Valid Parentheses',
     difficulty: 'Easy',
     tags: ['Stack', 'String'],
@@ -84,7 +84,7 @@ export const problems = [
   },
   {
     id: 'contains-duplicate',
-    number: 3,
+    number: 217,
     title: 'Contains Duplicate',
     difficulty: 'Easy',
     tags: ['Array', 'Hash Table'],
@@ -123,7 +123,7 @@ export const problems = [
   },
   {
     id: 'best-time-to-buy-and-sell-stock',
-    number: 4,
+    number: 121,
     title: 'Best Time to Buy and Sell Stock',
     difficulty: 'Easy',
     tags: ['Array', 'Greedy'],
@@ -166,7 +166,7 @@ export const problems = [
   },
   {
     id: 'valid-anagram',
-    number: 5,
+    number: 242,
     title: 'Valid Anagram',
     difficulty: 'Easy',
     tags: ['String', 'Hash Table'],
@@ -210,7 +210,7 @@ export const problems = [
   },
   {
     id: 'maximum-subarray',
-    number: 6,
+    number: 53,
     title: 'Maximum Subarray',
     difficulty: 'Medium',
     tags: ['Array', 'Dynamic Programming'],
@@ -250,7 +250,7 @@ export const problems = [
   },
   {
     id: 'climbing-stairs',
-    number: 7,
+    number: 70,
     title: 'Climbing Stairs',
     difficulty: 'Easy',
     tags: ['Math', 'Dynamic Programming'],
@@ -291,7 +291,7 @@ export const problems = [
   },
   {
     id: 'binary-search',
-    number: 8,
+    number: 704,
     title: 'Binary Search',
     difficulty: 'Easy',
     tags: ['Array', 'Binary Search'],
@@ -336,7 +336,7 @@ export const problems = [
   },
   {
     id: 'move-zeroes',
-    number: 9,
+    number: 283,
     title: 'Move Zeroes',
     difficulty: 'Easy',
     tags: ['Array', 'Two Pointers'],
@@ -380,7 +380,7 @@ export const problems = [
   },
   {
     id: 'product-of-array-except-self',
-    number: 10,
+    number: 238,
     title: 'Product of Array Except Self',
     difficulty: 'Medium',
     tags: ['Array', 'Prefix Sum'],

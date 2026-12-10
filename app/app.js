@@ -520,7 +520,7 @@ function keepMethodRowVisible(button, center=false){
  if(row.top<box.top)pane.scrollTop-=box.top-row.top+8;
  else if(row.bottom>box.bottom)pane.scrollTop+=row.bottom-box.bottom+8;
 }
-function previewCompletion(item){
+function previewCompletion(item, options = {}){
  if(!item?.explore||item.explore.language!==state.language)return;
  clearTimeout(inferTimer);
  revealRailPane('methods');const {context,result,inferred}=item.explore;
@@ -550,7 +550,11 @@ function previewCompletion(item){
  // A highlighted suggestion updates the selected row and path, but it must
  // not replace the method list. The learner opens the reader with a click,
  // tap or keyboard focus; the list stays visible while typing.
- showMethodDetail(item.label,documentationFor(item.label,ownerType),false,ownerType);
+ // Keyboard highlighting only marks the row. A pointer hover opens the
+ // reader on desktop so the method preview appears as soon as the learner
+ // hovers the completion, without stealing the list on smaller layouts.
+ const hoverPreview = options.hover === true && innerWidth >= 1200;
+ showMethodDetail(item.label,documentationFor(item.label,ownerType),hoverPreview,ownerType);
  // Put the highlighted method in the middle of the list, not at its bottom
  // edge, so the learner can see it and the methods around it while typing.
  setTimeout(()=>keepMethodRowVisible($('#selected-methods .selected-method.is-active'),true),0);

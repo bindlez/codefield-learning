@@ -5,7 +5,7 @@
 // along the bottom. It is deliberately data-driven so Practice, LeetCode and
 // the editor can all light the same canvas from the same steps.
 
-import {buildSceneModel, sceneCaption, sceneSummary} from './execution-scene-model.js';
+import {buildSceneModel, iterationOutcome, sceneCaption, sceneSummary} from './execution-scene-model.js';
 
 const TAU = Math.PI * 2;
 const COLORS = Object.freeze({
@@ -586,7 +586,7 @@ function drawIterationBlock(context, iteration, box, time, output = '', motion =
 
   context.font = '750 7.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   context.fillStyle = alpha(COLORS.mint, .72);
-  context.fillText('ITERATION', box.x + 10, headerY);
+  context.fillText(iteration.settled ? 'LAST ITERATION' : 'ITERATION', box.x + 10, headerY);
   context.textAlign = 'right';
   context.fillStyle = alpha(output ? COLORS.blue : parentColor, output ? .9 : .76);
   context.fillText(fitText(context, output ? 'OUT ' + output : parent.type, box.w - 70), box.x + box.w - 10, headerY);
@@ -595,12 +595,14 @@ function drawIterationBlock(context, iteration, box, time, output = '', motion =
   const nameWidth = Math.max(24, box.w - 74);
   context.font = '700 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   context.fillStyle = COLORS.ink;
-  const name = fitText(context, parent.name, nameWidth * 0.46);
+  const name = fitText(context, parent.literal ? parent.display : parent.name, parent.literal ? box.w - 20 : nameWidth * 0.46);
   context.fillText(name, box.x + 10, nameY);
-  const nameRight = box.x + 10 + context.measureText(name).width + 7;
-  context.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-  context.fillStyle = alpha(COLORS.ink, .62);
-  context.fillText(fitText(context, parent.display, box.x + box.w - 12 - nameRight), nameRight, nameY);
+  if (!parent.literal) {
+    const nameRight = box.x + 10 + context.measureText(name).width + 7;
+    context.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    context.fillStyle = alpha(COLORS.ink, .62);
+    context.fillText(fitText(context, parent.display, box.x + box.w - 12 - nameRight), nameRight, nameY);
+  }
 
   if (parentText.length) {
     const gap = 3;
@@ -644,14 +646,24 @@ function drawIterationBlock(context, iteration, box, time, output = '', motion =
 
   context.font = '700 7.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   context.fillStyle = alpha(COLORS.gold, .8);
-  context.fillText(fitText(context, '↳ CURRENT · ' + item.name, box.w * .48), box.x + 15, subLabelY);
+  context.fillText(fitText(context, '↳ ' + (iteration.settled ? 'LAST' : 'CURRENT') + ' · ' + item.name, box.w * .48), box.x + 15, subLabelY);
   context.textAlign = 'right';
   context.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   context.fillStyle = alpha(COLORS.ink, .66);
-  const body = iteration.result
-    ? (iteration.expression ? 'BODY ' + iteration.expression + ' → ' + iteration.result : 'PRODUCED ' + iteration.result)
-    : iteration.expression ? 'BODY ' + iteration.expression : valueTransition(item);
-  context.fillText(fitText(context, body, box.w * .46), box.x + box.w - 15, subLabelY);
+  const {result, expression, transformed} = iterationOutcome(iteration);
+  // Keep the produced value visible even when the expression is long. The
+  // expression gives way first; the destination value is the point.
+  let body;
+  if (transformed) {
+    const prefix = 'BECOMES ';
+    const suffix = ' → ' + result;
+    const room = Math.max(24, box.w * .46 - context.measureText(prefix + suffix).width);
+    body = prefix + fitText(context, expression, room) + suffix;
+  } else {
+    body = result ? 'RESULT ' + result
+      : expression ? 'BODY ' + expression : valueTransition(item);
+  }
+  context.fillText(fitText(context, body, box.w * .58), box.x + box.w - 15, subLabelY);
   context.textAlign = 'left';
 
   const cellTop = subCellTop;

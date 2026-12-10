@@ -376,7 +376,9 @@ export function mountPlaygroundStage(options = {}) {
     scene,
     attach,
     begin() {
-      setDrawerTab('run');
+      // Do not switch tabs when a run starts. A fast run used to select Run and
+      // then settle back to Auto-run in the same frame, which read as a flash.
+      // The learner can open Run at any time; failure paths reveal it in settle().
       selectPane('atlas');
       paint('running', 'Running your program');
       scene.setPending('Mapping this run…', options.getEditor?.()?.getValue?.() || '');

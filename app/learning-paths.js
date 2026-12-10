@@ -13,20 +13,41 @@ import {contentPaths} from './content/path-index.js';
 import {recallCards} from './content/recall-index.js';
 import {catalogPathProblems,catalogDifficulty} from './catalog-summary.js';
 import {curriculum as coreCurriculum} from './curriculum.js';
-import {mountPanelDrawer} from './panel-drawer.js';
 
 const paths=[...originalPaths,...extraPaths,...contentPaths];
 const $=selector=>document.querySelector(selector);
-const pathDrawer = mountPanelDrawer({
-  panel: '.paths-browser',
-  trigger: '#paths-toggle',
-  title: 'Skill paths',
-  eyebrow: 'PROGRAMS · BROWSE',
-  side: 'left',
-  initialFocus: '#path-filter'
-});
+const browserPanel=$('#paths-browser');
+const lessonRail=$('#path-lesson-rail');
+const runnerRail=$('#path-runner');
+const browserScrim=$('#path-browser-scrim');
+const lessonScrim=$('#path-lessons-scrim');
+
+function setBrowserOpen(open){
+  if(!browserPanel)return;
+  browserPanel.classList.toggle('is-open',open);
+  document.body.classList.toggle('path-browser-open',open);
+  if(browserScrim)browserScrim.hidden=!open;
+  $('#paths-toggle')?.setAttribute('aria-expanded',String(open));
+  if(open)setTimeout(()=>$('#path-filter')?.focus({preventScroll:true}),0);
+}
+function setLessonsOpen(open){
+  if(!lessonRail)return;
+  lessonRail.classList.toggle('is-open',open);
+  document.body.classList.toggle('path-lessons-open',open);
+  if(lessonScrim)lessonScrim.hidden=!open;
+  $('#path-lessons-toggle')?.setAttribute('aria-expanded',String(open));
+  if(open)setTimeout(()=>lessonRail.querySelector('.path-rail-close')?.focus({preventScroll:true}),0);
+}
+function closeDrawers(){setBrowserOpen(false);setLessonsOpen(false);}
+$('#paths-toggle')?.addEventListener('click',()=>setBrowserOpen(!browserPanel?.classList.contains('is-open')));
+$('#path-browser-close')?.addEventListener('click',()=>setBrowserOpen(false));
+browserScrim?.addEventListener('click',()=>setBrowserOpen(false));
+$('#path-lessons-toggle')?.addEventListener('click',()=>setLessonsOpen(!lessonRail?.classList.contains('is-open')));
+lessonScrim?.addEventListener('click',()=>setLessonsOpen(false));
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeDrawers();});
+window.addEventListener('resize',()=>{if(innerWidth>=1200)setBrowserOpen(false);if(innerWidth>=900)setLessonsOpen(false);});
 document.querySelector('.paths-browser')?.addEventListener('click', event => {
-  if (event.target.closest('.path-choice')) pathDrawer?.close({restoreFocus: false});
+  if (event.target.closest('.path-choice')) setBrowserOpen(false);
 });
 const pathFamilies = [
   {
@@ -101,7 +122,7 @@ function renderList(){
       const button=node('button',undefined,'path-choice');button.type='button';button.setAttribute('aria-current',String(path.id===selected.id));
       button.title=path.intro;
       button.append(node('strong',path.title),node('small',count+' / '+slugs.length+' practiced'));
-      button.onclick=()=>{selected=path;render();};
+      button.onclick=()=>{selected=path;render();setBrowserOpen(false);};
       list.append(button);shown++;
     }
   }
@@ -109,6 +130,7 @@ function renderList(){
 }
 function renderStageMap({family,depth,activeIndex}){
   const section=node('section',undefined,'path-map');
+  section.id='path-map';
   const top=node('div',undefined,'path-map-head');
   const copy=node('div');
   copy.append(node('p','PATH MAP · '+family.title.toUpperCase(),'eyebrow'),node('h3',selected.stages.length+' stages, one throughline'),node('p','Start with the model, apply it under constraints, then defend the tradeoff. Jump to any stage.','path-map-copy'));
@@ -227,11 +249,56 @@ function nextPathFor(path){
   const overall=paths.findIndex(item=>item.id===path.id);
   return overall>=0?paths[overall+1]||null:null;
 }
+function renderLessonRail(){
+  if(!lessonRail)return;
+  lessonRail.replaceChildren();
+  const head=node('div',undefined,'path-rail-head');
+  const copy=node('div');
+  copy.append(node('p','PATH LESSONS','eyebrow'),node('h3',selected.title));
+  const close=node('button','×','path-rail-close');close.type='button';close.setAttribute('aria-label','Close path lessons');close.onclick=()=>setLessonsOpen(false);
+  head.append(copy,close);lessonRail.append(head);
+  const list=node('div',undefined,'path-lesson-list');
+  selected.stages.forEach((stage,index)=>{
+    const [title,guide,...slugs]=stage,count=slugs.filter(completed).length;
+    const state=count===slugs.length?'Complete':slugs.some(slug=>!completed(slug))?'In progress':'Up next';
+    const item=node('a',undefined,'path-lesson-item');
+    item.href='#path-stage-'+(index+1);
+    item.append(node('span',String(index+1).padStart(2,'0'),'path-lesson-number'),node('strong',title),node('small',count+' / '+slugs.length+' · '+state));
+    item.onclick=()=>setLessonsOpen(false);
+    list.append(item);
+  });
+  lessonRail.append(list);
+  const map=node('a','Open the full path map →','path-rail-link');map.href='#path-map';lessonRail.append(map);
+}
+function renderRunner(){
+  if(!runnerRail)return;
+  runnerRail.replaceChildren();
+  const all=selected.stages.flatMap(stage=>stage.slice(2));
+  const next=all.find(slug=>!completed(slug));
+  const completedCount=all.filter(completed).length;
+  const percent=all.length?Math.round(100*completedCount/all.length):0;
+  const nextProblem=catalog.find(problem=>problem.slug===next);
+  const activeIndex=selected.stages.findIndex(stage=>stage.slice(2).some(slug=>!completed(slug)));
+  const stage=selected.stages[activeIndex>=0?activeIndex:selected.stages.length-1];
+  const head=node('div',undefined,'path-runner-head');
+  head.append(node('p','NEXT STEP','eyebrow'),node('h3',nextProblem?.title || (next?next.replaceAll('-',' '):'Path complete')));
+  runnerRail.append(head);
+  const meter=node('div',undefined,'path-runner-meter');
+  const bar=node('i');bar.style.width=percent+'%';meter.append(bar);runnerRail.append(meter);
+  runnerRail.append(node('p',completedCount+' / '+all.length+' problems · '+percent+'%','path-runner-meta'));
+  if(stage)runnerRail.append(node('p',stage[0]+' · '+(nextProblem?.difficulty||'practice'),'path-runner-stage'));
+  const actions=node('div',undefined,'path-runner-actions');
+  if(next)actions.append(link('Continue →',problemLink(next),'path-button primary'));
+  actions.append(link('Study concept','./learn.html?'+new URLSearchParams({lesson:selected.lesson,language:language.value,path:selected.id}),'path-button'));
+  const browse=node('button','Browse paths','path-button');browse.type='button';browse.onclick=()=>setBrowserOpen(true);actions.append(browse);
+  runnerRail.append(actions);
+  runnerRail.append(node('p','The path keeps your place on this device.','path-runner-note'));
+}
 function render(){
   learningLoop?.destroy();learningLoop=null;recallDeck=null;
   const url=new URL(location.href);url.searchParams.set('path',selected.id);url.searchParams.set('language',language.value);history.replaceState(null,'',url);
   renderList();
-  const content=$('#path-content');content.replaceChildren();
+  const content=$('#path-content');content.replaceChildren();content.scrollTop=0;
   const family=familyFor(selected.id),depth=pathDepth[selected.id]||{};
   const all=selected.stages.flatMap(stage=>stage.slice(2));
   const next=all.find(slug=>!completed(slug));
@@ -354,6 +421,8 @@ function render(){
     }
   });
   content.append(progressCharts(catalogDifficulty,store.attempts));
+  renderLessonRail();
+  renderRunner();
   const unique=new Set(paths.flatMap(path=>path.stages.flatMap(stage=>stage.slice(2))));
   $('#total').replaceChildren(node('strong',String([...unique].filter(completed).length)),node('span','problems with examples passed'),node('small',unique.size+' distinct problems across '+paths.length+' paths'));
 }

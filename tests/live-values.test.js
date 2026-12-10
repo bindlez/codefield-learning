@@ -173,3 +173,61 @@ test('live evaluation stays bounded on large input', () => {
   const longArray = `[${Array.from({ length: 300 }, (_, i) => i).join(',')}]`;
   assert.equal(value(longArray).known, false);
 });
+
+test('a Ruby do block returns its last expression at any depth', () => {
+  const source = 'nums = [1, 2, 3]\ndoubled = nums.map do |n|\n  n * 2\nend';
+  const preview = expressionPreview(source, source.indexOf('n * 2') + 3, 'ruby');
+  assert.equal(preview.available, true);
+  assert.deepEqual(preview.after, [2, 4, 6]);
+  assert.match(preview.label, /block result/);
+
+  const nested = 'rows = [[1, 2], [3, 4]]\nresult = rows.map do |row|\n  row.map do |n|\n    n + 1\n  end\nend';
+  // At the inner body the nearest block owns the value; the outer sample still
+  // supplies `row`, so the inner result is known rather than "unknown".
+  assert.deepEqual(expressionPreview(nested, nested.indexOf('n + 1') + 2, 'ruby').after, [2, 3]);
+});
+
+test('Ruby block parameters get a clearly labelled first-iteration sample', () => {
+  const source = 'items = ["a", "b"]\nitems.each_with_index do |item, index|\n  item.upcase\nend';
+  const bindings = visibleBindings(source.slice(0, source.indexOf('item.upcase') + 4), 'ruby', null);
+  assert.equal(bindings.get('item').value, 'a');
+  assert.equal(bindings.get('index').value, 0);
+  assert.match(bindings.get('item').origin, /first iteration/);
+});
+
+test('a Ruby block local feeds the block return value at depth', () => {
+  const source = 'numbers = [1, 2, 3]\nresult = numbers.map do |n|\n  doubled = n * 2\n  doubled + 1\nend';
+  const preview = expressionPreview(source, source.indexOf('doubled + 1') + 9, 'ruby');
+  assert.equal(preview.available, true);
+  assert.deepEqual(preview.after, [3, 5, 7]);
+  assert.match(preview.label, /block result/);
+});
+
+test('Ruby block locals are live bindings for method discovery', () => {
+  const source = 'numbers = [1, 2, 3]\nnumbers.map do |n|\n  doubled = n * 2\n  doubled + 1\nend';
+  const bindings = visibleBindings(source, 'ruby');
+  assert.equal(bindings.get('doubled').value, 2);
+  assert.match(bindings.get('doubled').origin, /first iteration/);
+});
+
+test('Ruby brace blocks return values and expose locals', () => {
+  const inline = 'numbers = [1, 2, 3]\nresult = numbers.map { |n| doubled = n * 2; doubled + 1 }';
+  const at = inline.indexOf('doubled + 1') + 9;
+  assert.deepEqual(expressionPreview(inline, at, 'ruby').after, [3, 5, 7]);
+  const bindings = visibleBindings(inline.slice(0, at), 'ruby');
+  assert.equal(bindings.get('n').value, 1);
+  assert.equal(bindings.get('doubled').value, 2);
+
+  const multiline = 'numbers = [1, 2, 3]\nresult = numbers.map { |n|\n  doubled = n * 2\n  doubled + 1\n}';
+  assert.deepEqual(expressionPreview(multiline, multiline.indexOf('doubled + 1') + 9, 'ruby').after, [3, 5, 7]);
+});
+
+test('Ruby reduce and inject blocks keep an initial accumulator', () => {
+  const reduce = 'numbers = [1, 2, 3]\nresult = numbers.reduce(0) { |sum, n| sum + n }';
+  assert.equal(expressionPreview(reduce, reduce.indexOf('sum + n') + 7, 'ruby').after, 6);
+  const inject = 'numbers = [1, 2, 3]\nresult = numbers.inject(10) { |sum, n| sum + n }';
+  assert.equal(expressionPreview(inject, inject.indexOf('sum + n') + 7, 'ruby').after, 16);
+  const bindings = visibleBindings(inject.slice(0, inject.indexOf('sum + n') + 3), 'ruby');
+  assert.equal(bindings.get('sum').value, 10);
+  assert.equal(bindings.get('n').value, 1);
+});

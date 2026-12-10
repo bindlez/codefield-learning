@@ -7,13 +7,8 @@
   <meta name="description" content="Codefield Files: a local folder-based editor for code files, snippets and LeetCode problem solutions across languages.">
   <title>Files · Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./route-projects.3DCF0219DE.css" data-sources="../src/editor.css,./shell.css,./unified-nav.css,./board-ui.css,./ui-system.css,./file-workspace.css">
-  
-  
-  
-  
-  
-  <script type="module" src="./route-projects.F951BAEF9F.bundle.js" data-modules="unified-nav.js,projects.js,section-coach.js"></script>
+  <link rel="stylesheet" href="./route-projects.C7945598C2.css" data-sources="../src/editor.css,./shell.css,./unified-nav.css,./board-ui.css,./ui-system.css,./file-workspace.css">
+  <script type="module" src="./route-projects.AAE3BA631A.bundle.js" data-modules="unified-nav.js,projects.js,section-coach.js"></script>
 </head>
 <body class="files-page">
 <header class="top files-top">
@@ -103,18 +98,20 @@
         <span id="file-kind">file</span>
         <span id="file-problem"></span>
       </div>
-      <div id="file-editor" class="files-editor-host" hidden></div>
-      <article id="file-preview-pane" class="files-markdown-preview" aria-label="Note preview" tabindex="0" hidden></article>
-      <div id="file-empty" class="files-empty">
-        <p class="files-eyebrow">START HERE</p>
-        <h2>Make the library yours.</h2>
-        <p>Start a note, create a file, make a folder, or add a LeetCode problem folder. Existing Projects, saved files, practice solutions, and extension drafts are imported automatically.</p>
-        <div><button type="button" id="empty-new-note" class="files-button primary">New note</button><button type="button" id="empty-new-file" class="files-button">New file</button><button type="button" id="empty-new-problem" class="files-button">New problem</button></div>
+      <div class="files-editor-scroll">
+        <div id="file-editor" class="files-editor-host" hidden></div>
+        <article id="file-preview-pane" class="files-markdown-preview" aria-label="Note preview" tabindex="0" hidden></article>
+        <div id="file-empty" class="files-empty">
+          <p class="files-eyebrow">START HERE</p>
+          <h2>Make the library yours.</h2>
+          <p>Start a note, create a file, make a folder, or add a LeetCode problem folder. Existing Projects, saved files, practice solutions, and extension drafts are imported automatically.</p>
+          <div><button type="button" id="empty-new-note" class="files-button primary">New note</button><button type="button" id="empty-new-file" class="files-button">New file</button><button type="button" id="empty-new-problem" class="files-button">New problem</button></div>
+        </div>
+        <details class="file-history" id="file-history" hidden>
+          <summary>Version history <span id="version-count">0 versions</span></summary>
+          <div id="file-versions" class="file-versions"></div>
+        </details>
       </div>
-      <details class="file-history" id="file-history" hidden>
-        <summary>Version history <span id="version-count">0 versions</span></summary>
-        <div id="file-versions" class="file-versions"></div>
-      </details>
       <footer class="files-statusbar">
         <span id="file-status" role="status">Select a file to begin.</span>
         <span>Ctrl/Cmd + S saves a version</span>
@@ -124,7 +121,6 @@
 </main>
 
 <dialog id="file-dialog" class="file-dialog" aria-labelledby="file-dialog-title"></dialog>
-
 
 </body>
 </html>

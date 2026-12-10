@@ -1,5 +1,5 @@
 // Bounded, pure previews. Never evaluates learner code or calls its methods.
-import {liveBindings,evaluateLine} from './live-values.js';
+import {liveBindings,evaluateLine,rubyBlockBindings} from './live-values.js';
 const missing=Symbol('unknown');
 function literal(text){
   text=text.trim();
@@ -124,8 +124,14 @@ export function expressionPreview(source,caret,language,observed){
 }
 // Values in the program as written, evaluated with the bounded live evaluator.
 // A runtime snapshot still wins, because observed values are the source of truth.
-export function visibleBindings(source, language, observed) {
+export function visibleBindings(source, language, observed, caret = source.length) {
   const bindings = liveBindings(source, language);
+  // Block parameters are real bindings inside a Ruby block. A bounded sample
+  // keeps the current-value strip useful at any depth without pretending the
+  // sample is the final runtime value.
+  if (language === 'ruby' && Number.isInteger(caret) && caret >= 0) {
+    for (const [name, entry] of rubyBlockBindings(source, caret, language, bindings)) bindings.set(name, entry);
+  }
   for (const [name,value] of Object.entries(observed?.values || {})) {
     bindings.set(name,{known:true,value,origin:observed.label || 'Observed'});
   }

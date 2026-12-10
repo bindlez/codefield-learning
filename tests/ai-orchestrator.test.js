@@ -30,6 +30,7 @@ test('status reports the selected provider without exposing credentials', async 
   assert.equal(status.provider, 'ollama');
   assert.equal(status.model, 'qwen2.5-coder:7b');
   assert.ok(status.tasks.some(task => task.id === 'diagnose'));
+  assert.ok(status.tasks.some(task => task.id === 'book-plan'));
   assert.doesNotMatch(JSON.stringify(status), /apiKey|Bearer|secret/i);
 });
 
@@ -60,6 +61,39 @@ test('assist sends one bounded task prompt and returns the model text', async ()
   assert.match(payload, /expected/);
   assert.match(payload, /actual/);
   assert.doesNotMatch(calls[0].request.messages[0].content, /I am stuck on the failing case/);
+});
+
+test('the book-plan task uses a larger completion budget', async () => {
+  resetAmbientForTests();
+  let completion = null;
+  await assist({
+    task: 'book-plan',
+    question: 'Build a guide.',
+    context: 'BOOK: One chapter\n[chapter-1] Start'
+  }, {
+    discover: onlyOllama,
+    complete: async request => {
+      completion = request;
+      return '{"overview":"Start here.","chapters":[]}';
+    }
+  });
+  assert.equal(completion.maxTokens, 2400);
+});
+
+test('the book-plan task carries the guide schema and evidence without exposing credentials', () => {
+  resetAmbientForTests();
+  const request = readAssistRequest({
+    task: 'book-plan',
+    question: 'Build a guide for this book.',
+    context: 'BOOK: A Small Ruby Book\n[chapter-1] First Steps\nputs 2 + 2',
+    level: 'guided'
+  });
+  assert.equal(request.task, 'book-plan');
+  const messages = buildAmbientMessages(request);
+  assert.match(messages[0].content, /valid JSON/);
+  assert.match(messages[0].content, /chapterId/);
+  assert.match(messages[1].content, /chapter-1/);
+  assert.doesNotMatch(messages[0].content, /chapter-1/);
 });
 
 test('repeatable guidance is cached, while chat is not', async () => {

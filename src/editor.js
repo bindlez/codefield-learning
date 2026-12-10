@@ -1,7 +1,7 @@
 import { nextLineIndent, closerLineEdit, indentUnit, indentStepFor } from './indent.js';
 import { completionContext } from './completion.js';
 import { functionSuggestions } from './function-calls.js';
-import { matchingBrackets, nextOccurrence, wordOccurrences } from './brackets.js';
+import { matchingBrackets, nextOccurrence, replaceAllRanges, similarWordRanges, wordOccurrences } from './brackets.js';
 import { formatRange } from './format.js';
 import { duplicateLines, indentLines, insertLineBelow, outdentLines } from './editing.js';
 import {createEditJournal} from './edit-journal.js';
@@ -38,10 +38,14 @@ export function createEditor(target, options = {}) {
   errorLine.className = 'code-error-line';
   errorLine.setAttribute('aria-hidden', 'true');
   errorLine.hidden = true;
+  const traceLine = document.createElement('div');
+  traceLine.className = 'code-trace-line';
+  traceLine.setAttribute('aria-hidden', 'true');
+  traceLine.hidden = true;
   const gutter = document.createElement('pre');
   gutter.className = 'code-gutter';
   gutter.setAttribute('aria-hidden', 'true');
-  root.append(reviewLines, errorLine, currentLine, gutter);
+  root.append(reviewLines, errorLine, traceLine, currentLine, gutter);
   const input = document.createElement('textarea');
   input.className = 'code-input';
   input.setAttribute('aria-label', options.label || 'Code editor');
@@ -69,6 +73,7 @@ export function createEditor(target, options = {}) {
   let tabEscape = false, tabEscapeTimer;
   let hintFrame, renderedValue = null, renderedCaret = -1;
   let errorLineNumber = null;
+  let traceLineNumber = null;
   if (options.complete) {
     completion = document.createElement('div');
     completion.className = 'code-completions';
@@ -82,6 +87,33 @@ export function createEditor(target, options = {}) {
     if (options.completionOverlay !== false) { root.classList.add('code-editor--completion-overlay'); root.append(completion); }
     else container.append(completion);
   }
+  // Ctrl+D replace-all surface. It is intentionally part of the editor root so
+  // it can sit above the code without creating another floating page layer.
+  const replaceBar = document.createElement('div');
+  replaceBar.className = 'code-replace-bar';
+  replaceBar.hidden = true;
+  replaceBar.setAttribute('role', 'dialog');
+  replaceBar.setAttribute('aria-label', 'Replace similar words');
+  const replaceLabel = document.createElement('span');
+  replaceLabel.className = 'code-replace-label';
+  const replaceInput = document.createElement('input');
+  replaceInput.className = 'code-replace-input';
+  replaceInput.type = 'text';
+  replaceInput.spellcheck = false;
+  replaceInput.setAttribute('aria-label', 'Replacement text');
+  replaceInput.placeholder = 'replace with…';
+  const replaceButton = document.createElement('button');
+  replaceButton.type = 'button';
+  replaceButton.className = 'code-replace-apply';
+  replaceButton.textContent = 'Replace all';
+  const replaceClose = document.createElement('button');
+  replaceClose.type = 'button';
+  replaceClose.className = 'code-replace-close';
+  replaceClose.setAttribute('aria-label', 'Close replace');
+  replaceClose.textContent = '×';
+  replaceBar.append(replaceLabel, replaceInput, replaceButton, replaceClose);
+  root.append(replaceBar);
+  let replaceRanges = [];
   const positionCompletion = () => {
     if (options.completionOverlay === false || !completion || completion.hidden) return;
     const style = getComputedStyle(input), mirror = document.createElement('div'), marker = document.createElement('span');
@@ -124,6 +156,17 @@ export function createEditor(target, options = {}) {
     errorLine.style.top = top + 'px';
     errorLine.style.height = lineHeight + 'px';
   };
+  const positionTraceLine = () => {
+    if (!traceLineNumber) { traceLine.hidden = true; return; }
+    const style = getComputedStyle(input);
+    const lineHeight = parseFloat(style.lineHeight) || 26;
+    const paddingTop = parseFloat(style.paddingTop) || 16;
+    const top = paddingTop + (traceLineNumber - 1) * lineHeight - input.scrollTop;
+    if (top + lineHeight < 0 || top > input.clientHeight) { traceLine.hidden = true; return; }
+    traceLine.hidden = false;
+    traceLine.style.top = top + 'px';
+    traceLine.style.height = lineHeight + 'px';
+  };
   const positionReviewLines = () => {
     if (!reviewNodes.size) return;
     const style = getComputedStyle(input);
@@ -145,14 +188,14 @@ export function createEditor(target, options = {}) {
     clearTimeout(tabEscapeTimer);
     tabEscapeTimer = setTimeout(() => { tabEscape = false; }, 1500);
   };
-  const closeCompletion = () => {
+  const closeCompletion = (accepted = false, reason = '') => {
     completionRequest++;
     clearTimeout(completionTimer);
     if (!completion) return;
     completion.hidden = true;
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
-    options.onCompletionClose?.();
+    options.onCompletionClose?.({accepted, reason});
   };
   const paintCompletion = () => {
     completion.replaceChildren();
@@ -166,14 +209,17 @@ export function createEditor(target, options = {}) {
       const detail = document.createElement('small'); detail.textContent = item.detail || 'method';
       row.append(name, detail);
       row.addEventListener('mouseenter', () => {
-        if (index === completionIndex) return;
-        completionIndex = index;
-        for (const [rowIndex, element] of [...completion.children].entries()) {
-          element.classList.toggle('selected', rowIndex === index);
-          element.setAttribute('aria-selected', String(rowIndex === index));
+        if (index !== completionIndex) {
+          completionIndex = index;
+          for (const [rowIndex, element] of [...completion.children].entries()) {
+            element.classList.toggle('selected', rowIndex === index);
+            element.setAttribute('aria-selected', String(rowIndex === index));
+          }
+          input.setAttribute('aria-activedescendant', row.id);
         }
-        input.setAttribute('aria-activedescendant', row.id);
-        options.onCompletionHighlight?.(item);
+        // The first suggestion is already active when the popup opens. A
+        // pointer over it must still open its preview, not only on a change.
+        options.onCompletionHighlight?.(item, {hover: true});
       });
       row.addEventListener('mousedown', event => { event.preventDefault(); completionIndex = index; acceptCompletion(); });
       row.addEventListener('pointerdown', event => {
@@ -200,7 +246,7 @@ export function createEditor(target, options = {}) {
         row.setAttribute('aria-selected', 'true');
         completionIndex = index;
         input.setAttribute('aria-activedescendant', row.id);
-        options.onCompletionHighlight?.(item);
+        options.onCompletionHighlight?.(item, {hover: true});
       });
       completion.append(row);
     });
@@ -214,11 +260,12 @@ export function createEditor(target, options = {}) {
   const acceptCompletion = () => {
     const item = completionItems[completionIndex];
     if (!item) return;
+    options.onCompletionAccept?.(item);
     input.setSelectionRange(item.from, input.selectionStart);
     const start = item.from;
     insertText(item.insert || item.label);
     if (item.cursorOffset !== undefined) input.setSelectionRange(start + item.cursorOffset, start + item.cursorOffset);
-    closeCompletion(); input.focus();
+    closeCompletion(true); input.focus();
   };
   const requestCompletion = () => {
     if (!completion || input.selectionStart !== input.selectionEnd) { closeCompletion(); return; }
@@ -373,8 +420,9 @@ export function createEditor(target, options = {}) {
       }
     }
     render(); options.onChange?.(input.value, { caret: input.selectionStart }); requestCompletion();
+    options.onCaret?.(input.value, input.selectionStart);
   };
-  const onScroll = () => { gutter.scrollTop = input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCurrentLine(); positionErrorLine(); positionReviewLines(); positionCompletion(); };
+  const onScroll = () => { gutter.scrollTop = input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCurrentLine(); positionErrorLine(); positionTraceLine(); positionReviewLines(); positionCompletion(); };
   const notifySelection = (value, start) => {
     const before = input.value.slice(0, start);
     const parent = before.endsWith('.') ? completionContext(before) : null;
@@ -383,6 +431,7 @@ export function createEditor(target, options = {}) {
   const onSelect = () => {
     clearTimeout(selectionTimer);
     scheduleHints();
+    options.onCaret?.(input.value, input.selectionStart);
     if (!options.onSelection || input.selectionStart === input.selectionEnd) return;
     const start = input.selectionStart, value = input.value.slice(start, input.selectionEnd);
     selectionTimer = setTimeout(() => notifySelection(value, start), 180);
@@ -390,6 +439,7 @@ export function createEditor(target, options = {}) {
   const onClick = () => {
     closeCompletion();
     scheduleHints();
+    options.onCaret?.(input.value, input.selectionStart);
     if (!options.onSelection || input.selectionStart !== input.selectionEnd) return;
     const at = input.selectionStart, source = input.value;
     let start = at, end = at;
@@ -416,6 +466,42 @@ export function createEditor(target, options = {}) {
     input.focus();
     input.setSelectionRange(result.start, result.end);
     scheduleHints();
+  };
+  const closeReplace = ({focus = true} = {}) => {
+    replaceBar.hidden = true;
+    replaceRanges = [];
+    if (focus) input.focus();
+  };
+  const openReplaceAll = () => {
+    const ranges = similarWordRanges(input.value, input.selectionStart, input.selectionEnd, language);
+    if (!ranges.length) { closeReplace({focus: false}); return false; }
+    replaceRanges = ranges;
+    const first = ranges[0];
+    input.setSelectionRange(first.start, first.end);
+    replaceLabel.textContent = `${ranges.length} “${input.value.slice(first.start, first.end)}”`;
+    render();
+    replaceBar.hidden = false;
+    replaceInput.value = '';
+    replaceInput.focus();
+    replaceInput.select();
+    scheduleHints();
+    return true;
+  };
+  const applyReplaceAll = () => {
+    if (!replaceRanges.length) { closeReplace(); return false; }
+    const replacement = replaceInput.value;
+    const result = replaceAllRanges(input.value, replaceRanges, replacement);
+    if (!result.changed) { closeReplace(); return false; }
+    const before = input.value;
+    input.focus();
+    input.setSelectionRange(0, before.length);
+    insertText(result.text);
+    input.setSelectionRange(result.selectionStart, result.selectionEnd);
+    commandJournal.record(before, input.value);
+    typingCheckpoint = null;
+    closeReplace();
+    announceValueChange();
+    return true;
   };
   const insertLineBelowSelection = () => {
     const source = input.value;
@@ -477,12 +563,18 @@ export function createEditor(target, options = {}) {
         event.preventDefault(); completionIndex = (completionIndex + (event.key === 'ArrowDown' ? 1 : -1) + completionItems.length) % completionItems.length; paintCompletion(); return;
       }
       if ((event.key === 'Enter' || event.key === 'Tab') && !event.ctrlKey && !event.metaKey) { event.preventDefault(); acceptCompletion(); return; }
-      if (event.key === 'Escape') { event.preventDefault(); closeCompletion(); allowTabOut(); return; }
+      if (event.key === 'Escape') { event.preventDefault(); closeCompletion(false, 'escape'); allowTabOut(); return; }
     }
-    if (event.key === 'Escape') { allowTabOut(); return; }
+    if (event.key === 'Escape') { closeReplace({focus: false}); allowTabOut(); options.onEscape?.(); return; }
     const command = event.ctrlKey || event.metaKey;
     if (command && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'd') {
+      event.preventDefault(); openReplaceAll(); return;
+    }
+    if (command && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'd') {
       event.preventDefault(); selectNextOccurrence(); return;
+    }
+    if (event.altKey && event.shiftKey && event.key === 'ArrowDown') {
+      event.preventDefault(); duplicateSelection(); return;
     }
     if (command && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') {
       event.preventDefault(); formatSelection(); return;
@@ -552,6 +644,15 @@ export function createEditor(target, options = {}) {
   input.addEventListener('mouseup', scheduleHints);
   input.addEventListener('focus', scheduleHints);
   document.addEventListener('selectionchange', onSelectionChange);
+  replaceInput.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); closeReplace(); return; }
+    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); applyReplaceAll(); }
+  });
+  replaceButton.addEventListener('click', applyReplaceAll);
+  replaceClose.addEventListener('click', () => closeReplace());
+  root.addEventListener('focusout', event => {
+    if (!root.contains(event.relatedTarget)) closeReplace({focus: false});
+  });
   const showErrorLine = line => {
     const number = Number(line);
     if (!Number.isInteger(number) || number < 1) { errorLineNumber = null; errorLine.hidden = true; return; }
@@ -574,6 +675,34 @@ export function createEditor(target, options = {}) {
     errorLineNumber = null;
     errorLine.hidden = true;
   };
+  function clearTraceLine() {
+    traceLineNumber = null;
+    traceLine.hidden = true;
+  }
+  // Trace highlighting is intentionally separate from the caret and compiler
+  // error line. It lets a scene point at a recorded line without moving focus
+  // or claiming that the line is an error.
+  function showTraceLine(number, {scroll = true} = {}) {
+    const value = Number(number);
+    const lines = input.value.split('\n');
+    if (!Number.isInteger(value) || value < 1 || value > lines.length) {
+      clearTraceLine();
+      return false;
+    }
+    traceLineNumber = value;
+    if (scroll) {
+      const style = getComputedStyle(input);
+      const lineHeight = parseFloat(style.lineHeight) || 26;
+      const paddingTop = parseFloat(style.paddingTop) || 16;
+      const top = paddingTop + (value - 1) * lineHeight;
+      if (top < input.scrollTop + lineHeight) input.scrollTop = Math.max(0, top - lineHeight * 2);
+      else if (top + lineHeight * 2 > input.scrollTop + input.clientHeight) input.scrollTop = top - input.clientHeight + lineHeight * 3;
+      if (display) display.scrollTop = input.scrollTop;
+      gutter.scrollTop = input.scrollTop;
+    }
+    positionTraceLine();
+    return true;
+  }
   function setReviewLines(markers = []) {
     const byLine = new Map();
     const rank = {safety: 0, strict: 1, style: 2};
@@ -615,6 +744,8 @@ export function createEditor(target, options = {}) {
     getLanguage: () => language,
     showErrorLine,
     clearErrorLine,
+    showTraceLine,
+    clearTraceLine,
     setReviewLines,
     clearReviewLines,
     revealLine(line, column = 1, {markError = true} = {}) {
@@ -644,7 +775,7 @@ export function createEditor(target, options = {}) {
     replaceRange(start, end, text) { replaceRange(start, end, text); },
     undo() { input.focus(); if(!restoreCommand(false))document.execCommand('undo'); },
     redo() { input.focus(); if(!restoreCommand(true))document.execCommand('redo'); },
-    setValue(value) { closeCompletion(); commandJournal.reset(); input.value = String(value); clearReviewLines(); render(); options.onSetValue?.(input.value); announceValueChange(); },
+    setValue(value) { closeCompletion(); commandJournal.reset(); input.value = String(value); clearReviewLines(); clearTraceLine(); render(); options.onSetValue?.(input.value); announceValueChange(); },
     focus: () => input.focus(),
     find(text, backwards = false) {
       if (!text) return false;
@@ -667,6 +798,8 @@ export function createEditor(target, options = {}) {
     },
     duplicateLine: duplicateSelection,
     selectNextOccurrence,
+    replaceAllSimilar: openReplaceAll,
+    closeReplace,
     insertLineBelow: insertLineBelowSelection,
     indentSelection,
     outdentSelection,

@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Turn a PDF or EPUB into a runnable, editable Codefield book. Import locally, review the extraction, then read and build inside the same editor.">
+  <title>Book Studio · Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./route-book-studio.7FFE3FAA3D.css" data-sources="../src/editor.css,./unified-nav.css,./ui-system.css,./board-ui.css,./book-lab.css,./book-studio.css,./book-code-lab.css">
+  
+  
+  
+  
+  
+  <script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script>
+  <script type="module" src="./route-book-studio.49AA2DB486.bundle.js" data-modules="unified-nav.js,book-studio.js"></script>
+  
+</head>
+<body class="book-studio-page">
+<a class="skip-link" href="#book-main">Skip to Book Studio</a>
+<main class="book-shell" id="book-main">
+  <header class="book-masthead">
+    <div class="book-masthead-copy">
+      <div class="book-kicker-row">
+        <p class="book-kicker">BOOK STUDIO</p>
+        <span class="book-access-badge" id="book-access-badge">Free preview</span>
+      </div>
+      <h1>Read it. <em>Run it.</em><br>Finish it.</h1>
+      <p class="book-lead">Bring a programming book. Codefield finds the chapters, keeps the prose, and turns listings and exercises into a book you can work through in the same editor you already use.</p>
+      <div class="book-masthead-actions">
+        <button class="book-button book-button--primary" id="book-import-open" type="button"><span aria-hidden="true">＋</span> Import a book</button>
+        <button class="book-button book-button--agent" id="book-import-agent" type="button"><span aria-hidden="true">✦</span> Import with agent</button>
+        <button class="book-button" id="book-new" type="button">New blank book</button>
+        <button class="book-button" id="book-library-open" type="button" aria-controls="book-library-view">My library <span id="book-library-count" class="book-count">0</span></button>
+      </div>
+      <p class="book-privacy-note"><span aria-hidden="true">◌</span> Imported files and extracted books stay on this device. Code runs through the same local or configured runner as the Playground.</p>
+    </div>
+    <figure class="book-masthead-art" aria-label="A book page flowing into a code editor">
+      <div class="book-art-sheet book-art-sheet--back" aria-hidden="true"></div>
+      <div class="book-art-sheet" aria-hidden="true">
+        <div class="book-art-head"><span>CHAPTER 04</span><i>Objects</i></div>
+        <div class="book-art-lines"><i></i><i></i><i class="short"></i><i></i><i class="medium"></i></div>
+        <div class="book-art-code"><span>class Phrase</span><span>&nbsp;&nbsp;def palindrome?</span><span>&nbsp;&nbsp;&nbsp;&nbsp;word == word.reverse</span><span>&nbsp;&nbsp;end</span><span>end</span></div>
+        <div class="book-art-run"><span aria-hidden="true">▶</span> run · 1 example</div>
+      </div>
+      <figcaption>Read the page, then open it in a full Code Lab.</figcaption>
+    </figure>
+  </header>
+
+  <section class="book-view" id="book-library-view" aria-labelledby="book-library-title">
+    <div class="book-section-head">
+      <div>
+        <p class="book-kicker">YOUR SHELF</p>
+        <h2 id="book-library-title">Books you can build from</h2>
+      </div>
+      <p class="book-section-note">Every chapter keeps its page provenance, code, exercises, and your progress.</p>
+    </div>
+    <div class="book-library-tools">
+      <label class="book-search-field" for="book-library-search">
+        <span aria-hidden="true">⌕</span>
+        <input id="book-library-search" type="search" placeholder="Search title, author or language" autocomplete="off">
+      </label>
+      <p class="book-library-search-note" id="book-library-search-note" aria-live="polite"></p>
+    </div>
+    <div class="book-library" id="book-library-grid" aria-live="polite"></div>
+    <div class="book-empty" id="book-library-no-match" hidden>
+      <div class="book-empty-glyph" aria-hidden="true">⌕</div>
+      <h3>No books match</h3>
+      <p>Try a different title, author or language.</p>
+      <button class="book-button" type="button" id="book-library-clear">Clear search</button>
+    </div>
+    <div class="book-empty" id="book-library-empty">
+      <div class="book-empty-glyph" aria-hidden="true">▤</div>
+      <h3>Your shelf is empty</h3>
+      <p>Drop in a PDF or EPUB. Codefield will show you exactly what it found before anything is saved.</p>
+      <div class="book-empty-actions">
+        <button class="book-button book-button--primary" type="button" data-open-import>Import your first book</button>
+        <button class="book-button book-button--agent" type="button" data-open-import-agent>✦ Import with agent</button>
+        <button class="book-quiet-button" type="button" data-new-book>Start a blank book</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="book-view" id="book-import-view" aria-labelledby="book-import-title" hidden>
+    <div class="book-section-head">
+      <div>
+        <p class="book-kicker">IMPORT · REVIEW · SAVE</p>
+        <h2 id="book-import-title">Bring the book into the Studio</h2>
+      </div>
+      <button class="book-quiet-button" id="book-import-cancel-top" type="button">← Back to library</button>
+    </div>
+    <div class="book-import-layout">
+      <aside class="book-import-steps" aria-label="Import steps">
+        <ol>
+          <li class="is-active" data-import-step="upload"><span>01</span><div><strong>Choose a file</strong><small>PDF, EPUB, or Book Pack</small></div></li>
+          <li data-import-step="extract"><span>02</span><div><strong>Read the shape</strong><small>Chapters, prose, code</small></div></li>
+          <li data-import-step="review"><span>03</span><div><strong>Review &amp; save</strong><small>You approve the cut</small></div></li>
+        </ol>
+        <div class="book-format-card">
+          <p class="book-kicker">LOCAL EXTRACTION</p>
+          <p>Extraction is deterministic. We preserve what the book contains and mark uncertain code for your review. No text is paraphrased.</p>
+          <p class="book-format-line"><span>PDF</span> selectable text <span>EPUB</span> spine order</p>
+          <p class="book-format-line"><span>✦</span> the optional guide never rewrites the book</p>
+        </div>
+      </aside>
+      <div class="book-import-main">
+        <div class="book-import-modes" role="group" aria-label="Import mode">
+          <button class="book-import-mode is-active" type="button" data-import-mode="standard" aria-pressed="true">
+            <span class="book-import-mode-icon" aria-hidden="true">01</span>
+            <span><strong>Standard import</strong><small>Extract the book, then review and edit it.</small></span>
+          </button>
+          <button class="book-import-mode" type="button" data-import-mode="guided" aria-pressed="false">
+            <span class="book-import-mode-icon book-import-mode-icon--agent" aria-hidden="true">✦</span>
+            <span><strong>Agent-guided import</strong><small>Add a study guide with goals, focus, and checks.</small></span>
+          </button>
+        </div>
+        <p class="book-import-mode-note" id="book-import-mode-note" role="status">Standard import extracts the book without a model. You can add a guide in the review.</p>
+        <p class="book-form-error book-import-error-top" id="book-import-error-top" role="alert"></p>
+        <div class="book-dropzone" id="book-dropzone" tabindex="0" role="button" aria-controls="book-file">
+          <input id="book-file" type="file" accept=".pdf,.epub,.json,application/pdf,application/epub+zip,application/json" hidden>
+          <div class="book-drop-glyph" aria-hidden="true">↥</div>
+          <h3>Drop a book here</h3>
+          <p>or <span>choose a file</span> from your computer</p>
+          <small>PDF, EPUB, or a Book Pack · processed locally · no upload</small>
+        </div>
+        <div class="book-import-progress" id="book-import-progress" hidden>
+          <div class="book-progress-head"><p class="book-kicker" id="book-import-stage">READING</p><span id="book-import-percent">0%</span></div>
+          <div class="book-progress-track" role="progressbar" aria-label="Import progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="book-import-meter"><i id="book-import-fill"></i></div>
+          <p class="book-import-status" id="book-import-status" role="status">Preparing the importer…</p>
+          <div class="book-import-file"><span aria-hidden="true">▤</span><strong id="book-import-file-name"></strong><small id="book-import-file-size"></small></div>
+        </div>
+        <div class="book-review" id="book-review" hidden>
+          <div class="book-review-intro">
+            <div>
+              <p class="book-kicker">EXTRACTION REVIEW</p>
+              <h3>Here is the book we found.</h3>
+              <p>Rename chapters, drop front matter, and check code languages before it lands on your shelf. You can edit the pack after saving too.</p>
+            </div>
+            <div class="book-review-stats" id="book-review-stats" aria-live="polite"></div>
+          </div>
+          <div class="book-meta-form">
+            <label>Title <input id="book-review-title" type="text" autocomplete="off"></label>
+            <label>Author <input id="book-review-author" type="text" autocomplete="off"></label>
+            <label>Book language <select id="book-review-language"></select></label>
+          </div>
+          <div class="book-review-warning"><span aria-hidden="true">↯</span><p><strong>Copyright stays yours.</strong> The source file is kept locally for this browser. Exporting creates a shareable Book Pack containing the extracted text and code; only export books you have the right to share.</p></div>
+          <section class="book-agent-card" id="book-agent-card" aria-labelledby="book-agent-title">
+            <div class="book-agent-head">
+              <div>
+                <p class="book-kicker">AI IMPORT AGENT</p>
+                <h3 id="book-agent-title">Turn this extraction into a guided path.</h3>
+              </div>
+              <span class="book-agent-badge" id="book-agent-badge">Not built</span>
+            </div>
+            <p class="book-agent-copy">The agent reads the extracted chapter map and returns a study plan through your configured Codefield model. The book text stays unchanged. The plan is saved as guide metadata and opens beside the reader.</p>
+            <div class="book-agent-actions">
+              <button class="book-button book-button--agent" id="book-agent-build" type="button"><span aria-hidden="true">✦</span> Build study guide</button>
+              <button class="book-quiet-button book-button--danger-quiet" id="book-agent-remove" type="button" hidden>Remove guide</button>
+            </div>
+            <p class="book-agent-status" id="book-agent-status" role="status">Build a guide, or choose agent-guided import before dropping the file.</p>
+            <div class="book-agent-plan" id="book-agent-plan" hidden></div>
+          </section>
+          <div class="book-review-list" id="book-review-list"></div>
+          <label class="book-review-ack"><input type="checkbox" id="book-review-ack"> I reviewed the extracted chapters and code.</label>
+          <div class="book-review-actions">
+            <button class="book-button book-button--primary" type="button" id="book-save-import" disabled>Save to library</button>
+            <button class="book-button" type="button" id="book-discard-import">Discard</button>
+            <p id="book-import-error" class="book-form-error" role="alert"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="book-view" id="book-reader-view" aria-labelledby="book-reader-title" hidden>
+    <header class="book-reader-head">
+      <div class="book-reader-heading">
+        <button class="book-quiet-button" id="book-reader-back" type="button">← Library</button>
+        <p class="book-kicker" id="book-reader-kicker">BOOK</p>
+        <h2 id="book-reader-title">Book title</h2>
+        <p id="book-reader-byline"></p>
+      </div>
+      <div class="book-reader-actions">
+        <span class="book-reader-progress-label" id="book-reader-progress-label"></span>
+        <button class="book-quiet-button book-reader-contents-toggle" id="book-reader-contents-toggle" type="button" aria-expanded="false" aria-controls="book-chapter-rail">☰ Contents</button>
+        <button class="book-quiet-button" id="book-settings-open" type="button">Book settings</button>
+        <button class="book-button book-button--guide" id="book-guide-open" type="button" hidden><span aria-hidden="true">✦</span> Study guide</button>
+        <button class="book-button book-button--lab" id="book-reader-code-lab" type="button"><span aria-hidden="true">✦</span> Code Lab</button>
+        <button class="book-quiet-button" id="book-export" type="button">Export Book Pack</button>
+        <button class="book-quiet-button book-quiet-button--danger" id="book-delete" type="button">Delete</button>
+      </div>
+    </header>
+    <div class="book-reader-layout" id="book-reader-layout">
+      <aside class="book-chapter-rail" id="book-chapter-rail" aria-label="Book chapters">
+        <div class="book-rail-head">
+          <p class="book-kicker">CONTENTS</p>
+          <span id="book-rail-progress"></span>
+          <button class="book-reader-contents-close" id="book-reader-contents-close" type="button" aria-label="Close contents">✕</button>
+        </div>
+        <div class="book-rail-meter"><i id="book-rail-meter-fill"></i></div>
+        <div class="book-rail-search">
+          <label class="book-visually-hidden" for="book-search">Search this book</label>
+          <input id="book-search" type="search" placeholder="Search this book" autocomplete="off" aria-controls="book-search-results" aria-expanded="false">
+          <button class="book-search-clear" id="book-search-clear" type="button" aria-label="Clear book search" hidden>✕</button>
+        </div>
+        <div class="book-search-results" id="book-search-results" aria-live="polite" hidden></div>
+        <nav id="book-chapter-nav" class="book-chapter-nav"></nav>
+        <div class="book-rail-note"><span aria-hidden="true">⌘</span><p>Code and exercises open in the full-screen Code Lab, with the chapter still in view.</p></div>
+      </aside>
+      <article class="book-chapter" id="book-chapter" tabindex="-1" aria-live="polite"></article>
+      <aside class="book-reader-lab-rail" aria-label="Code Lab runner">
+        <p class="book-kicker">CODE LAB</p>
+        <h3>Run this chapter</h3>
+        <p class="book-reader-lab-note" id="book-reader-lab-note">Open a listing to run, trace, and inspect it.</p>
+        <button class="book-button book-button--lab" id="book-reader-lab-open" type="button"><span aria-hidden="true">✦</span> Open Code Lab</button>
+        <div class="book-reader-lab-list" id="book-reader-lab-list"></div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<section class="book-code-lab" id="book-code-lab" role="dialog" aria-modal="true" aria-labelledby="book-code-lab-heading" hidden>
+  <header class="book-code-lab-head">
+    <button class="book-code-lab-back" id="book-code-lab-back" type="button">← Back to chapter</button>
+    <div class="book-code-lab-heading">
+      <p class="book-code-lab-kicker" id="book-code-lab-kicker">CODE LAB</p>
+      <h2 id="book-code-lab-heading">Open a listing</h2>
+      <p id="book-code-lab-subtitle"></p>
+    </div>
+    <div class="book-code-lab-head-actions">
+      <span class="book-code-lab-save-state" id="book-code-lab-save-state">Saved</span>
+      <button class="book-code-lab-quiet book-code-lab-drawer-toggle" id="book-code-lab-context-toggle" type="button" aria-expanded="false" aria-controls="book-code-lab-context">Book context</button>
+      <button class="book-code-lab-quiet book-code-lab-drawer-toggle" id="book-code-lab-explore-toggle" type="button" aria-expanded="false" aria-controls="book-code-lab-explore">Explore</button>
+      <button class="book-code-lab-quiet" id="book-code-lab-playground" type="button">Open in Playground ↗</button>
+      <button class="book-code-lab-close" id="book-code-lab-close" type="button" aria-label="Close Code Lab">✕</button>
+    </div>
+  </header>
+  <div class="book-code-lab-grid">
+    <aside class="book-code-lab-context" id="book-code-lab-context" aria-label="Book context">
+      <section class="book-code-lab-context-card">
+        <p class="book-code-lab-kicker">FROM THE BOOK</p>
+        <h3 id="book-code-lab-chapter-title">Chapter</h3>
+        <p class="book-code-lab-meta" id="book-code-lab-context-meta"></p>
+        <div class="book-code-lab-context-body" id="book-code-lab-context-body"></div>
+      </section>
+      <section class="book-code-lab-exercise" id="book-code-lab-exercise" hidden>
+        <p class="book-code-lab-kicker">YOUR CHECKPOINT</p>
+        <p class="book-code-lab-prompt" id="book-code-lab-prompt"></p>
+        <div class="book-code-lab-hints" id="book-code-lab-hints"></div>
+        <div class="book-code-lab-expected" id="book-code-lab-expected-wrap" hidden>
+          <span>EXPECTED OUTPUT</span>
+          <pre id="book-code-lab-expected"></pre>
+        </div>
+      </section>
+      <section class="book-code-lab-nearby-card">
+        <div class="book-code-lab-nearby-head">
+          <p class="book-code-lab-kicker">IN THIS CHAPTER</p>
+          <span id="book-code-lab-nearby-count"></span>
+        </div>
+        <div class="book-code-lab-nearby" id="book-code-lab-nearby"></div>
+      </section>
+    </aside>
+
+    <section class="book-code-lab-main" aria-label="Code editor and run console">
+      <div class="book-code-lab-editor-card">
+        <header class="book-code-lab-editor-head">
+          <div class="book-code-lab-editor-labels">
+            <span class="book-code-lab-language" id="book-code-lab-language">Ruby</span>
+            <span class="book-code-lab-type" id="book-code-lab-type">Listing</span>
+          </div>
+          <div class="book-code-lab-editor-tools">
+            <span class="book-code-lab-position" id="book-code-lab-position">Ln 1 · 0 chars</span>
+            <button type="button" data-lab-format title="Format the selected code or the whole listing">Format</button>
+            <button type="button" data-lab-copy>Copy</button>
+            <button type="button" data-lab-reset>Reset</button>
+          </div>
+        </header>
+        <div class="book-code-lab-editor" id="book-code-lab-editor"></div>
+        <div class="book-code-lab-method" id="book-code-lab-method" hidden>
+          <span>METHOD PEEK</span>
+          <strong id="book-code-lab-method-name"></strong>
+          <p id="book-code-lab-method-detail"></p>
+          <a id="book-code-lab-method-docs" target="_blank" rel="noopener noreferrer">Read official docs ↗</a>
+        </div>
+      </div>
+      <section class="book-code-lab-run-card" aria-label="Run and check">
+        <div class="book-code-lab-run-head">
+          <div>
+            <p class="book-code-lab-kicker">RUN &amp; CHECK</p>
+            <p class="book-code-lab-run-status" id="book-code-lab-run-status" role="status">Ready to run this listing.</p>
+          </div>
+          <div class="book-code-lab-run-actions">
+            <button class="book-code-lab-run" id="book-code-lab-run" type="button">▶ Run</button>
+            <button class="book-code-lab-trace" id="book-code-lab-trace" type="button">✦ Trace &amp; visualize</button>
+            <button class="book-code-lab-save" id="book-code-lab-save" type="button">Save to book</button>
+          </div>
+        </div>
+        <p class="book-code-lab-run-note">Ruby, Python and JavaScript run locally in a worker. Compiled languages use a local toolchain when available, otherwise their configured remote runner.</p>
+        <pre class="book-code-lab-output" id="book-code-lab-output" role="log" aria-live="polite">Output appears here.</pre>
+        <div class="book-code-lab-check" id="book-code-lab-check" hidden></div>
+      </section>
+    </section>
+
+    <aside class="book-code-lab-explore" id="book-code-lab-explore" aria-label="Code exploration and visualization">
+      <div class="book-code-lab-tabs" role="tablist" aria-label="Code Lab views">
+        <button type="button" role="tab" data-lab-tab="trace" id="book-code-lab-tab-trace" aria-selected="true" aria-controls="book-code-lab-panel-trace">Trace</button>
+        <button type="button" role="tab" data-lab-tab="explore" id="book-code-lab-tab-explore" aria-selected="false" aria-controls="book-code-lab-panel-explore">Explore</button>
+        <button type="button" role="tab" data-lab-tab="guide" id="book-code-lab-tab-guide" aria-selected="false" aria-controls="book-code-lab-panel-guide">Guide</button>
+      </div>
+      <div class="book-code-lab-panels">
+        <section class="book-code-lab-panel" data-lab-panel="trace" id="book-code-lab-panel-trace" role="tabpanel" aria-labelledby="book-code-lab-tab-trace">
+          <div class="book-code-lab-panel-head">
+            <div><p class="book-code-lab-kicker">LIVE EXECUTION</p><span id="book-code-lab-trace-stat">No trace yet</span></div>
+            <button type="button" data-lab-trace-again>Trace this code</button>
+          </div>
+          <div class="book-code-lab-scene" id="book-code-lab-scene" aria-label="Execution scene"></div>
+          <div class="book-code-lab-trace-summary" id="book-code-lab-trace-summary"></div>
+          <p class="book-code-lab-note">Each recorded line becomes a step. Use the scene transport to move through the run, then read the values that changed.</p>
+        </section>
+        <section class="book-code-lab-panel" data-lab-panel="explore" id="book-code-lab-panel-explore" role="tabpanel" aria-labelledby="book-code-lab-tab-explore" hidden>
+          <div class="book-code-lab-panel-head">
+            <div><p class="book-code-lab-kicker">CODE MAP</p><span id="book-code-lab-map-stat">Reading the listing</span></div>
+            <button type="button" data-lab-map-refresh>Refresh map</button>
+          </div>
+          <div class="book-code-lab-map" id="book-code-lab-map"></div>
+        </section>
+        <section class="book-code-lab-panel" data-lab-panel="guide" id="book-code-lab-panel-guide" role="tabpanel" aria-labelledby="book-code-lab-tab-guide" hidden>
+          <div class="book-code-lab-panel-head">
+            <div><p class="book-code-lab-kicker">FIELD GUIDE</p><span id="book-code-lab-guide-stat">Matched to this listing</span></div>
+            <a id="book-code-lab-guide-link" class="book-code-lab-guide-link" href="./language-reference.html" target="_blank" rel="noopener noreferrer">Open full reference ↗</a>
+          </div>
+          <div class="book-code-lab-guide" id="book-code-lab-guide"></div>
+        </section>
+      </div>
+    </aside>
+  </div>
+  <footer class="book-code-lab-foot">
+    <span>Ctrl + Enter runs · Esc returns to the book</span>
+    <span id="book-code-lab-foot-note">The same editor core as the playground, with the book still in view.</span>
+  </footer>
+</section>
+
+<dialog class="book-dialog" id="book-settings-dialog" aria-labelledby="book-settings-title">
+  <div class="book-dialog-card">
+    <header class="book-dialog-head">
+      <div>
+        <p class="book-kicker">BOOK SETTINGS</p>
+        <h2 id="book-settings-title">Edit this book</h2>
+      </div>
+      <button class="book-icon-button" type="button" data-book-dialog-close aria-label="Close book settings">✕</button>
+    </header>
+    <div class="book-dialog-body">
+      <section class="book-dialog-section">
+        <div class="book-dialog-fields">
+          <label>Title <input id="book-settings-title-input" type="text" autocomplete="off"></label>
+          <label>Authors <input id="book-settings-authors" type="text" autocomplete="off" placeholder="Separate names with commas"></label>
+          <label>Book language <select id="book-settings-language"></select></label>
+        </div>
+      </section>
+      <section class="book-dialog-section">
+        <div class="book-dialog-section-head">
+          <div><p class="book-kicker">CHAPTERS</p><h3>Book order</h3></div>
+          <button class="book-button" id="book-settings-add-chapter" type="button">+ Add chapter</button>
+        </div>
+        <p class="book-dialog-note">Rename a chapter here, or move it in the reading order. Moving a chapter does not change its text.</p>
+        <ol class="book-settings-chapters" id="book-settings-chapters"></ol>
+      </section>
+      <section class="book-dialog-section book-dialog-progress">
+        <div class="book-dialog-section-head">
+          <div><p class="book-kicker">READING PROGRESS</p><h3>Your place in this book</h3></div>
+          <button class="book-quiet-button book-quiet-button--danger" id="book-settings-reset" type="button">Reset progress</button>
+        </div>
+        <p class="book-dialog-note" id="book-settings-progress">No progress recorded yet.</p>
+      </section>
+      <p class="book-form-error" id="book-settings-error" role="alert"></p>
+    </div>
+    <footer class="book-dialog-actions">
+      <button class="book-quiet-button" type="button" data-book-dialog-close>Cancel</button>
+      <button class="book-button book-button--primary" id="book-settings-save" type="button">Save changes</button>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="book-dialog" id="book-chapter-dialog" aria-labelledby="book-chapter-dialog-title">
+  <div class="book-dialog-card">
+    <header class="book-dialog-head">
+      <div>
+        <p class="book-kicker">CHAPTER EDITOR</p>
+        <h2 id="book-chapter-dialog-title">Edit chapter</h2>
+      </div>
+      <button class="book-icon-button" type="button" data-book-dialog-close aria-label="Close chapter editor">✕</button>
+    </header>
+    <div class="book-dialog-body">
+      <div class="book-dialog-fields">
+        <label>Chapter title <input id="book-chapter-title-input" type="text" autocomplete="off"></label>
+        <label class="book-dialog-wide">Summary <textarea id="book-chapter-summary-input" rows="2" placeholder="Optional. One sentence that frames the chapter."></textarea></label>
+      </div>
+      <section class="book-dialog-section">
+        <div class="book-dialog-section-head">
+          <div><p class="book-kicker">SECTIONS</p><h3>Chapter contents</h3></div>
+          <div class="book-dialog-add-actions">
+            <button class="book-quiet-button" id="book-chapter-add-prose" type="button">+ Add note</button>
+            <button class="book-quiet-button" id="book-chapter-add-code" type="button">+ Add listing</button>
+            <button class="book-quiet-button" id="book-chapter-add-exercise" type="button">+ Add exercise</button>
+          </div>
+        </div>
+                  <p class="book-dialog-note">Move, edit, or remove sections here. Choose ✎ for details, then save the chapter.</p>
+        <ol class="book-chapter-sections" id="book-chapter-sections"></ol>
+      </section>
+      <p class="book-form-error" id="book-chapter-error" role="alert"></p>
+    </div>
+    <footer class="book-dialog-actions">
+      <button class="book-quiet-button" type="button" data-book-dialog-close>Cancel</button>
+      <button class="book-button book-button--primary" id="book-chapter-save" type="button">Save chapter</button>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="book-dialog book-guide-dialog" id="book-guide-dialog" aria-labelledby="book-guide-title">
+  <div class="book-dialog-card">
+    <header class="book-dialog-head">
+      <div>
+        <p class="book-kicker">STUDY GUIDE</p>
+        <h2 id="book-guide-title">Your guided path</h2>
+        <p class="book-guide-source" id="book-guide-source"></p>
+      </div>
+      <button class="book-icon-button" type="button" data-book-dialog-close aria-label="Close study guide">✕</button>
+    </header>
+    <div class="book-dialog-body">
+      <section class="book-guide-overview">
+        <p class="book-guide-promise" id="book-guide-promise"></p>
+        <p id="book-guide-overview"></p>
+        <ul class="book-guide-goals" id="book-guide-goals"></ul>
+      </section>
+      <section class="book-guide-chapter-card">
+        <div class="book-guide-chapter-head">
+          <div>
+            <p class="book-kicker">THIS CHAPTER</p>
+            <h3 id="book-guide-chapter-title">Chapter</h3>
+          </div>
+          <span class="book-guide-level" id="book-guide-level"></span>
+        </div>
+        <p class="book-guide-focus" id="book-guide-focus"></p>
+        <ul class="book-guide-objectives" id="book-guide-objectives"></ul>
+        <div class="book-guide-check">
+          <p class="book-kicker">CHECK YOURSELF</p>
+          <p id="book-guide-question"></p>
+          <button class="book-quiet-button" id="book-guide-reveal" type="button">Show answer</button>
+          <p class="book-guide-answer" id="book-guide-answer" hidden></p>
+        </div>
+      </section>
+      <section class="book-guide-actions">
+        <div>
+          <p class="book-kicker">ASK THE GUIDE</p>
+          <p class="book-agent-copy">Use the saved plan on its own, or ask the configured model to explain, quiz, or suggest the next step.</p>
+        </div>
+        <div class="book-guide-actions-row">
+          <button class="book-button" type="button" data-guide-action="explain">Explain this chapter</button>
+          <button class="book-button" type="button" data-guide-action="quiz">Quiz me</button>
+          <button class="book-quiet-button" type="button" data-guide-action="next">What next?</button>
+        </div>
+        <p class="book-agent-status" id="book-guide-ai-status">Checking the model…</p>
+        <div class="book-guide-response" id="book-guide-response" aria-live="polite" hidden></div>
+      </section>
+    </div>
+    <footer class="book-dialog-actions">
+      <button class="book-quiet-button" id="book-guide-rebuild" type="button">Rebuild guide</button>
+      <button class="book-button" type="button" data-book-dialog-close>Close guide</button>
+    </footer>
+  </div>
+</dialog>
+
+<div class="book-toast" id="book-toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

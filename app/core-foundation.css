@@ -87,7 +87,7 @@ html body.playground-page .execution-rail .method-rail { position: static !impor
 html body.playground-page .execution-rail .method-dock { min-height: 300px !important; max-height: 500px !important; overflow: auto; }
 html body.playground-page .execution-rail .method-reader { min-height: 320px !important; max-height: 600px; }
 html body.playground-page .workspace .editor-area > .insights-panel { display: block !important; grid-column: 1 !important; grid-row: 3 !important; height: auto !important; max-height: none !important; }
-html body.playground-page .insights-body { max-height: 360px !important; overflow: auto; }
+html body.playground-page .insights-body { max-height: none !important; overflow: auto; }
 html body.playground-page .insights-expanded .insights-body { max-height: 70dvh !important; }
 html body.playground-page .sig-rail-tabs { display: none !important; }
 .core-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 9px 12px; border-block: 1px solid #443451; background: #181023; }
@@ -486,9 +486,9 @@ html body :is(.statement, .statement-body, .practice-result-rail,
   background-clip: content-box;
 }
 html body :is(.code-map-chips, .practice-result-links, .insights-tabs,
-  .type-chips, .unified-nav) { scrollbar-width: none !important; }
+  .unified-nav) { scrollbar-width: none !important; }
 html body :is(.code-map-chips, .practice-result-links, .insights-tabs,
-  .type-chips, .unified-nav)::-webkit-scrollbar { display: none !important; }
+  .unified-nav)::-webkit-scrollbar { display: none !important; }
 /* The lesson shelf is a deliberate sideways carousel; it should not grow a
    permanent OS scrollbar under the cards. */
 html body .study-shelf-list { scrollbar-width: none !important; }
@@ -2391,3 +2391,31 @@ html body.playground-page .workspace .editor-area .execution-rail > .method-rail
   }
 }
 } /* compact method index layer */
+
+/* The expanded method dialog is shared by Playground, Practice, Learning and
+   Books. Its method rows are a reading surface: wrap the full name and put the
+   description below instead of inheriting a rail's one-line ellipsis. */
+.core-panel-dialog.core-panel-dialog .method-rail .selected-method {
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  gap: 2px 8px !important;
+  white-space: normal !important;
+}
+.core-panel-dialog.core-panel-dialog .method-rail .selected-method-name {
+  flex: 1 1 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+.core-panel-dialog.core-panel-dialog .method-rail .selected-method small {
+  flex: 1 1 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  -webkit-line-clamp: unset !important;
+  text-overflow: clip !important;
+}

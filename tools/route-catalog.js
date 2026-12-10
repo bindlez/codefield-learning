@@ -23,6 +23,12 @@ export const uiCaptures = [
     alt: 'A lesson with its workbench and study tools.'
   },
   {
+    id: 'book-studio',
+    label: 'Book Studio',
+    route: 'book-studio.html',
+    alt: 'The Book Studio shelf, with import and a private local library.'
+  },
+  {
     id: 'reference',
     label: 'Language Reference',
     route: 'language-reference.html?language=rust',
@@ -38,6 +44,7 @@ export const uiCaptures = [
 
 export const routes = {
   algorithm: ['unified-nav.js', 'algorithm.js', 'section-coach.js'],
+  'book-studio': ['unified-nav.js', 'book-studio.js'],
   'bug-hunt': ['unified-nav.js', 'bug-hunt.js'],
   'content-pack-maker': ['unified-nav.js', 'content-pack-maker.js'],
   demo: ['demo.js', 'brain.js'],

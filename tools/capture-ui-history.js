@@ -1,4 +1,4 @@
-import {spawn} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {mkdir, mkdtemp, readFile, rm, stat, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -27,7 +27,7 @@ function findBrowser() {
 
 async function reachable() {
   try {
-    const response = await fetch(`${base}/app/ui-history.html`, {signal: AbortSignal.timeout(4000)});
+    const response = await fetch(`${base}/app/index.html`, {signal: AbortSignal.timeout(4000)});
     return response.ok;
   } catch {
     return false;
@@ -71,10 +71,18 @@ async function main() {
   if (!(await reachable())) throw new Error(`Codefield is not answering at ${base}. Start it with: node server.js`);
   const browser = findBrowser();
   if (!browser) throw new Error('Could not find Chrome or Edge. Set CODECHROME_PATH to the executable.');
+  // The capture must belong to the build it will be bundled with. Refresh the
+  // ledger first so the date and source fingerprint match today's source, even
+  // after a date rollover or a code change.
+  const ledgerBuild = spawnSync(process.execPath, [join(root, 'tools', 'build-ui-history.js')], {stdio: 'inherit'});
+  if (ledgerBuild.error) throw ledgerBuild.error;
+  if (ledgerBuild.status !== 0) throw new Error('Could not refresh the UI ledger before capture.');
   const ledger = JSON.parse(await readFile(ledgerPath, 'utf8'));
   const snapshot = ledger.snapshots?.at(-1);
-  if (!snapshot) throw new Error('Run npm run build first so the UI ledger has a snapshot.');
-  const directory = join(appDirectory, 'ui-history', snapshot.capturedAt);
+  if (!snapshot) throw new Error('The UI ledger has no snapshot after the build.');
+  const captureDate = new Date().toISOString().slice(0, 10);
+  snapshot.capturedAt = captureDate;
+  const directory = join(appDirectory, 'ui-history', captureDate);
   await mkdir(directory, {recursive: true});
   const profile = await mkdtemp(join(tmpdir(), 'codefield-ui-capture-'));
   const images = [];
@@ -103,18 +111,21 @@ async function main() {
       images.push({
         id,
         label,
-        src: `./ui-history/${snapshot.capturedAt}/${id}.png`,
+        src: `./ui-history/${captureDate}/${id}.png`,
         alt,
         bytes: size
       });
     }
   } finally {
-    await rm(profile, {recursive: true, force: true});
+    // Chrome/Edge can hold the profile lockfile for a moment after the last
+    // screenshot process exits on Windows. The images are already written; a
+    // cleanup race must not turn a complete capture into a failed build.
+    await rm(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 250}).catch(() => {});
   }
   snapshot.images = images;
   snapshot.visualFingerprint = snapshot.fingerprint;
   await writeFile(ledgerPath, JSON.stringify(ledger, null, 2) + '\n');
-  console.log(`Captured ${images.length} UI frames for ${snapshot.capturedAt}. Run npm run build to bundle the gallery.`);
+  console.log(`Captured ${images.length} UI frames for ${captureDate}. Run npm run build to bundle the gallery.`);
 }
 
 main().catch(error => {

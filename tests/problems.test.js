@@ -39,3 +39,23 @@ test('starters leave the function body unfinished', () => {
     assert.ok(!/return\s+[^;\s]/.test(body), `${problem.id} starter already returns a value`);
   }
 });
+
+test('seed problems use their real LeetCode numbers', () => {
+  const expected = {
+    'two-sum': 1,
+    'valid-parentheses': 20,
+    'contains-duplicate': 217,
+    'best-time-to-buy-and-sell-stock': 121,
+    'valid-anagram': 242,
+    'maximum-subarray': 53,
+    'climbing-stairs': 70,
+    'binary-search': 704,
+    'move-zeroes': 283,
+    'product-of-array-except-self': 238
+  };
+  for (const [id, number] of Object.entries(expected)) {
+    const problem = problems.find(item => item.id === id);
+    assert.ok(problem, `${id} is missing`);
+    assert.equal(problem.number, number, `${id} has the wrong LeetCode number`);
+  }
+});

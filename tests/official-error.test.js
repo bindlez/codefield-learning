@@ -42,6 +42,23 @@ test('official parsers cover the priority compiler and runtime families', () => 
   }
 });
 
+test('Java parses virtual <source> locations from the remote compiler', () => {
+  const issues = parseOfficial('java', "<source>:2: error: ';' expected\n        int x = ;\n                ^\n");
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].file, '<source>');
+  assert.equal(issues[0].line, 2);
+  assert.match(issues[0].message, /expected/);
+});
+
+test('Crystal pairs its In file header with the following Error line', () => {
+  const issues = parseOfficial('crystal', 'In example.cr:1:5\n\nError: unexpected token: EOF\n');
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].file, 'example.cr');
+  assert.equal(issues[0].line, 1);
+  assert.equal(issues[0].column, 5);
+  assert.match(issues[0].message, /unexpected token: EOF/);
+});
+
 test('official raw text is verbatim apart from newline normalization', () => {
   const raw = 'error[E0425]: cannot find value `missing` in this scope\r\n --> main.rs:2:20\r\n  |\r\n2 |     missing\r\n';
   const official = extractOfficial({

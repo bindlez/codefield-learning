@@ -99,6 +99,14 @@ const SURFACES = [
     routes: [['voice.html', 'Voice']]
   },
   {
+    id: 'books',
+    label: 'Book Studio',
+    kicker: 'IMPORT · READ · RUN',
+    accent: '#a8ecd3',
+    blurb: 'A local book importer and reading workbench that turns PDFs and EPUBs into editable, runnable chapters.',
+    routes: [['book-studio.html', 'Book Studio']]
+  },
+  {
     id: 'workspace',
     label: 'Workspace',
     kicker: 'FILES · CAPTURE · DISPLAY',

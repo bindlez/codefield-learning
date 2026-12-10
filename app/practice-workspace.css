@@ -1,3 +1,5 @@
+@layer practice-overrides;
+
 /* Practice without the permanent 292px problem browser.
    The browser becomes the left workspace drawer; the statement and code split
    the canvas. On phones the two panes become a real Study/Code window. */
@@ -278,30 +280,117 @@ body.practice-page .space-drawer .problem-list-panel {
   }
 }
 
-/* ── Guided paths, type search and the path library ─────────────────────── */
-.type-chips {
-  display: flex;
-  gap: 4px;
+/* ── Problem search: the catalog filters, sized for the workspace sidebar ── */
+.problem-search { display: grid; gap: 7px; min-width: 0; }
+.problem-search-field { position: relative; display: flex; align-items: center; min-width: 0; }
+.problem-search-field input {
+  width: 100%;
   min-width: 0;
-  padding: 2px 0 4px;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  height: 32px;
+  padding: 0 30px;
+  border: 1px solid var(--cf-303a4d, #303a4d);
+  border-radius: 8px;
+  background: var(--cf-0d1420, #0d1420);
+  color: var(--cf-e8ecf5, #e8ecf5);
+  font: 500 12.5px/1.2 system-ui, sans-serif;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
 }
-.type-chips button {
-  flex: none;
-  padding: 4px 7px;
-  border: 1px solid #31493f;
-  border-radius: 999px;
-  background: #101d19;
-  color: #a9c8ba;
-  font: 650 9.5px/1.1 system-ui, sans-serif;
+.problem-search-field input::placeholder { color: var(--cf-71809a, #71809a); }
+.problem-search-field input:focus { border-color: var(--cf-6f5a9e, #6f5a9e); box-shadow: 0 0 0 2px rgba(183, 161, 249, .12); }
+.problem-search-field input::-webkit-search-cancel-button { display: none; }
+.problem-search-icon {
+  position: absolute;
+  left: 9px;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--cf-7f8fa6, #7f8fa6);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.problem-search-key {
+  position: absolute;
+  right: 9px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--cf-344052, #344052);
+  border-radius: 4px;
+  background: var(--cf-111827, #111827);
+  color: var(--cf-7f8fa6, #7f8fa6);
+  font: 650 9px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  pointer-events: none;
+}
+.problem-search-key[hidden] { display: none; }
+.problem-search-clear {
+  position: absolute;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--cf-9ba8bd, #9ba8bd);
+  font: 500 16px/1 system-ui, sans-serif;
   cursor: pointer;
 }
-.type-chips button:hover { border-color: #4d7868; color: #e4fff5; }
-.type-chips button[aria-pressed="true"] {
-  border-color: #66b394;
-  background: #1b3a2f;
-  color: #d9fff2;
+.problem-search-clear:hover { background: var(--cf-2a2440, #2a2440); color: var(--cf-edf6f0, #edf6f0); }
+.problem-search-clear[hidden] { display: none; }
+.problem-search-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 7px; min-width: 0; }
+.problem-search-control { display: grid; gap: 3px; min-width: 0; }
+.problem-search-control > span {
+  color: var(--cf-7f8fa6, #7f8fa6);
+  font: 700 8.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.problem-search-control select {
+  width: 100%;
+  min-width: 0;
+  height: 27px;
+  padding: 0 7px;
+  border: 1px solid var(--cf-303a4d, #303a4d);
+  border-radius: 6px;
+  background: var(--cf-101722, #101722);
+  color: var(--cf-b6c3d5, #b6c3d5);
+  font: 500 10.5px/1 system-ui, sans-serif;
+}
+.problem-search-control select:focus { border-color: var(--cf-6f5a9e, #6f5a9e); outline: none; }
+.problem-search-free {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 27px;
+  margin-top: 12px;
+  padding: 0 8px;
+  border: 1px solid var(--cf-2c3546, #2c3546);
+  border-radius: 6px;
+  background: var(--cf-101722, #101722);
+  color: var(--cf-97a5b9, #97a5b9);
+  font: 600 10px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.problem-search-free:has(input:checked) { border-color: var(--cf-5c4d88, #5c4d88); background: var(--cf-2a2440, #2a2440); color: var(--cf-ded4ff, #ded4ff); }
+.problem-search-free input { width: 13px; height: 13px; margin: 0; }
+body.practice-page .problem-search-free input[type="checkbox"] { accent-color: var(--cf-b7a1f9, #b7a1f9) !important; }
+.problem-search-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 16px; }
+#problem-filter-state { color: var(--cf-7f8fa6, #7f8fa6); font: 500 9.5px/1 system-ui, sans-serif; }
+.problem-search-clear-filters { display: inline-flex; align-items: center; min-height: 24px; padding: 0 2px; border: 0; background: none; color: var(--cf-b7a1f9, #b7a1f9); font: 650 10px/1 system-ui, sans-serif; cursor: pointer; }
+.problem-search-clear-filters:hover { color: var(--cf-e9e2ff, #e9e2ff); }
+body.practice-page .problem-list-panel .problem-search input[type="search"] { font-size: 12.5px !important; }
+body.practice-page .problem-list-panel .problem-search select { font-size: 10.5px !important; }
+@media (pointer: coarse), (max-width: 420px) { .problem-search-key { display: none; } }
+@media (max-width: 340px) {
+  .problem-search-grid { grid-template-columns: minmax(0, 1fr); }
+  .problem-search-free { margin-top: 0; }
 }
 .empty-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .empty-actions .pill-button, .empty-actions .run { width: auto; }
@@ -504,4 +593,827 @@ body.practice-page .live-value-input {
   font: 11.5px/1.45 var(--mono, ui-monospace, monospace);
   color: #9ec3d2;
   word-break: break-word;
+}
+
+@layer practice-overrides {
+
+/* ── Five explicit practice tiers ─────────────────────────────────────────
+   The old cascade mixed a flex shell, a grid shell, a permanent browser and
+   a drawer. The grid row had no height, so the statement and workbench
+   collapsed to 2px. These rules give each tier its own composition and a
+   real height. They are intentionally specific enough to outrank the
+   unlayered signature.css rules. */
+
+/* Medium and wider: statement | editor | result rail. The problem browser is
+   a permanent column only at 1200px and above; below that it is a drawer. */
+@media (min-width: 900px) {
+  html body.practice-page.practice-problem-open {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-shell[class] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    position: absolute !important;
+    inset: 120px 0 0 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    padding: 10px 14px 12px !important;
+    gap: 12px !important;
+    align-items: stretch !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-main[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    gap: 8px !important;
+  }
+
+  /* The header used to wrap into a 171px block, leaving the workspace only
+     306px tall at 1280x720. Keep it one compact row and move secondary
+     controls into the workbench. */
+  html body.practice-page.practice-problem-open .problem-head {
+    display: flex !important;
+    flex: none !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    min-height: 44px !important;
+    padding: 2px 4px 4px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head > div:first-child {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head h1 {
+    margin: 0 !important;
+    overflow: hidden !important;
+    font-size: 20px !important;
+    line-height: 1.15 !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head .sub,
+  html body.practice-page.practice-problem-open .problem-head .brain-nudge,
+  html body.practice-page.practice-problem-open .problem-main > .core-tools {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head .pill-button {
+    flex: none !important;
+    min-height: 28px !important;
+    padding: 4px 7px !important;
+    font-size: 10px !important;
+    white-space: nowrap !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] > .run-stage {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-grid[class]:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: minmax(260px, 34%) minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    gap: 10px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-grid[class] > .statement[class],
+  html body.practice-page.practice-problem-open .problem-grid[class] > .workbench[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-grid[class] > .workbench[class] {
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-display[class] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) clamp(250px, 24%, 320px) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    gap: 8px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] > #practice-editor {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] .code-editor {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] > .practice-result-pane:not([hidden]) {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] > h2,
+  html body.practice-page.practice-problem-open .practice-result-rail[class] > .practice-result-links,
+  html body.practice-page.practice-problem-open .practice-result-rail[class] > .practice-result-status {
+    flex: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] > h2 {
+    margin: 0 !important;
+    font-size: 12px !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 3px !important;
+    overflow: visible !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links button {
+    flex: 0 1 auto !important;
+    min-height: 24px !important;
+    padding: 3px 6px !important;
+    font-size: 10px !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-status {
+    max-height: 48px !important;
+    overflow: auto !important;
+  }
+
+  html body.practice-page.practice-problem-open .workbench[class] > .approach-bar,
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions {
+    flex: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .workbench[class] > .practice-display[class] {
+    flex: 1 1 auto !important;
+  }
+
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions > * {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  html body.practice-page.practice-problem-open .strict-strip-title {
+    display: inline-flex !important;
+    align-items: center !important;
+    min-height: 24px !important;
+  }
+
+  html body.practice-page.practice-problem-open :is(.space-drawer-close, .path-dialog-close) {
+    min-width: 36px !important;
+    min-height: 36px !important;
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  html body.practice-page.practice-problem-open .code-gutter {
+    overflow-y: auto !important;
+  }
+}
+
+/* Wide desktop: the problem browser is a real third column. */
+@media (min-width: 1200px) {
+  html body.practice-page.practice-problem-open .practice-shell[class] {
+    grid-template-columns: 260px minmax(0, 1fr) !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-list-panel[class] {
+    display: block !important;
+    grid-column: 1 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+
+  /* Keep the workspace in the second column even before the wide-drawer
+     script re-parents the browser back into the shell. */
+  html body.practice-page.practice-problem-open .problem-main[class] {
+    grid-column: 2 !important;
+  }
+
+  html body.practice-page.practice-problem-open .problems-toggle {
+    display: none !important;
+  }
+}
+
+/* Medium: the browser is a drawer, so the statement/editor/rail split gets
+   the full canvas. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  html body.practice-page.practice-problem-open .problems-toggle {
+    display: inline-flex !important;
+  }
+}
+
+/* Small: two columns. The statement stays beside the workbench; the editor
+   and result rail stack inside the workbench, so both are always visible. */
+@media (min-width: 600px) and (max-width: 899px) {
+  html body.practice-page.practice-problem-open {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-shell[class] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    position: absolute !important;
+    inset: 110px 0 0 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    padding: 8px 10px 10px !important;
+    gap: 8px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-main[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    gap: 6px !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head {
+    display: flex !important;
+    flex: none !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 5px !important;
+    min-height: 40px !important;
+    padding: 2px 3px 3px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head > div:first-child {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head h1 {
+    margin: 0 !important;
+    overflow: hidden !important;
+    font-size: 17px !important;
+    line-height: 1.15 !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head .sub,
+  html body.practice-page.practice-problem-open .problem-head .brain-nudge,
+  html body.practice-page.practice-problem-open .problem-main > .core-tools {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head .pill-button {
+    flex: none !important;
+    min-height: 26px !important;
+    padding: 3px 6px !important;
+    font-size: 9.5px !important;
+    white-space: nowrap !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] > .run-stage {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-grid[class]:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: minmax(220px, 38%) minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    gap: 8px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-grid[class] > .statement[class],
+  html body.practice-page.practice-problem-open .problem-grid[class] > .workbench[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-grid[class] > .workbench[class] {
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-display[class] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1.05fr) minmax(0, .95fr) !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    gap: 6px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] > #practice-editor {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] .code-editor {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] > .practice-result-pane:not([hidden]) {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] > h2 {
+    flex: none !important;
+    margin: 0 !important;
+    font-size: 11px !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 2px !important;
+    flex: none !important;
+    overflow: visible !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links button {
+    flex: 0 1 auto !important;
+    min-height: 24px !important;
+    padding: 2px 5px !important;
+    font-size: 9.5px !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-status {
+    flex: none !important;
+    max-height: 40px !important;
+    overflow: auto !important;
+  }
+
+  html body.practice-page.practice-problem-open .problems-toggle {
+    display: inline-flex !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-mobile-tabs {
+    display: none !important;
+  }
+}
+
+/* Phone: two rows. The editor is the top tier; the result rail is the bottom
+   tier. The statement is a Study overlay, so the editor and rail never leave
+   the viewport. */
+@media (max-width: 599px) {
+  html body.practice-page.practice-problem-open {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-shell[class] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    position: absolute !important;
+    inset: 104px 0 0 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    padding: 4px 5px 5px !important;
+    gap: 4px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-main[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    gap: 4px !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head {
+    display: flex !important;
+    flex: none !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    min-height: 36px !important;
+    padding: 2px 3px 3px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head > div:first-child {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head h1 {
+    margin: 0 !important;
+    overflow: hidden !important;
+    font-size: 16px !important;
+    line-height: 1.2 !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head .brain-nudge,
+  html body.practice-page.practice-problem-open .problem-main > .core-tools {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] > .run-stage {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-head .sub,
+  html body.practice-page.practice-problem-open .problem-head .spacer,
+  html body.practice-page.practice-problem-open .practice-quick,
+  html body.practice-page.practice-problem-open #source-banner {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .problems-toggle {
+    display: inline-flex !important;
+    margin-left: auto !important;
+    padding: 6px 8px !important;
+    font-size: 10.5px !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-mobile-tabs {
+    display: flex !important;
+    flex: 0 0 38px !important;
+    align-items: stretch !important;
+    gap: 4px !important;
+    padding: 3px !important;
+    border: 1px solid #293a48 !important;
+    border-radius: 8px !important;
+    background: #0c151d !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-mobile-tabs button {
+    flex: 1 !important;
+    border: 1px solid transparent !important;
+    border-radius: 5px !important;
+    background: transparent !important;
+    color: #8fa8b0 !important;
+    font: 700 11px/1 system-ui, sans-serif !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-mobile-tabs button[aria-selected="true"] {
+    border-color: #73bda4 !important;
+    background: #d8f8e8 !important;
+    color: #102019 !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-grid[class]:not([hidden]) {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    gap: 4px !important;
+  }
+
+  /* The statement is a study drawer, not a cover. Even while it is open the
+     editor and result rail keep their own space below it. */
+  html body.practice-page.practice-problem-open .problem-grid[class] > .statement[class] {
+    position: static !important;
+    display: none !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: clamp(176px, 28dvh, 220px) !important;
+    min-height: 0 !important;
+    overflow: auto !important;
+    border-radius: 9px !important;
+    background: #0f1a20 !important;
+  }
+
+  html body.practice-page.practice-problem-open[data-practice-tab="study"] .problem-grid[class] > .statement[class] {
+    display: flex !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-grid[class] > .workbench[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-display[class] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1.1fr) minmax(0, .9fr) !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    gap: 4px !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] > .panel-bar {
+    flex: none !important;
+    min-height: 30px !important;
+    padding: 2px 5px !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] > #practice-editor {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] .code-editor {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] > .practice-result-pane:not([hidden]) {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] > h2 {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 2px !important;
+    flex: none !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links button {
+    flex: 0 0 auto !important;
+    min-height: 24px !important;
+    padding: 2px 5px !important;
+    font-size: 9px !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-status {
+    flex: none !important;
+    max-height: 32px !important;
+    overflow: auto !important;
+  }
+
+  html body.practice-page.practice-problem-open .workbench[class] > .approach-bar,
+  html body.practice-page.practice-problem-open .workbench[class] > .trace-panel,
+  html body.practice-page.practice-problem-open .workbench[class] > .beginner-guide,
+  html body.practice-page.practice-problem-open .workbench[class] > .hints-panel,
+  html body.practice-page.practice-problem-open .workbench[class] > .reveal-solution,
+  html body.practice-page.practice-problem-open .workbench[class] > .solution-compare-host,
+  html body.practice-page.practice-problem-open .workbench[class] > .method-card-host {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions {
+    flex: none !important;
+    gap: 4px !important;
+    padding: 3px 5px !important;
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    scrollbar-width: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions > * {
+    flex: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions .run-hint,
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions #voice-practice,
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions #playground-practice,
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions #beginner-toggle,
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions #practice-methods,
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions #test-hint {
+    display: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .workbench[class] > .workbench-actions #test-run {
+    min-height: 30px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+}
+
+} /* @layer practice-overrides */
+
+/* core-foundation's short-desktop rule pins the editor to 292px inside the
+   core-visibility layer. This layer is declared before that one, so its
+   important declaration wins and the editor can fill the tier instead of
+   spilling out of the pad column. */
+@layer practice-overrides {
+  html body.practice-page.practice-problem-open .practice-pad-column[class] > #practice-editor {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-pad-column[class] .code-editor {
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: none !important;
+  }
+}
+
+/* Final corrections in the same layer as the tier rules. Important
+   declarations inside a layer outrank unlayered important declarations, so
+   these rules must join practice-overrides to beat the older practice rules. */
+@layer practice-overrides {
+html body.practice-page .strict-strip-title {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+}
+
+html body.practice-page .code-gutter {
+  overflow-y: auto !important;
+}
+
+html body.practice-page .editor-host,
+html body.practice-page #practice-editor .editor-host {
+  overflow: auto !important;
+}
+
+@media (max-width: 899px) {
+  /* The persistence rail below already carries the method explorer. The
+     editor's inline method peek would take 100px from the code surface on
+     tablets and phones, leaving the editor barely usable. */
+  html body.practice-page #practice-editor .method-peek {
+    display: none !important;
+  }
+}
+
+html body.practice-page .strict-strip-title {
+  display: inline-flex !important;
+  align-items: center !important;
+  min-height: 24px !important;
+}
+
+html body.practice-page #practice-language {
+  flex: 0 0 auto !important;
+  min-width: 96px !important;
+}
+
+html body.practice-page :is(.space-drawer-close, .path-dialog-close) {
+  min-width: 32px !important;
+  min-height: 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+}
+
+@media (max-width: 599px) {
+  html body.practice-page.practice-problem-open .practice-display[class] {
+    grid-template-rows: minmax(150px, 1.1fr) minmax(110px, .9fr) !important;
+  }
+
+  html body.practice-page.practice-problem-open .problem-grid[class] > .statement[class] {
+    max-height: clamp(120px, 22dvh, 190px) !important;
+  }
+}
+
+@media (max-width: 599px) and (max-height: 700px) {
+  html body.practice-page.practice-problem-open .problem-grid[class] > .statement[class] {
+    max-height: 104px !important;
+  }
+
+  html body.practice-page.practice-problem-open .practice-display[class] {
+    grid-template-rows: minmax(130px, 1.1fr) minmax(90px, .9fr) !important;
+  }
+}
 }

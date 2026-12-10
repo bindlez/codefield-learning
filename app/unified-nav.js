@@ -34,6 +34,7 @@ const path = location.pathname.split('/').pop() || 'index.html';
 const GROUPS = [
   ['Playground', './index.html', ['index.html']],
   ['Learn', './learn.html', ['learn.html', 'learn-v2.html', 'first-problem.html', 'beginner.html']],
+  ['Books', './book-studio.html', ['book-studio.html']],
   ['Web Lab', './web-lab.html', ['web-lab.html']],
   ['Practice', './problems-v2.html?mode=problem', ['problems-v2.html', 'practice.html']],
   ['Programs', './problem-trails.html', ['problem-trails.html', 'learning-paths.html', 'skill-explorer.html']],

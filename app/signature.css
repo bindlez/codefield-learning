@@ -292,6 +292,24 @@ body.playground-page .heading .eyebrow,
 body.playground-page .heading .subtitle,
 body.playground-page .learning-shortcuts,
 body.playground-page .workspace-label { display: none !important; }
+body.playground-page .book-handoff-banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 8px 11px;
+  border: 1px solid rgba(168, 240, 212, .24);
+  border-radius: 8px;
+  color: #d9f7ea;
+  background: linear-gradient(100deg, rgba(168, 240, 212, .08), rgba(201, 182, 255, .055));
+}
+body.playground-page .book-handoff-banner > div { display: grid; gap: 2px; min-width: 0; }
+body.playground-page .book-handoff-banner strong { color: #a8f0d4; font: 800 8px/1.2 ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+body.playground-page .book-handoff-banner span { overflow: hidden; color: #a9beb7; font: 10px/1.4 ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+body.playground-page .book-handoff-banner a { flex: none; color: #d8cdf2; font-size: 10px; text-decoration: none; }
+body.playground-page .book-handoff-banner a:hover { color: #f4f8f5; text-decoration: underline; }
 body.playground-page .heading h1 {
   display: block !important;
   align-items: center;
@@ -494,7 +512,9 @@ body.playground-page .editor-panel .code-editor {
     radial-gradient(ellipse 45% 40% at 12% 100%, rgba(255, 206, 150, .035), transparent 70%),
     #110c20 !important;
 }
-body .method-peek { display: none !important; }
+/* The Playground rail owns methods, but Learn and Practice still use the
+   editor-side explorer. Keep the hide scoped to the surface that replaced it. */
+body.playground-page .method-peek { display: none !important; }
 body.practice-page .problem-head .sig-docs-button {
   flex: none;
   padding: 5px 8px !important;

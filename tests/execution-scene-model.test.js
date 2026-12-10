@@ -6,7 +6,9 @@ import {
   codeWindow,
   iterationContext,
   iterationExpression,
+  iterationOutcome,
   loopDescriptor,
+  sceneCaption,
   sceneSummary,
   sceneValue,
   sceneVariables
@@ -126,6 +128,13 @@ test('loopDescriptor names the observed parent and block item without evaluating
   assert.equal(indexed.parentName, 'nums');
   assert.deepEqual(indexed.itemNames, ['i']);
   assert.equal(indexed.index, true);
+
+  const literal = loopDescriptor('[1, 2, 3].each do |x|\n  x * 10\nend', 3);
+  assert.equal(literal.parentName, '[1, 2, 3]');
+  assert.deepEqual(literal.itemNames, ['x']);
+
+  // An index is a lookup, not a literal collection header.
+  assert.equal(loopDescriptor('matrix[0].each do |x|\n  x\nend', 3), null);
 });
 
 test('iterationContext pairs a parent string with the current block value', () => {
@@ -170,6 +179,7 @@ test('iterationExpression exposes the body expression without the print wrapper'
   assert.equal(iterationExpression('const doubled = numbers.map(n => n * 2);', 1), 'n * 2');
   assert.equal(iterationExpression('nums.each do |num| p num * 1000 end', 1), 'num * 1000');
   assert.equal(iterationExpression('nums.each do |num|', 1), 'nums.each do |num|');
+  assert.equal(iterationExpression('nums.each do |num|\n  p num * 1000\nend', 3), 'num * 1000');
   assert.equal(iterationExpression('end', 1), '');
   assert.equal(iterationExpression('}', 1), '');
 });
@@ -198,7 +208,41 @@ test('iterationContext carries the transformed value and sceneSummary names it',
     index: 0
   });
   assert.equal(model.iteration.result, '2');
-  assert.match(sceneSummary(model), /Produced 2\./);
+  assert.match(sceneSummary(model), /Transformed by number \* 2 to 2\./);
+});
+
+test('a literal collection keeps the iteration and names the transformed value', () => {
+  const source = '[1, 2, 3].each do |x|\n  x * 10\nend';
+  const steps = [
+    {line: 1, event: 'start', variables: []},
+    {line: 1, event: 'line', variables: []},
+    {line: 3, event: 'iteration', variables: [{name: 'x', type: 'Integer', display: '1'}], result: {type: 'Integer', display: '10'}},
+    {line: 3, event: 'iteration', variables: [{name: 'x', type: 'Integer', display: '2'}], result: {type: 'Integer', display: '20'}},
+    {line: 3, event: 'iteration', variables: [{name: 'x', type: 'Integer', display: '3'}], result: {type: 'Integer', display: '30'}},
+    {line: null, event: 'end', variables: []}
+  ];
+  const model = buildSceneModel({source, steps, index: 2});
+  assert.equal(model.iteration.parent.literal, true);
+  assert.equal(model.iteration.parent.name, '[1, 2, 3]');
+  assert.equal(model.iteration.parent.display, '[1, 2, 3]');
+  assert.deepEqual(model.iteration.parent.cells, ['1', '2', '3']);
+  assert.deepEqual(model.iteration.activeIndexes, [0]);
+  assert.equal(model.iteration.item.display, '1');
+  assert.equal(model.iteration.expression, 'x * 10');
+  assert.equal(model.iteration.result, '10');
+  assert.equal(model.iteration.settled, undefined);
+  assert.deepEqual(iterationOutcome(model.iteration), {result: '10', expression: 'x * 10', transformed: true});
+  assert.match(sceneCaption(model), /Looping over \[1, 2, 3\]\. x is 1\. It becomes 10 with x \* 10\./);
+  assert.match(sceneSummary(model), /Iterating \[1, 2, 3\]; current x 1\./);
+  assert.match(sceneSummary(model), /Transformed by x \* 10 to 10\./);
+
+  const ended = buildSceneModel({source, steps, index: 5});
+  assert.equal(ended.event, 'end');
+  assert.equal(ended.iteration.result, '30');
+  assert.equal(ended.iteration.settled, true);
+  assert.match(sceneCaption(ended), /The loop over \[1, 2, 3\] finished\. Last x was 3\. It becomes 30 with x \* 10\./);
+  assert.match(sceneSummary(ended), /Last observed iteration over \[1, 2, 3\]; last x 3\./);
+  assert.match(sceneSummary(ended), /Transformed by x \* 10 to 30\./);
 });
 
 test('buildSceneModel infers a Ruby branch condition from the next executed line', () => {

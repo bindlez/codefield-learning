@@ -18,6 +18,7 @@ import {tokenizeRust} from '../src/languages/rust.js';
 import {tokenizeCpp} from '../src/languages/cpp.js';
 import {runProgram, tokenizers as languageTokenizers} from './languages.js';
 import {practiceData, catalogIndex} from './practice-data.js';
+import {filterCatalog} from './catalog.js';
 import {orderedPath,roadmaps,structuredPaths,structuredPath,nextPathStep} from './roadmaps.js';
 import {variants} from './variants.js';
 import {compiledScript} from './compiled-practice.js';
@@ -70,7 +71,13 @@ const state = {
   query: '',
   difficulty: '',
   tag: '',
+  progress: '',
+  sort: 'match',
+  free: false,
+  catalogMode: false,
+  limit: 60,
   items: [],
+  loaded: 0,
   total: 0,
   source: '',
   warning: '',
@@ -433,17 +440,32 @@ try {
   } else if(saved) localStorage.removeItem(sprintKey);
 } catch {}
 browserPanel.open = true;
-// The library is a working drawer at every width. A permanent 246px column
-// clips its own filters and takes more room from the editor than it returns.
-const problemDrawer = mountPanelDrawer({
-  panel: problemPanel,
-  trigger: '#problems-toggle',
-  title: 'Problem library',
-  eyebrow: 'PRACTICE · BROWSE',
-  side: 'left',
-  initialFocus: '#problem-search',
-  onOpen: () => { browserPanel.open = true; }
-});
+// The library is a permanent column on wide desktops and a drawer below that.
+// Keeping the drawer mounted at every width left the 292px grid column empty
+// and collapsed the statement/workbench row to zero height.
+const problemHome = { parent: problemPanel.parentElement, next: problemPanel.nextSibling };
+let problemDrawer = null;
+function syncProblemDrawer() {
+  const wide = window.matchMedia('(min-width: 1200px)').matches;
+  if (wide && problemDrawer) {
+    const panel = problemDrawer.panel;
+    problemHome.parent.insertBefore(panel, problemHome.next);
+    problemDrawer.destroy();
+    problemDrawer = null;
+  } else if (!wide && !problemDrawer) {
+    problemDrawer = mountPanelDrawer({
+      panel: problemPanel,
+      trigger: '#problems-toggle',
+      title: 'Problem library',
+      eyebrow: 'PRACTICE · BROWSE',
+      side: 'left',
+      initialFocus: '#problem-search',
+      onOpen: () => { browserPanel.open = true; }
+    });
+  }
+}
+syncProblemDrawer();
+window.addEventListener('resize', syncProblemDrawer);
 problemPanel?.addEventListener('click', event => {
   if (event.target.closest('.problem-item')) problemDrawer?.close({restoreFocus: false});
 });
@@ -688,40 +710,129 @@ function lazyTagOptions() {
   select.addEventListener('keydown', hydrate, { once: true });
 }
 
-const typeAliases = new Map([
-  ['array','array'],['arrays','array'],
-  ['string','string'],['strings','string'],
-  ['hash','hash-table'],['hash-table','hash-table'],['hashmap','hash-table'],['hash-map','hash-table'],['hashing','hash-table'],
-  ['two-pointers','two-pointers'],['two-pointer','two-pointers'],['two-pointers-approach','two-pointers'],
-  ['sliding-window','sliding-window'],['window','sliding-window'],
-  ['binary-search','binary-search'],['bin-search','binary-search'],
-  ['stack','stack'],['monotonic-stack','monotonic-stack'],
-  ['linked-list','linked-list'],['list','linked-list'],
-  ['tree','tree'],['trees','tree'],['binary-tree','binary-tree'],
-  ['graph','graph'],['graphs','graph'],
-  ['dp','dynamic-programming'],['dynamic-programming','dynamic-programming'],['dynamic','dynamic-programming'],
-  ['backtracking','backtracking'],['recursion','recursion'],
-  ['heap','heap-priority-queue'],['priority-queue','heap-priority-queue'],
-  ['greedy','greedy'],['interval','sorting'],['intervals','sorting'],
-  ['math','math'],['matrix','matrix']
-]);
-const typeTagFor = query => typeAliases.get(String(query || '').trim().toLowerCase().replace(/\s+/g, '-')) || '';
-function syncTypeChips() {
-  for (const button of document.querySelectorAll('#type-chips button')) {
-    button.setAttribute('aria-pressed', String((button.dataset.type || '') === (state.tag || '')));
+const bookmarkSlugs = () => {
+  try { return new Set((JSON.parse(localStorage.getItem('codefield.trails.bookmarks') || '[]') || []).map(String)); }
+  catch { return new Set(); }
+};
+function draftSlugs() {
+  return new Set(Object.keys(store.drafts || {}).map(key => String(key).split(':')[0]));
+}
+function filteredItems() {
+  const wantsProgress = state.progress;
+  const drafts = wantsProgress === 'draft' ? draftSlugs() : null;
+  const bookmarks = wantsProgress === 'bookmarked' ? bookmarkSlugs() : null;
+  const items = state.items.filter(item => {
+    if (state.free && item.paidOnly) return false;
+    if (!wantsProgress) return true;
+    const passed = Boolean(store.attempts?.[item.slug]?.passed);
+    if (wantsProgress === 'unsolved') return !passed;
+    if (wantsProgress === 'solved') return passed;
+    if (wantsProgress === 'draft') return drafts.has(item.slug);
+    if (wantsProgress === 'bookmarked') return bookmarks.has(item.slug);
+    return true;
+  });
+  if (state.sort === 'number') items.sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+  else if (state.sort === 'title') items.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+  else if (state.sort === 'acceptance') items.sort((a, b) => (Number(b.acceptance) || 0) - (Number(a.acceptance) || 0));
+  return items;
+}
+function visibleItems() {
+  const items = filteredItems();
+  return state.catalogMode ? items.slice(0, state.limit || 60) : items;
+}
+const clientFiltersActive = () => Boolean(state.progress || state.free || state.sort !== 'match');
+function activeFilterCount() {
+  return [state.query, state.difficulty, state.tag, state.progress, state.free, state.sort !== 'match'].filter(Boolean).length;
+}
+function updateSearchChrome() {
+  const input = $('#problem-search');
+  const hasQuery = Boolean(input?.value.trim());
+  $('#problem-search-clear').hidden = !hasQuery;
+  const key = document.querySelector('.problem-search-key');
+  if (key) key.hidden = hasQuery;
+  const active = activeFilterCount();
+  $('#problem-filter-state').textContent = active ? `${active} filter${active === 1 ? '' : 's'}` : 'All problems';
+  $('#problem-clear').hidden = !active;
+}
+function updateProblemCount() {
+  const all = filteredItems();
+  const visible = state.catalogMode ? all.slice(0, state.limit || 60) : all;
+  if (state.catalogMode) {
+    state.total = all.length;
+    $('#problem-count').textContent = `${visible.length.toLocaleString()} shown · ${all.length.toLocaleString()} matching`;
+  } else {
+    $('#problem-count').textContent = `${state.total.toLocaleString()} ${state.total === 1 ? 'problem' : 'problems'} · ${sourceLabel(state.source)}`;
   }
+  return visible;
+}
+function clearProblemFilters() {
+  state.query = ''; state.difficulty = ''; state.tag = ''; state.progress = ''; state.sort = 'match'; state.free = false;
+  $('#problem-search').value = '';
+  $('#problem-tag').value = '';
+  $('#problem-progress').value = '';
+  $('#problem-sort').value = 'match';
+  $('#problem-free').checked = false;
+  for (const button of document.querySelectorAll('.difficulty-tabs button')) {
+    button.setAttribute('aria-pressed', String(!button.dataset.difficulty));
+  }
+  updateSearchChrome();
+  loadProblems();
 }
 
-async function loadProblems({ append = false, refresh = false } = {}) {
+async function loadCatalogProblems() {
   const token = ++listToken;
   state.loading = true;
   listController?.abort();
   listController = new AbortController();
-  const params = new URLSearchParams({ limit: '60', skip: String(append ? state.items.length : 0) });
-  const typedTag = state.tag ? '' : typeTagFor(state.query);
-  if (state.query && !typedTag) params.set('query', state.query);
+  if (!state.items.length) {
+    $('#problem-list').innerHTML = '<div class="practice-empty"><strong>Searching…</strong>Checking the full catalog.</div>';
+  }
+  $('#problem-more').disabled = true;
+  try {
+    const questions = await catalogIndex();
+    if (token !== listToken) return;
+    const matched = filterCatalog(questions, {
+      query: state.query,
+      difficulty: state.difficulty,
+      tag: state.tag,
+      skip: 0,
+      limit: questions.length
+    }).questions;
+    state.items = matched;
+    state.total = matched.length;
+    state.loaded = matched.length;
+    state.source = 'snapshot';
+    state.catalogMode = true;
+    state.limit = 60;
+    state.warning = '';
+    renderList();
+    renderBanner();
+    const visible = updateProblemCount();
+    $('#problem-more').hidden = state.limit >= state.total;
+    if (!state.selected && (window.__initialSlug || visible[0])) openProblem(window.__initialSlug || visible[0].slug);
+  } catch (error) {
+    if (token !== listToken || error.name === 'AbortError') return;
+    $('#problem-list').innerHTML = `<div class="practice-empty"><strong>Could not read the catalog</strong>${escapeHtml(error.message)}. Clear the loaded filters to return to live search.</div>`;
+    $('#problem-count').textContent = 'Catalog unavailable';
+  } finally {
+    if (token === listToken) {
+      state.loading = false;
+      $('#problem-more').disabled = false;
+    }
+  }
+}
+
+async function loadProblems({ append = false, refresh = false } = {}) {
+  if (!append && clientFiltersActive()) return loadCatalogProblems();
+  state.catalogMode = false;
+  const token = ++listToken;
+  state.loading = true;
+  listController?.abort();
+  listController = new AbortController();
+  const params = new URLSearchParams({ limit: '60', skip: String(append ? state.loaded : 0) });
+  if (state.query) params.set('query', state.query);
   if (state.difficulty) params.set('difficulty', state.difficulty);
-  if (state.tag || typedTag) params.set('tag', state.tag || typedTag);
+  if (state.tag) params.set('tag', state.tag);
   if (refresh) params.set('refresh', '1');
   if (!append) {
     $('#problem-list').innerHTML = '<div class="practice-empty"><strong>Searching…</strong>LeetCode answers may take a second.</div>';
@@ -732,19 +843,20 @@ async function loadProblems({ append = false, refresh = false } = {}) {
     if (token !== listToken) return;
     const items = data.questions || [];
     state.items = append ? [...state.items, ...items] : items;
+    state.loaded = append ? state.loaded + items.length : items.length;
     state.total = data.total || 0;
     state.source = data.source || '';
     state.warning = data.warning || '';
     renderList();
     renderBanner();
-    $('#problem-count').textContent = `${state.total.toLocaleString()} problems · ${sourceLabel(state.source)}`;
-    $('#problem-more').hidden = state.items.length >= state.total;
-    if (!state.selected && (window.__initialSlug || state.items[0])) openProblem(window.__initialSlug || state.items[0].slug);
+    const visible = updateProblemCount();
+    $('#problem-more').hidden = state.loaded >= state.total;
+    if (!state.selected && (window.__initialSlug || visible[0])) openProblem(window.__initialSlug || visible[0].slug);
   } catch (error) {
     if (token !== listToken || error.name === 'AbortError') return;
     if (append) {
       toast(`Could not load more problems: ${error.message}`);
-      $('#problem-more').hidden = state.items.length >= state.total;
+      $('#problem-more').hidden = state.loaded >= state.total;
       return;
     }
     $('#problem-list').innerHTML = `<div class="practice-empty"><strong>Could not load problems</strong>${escapeHtml(error.message)}. Check that the workspace server is running, then retry.</div>`;
@@ -760,12 +872,16 @@ async function loadProblems({ append = false, refresh = false } = {}) {
 function renderList() {
   const list = $('#problem-list');
   list.replaceChildren();
-  if (!state.items.length) {
+  const items = visibleItems();
+  if (!items.length) {
     const next = nextPathStep('foundations', store.attempts);
-    list.innerHTML = `<div class="practice-empty"><strong>No matches</strong><p>Try a shorter keyword, another difficulty, or a different topic.</p><div class="empty-actions"><button class="pill-button" type="button" data-clear-filters>Clear filters</button><button class="run" type="button" data-start-path="${escapeHtml(next?.slug || 'two-sum')}">Open the next guided step →</button></div></div>`;
+    const detail = clientFiltersActive()
+      ? 'No problem in the catalog matches these filters. Clear a filter or widen the search.'
+      : 'Try a shorter keyword, another difficulty, or a different topic.';
+    list.innerHTML = `<div class="practice-empty"><strong>No matches</strong><p>${detail}</p><div class="empty-actions"><button class="pill-button" type="button" data-clear-filters>Clear filters</button><button class="run" type="button" data-start-path="${escapeHtml(next?.slug || 'two-sum')}">Open the next guided step →</button></div></div>`;
     return;
   }
-  for (const item of state.items) {
+  for (const item of items) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'problem-item';
@@ -927,7 +1043,7 @@ for (const button of document.querySelectorAll('[data-practice-tab]')) {
     setPracticeTab(button.dataset.practiceTab, true);
   });
 }
-setPracticeTab('study');
+setPracticeTab('code');
 
 function showStage(stage, focus = false) {
   // A Start tap can land before the problem request resolves. Without this the
@@ -943,8 +1059,10 @@ function showStage(stage, focus = false) {
     // problems instead of snapping back to Study on every open.
     // The Study/Code switch owns the statement up to the same 1050px breakpoint
     // the layout band uses; a narrower test left 981–1049 opening on Code.
-    const narrow = window.matchMedia('(max-width: 1049px)').matches;
-    setPracticeTab(narrow && !practiceTabPinned ? 'study' : 'code', focus);
+    // The editor is the guaranteed surface on phones; Study remains a tap
+    // away, but opening a problem lands on Code so the editor and result rail
+    // are both visible immediately.
+    setPracticeTab('code', focus);
   }
   $('#briefing-back').hidden = learning;
   $('#quick-code').setAttribute('aria-pressed', String(!learning));
@@ -1117,14 +1235,14 @@ function renderBriefing(problem) {
   }
 }
 
-async function openAnyProblem() {
-  const input = $('#problem-open');
-  const query = input.value.trim();
-  if (!query) return;
-  const button = $('#problem-open-go');
-  button.disabled = true;
+async function openAnyProblem(query = '') {
+  const input = $('#problem-search');
+  const text = String(query || input?.value || '').trim();
+  if (!text) return;
+  clearTimeout(window.__searchTimer);
+  $('#problem-count').textContent = 'Opening…';
   try {
-    const data = await practiceData('resolve', {q:query});
+    const data = await practiceData('resolve', {q:text});
     const stub = {
       number: data.number,
       id: data.id,
@@ -1138,14 +1256,12 @@ async function openAnyProblem() {
     state.items = [stub, ...state.items.filter(item => item.slug !== stub.slug)];
     state.selected = '';
     renderList();
-    input.value = '';
+    updateProblemCount();
     problemDrawer?.close({restoreFocus: false});
     await openProblem(stub.slug, data);
   } catch (error) {
     toast(error.message, true);
     $('#problem-count').textContent = 'Could not open that problem';
-  } finally {
-    button.disabled = false;
   }
 }
 
@@ -2132,36 +2248,78 @@ $('#open-approach').onclick=()=>{
 };
 renderProgress();
 lazyTagOptions();
-$('#problem-search').addEventListener('input', event => {
-  state.query = event.target.value.trim();
+function setSearchQuery(value) {
+  const raw = String(value || '').trim();
+  const urlSlug = raw.match(/leetcode\.com\/problems\/([a-z0-9-]+)/i)?.[1] || '';
+  state.query = (urlSlug || raw.replace(/^#/, '')).trim();
+  updateSearchChrome();
+}
+function runSearchSoon() {
   clearTimeout(window.__searchTimer);
   window.__searchTimer = setTimeout(() => loadProblems(), 320);
+}
+$('#problem-search').addEventListener('input', event => {
+  setSearchQuery(event.target.value);
+  runSearchSoon();
+});
+$('#problem-search').addEventListener('search', event => {
+  setSearchQuery(event.target.value);
+  clearTimeout(window.__searchTimer);
+  loadProblems();
+});
+function submitProblemSearch() {
+  clearTimeout(window.__searchTimer);
+  const raw = $('#problem-search').value.trim();
+  if (!raw) return;
+  const clean = raw.replace(/^#/, '');
+  const exact = state.items.find(item => item.slug === clean || String(item.number) === clean);
+  if (exact) { openProblem(exact.slug); return; }
+  const topicLike = new Set(['hash-table', 'two-pointers', 'sliding-window', 'dynamic-programming', 'heap-priority-queue', 'linked-list', 'binary-tree', 'monotonic-stack', 'priority-queue']);
+  const slugLike = /^[a-z0-9]+(?:-[a-z0-9]+)+$/i.test(clean) && !topicLike.has(clean.toLowerCase());
+  if (/^\d{1,5}$/.test(clean) || /leetcode\.com\/problems\//i.test(raw) || slugLike) { openAnyProblem(raw); return; }
+  loadProblems();
+}
+$('#problem-search').addEventListener('keydown', event => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  submitProblemSearch();
+});
+$('#problem-search-form').addEventListener('submit', event => {
+  event.preventDefault();
+  submitProblemSearch();
+});
+$('#problem-search-clear').addEventListener('click', () => {
+  $('#problem-search').value = '';
+  state.query = '';
+  updateSearchChrome();
+  loadProblems();
+  $('#problem-search').focus();
 });
 $('#problem-tag').addEventListener('change', event => {
   state.tag = event.target.value;
-  syncTypeChips();
+  updateSearchChrome();
   loadProblems();
 });
-for (const button of document.querySelectorAll('#type-chips button')) {
-  button.addEventListener('click', () => {
-    state.tag = button.dataset.type || '';
-    const select = $('#problem-tag');
-    if (select && [...select.options].some(option => option.value === state.tag)) select.value = state.tag;
-    syncTypeChips();
-    loadProblems();
-  });
-}
+$('#problem-progress').addEventListener('change', event => {
+  state.progress = event.target.value;
+  updateSearchChrome();
+  loadProblems();
+});
+$('#problem-sort').addEventListener('change', event => {
+  state.sort = event.target.value;
+  updateSearchChrome();
+  loadProblems();
+});
+$('#problem-free').addEventListener('change', event => {
+  state.free = event.target.checked;
+  updateSearchChrome();
+  loadProblems();
+});
+$('#problem-clear').addEventListener('click', clearProblemFilters);
 $('#problem-list').addEventListener('click', event => {
   const start = event.target.closest('[data-start-path]');
   if (start) { openPathProblem(start.dataset.startPath); return; }
-  if (event.target.closest('[data-clear-filters]')) {
-    state.query = ''; state.difficulty = ''; state.tag = '';
-    $('#problem-search').value = '';
-    $('#problem-tag').value = '';
-    for (const button of document.querySelectorAll('.difficulty-tabs button')) button.setAttribute('aria-pressed', String(!button.dataset.difficulty));
-    syncTypeChips();
-    loadProblems();
-  }
+  if (event.target.closest('[data-clear-filters]')) clearProblemFilters();
 });
 for (const button of document.querySelectorAll('.difficulty-tabs button')) {
   button.addEventListener('click', () => {
@@ -2169,10 +2327,29 @@ for (const button of document.querySelectorAll('.difficulty-tabs button')) {
     for (const other of document.querySelectorAll('.difficulty-tabs button')) {
       other.setAttribute('aria-pressed', String(other === button));
     }
+    updateSearchChrome();
     loadProblems();
   });
 }
-$('#problem-more').addEventListener('click', () => loadProblems({ append: true }));
+document.addEventListener('keydown', event => {
+  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if (!document.body.classList.contains('practice-page')) return;
+  event.preventDefault();
+  $('#problem-search')?.focus();
+  $('#problem-search')?.select();
+});
+$('#problem-more').addEventListener('click', () => {
+  if (state.catalogMode) {
+    state.limit = (state.limit || 60) + 60;
+    renderList();
+    updateProblemCount();
+    $('#problem-more').hidden = state.limit >= state.total;
+    return;
+  }
+  loadProblems({ append: true });
+});
 for (const button of document.querySelectorAll('.statement-tabs button')) {
   button.addEventListener('click', () => setTab(button.dataset.tab));
 }
@@ -2201,13 +2378,6 @@ $('#briefing-copy').addEventListener('click', async () => {
     $('#briefing-copy').textContent = 'Copied';
     setTimeout(() => { $('#briefing-copy').textContent = 'Copy template'; }, 1500);
   } catch {}
-});
-$('#problem-open-go').addEventListener('click', openAnyProblem);
-$('#problem-open').addEventListener('keydown', event => {
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    openAnyProblem();
-  }
 });
 $('#practice-reset').addEventListener('click', () => {
   if (!state.problem || !editor) return;
@@ -2262,7 +2432,7 @@ if (!window.__initialSlug) {
   const starter = nextPathStep('foundations', store.attempts);
   if (starter) window.__initialSlug = starter.slug;
 }
-syncTypeChips();
+updateSearchChrome();
 initLibrary({ getEditor: () => editor });
 loadProblems();
 

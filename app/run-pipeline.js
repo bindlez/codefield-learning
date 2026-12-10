@@ -252,6 +252,10 @@ export function normalizeRunResult(raw, {language = ''} = {}) {
     truncated: source.errorLimited === true || attachedOfficial?.truncated === true || extractedOfficial.truncated === true,
     issues: officialIssues
   };
+  // Compiler Explorer and several remote runners expose structured issues but
+  // no `diagnostics` array. Promote those issues so every language reaches the
+  // same compact error surface without re-parsing official text.
+  const effectiveDiagnostics = diagnostics.length ? diagnostics : (ok ? [] : normalizeDiagnostics(officialIssues));
   const result = {
     ok,
     output,
@@ -262,7 +266,7 @@ export function normalizeRunResult(raw, {language = ''} = {}) {
     ...(source.outputLimited === true ? {outputLimited: true} : {}),
     ...(source.errorLimited === true ? {errorLimited: true} : {}),
     ...(observations ? {observations, observationsLimited: source.observationsLimited === true} : {}),
-    ...(diagnostics.length ? {diagnostics} : {}),
+    ...(effectiveDiagnostics.length ? {diagnostics: effectiveDiagnostics} : {}),
     ...(errorInfo ? {errorInfo} : {}),
     ...(sourceLanguage ? {language: sourceLanguage} : {}),
     ...(typeof source.phase === 'string' && source.phase ? {phase: shortText(source.phase, 20)} : {}),

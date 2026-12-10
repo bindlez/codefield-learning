@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { duplicateLines, indentLines, insertLineBelow, outdentLines } from '../src/editing.js';
 import { nextLineIndent, closerLineEdit, indentStepFor, indentUnit } from '../src/indent.js';
 import { formatLine, formatRange, formatSource } from '../src/format.js';
-import { matchingBrackets, nextOccurrence, wordAt, wordOccurrences } from '../src/brackets.js';
+import { matchingBrackets, nextOccurrence, replaceAllRanges, similarWordRanges, wordAt, wordOccurrences } from '../src/brackets.js';
 import { sharedCompletion, memberMethods, methodInsert } from '../app/shared-completion.js';
 import { rustMethods } from '../app/rust-methods.js';
 import { csharpMethods } from '../app/csharp-methods.js';
@@ -30,6 +30,21 @@ test('nextOccurrence selects the word and then its next match', () => {
   assert.deepEqual(nextOccurrence('count = count + count', 8, 13), {start: 16, end: 21});
   assert.deepEqual(nextOccurrence('count = count', 8, 13), {start: 0, end: 5});
   assert.equal(nextOccurrence('   ', 1), null);
+});
+
+test('similarWordRanges finds every code occurrence for Ctrl+D replace', () => {
+  const source = 'count = count + count\n# count stays out of the comment\n"count"';
+  const ranges = similarWordRanges(source, 1, 1, 'ruby');
+  assert.deepEqual(ranges, [{start: 0, end: 5}, {start: 8, end: 13}, {start: 16, end: 21}]);
+  assert.deepEqual(similarWordRanges(source, 0, 5, 'ruby'), ranges);
+  assert.equal(similarWordRanges(source, 2, 2, 'ruby', 1).length, 1);
+  assert.deepEqual(similarWordRanges('   ', 1, 1), []);
+  const replaced = replaceAllRanges(source, ranges, 'score');
+  assert.equal(replaced.changed, true);
+  assert.equal(replaced.count, 3);
+  assert.match(replaced.text, /^score = score \+ score/);
+  assert.match(replaced.text, /# count stays out/);
+  assert.equal(replaced.text.slice(replaced.selectionStart, replaced.selectionEnd), 'score');
 });
 
 test('insertLineBelow keeps the current line and its indentation', () => {

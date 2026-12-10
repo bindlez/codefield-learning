@@ -39,12 +39,16 @@ export const AMBIENT_TASKS = Object.freeze({
   quiz: {
     label: 'Quiz',
     instruction: 'Ask three short questions that test understanding of the current idea. Do not answer them yet. Ground every question in the supplied task or code.'
+  },
+  'book-plan': {
+    label: 'Book guide',
+    instruction: 'Design a study guide for the extracted book. Return only valid JSON, with no Markdown fences and no prose outside the object. Use this exact shape: {"overview":"...","promise":"...","level":"beginner|intermediate|advanced","goals":["..."],"chapters":[{"chapterId":"...","focus":"...","objectives":["..."],"question":"...","answer":"..."}],"nextSteps":["..."]}. Use only chapterId values present in the evidence. Write one chapter entry for every chapter, 1–3 concrete objectives, and one retrieval question with a short answer grounded in that chapter. Keep the guide faithful to the book. Do not invent facts, code solutions, page numbers, or chapter ids. Write for a learner, not about being an AI.'
   }
 });
 
 const TASK_NAMES = Object.keys(AMBIENT_TASKS);
 const PROVIDER_ORDER = ['ollama', 'strata', 'lmstudio', 'llamacpp', 'custom'];
-const CACHEABLE = new Set(['hint', 'diagnose', 'review', 'explain', 'brief', 'recap', 'quiz']);
+const CACHEABLE = new Set(['hint', 'diagnose', 'review', 'explain', 'brief', 'recap', 'quiz', 'book-plan']);
 const HISTORY_TASKS = new Set(['chat', 'recap']);
 const EMBEDDING_MODEL = /(?:^|[-_:.])(?:embed|embedding|minilm|bge|e5|gte)(?:$|[-_:.])|all-minilm/i;
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -276,7 +280,7 @@ async function completeWithFallback(request, discover, complete, now, externalSi
         model: chosen.model,
         messages: buildAmbientMessages(request),
         temperature: 0.2,
-        maxTokens: 900,
+        maxTokens: request.task === 'book-plan' ? 2400 : 900,
         stream: false
       }, controller.signal);
       if (externalSignal?.aborted) throw new AiError('Stopped.', 499);

@@ -707,3 +707,49 @@ body { zoom: .88; }
 .cf-iteration-current .cf-iteration-label,.cf-iteration-body .cf-iteration-label{color:rgba(255,210,138,.78)}
 .cf-iteration-value{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(233,255,247,.84);font:600 10px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .cf-iteration-expression{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 4px;border-radius:3px;color:#8bffda;background:rgba(139,255,218,.08);font:650 10px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* Compact Files dialog: one clear save row, one search row, one scannable list. */
+.file-manager{width:min(640px,calc(100vw - 28px));max-width:min(640px,calc(100vw - 28px));max-height:min(84dvh,760px);padding:0;overflow:hidden;border:1px solid #3d554d;border-radius:16px;background:linear-gradient(180deg,#141f25,#111a20 70%);box-shadow:0 28px 90px rgba(0,0,0,.62)}
+.file-manager[open]{display:flex;flex-direction:column}
+.file-manager::backdrop{background:rgba(3,8,10,.72);backdrop-filter:blur(5px)}
+.file-manager header{flex:none;gap:14px;margin:0;padding:18px 20px 15px;border-bottom:1px solid #263740}
+.file-manager header strong{font-size:16px;font-weight:680;letter-spacing:-.025em}
+.file-manager header small{margin-top:4px;color:#8fa7a1;font-size:10px;font-weight:500;line-height:1.4}
+.file-manager header [data-close]{display:grid;width:30px;height:30px;flex:none;place-items:center;padding:0;border-color:#314740;border-radius:8px;background:#17242a;color:#9fb6ae;font-size:12px;line-height:1}
+.file-manager header [data-close]:hover{border-color:#4b6d60;background:#1c2c2b;color:#dff8ee}
+.file-manager-save{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px 8px;flex:none;padding:16px 20px 13px;border-bottom:1px solid #1f3038;background:rgba(9,18,23,.24)}
+.file-manager-field{display:grid;min-width:0;gap:5px}
+.file-manager-field>span{color:#7f9b94;font:700 8px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase}
+.file-manager-save input[data-name],.file-manager-save select{width:100%;min-width:0;height:38px;padding:0 11px;border:1px solid #334a44;border-radius:8px;background:#0b151b;color:#eaf6f0;font:500 12px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.file-manager-save input[data-name]::placeholder{color:#5f7975}
+.file-manager-save input[data-name]:focus,.file-manager-save select:focus{outline:2px solid rgba(159,233,209,.55);outline-offset:1px;border-color:#6fb8a2}
+.file-manager-actions{display:flex;grid-column:1/-1;align-items:center;flex-wrap:wrap;gap:6px;margin-top:1px}
+.file-manager-actions button,.file-manager-actions .file-manager-import{display:inline-flex;min-height:32px;align-items:center;justify-content:center;padding:0 11px;border:1px solid #314a43;border-radius:7px;background:#17262a;color:#cfe5dd;font:650 10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;cursor:pointer}
+.file-manager-actions button:hover,.file-manager-actions .file-manager-import:hover{border-color:#527a6b;background:#1b2d2e;color:#f0fff8}
+.file-manager-actions .is-primary{border-color:#87d9c2;background:#a9f0da;color:#082119}
+.file-manager-actions .is-primary:hover{border-color:#b7f8e5;background:#bdf8e7;color:#061b15}
+.file-manager-import input{display:none}
+.file-manager-filter{display:flex;flex:none;align-items:center;gap:8px;margin:0;padding:12px 20px 10px}
+.file-manager-filter input[type=search]{width:auto;min-width:0;height:34px;flex:1;margin:0;padding:0 11px;border:1px solid #2d423f;border-radius:7px;background:#0b151b;color:#eaf6f0;font:500 11px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.file-manager-filter input[type=search]::placeholder{color:#607c76}
+.file-manager-filter input[type=search]:focus{outline:2px solid rgba(159,233,209,.45);outline-offset:1px;border-color:#6fb8a2}
+.file-manager-filter select{width:auto;min-width:154px;max-width:none;height:34px;padding:0 9px;border:1px solid #2d423f;border-radius:7px;background:#0b151b;color:#cfe5dd;font:500 10px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.file-manager [data-status]{min-height:0;margin:0;padding:0 20px;font-size:10px;line-height:1.45}
+.file-manager [data-status]:empty{display:none}
+.file-manager [data-status]:not(:empty){padding-bottom:9px}
+.file-manager-list{min-height:0;max-height:none;flex:1;overflow:auto;margin:0;padding:2px 12px 10px;scrollbar-color:#31494a transparent}
+.file-manager-row{gap:9px;margin:1px 0;padding:8px;border:1px solid transparent;border-radius:8px;transition:background .12s,border-color .12s}
+.file-manager-row:hover{background:rgba(159,233,209,.045);border-color:#263f3a}
+.file-manager-badge{width:30px;height:30px;border-color:#36544b;border-radius:7px;background:#11211f;color:#a9f0da;font-size:9px}
+.file-manager-row strong{font-size:12px;font-weight:650;letter-spacing:-.01em}
+.file-manager-row small{margin-top:2px;color:#7e9993;font-size:9.5px}
+.file-manager-row button{min-height:28px;padding:0 9px;border-color:#314a43;border-radius:6px;background:#17262a;color:#cfe5dd;font-size:10px}
+.file-manager-row button:hover{border-color:#527a6b;background:#1b2d2e;color:#f0fff8}
+.file-manager-row .file-manager-delete{width:28px;padding:0;border-color:transparent;background:transparent;color:#8ea7a0;font-size:11px}
+.file-manager-row .file-manager-delete:hover{border-color:rgba(255,180,191,.32);background:rgba(255,180,191,.08);color:#ffb4bf}
+.file-manager-empty{margin:10px 8px;padding:28px 16px;border:1px dashed #2b423c;border-radius:9px;color:#7f9b94;font-size:11px;line-height:1.6;text-align:center}
+.file-manager-footer{flex:none;margin:0;padding:11px 20px 13px;border-top:1px solid #263740;color:#6f8a84;font-size:9.5px}
+.file-manager-footer a{color:#a9f0da;text-decoration:none}
+.file-manager-footer a:hover{text-decoration:underline;text-underline-offset:2px}
+@media(hover:hover){.file-manager-delete{opacity:0}.file-manager-row:hover .file-manager-delete,.file-manager-row:focus-within .file-manager-delete{opacity:1}}
+@media(max-width:560px){.file-manager-save{grid-template-columns:1fr;padding:14px 15px 12px}.file-manager-save select{width:100%}.file-manager-filter{padding:10px 15px 8px;flex-wrap:wrap}.file-manager-filter input[type=search]{flex-basis:100%}.file-manager-filter select{width:100%}.file-manager header{padding:15px}.file-manager-list{padding-inline:7px}.file-manager-footer{padding-inline:15px}.file-manager [data-status]{padding-inline:15px}}

@@ -8,6 +8,14 @@
 .unified-more a:hover,.unified-more a:focus-visible{background:#30453f}
 .unified-nav :focus-visible{outline:2px solid #f8cf81;outline-offset:2px}
 
+/* Below this width the primary links no longer fit beside the brand and the
+   page controls. The More menu repeats every group destination, so the header
+   stays one clean row instead of clipping the last link off-screen. */
+@media(max-width:1139px){
+  body > header .unified-links{display:none!important}
+  body > header .unified-nav{flex:0 0 auto!important}
+}
+
 /* Motion mode: an app-wide, non-modal guide. The launcher lives in the shared
    header; the guide is a compact panel that follows the learner between routes.
    It is intentionally not a modal so freestyle browsing stays possible. */

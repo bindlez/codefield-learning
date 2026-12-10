@@ -696,6 +696,11 @@ body.files-page {
   background: #081217 !important;
 }
 
+.files-page .method-peek {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
 .files-editor-host .shared-editor-tools {
   margin: 10px 0 0;
   border-color: var(--files-line);
@@ -915,7 +920,9 @@ body.files-page {
 /* Create / rename dialogs */
 
 .file-dialog {
+  box-sizing: border-box;
   width: min(520px, calc(100vw - 24px));
+  max-width: min(520px, calc(100vw - 24px));
   max-height: min(700px, calc(100vh - 24px));
   padding: 0;
   overflow: auto;
@@ -1130,5 +1137,201 @@ body.files-page {
 
   .files-empty {
     padding: 48px 18px;
+  }
+}
+
+/* Desktop workspace
+   The editor is the product: keep the shell on one screen, let the tree and
+   editor body scroll independently, and keep tabs, breadcrumbs and status put. */
+.files-editor-scroll {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+@media (min-width: 901px) {
+  body.files-page {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  body.files-page .files-main {
+    display: flex;
+    box-sizing: border-box;
+    height: calc(100dvh - 56px);
+    flex-direction: column;
+    padding: 16px 28px 20px;
+  }
+
+  .files-hero {
+    flex: none;
+    align-items: center;
+    gap: 24px;
+    padding: 0 2px 14px;
+  }
+
+  html body.files-page .files-hero h1 {
+    font-size: 30px;
+    line-height: 1;
+    letter-spacing: -.05em;
+  }
+
+  .files-lede {
+    display: none;
+  }
+
+  .files-eyebrow {
+    margin-bottom: 5px;
+  }
+
+  .files-stats {
+    padding-bottom: 0;
+  }
+
+  .files-stats div {
+    min-width: 76px;
+    padding: 0 14px;
+  }
+
+  .files-stats strong {
+    font-size: 21px;
+  }
+
+  .files-stats span {
+    margin-top: 5px;
+    font-size: 7.5px;
+  }
+
+  .files-workbench {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .files-explorer {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .files-explorer-head {
+    padding: 14px 14px 10px;
+  }
+
+  .files-new-problem {
+    margin-bottom: 8px;
+  }
+
+  .files-notes-shelf {
+    margin-bottom: 8px;
+  }
+
+  .files-notes-list {
+    max-height: 98px;
+  }
+
+  .files-filter {
+    padding-bottom: 9px;
+  }
+
+  .file-tree {
+    min-height: 0;
+    max-height: none;
+    padding: 7px 7px 12px;
+  }
+
+  .file-node {
+    min-height: 32px;
+  }
+
+  .file-node-main {
+    font-size: 12px;
+  }
+
+  .file-node-meta {
+    font-size: 8.5px;
+  }
+
+  .file-node-problem {
+    display: none;
+  }
+
+  .files-editor-area {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .file-tabs {
+    flex: none;
+  }
+
+  .files-editor-head {
+    flex: none;
+  }
+
+  .files-current-meta {
+    flex: none;
+  }
+
+  .files-editor-scroll {
+    flex: 1;
+    overflow: auto;
+    scrollbar-color: #31494a transparent;
+  }
+
+  .files-editor-host {
+    flex: none;
+  }
+
+  .files-statusbar {
+    flex: none;
+    margin-top: 0;
+    background: var(--files-panel);
+  }
+
+  .files-editor-host {
+    --files-editor-height: clamp(280px, calc(100dvh - 489px), 640px);
+  }
+
+  .files-editor-host .code-editor {
+    box-sizing: border-box;
+    height: var(--files-editor-height) !important;
+  }
+
+  .files-markdown-preview {
+    box-sizing: border-box;
+    height: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* The method peek shares the editor row on wide screens and overlays the
+     editor when the host is too narrow for two columns. Either way it stays
+     inside the visible editor instead of falling below the status bar. */
+  @container (min-width: 690px) {
+    .files-editor-host .editor-preview-layout > .method-peek {
+      height: var(--files-editor-height) !important;
+      max-height: var(--files-editor-height) !important;
+      min-height: 0;
+      overflow: auto;
+    }
+  }
+
+  @container (max-width: 689px) {
+    .files-editor-host .editor-preview-layout {
+      position: relative;
+      grid-template-rows: 34px auto;
+    }
+
+    .files-editor-host .editor-preview-layout > .method-peek {
+      position: absolute !important;
+      grid-area: auto !important;
+      inset: 42px 8px auto auto !important;
+      width: min(300px, 45%) !important;
+      max-height: 45% !important;
+      height: auto !important;
+      z-index: 12;
+      box-shadow: 0 5px 18px #0006;
+    }
   }
 }

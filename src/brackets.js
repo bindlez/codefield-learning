@@ -69,6 +69,59 @@ export function wordOccurrences(source, caret = source.length, language = 'ruby'
 }
 
 /**
+ * Ranges for Ctrl+D. A collapsed caret uses the identifier under it; an
+ * explicit identifier selection is kept exactly. Whitespace, punctuation and
+ * language keywords deliberately produce no replace-all surface.
+ */
+export function similarWordRanges(source, start = 0, end = start, language = 'ruby', limit = 120) {
+  if (typeof source !== 'string' || start < 0 || end < start || end > source.length) return [];
+  const selected = end > start ? source.slice(start, end) : '';
+  const candidate = selected
+    ? (selected.length <= 80 && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(selected) ? selected : '')
+    : wordAt(source, start)?.word || '';
+  if (!candidate || candidate.length < 2 || keywords.has(candidate)) return [];
+  const mask = codeMask(source, language);
+  const pattern = new RegExp(`\\b${candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g');
+  const ranges = [];
+  for (const match of source.matchAll(pattern)) {
+    if (ranges.length >= limit) break;
+    if (isCodeAt(mask, match.index)) ranges.push({start: match.index, end: match.index + candidate.length});
+  }
+  return ranges;
+}
+
+/** Apply replacements to non-overlapping ranges in one pass. */
+export function replaceAllRanges(source, ranges, replacement = '') {
+  if (typeof source !== 'string' || !Array.isArray(ranges) || !ranges.length) {
+    return {changed: false, text: source, count: 0, selectionStart: 0, selectionEnd: 0};
+  }
+  const text = String(replacement);
+  const ordered = ranges
+    .filter(range => range && Number.isInteger(range.start) && Number.isInteger(range.end) && range.start >= 0 && range.end >= range.start && range.end <= source.length)
+    .sort((left, right) => left.start - right.start);
+  let cursor = 0;
+  let output = '';
+  let count = 0;
+  let firstStart = 0;
+  for (const range of ordered) {
+    if (range.start < cursor) continue;
+    output += source.slice(cursor, range.start) + text;
+    if (!count) firstStart = output.length - text.length;
+    cursor = range.end;
+    count += 1;
+  }
+  if (!count) return {changed: false, text: source, count: 0, selectionStart: 0, selectionEnd: 0};
+  output += source.slice(cursor);
+  return {
+    changed: output !== source,
+    text: output,
+    count,
+    selectionStart: firstStart,
+    selectionEnd: firstStart + text.length
+  };
+}
+
+/**
  * Select the word under the caret, or move the selection to the next exact
  * occurrence of the selected text. This mirrors the first step of VS Code's
  * Ctrl+D flow without pretending a textarea can hold multiple cursors.

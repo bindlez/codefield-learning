@@ -207,8 +207,12 @@ function renderGallery() {
       const picture = document.createElement('img');
       picture.src = image.src;
       picture.alt = image.alt || image.label || 'Codefield surface';
-      picture.loading = 'eager';
+      // The gallery sits below the map and timeline. Do not fetch six full-size
+      // captures before the learner has scrolled to them.
+      picture.loading = 'lazy';
       picture.decoding = 'async';
+      picture.width = 1440;
+      picture.height = 900;
       figure.append(picture, node('figcaption', '', `${image.label} · ${dateLabel(snapshot.capturedAt)}`));
       fragment.append(figure);
     }

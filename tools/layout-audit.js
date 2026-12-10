@@ -148,7 +148,7 @@ const probe = (route) => ev(`(() => {
   const bodyStyle = getComputedStyle(document.body);
   // A horizontal scrollbar inside a panel is almost always a layout leak. The
   // chip rows and code surfaces are the only places that may scroll sideways.
-  const alwaysAllow = /(code-input|code-highlight|editor-host|code-editor|type-chips|unified-nav|compact-runner-tabs|editor-tools|path-track-steps|track-scroll)/;
+  const alwaysAllow = /(code-input|code-highlight|editor-host|code-editor|unified-nav|compact-runner-tabs|editor-tools|path-track-steps|track-scroll)/;
   // Carousels may scroll sideways only when their bar is invisible; if the bar
   // is drawn, that is exactly the ugly scroller this audit exists to catch.
   const allowIfBlind = /(code-map-chips|study-shelf-list)/;
@@ -334,7 +334,7 @@ for (const [width, height] of sizes) {
     check(`${label}: no console errors`, consoleErrors().length === 0, consoleErrors().join('\n'));
     // Tab rows must fit: a key that needs a sideways scroll is a hidden key.
     const rows = await ev(`(() => { const out = [];
-      for (const s of ['.practice-result-links', '.insights-tabs', '.statement-tabs', '.type-chips']) {
+      for (const s of ['.practice-result-links', '.insights-tabs', '.statement-tabs']) {
         const el = document.querySelector(s); if (!el) continue;
         const c = getComputedStyle(el); if (c.display === 'none' || el.clientHeight < 10) continue;
         out.push({ s, sw: el.scrollWidth, cw: el.clientWidth, sbw: c.scrollbarWidth });

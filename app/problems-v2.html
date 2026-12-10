@@ -7,10 +7,10 @@
   <meta name="description" content="Practice LeetCode-style problems in the browser with published examples, instant results, and a local AI coach.">
   <title>Problems 2.0 — Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./route-problems-v2.78DC9515A6.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,lesson-bench.css,./board-ui.css,./ui-system.css,./solution-compare.css,./space-workspace.css,./practice-workspace.css,./problem-visual.css">
+  <link rel="stylesheet" href="./route-problems-v2.9B66927543.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,lesson-bench.css,./board-ui.css,./ui-system.css,./solution-compare.css,./space-workspace.css,./practice-workspace.css,./problem-visual.css">
   
   
-<script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script><script type="module" src="./route-problems-v2.00F92F6B15.bundle.js" data-modules="unified-nav.js,practice.js,appearance.js"></script><script>if(parent!==window && new URLSearchParams(location.search).get("view")==="lesson")document.documentElement.classList.add("lesson-view")</script>
+<script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script><script type="module" src="./route-problems-v2.CEB342578A.bundle.js" data-modules="unified-nav.js,practice.js,appearance.js"></script><script>if(parent!==window && new URLSearchParams(location.search).get("view")==="lesson")document.documentElement.classList.add("lesson-view")</script>
 
 
 
@@ -31,39 +31,32 @@
   <aside class="problem-list-panel" aria-label="Problem browser"><details id="problem-browser" open><summary class="browser-summary">Browse or search problems</summary>
     <div class="problem-filters">
       <details class="path-disclosure"><summary>Learning path &amp; timed practice</summary><section class="path-controls" aria-label="Practice paths and timed session"><strong>Guided path</strong><label for="path-topic">Track</label><select id="path-topic"><option value="foundations">Start here: coding foundations</option></select><div class="open-any"><button id="path-next" class="pill-button" type="button">Next in path</button><button id="path-random" class="pill-button" type="button">Random</button><button id="path-open" class="pill-button" type="button">All paths</button></div><p id="path-status" role="status"></p><strong>Timed practice</strong><div class="open-any"><label for="sprint-minutes">Minutes</label><select id="sprint-minutes"><option>15</option><option>25</option><option>45</option></select><button id="sprint-start" class="pill-button" type="button">Start timer</button></div><p id="sprint-status" role="timer">Ready when you are.</p><button id="sprint-next" class="pill-button" type="button" hidden>Next problem →</button></section></details>
-      <label class="sr-only" for="problem-search">Search problems</label>
-      <input id="problem-search" type="search" placeholder="Search title, keyword, or type (array, hash…)…" autocomplete="off">
-      <div class="type-chips" id="type-chips" role="group" aria-label="Problem type">
-        <button type="button" data-type="" aria-pressed="true">All types</button>
-        <button type="button" data-type="array" aria-pressed="false">Array</button>
-        <button type="button" data-type="string" aria-pressed="false">String</button>
-        <button type="button" data-type="hash-table" aria-pressed="false">Hash</button>
-        <button type="button" data-type="two-pointers" aria-pressed="false">Two pointers</button>
-        <button type="button" data-type="sliding-window" aria-pressed="false">Window</button>
-        <button type="button" data-type="binary-search" aria-pressed="false">Binary search</button>
-        <button type="button" data-type="stack" aria-pressed="false">Stack</button>
-        <button type="button" data-type="linked-list" aria-pressed="false">Linked list</button>
-        <button type="button" data-type="tree" aria-pressed="false">Tree</button>
-        <button type="button" data-type="graph" aria-pressed="false">Graph</button>
-        <button type="button" data-type="dynamic-programming" aria-pressed="false">DP</button>
-        <button type="button" data-type="backtracking" aria-pressed="false">Backtracking</button>
-        <button type="button" data-type="heap-priority-queue" aria-pressed="false">Heap</button>
-      </div>
-      <div class="difficulty-tabs" role="group" aria-label="Difficulty">
-        <button type="button" data-difficulty="" aria-pressed="true">All</button>
-        <button type="button" data-difficulty="Easy" aria-pressed="false">Easy</button>
-        <button type="button" data-difficulty="Medium" aria-pressed="false">Medium</button>
-        <button type="button" data-difficulty="Hard" aria-pressed="false">Hard</button>
-      </div>
-      <label class="sr-only" for="problem-tag">Topic</label>
-      <select id="problem-tag">
-        <option value="">All topics</option>
-      </select>
-      <div class="open-any">
-        <label class="sr-only" for="problem-open">Open any problem</label>
-        <input id="problem-open" type="text" placeholder="Open any #, slug, or LeetCode URL" autocomplete="off">
-        <button id="problem-open-go" class="pill-button" type="button">Go</button>
-      </div>
+      <form class="problem-search" id="problem-search-form" role="search" autocomplete="off">
+        <div class="problem-search-field">
+          <svg class="problem-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.4 15.4 4.1 4.1"></path></svg>
+          <label class="sr-only" for="problem-search">Search problems</label>
+          <input id="problem-search" type="search" placeholder="Search title, #, URL, topic" spellcheck="false" aria-keyshortcuts="/" aria-describedby="problem-search-help" title="Type a title or topic to filter. Press Enter to open an exact #, slug, or LeetCode URL.">
+          <span id="problem-search-help" class="sr-only">Press Enter to open an exact problem number, slug, or LeetCode URL.</span>
+          <kbd class="problem-search-key" aria-hidden="true">/</kbd>
+          <button id="problem-search-clear" class="problem-search-clear" type="button" aria-label="Clear search" hidden>×</button>
+        </div>
+        <div class="difficulty-tabs" role="group" aria-label="Difficulty">
+          <button type="button" data-difficulty="" aria-pressed="true">All</button>
+          <button type="button" data-difficulty="Easy" aria-pressed="false">Easy</button>
+          <button type="button" data-difficulty="Medium" aria-pressed="false">Medium</button>
+          <button type="button" data-difficulty="Hard" aria-pressed="false">Hard</button>
+        </div>
+        <div class="problem-search-grid">
+          <label class="problem-search-control" for="problem-tag"><span>Topic</span><select id="problem-tag"><option value="">All topics</option></select></label>
+          <label class="problem-search-control" for="problem-progress"><span>Progress</span><select id="problem-progress"><option value="">Any progress</option><option value="unsolved">Not solved</option><option value="solved">Examples passed</option><option value="draft">In progress</option><option value="bookmarked">Bookmarked</option></select></label>
+          <label class="problem-search-control" for="problem-sort"><span>Sort</span><select id="problem-sort"><option value="match">Best match</option><option value="number">Problem number</option><option value="acceptance">High acceptance</option><option value="title">Title A–Z</option></select></label>
+          <label class="problem-search-free"><input id="problem-free" type="checkbox"><span>Free only</span></label>
+        </div>
+        <div class="problem-search-foot">
+          <span id="problem-filter-state">All problems</span>
+          <button id="problem-clear" class="problem-search-clear-filters" type="button" hidden>Clear filters</button>
+        </div>
+      </form>
     </div>
     <div class="problem-list" id="problem-list" aria-live="polite">
       <div class="practice-empty"><strong>Loading problems…</strong>Reading the local cache first.</div>

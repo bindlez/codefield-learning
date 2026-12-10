@@ -7,10 +7,12 @@
   "scripts": {
     "start": "node server.js",
     "start:lan": "node server.js --lan",
-    "build": "node tools/build-ui-history.js && node tools/build-routes.js",
+    "build": "node tools/copy-book-assets.js && node tools/build-ui-history.js && node tools/build-routes.js",
     "ui:capture": "node tools/capture-ui-history.js",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test tests/*.test.js && node --test tests/book-code-lab-browser.check.mjs",
+    "test:unit": "node --test tests/*.test.js",
     "test:browser": "node --test tests/rustlings-lab-browser.test.js",
+    "test:book-lab": "node --test tests/book-code-lab-browser.check.mjs",
     "validate:content": "node tools/validate-content.js",
     "validate:rustlings": "node tools/validate-rustlings.js"
   },
@@ -19,6 +21,8 @@
     "purgecss": "^7.0.2"
   },
   "dependencies": {
+    "jszip": "^3.10.2",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4"
   }
 }

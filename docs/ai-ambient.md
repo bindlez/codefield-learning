@@ -22,6 +22,7 @@ The selected server model is shown in the connection view but cannot be edited t
 | `brief` | Two-sentence orientation before starting |
 | `recap` | Three bullets: attempt, evidence, next step |
 | `quiz` | Three questions without answers |
+| `book-plan` | A structured study guide for an imported book |
 
 The server builds the system prompt from the task, teaching level and bounded workspace evidence. Callers cannot supply arbitrary system instructions. Task names are allowlisted. `chat` and `recap` keep up to eight recent messages; other tasks omit conversation history. `chat` is not cached; repeatable guidance (`hint`, `diagnose`, `review`, `explain`, `brief`, `recap`, `quiz`) is cached for ten minutes by a hash of the task, question, context, level and, for recaps, the recent conversation. The cache is in memory, holds at most 80 entries and is never written to disk.
 

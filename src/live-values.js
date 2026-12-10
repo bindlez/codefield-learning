@@ -363,8 +363,18 @@ class Reader {
       } else if (this.match('.') || (this.language === 'ruby' && this.match('&.'))) {
         const name = this.identifierName();
         this.skip();
-        if (this.peek() === '(') value = this.method(value, name, this.arguments());
-        else if (this.language === 'ruby' && this.peek() === '{') {
+        if (this.peek() === '(') {
+          const args = this.arguments();
+          this.skip();
+          // Ruby block methods can carry an argument before the block, such as
+          // reduce(0) { |sum, n| ... }. The block is the callback argument, so
+          // it goes first in the evaluator's [callback, initial] contract.
+          if (this.language === 'ruby' && this.peek() === '{') {
+            const block = this.callback();
+            if (!block) fail();
+            value = this.method(value, name, [block, ...args]);
+          } else value = this.method(value, name, args);
+        } else if (this.language === 'ruby' && this.peek() === '{') {
           // Ruby lets a block follow a parenless call: nums.select { |n| ... }
           const block = this.callback();
           if (!block) fail();
@@ -1351,6 +1361,204 @@ export function liveBindings(source, language = 'ruby') {
   return new Map(bindings);
 }
 
+function lineOffset(source, lineIndex) {
+  let offset = 0;
+  const lines = source.split('\n');
+  for (let index = 0; index < lineIndex && index < lines.length; index += 1) offset += lines[index].length + 1;
+  return offset;
+}
+
+/**
+ * Locate the Ruby block that contains the caret. Ruby blocks return the value
+ * of their last expression, so a preview of `values.map do |n| n * 2 end` must
+ * evaluate the whole block, not just the line under the cursor.
+ */
+function rubyBraceClose(source, open) {
+  let depth = 0, quote = '', escaped = false;
+  for (let index = open; index < source.length; index += 1) {
+    const ch = source[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '#' && source[index - 1] !== '#') {
+      const newline = source.indexOf('\n', index);
+      if (newline < 0) break;
+      index = newline;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
+  }
+  return -1;
+}
+
+function rubyStatements(text) {
+  return String(text || '')
+    .split('\n')
+    .flatMap(line => stripComment(line, 'ruby').split(';'))
+    .map(part => part.trim())
+    .filter(Boolean);
+}
+
+// Ruby has two block forms. The do/end form is line-shaped; the brace form can
+// be inline or span lines. Both return their last expression, so both feed the
+// same current-value preview and block-scope sampler.
+function rubyBraceBlockInfo(source, caret) {
+  const at = Math.max(0, Math.min(caret, source.length));
+  let open = source.lastIndexOf('{', at - 1);
+  while (open >= 0) {
+    const foundClose = rubyBraceClose(source, open);
+    // A live value refresh often sees only the text before the caret, so an
+    // otherwise-valid brace block may not have its closing `}` yet.
+    const close = foundClose >= 0 ? foundClose : (open < at ? source.length : -1);
+    if (close >= at) {
+      const headerLine = source.slice(0, open).split('\n').length - 1;
+      const lineStart = source.lastIndexOf('\n', open - 1) + 1;
+      const headerText = source.slice(lineStart, open);
+      const assignment = headerText.match(/^(.*?)\s*=\s*(.*)$/);
+      const callExpression = (assignment ? assignment[2] : headerText).trim();
+      // `reduce(0)` and `inject(0)` still put the block on a method call; the
+      // initial argument belongs to the call, not to the block header.
+      const methodMatch = callExpression.match(/^(.*?)\.([A-Za-z_]\w*[!?]?)(?:\s*\((.*)\))?\s*$/);
+      if (methodMatch) {
+        let bodyStart = open + 1;
+        const rest = source.slice(bodyStart, close);
+        const pipe = rest.match(/^\s*\|([^|]*)\|/);
+        const params = (pipe?.[1] || '').split(',').map(name => name.trim().replace(/^[*&]+/, '')).filter(Boolean);
+        if (pipe) bodyStart += pipe[0].length;
+        const statements = rubyStatements(source.slice(bodyStart, close));
+        const expressionLine = statements.at(-1);
+        if (expressionLine) {
+          return {
+            headerLine,
+            endLine: source.slice(0, close).split('\n').length - 1,
+            header: source.slice(lineStart, source.indexOf('\n', open) < 0 ? source.length : source.indexOf('\n', open)),
+            call: callExpression,
+            collection: methodMatch[1].trim(),
+            method: methodMatch[2],
+            arguments: methodMatch[3] || '',
+            params,
+            body: expressionLine,
+            statements,
+            expression: `${callExpression} { |${params.join(', ')}| ${expressionLine} }`,
+            offset: lineOffset(source, headerLine)
+          };
+        }
+      }
+    }
+    open = source.lastIndexOf('{', open - 1);
+  }
+  return null;
+}
+
+function rubyBlockInfo(source, caret = source.length) {
+  if (typeof source !== 'string') return null;
+  const brace = rubyBraceBlockInfo(source, caret);
+  if (brace) return brace;
+  const lines = source.split('\n');
+  const caretLine = Math.max(0, source.slice(0, Math.max(0, caret)).split('\n').length - 1);
+  for (let headerLine = caretLine; headerLine >= 0; headerLine -= 1) {
+    const header = lines[headerLine].match(/^\s*(.*?)\bdo\s*(?:\|([^|]*)\|)?\s*$/);
+    if (!header) continue;
+    let depth = 1;
+    let endLine = -1;
+    for (let index = headerLine + 1; index < lines.length; index += 1) {
+      const clean = stripComment(lines[index], 'ruby').trim();
+      if (/^end\b/.test(clean)) {
+        depth -= 1;
+        if (depth === 0) { endLine = index; break; }
+      } else if (rubyOpens(clean)) depth += 1;
+    }
+    if (endLine < 0) endLine = Math.max(headerLine + 1, caretLine + 1);
+    if (caretLine >= endLine && endLine <= headerLine + 1) continue;
+    const body = lines.slice(headerLine + 1, endLine)
+      .map(line => stripComment(line, 'ruby').trim())
+      .filter(line => line && !/^end\b/.test(line));
+    const expressionLine = body.at(-1) || '';
+    if (!expressionLine) continue;
+    const call = header[1].trim();
+    const assignment = call.match(/^(.*?)\s*=\s*(.*)$/);
+    const callExpression = (assignment ? assignment[2] : call).trim();
+    const methodMatch = callExpression.match(/^(.*?)\.([A-Za-z_]\w*[!?]?)(?:\s*\((.*)\))?\s*$/);
+    if (!methodMatch) continue;
+    const params = (header[2] || '').split(',').map(name => name.trim().replace(/^[*&]+/, '')).filter(Boolean);
+    if (!params.length) continue;
+    return {
+      headerLine,
+      endLine,
+      header: lines[headerLine],
+      call: callExpression,
+      collection: methodMatch[1].trim(),
+      method: methodMatch[2],
+      arguments: methodMatch[3] || '',
+      params,
+      body: expressionLine,
+      statements: body,
+      expression: `${callExpression} { |${params.join(', ')}| ${expressionLine} }`,
+      offset: lineOffset(source, headerLine)
+    };
+  }
+  return null;
+}
+
+export function rubyBlockBindings(source, caret = source.length, language = 'ruby', base = new Map()) {
+  if (language !== 'ruby') return new Map(base);
+  const info = rubyBlockInfo(source, caret);
+  if (!info) return new Map(base);
+  let bindings = new Map(base);
+  // Nested Ruby blocks can reference the outer parameter (`row` below). Sample
+  // the enclosing block first so the inner collection is not left unknown.
+  if (info.offset > 0) {
+    const outer = rubyBlockInfo(source, Math.max(0, info.offset - 1));
+    if (outer) bindings = rubyBlockBindings(source, Math.max(0, info.offset - 1), language, bindings);
+  }
+  const scope = scopeOf(bindings);
+  const collection = evaluateExpression(info.collection, scope, 'ruby');
+  if (!collection.known || !Array.isArray(collection.value)) return bindings;
+  const first = collection.value[0];
+  const initial = info.arguments ? evaluateExpression(info.arguments, scope, 'ruby') : null;
+  if (info.method === 'reduce' || info.method === 'inject') {
+    // A reducer's first block parameter is the accumulator, not the first
+    // collection item. With no explicit initial it starts at item zero and the
+    // second parameter sees item one; with reduce(10) it starts at 10 and the
+    // second parameter sees item zero.
+    if (first !== undefined) {
+      bindings.set(info.params[0], initial?.known
+        ? {known: true, value: initial.value, origin: 'Block sample · initial accumulator'}
+        : {known: true, value: first, origin: 'Block sample · first iteration'});
+      const second = initial?.known ? first : collection.value[1];
+      if (info.params[1] && second !== undefined) bindings.set(info.params[1], {known: true, value: second, origin: 'Block sample · first iteration'});
+    }
+  } else if (info.method === 'each_with_index' || info.method === 'each.with_index') {
+    if (first !== undefined) bindings.set(info.params[0], {known: true, value: first, origin: 'Block sample · first iteration'});
+    if (info.params[1]) bindings.set(info.params[1], {known: true, value: 0, origin: 'Block sample · first iteration'});
+  } else if (info.method === 'each_with_object') {
+    if (first !== undefined) bindings.set(info.params[0], {known: true, value: first, origin: 'Block sample · first iteration'});
+    if (info.params[1]) bindings.set(info.params[1], {known: true, value: {}, origin: 'Block sample · first iteration'});
+  } else if (first !== undefined) {
+    bindings.set(info.params[0], {known: true, value: first, origin: 'Block sample · first iteration'});
+  }
+  // Local assignments inside the block are bindings too. `doubled = n * 2`
+  // should light up `doubled.` methods even before the program is run.
+  const localStatements = info.statements || [];
+  for (const clean of localStatements) {
+    const local = clean.match(declaration);
+    if (!local || !['=', ':='].includes(local[2])) continue;
+    const value = evaluateExpression(prepareRhs(local[3], 'ruby'), scopeOf(bindings), 'ruby');
+    bindings.set(local[1], value.known
+      ? {known: true, value: value.value, origin: 'Block sample · first iteration'}
+      : {known: false});
+  }
+  return bindings;
+}
+
 export function evaluateLine(source, caret, language = 'ruby', observedValues = null) {
   if (typeof source !== 'string') return null;
   const prefix = source.slice(0, caret);
@@ -1358,10 +1566,49 @@ export function evaluateLine(source, caret, language = 'ruby', observedValues = 
   const line = prefix.slice(lineStart);
   const text = stripComment(line, language).trim();
   if (!text || text.length > MAX_EXPRESSION) return null;
-  if (control.test(text)) return null;
-  if (/^(?:console\s*\.\s*log|puts|print|p|printf|fmt\s*\.\s*Print|System\s*\.\s*out|echo)\b/.test(text)) return null;
   const bindings = liveBindings(source.slice(0, lineStart), language);
   if (observedValues) for (const [name, value] of Object.entries(observedValues)) bindings.set(name, { known: true, value });
+  // Ruby blocks are expressions. When the caret is anywhere inside a complete
+  // `do ... end` block, preview the block's return value before the local line.
+  if (language === 'ruby') {
+    const block = rubyBlockInfo(source, caret);
+    if (block) {
+      const blockBindings = new Map(bindings);
+      for (const [name, entry] of rubyBlockBindings(source, caret, language, bindings)) blockBindings.set(name, entry);
+      // Ruby locals written inside the block are visible to its final
+      // expression. Evaluate those simple assignments in order against the
+      // block sample, so `doubled = n * 2` feeds `doubled + 1` at any depth.
+      const localStatements = block.statements || [];
+      const substitutions = [];
+      for (const clean of localStatements) {
+        const local = clean.match(declaration);
+        if (!local || !['=', ':='].includes(local[2])) continue;
+        const localValue = evaluateExpression(prepareRhs(local[3], 'ruby'), scopeOf(blockBindings), 'ruby');
+        blockBindings.set(local[1], localValue.known
+          ? { known: true, value: localValue.value, origin: 'Block sample · first iteration' }
+          : { known: false });
+        if (localValue.known && local[3].length <= 200 && !/[;{}]/.test(local[3])) substitutions.push([local[1], local[3]]);
+      }
+      for (const [name, entry] of blockBindings) bindings.set(name, entry);
+      // Inline a local back into the block expression so `map` can run it once
+      // per item instead of reusing the first-iteration sample for every item.
+      let resolvedExpression = block.expression;
+      for (const [name, rhs] of substitutions) {
+        resolvedExpression = resolvedExpression.replace(new RegExp(`\\b${name}\\b`, 'g'), `(${rhs})`);
+      }
+      let blockResult = evaluateExpression(resolvedExpression, scopeOf(blockBindings), 'ruby');
+      if (!blockResult.known) blockResult = evaluateExpression(block.expression, scopeOf(blockBindings), 'ruby');
+      if (blockResult.known) {
+        return {available: true, assignment: false, expression: block.expression, value: blockResult.value, label: 'Typing preview · block result'};
+      }
+    }
+  }
+  if (control.test(text)) return null;
+  if (/^(?:console\s*\.\s*log|puts|print|p|printf|fmt\s*\.\s*Print|System\s*\.\s*out|echo)\b/.test(text)) return null;
+  if (language === 'ruby') {
+    const sample = rubyBlockBindings(source, caret, language, bindings);
+    for (const [name, entry] of sample) bindings.set(name, entry);
+  }
   const match = text.match(declaration);
   let expression = text;
   if (match) {

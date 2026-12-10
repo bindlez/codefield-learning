@@ -72,6 +72,17 @@ test('diagnostics are bounded and absent when empty', () => {
   assert.equal('diagnostics' in normalizeRunResult({ok: true, diagnostics: [null, {}]}), false);
 });
 
+test('official issues become diagnostics for remote compiler failures', () => {
+  const result = normalizeRunResult({ok: false, error: 'Compilation failed.', phase: 'compile', tool: 'g++', official: {
+    tool: 'g++', phase: 'compile', issues: [{severity: 'error', message: 'expected ; before }', file: 'main.cpp', line: 4, column: 9}]
+  }}, {language: 'cpp'});
+  assert.equal(result.diagnostics.length, 1);
+  assert.equal(result.diagnostics[0].line, 4);
+  assert.equal(result.diagnostics[0].message, 'expected ; before }');
+  assert.equal(result.official.issues[0].line, 4);
+  assert.equal('diagnostics' in normalizeRunResult({ok: true, official: {issues: [{severity: 'warning', message: 'unused'}]}}), false);
+});
+
 test('a structured Ruby exception survives normalization', () => {
   const failed = normalizeRunResult({
     ok: false,

@@ -1,3 +1,5 @@
+@layer method-modal;
+
 /* Method explorer dock: sits under the compact atlas so the left rail does
    real work instead of ending in empty space. The default tab is deliberately
    lighter than the old full-width inspector. */
@@ -246,4 +248,41 @@
 @media (max-width: 620px) {
   .method-dock { height: 320px; }
   .method-dock .inspector pre { max-height: 90px; }
+}
+
+/* The expanded method dialog is a reading surface, not a narrow rail. Give
+   every method name the full row and put its description underneath. The
+   inline rail still uses its compact one-line rows. The earlier layer and the
+   doubled dialog class outrank the surface rails' one-line ellipsis rules. */
+@layer method-modal {
+.core-panel-dialog.core-panel-dialog .method-rail .selected-method {
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  gap: 2px 8px !important;
+  white-space: normal !important;
+}
+
+.core-panel-dialog.core-panel-dialog .method-rail .selected-method-name {
+  flex: 1 1 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+.core-panel-dialog.core-panel-dialog .method-rail .selected-method small {
+  flex: 1 1 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  -webkit-line-clamp: unset !important;
+}
+
+.core-panel-dialog.core-panel-dialog .method-rail .selected-method-name,
+.core-panel-dialog.core-panel-dialog .method-rail .selected-method small {
+  text-overflow: clip !important;
+}
 }

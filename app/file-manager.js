@@ -1,7 +1,6 @@
 import {
   createFile,
   deleteEntry,
-  entriesFor,
   ensureFolder,
   extensionFor,
   loadLibrary,
@@ -20,7 +19,7 @@ export {findSavedFile, saveNamedFile} from './workspace-library.js';
 // Files workspace. It deliberately defaults to the current language so opening
 // a Python file cannot silently replace a JavaScript editor.
 
-export function mountFileManager(host, language, getEditor, options = {}) {
+export function mountFileManager(host, language, getEditor) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'file-manager-trigger';
@@ -30,16 +29,21 @@ export function mountFileManager(host, language, getEditor, options = {}) {
   dialog.className = 'file-manager';
   dialog.setAttribute('aria-label', 'Files and problem solutions');
   dialog.innerHTML = `
-    <header><div><strong>Files & problems</strong><small>One local library · folders, languages, versions</small></div><button type="button" data-close aria-label="Close">✕</button></header>
+    <header>
+      <div><strong>Files & problems</strong><small>Your local library. Nothing leaves this browser.</small></div>
+      <button type="button" data-close aria-label="Close files" title="Close">✕</button>
+    </header>
     <div class="file-manager-save">
-      <input data-name maxlength="120" placeholder="File name" aria-label="File name">
-      <select data-folder aria-label="Save in folder"></select>
-      <button type="button" data-save>Save file</button>
-      <button type="button" data-snippet>Save selection</button>
-      <label class="file-manager-import">Import<input type="file" data-import multiple></label>
+      <label class="file-manager-field"><span>File name</span><input data-name maxlength="120" placeholder="untitled" aria-label="File name"></label>
+      <label class="file-manager-field"><span>Save in</span><select data-folder aria-label="Save in folder"></select></label>
+      <div class="file-manager-actions">
+        <button type="button" data-save class="is-primary">Save file</button>
+        <button type="button" data-snippet>Save selection</button>
+        <label class="file-manager-import">Import files<input type="file" data-import multiple></label>
+      </div>
     </div>
     <div class="file-manager-filter">
-      <input type="search" data-search placeholder="Search files, problems, or languages" aria-label="Search saved work">
+      <input type="search" data-search placeholder="Search your library" aria-label="Search saved work">
       <select data-scope aria-label="Show files">
         <option value="language">This language</option>
         <option value="problems">Problems · all languages</option>
@@ -48,7 +52,7 @@ export function mountFileManager(host, language, getEditor, options = {}) {
     </div>
     <p data-status role="status"></p>
     <div data-list class="file-manager-list"></div>
-    <footer class="file-manager-footer"><a data-workspace href="./projects.html">Open full Files workspace ↗</a><span>Saved in this browser</span></footer>`;
+    <footer class="file-manager-footer"><a data-workspace href="./projects.html">Open full Files workspace ↗</a><span data-count>0 files · local</span></footer>`;
   host.before(button, dialog);
   const list = dialog.querySelector('[data-list]');
   const nameInput = dialog.querySelector('[data-name]');
@@ -57,7 +61,10 @@ export function mountFileManager(host, language, getEditor, options = {}) {
   const search = dialog.querySelector('[data-search]');
   const scope = dialog.querySelector('[data-scope]');
   const workspaceLink = dialog.querySelector('[data-workspace]');
-  if (location.protocol === 'chrome-extension:') workspaceLink.hidden = true;
+  const countLabel = dialog.querySelector('[data-count]');
+  const canOpenWorkspace = location.protocol !== 'chrome-extension:';
+  if (!canOpenWorkspace) workspaceLink.hidden = true;
+  nameInput.placeholder = 'untitled.' + extensionFor(language);
 
   let library = loadLibrary();
 
@@ -93,9 +100,9 @@ export function mountFileManager(host, language, getEditor, options = {}) {
     const editor = getEditor();
     if (!editor) return;
     if (entry.language && entry.language !== language) {
-      setStatus(`That is a ${languageName(entry.language)} file. Open the full Files workspace to switch languages without mixing code.`, 'error');
+      setStatus(`That is a ${languageName(entry.language)} file. ${canOpenWorkspace ? 'Open the full Files workspace to switch languages without mixing code.' : 'Copy its code to use it here.'}`, 'error');
       const copy = navigator.clipboard?.writeText?.(entry.code || '');
-      copy?.then?.(() => setStatus(`Copied ${languageName(entry.language)} code. Open the full Files workspace to edit it in the right language.`)).catch?.(() => {});
+      copy?.then?.(() => setStatus(`Copied ${languageName(entry.language)} code.${canOpenWorkspace ? ' Open the full Files workspace to edit it in the right language.' : ''}`)).catch?.(() => {});
       return;
     }
     if (entry.kind === 'snippet') {
@@ -107,7 +114,6 @@ export function mountFileManager(host, language, getEditor, options = {}) {
     }
     dialog.close();
     editor.focus();
-    setStatus(`Opened ${pathFor(library, entry.id)}`, 'success');
   }
 
   function render() {
@@ -124,6 +130,7 @@ export function mountFileManager(host, language, getEditor, options = {}) {
           .filter(Boolean).join(' ').toLowerCase().includes(query);
       })
       .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    countLabel.textContent = `${files.length} ${files.length === 1 ? 'file' : 'files'} · local`;
     if (!files.length) {
       const empty = document.createElement('p');
       empty.className = 'file-manager-empty';
@@ -147,8 +154,18 @@ export function mountFileManager(host, language, getEditor, options = {}) {
       badge.textContent = (entry.language || 'text').slice(0, 2);
       const open = document.createElement('button');
       open.type = 'button';
-      open.textContent = entry.kind === 'snippet' ? 'Insert' : entry.language !== language ? 'Copy' : 'Open';
-      open.onclick = () => openEntry(entry);
+      const otherLanguage = Boolean(entry.language && entry.language !== language);
+      open.textContent = otherLanguage ? (canOpenWorkspace ? 'Open in Files' : 'Copy') : entry.kind === 'snippet' ? 'Insert' : 'Open';
+      open.title = otherLanguage ? (canOpenWorkspace ? `Open ${entry.name} in the Files workspace` : `Copy ${entry.name} code`) : `Open ${entry.name}`;
+      open.onclick = () => {
+        if (otherLanguage && canOpenWorkspace) {
+          const target = new URL('./projects.html?file=' + encodeURIComponent(entry.id), location.href);
+          window.open(target.href, '_blank', 'noopener');
+          dialog.close();
+          return;
+        }
+        openEntry(entry);
+      };
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'file-manager-delete';
@@ -198,7 +215,7 @@ export function mountFileManager(host, language, getEditor, options = {}) {
     });
     if (persist()) {
       nameInput.value = '';
-      setStatus('Saved ' + pathFor(library, file.id), 'success');
+      setStatus('Saved to ' + pathFor(library, file.id), 'success');
       render();
     }
   }
@@ -208,9 +225,17 @@ export function mountFileManager(host, language, getEditor, options = {}) {
     status.textContent = '';
     search.value = '';
     scope.value = 'language';
+    nameInput.value = '';
     render();
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
+    nameInput.focus();
   };
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+  nameInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') save('file');
+  });
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   dialog.querySelector('[data-save]').onclick = () => save('file');
   dialog.querySelector('[data-snippet]').onclick = () => save('snippet');

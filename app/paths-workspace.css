@@ -229,3 +229,369 @@ body.paths-page #path-content { width: 100%; }
   body.paths-page .path-next,
   body.paths-page .path-support { padding: .85rem; }
 }
+
+/* ── Five explicit path tiers ─────────────────────────────────────────────
+   The page is a workspace, not a long document. The path content scrolls in
+   its own column while the next-step runner stays in view. The browser and
+   the lesson list become drawers only when their tier cannot hold them. */
+
+body.paths-page {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+body.paths-page .top { flex: none; }
+body.paths-page .paths-shell {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block: 14px;
+}
+body.paths-page .paths-intro { flex: none; }
+body.paths-page .paths-intro-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+body.paths-page .paths-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 300px;
+  gap: 14px;
+  align-items: stretch;
+}
+body.paths-page #path-content {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
+}
+body.paths-page .paths-browser {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100%;
+  max-height: none;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--line, #3a2b52);
+  border-radius: 12px;
+  background: var(--panel, #19112b);
+}
+body.paths-page #path-list { max-height: none; overflow: visible; }
+body.paths-page .path-runner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid rgba(201, 182, 255, .24);
+  border-radius: 12px;
+  background: linear-gradient(150deg, rgba(201, 182, 255, .09), rgba(25, 17, 43, .92));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .16);
+}
+body.paths-page .path-runner-head h3 {
+  margin: .2rem 0 .1rem;
+  font-size: 1rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+body.paths-page .path-runner-meter {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #3a2b52;
+}
+body.paths-page .path-runner-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #c9b6ff;
+}
+body.paths-page .path-runner-meta,
+body.paths-page .path-runner-stage,
+body.paths-page .path-runner-note {
+  margin: 0;
+  color: #b7aacb;
+  font-size: .75rem;
+  line-height: 1.45;
+}
+body.paths-page .path-runner-stage { color: #e4daff; }
+body.paths-page .path-runner-actions { display: grid; gap: 6px; }
+body.paths-page .path-runner-actions .path-button { text-align: center; }
+body.paths-page .path-runner-note { font-size: .68rem; }
+
+body.paths-page .path-lesson-rail {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line, #3a2b52);
+  border-radius: 12px;
+  background: var(--panel, #19112b);
+}
+body.paths-page .path-rail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+body.paths-page .path-rail-head h3 { margin: .2rem 0 0; font-size: .9rem; line-height: 1.3; }
+body.paths-page .path-rail-close,
+body.paths-page .path-drawer-close {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(201, 182, 255, .22);
+  border-radius: 7px;
+  background: rgba(201, 182, 255, .07);
+  color: #e4d7ff;
+  font: 700 16px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+body.paths-page .path-lesson-list { display: grid; gap: 4px; }
+body.paths-page .path-lesson-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1px 8px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: inherit;
+}
+body.paths-page .path-lesson-item:hover,
+body.paths-page .path-lesson-item:focus-visible {
+  border-color: rgba(201, 182, 255, .32);
+  background: rgba(201, 182, 255, .07);
+  outline: none;
+}
+body.paths-page .path-lesson-number {
+  grid-row: 1 / 3;
+  color: #c9b6ff;
+  font: 750 9px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+body.paths-page .path-lesson-item strong { font-size: .8rem; line-height: 1.3; overflow-wrap: anywhere; }
+body.paths-page .path-lesson-item small { color: #a99ac4; font-size: .68rem; line-height: 1.35; }
+body.paths-page .path-rail-link { color: #cdbaff; font-size: .72rem; font-weight: 700; }
+
+body.paths-page .path-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(5, 3, 12, .64);
+  cursor: pointer;
+}
+body.paths-page .path-scrim[hidden] { display: none !important; }
+
+/* Cinema and desktop: browser | content | runner. */
+@media (min-width: 1200px) {
+  body.paths-page #paths-toggle,
+  body.paths-page #path-lessons-toggle,
+  body.paths-page .path-drawer-close,
+  body.paths-page .path-rail-close,
+  body.paths-page .path-scrim { display: none !important; }
+  body.paths-page .paths-browser { transform: none !important; }
+}
+
+/* Medium: content | lesson list | runner. The browser is a drawer. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  body.paths-page .paths-layout {
+    grid-template-columns: minmax(0, 1fr) 220px 260px;
+    gap: 10px;
+  }
+  body.paths-page .path-lesson-rail { display: flex; }
+  body.paths-page .path-rail-close { display: none; }
+  body.paths-page #paths-toggle { display: inline-flex; }
+  body.paths-page #path-lessons-toggle { display: none; }
+  body.paths-page .paths-browser {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(340px, 88vw);
+    height: 100%;
+    max-height: none;
+    z-index: 60;
+    overflow: auto;
+    border-radius: 0 12px 12px 0;
+    transform: translateX(-102%);
+    transition: transform .18s ease;
+    box-shadow: 18px 0 48px rgba(0, 0, 0, .38);
+  }
+  body.paths-page .paths-browser.is-open { transform: none; }
+  body.paths-page .path-drawer-close { display: grid; margin-left: auto; }
+  body.paths-page .paths-intro {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin-bottom: 10px !important;
+  }
+  body.paths-page .paths-intro > div:first-child { flex: 1; min-width: 0; }
+  body.paths-page .paths-intro h1 { margin: .15rem 0 0; font-size: 1.55rem; line-height: 1.15; }
+  body.paths-page .paths-intro > div > p:not(.eyebrow) { display: none; }
+  body.paths-page .paths-total { display: none; }
+  body.paths-page .path-title { display: block; }
+  body.paths-page .path-side { margin-top: .7rem; }
+  body.paths-page .path-stage { display: block !important; }
+  body.paths-page .path-map-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Small: content | runner. Both the browser and the lesson list are drawers. */
+@media (min-width: 600px) and (max-width: 899px) {
+  body.paths-page .paths-layout {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 10px;
+  }
+  body.paths-page .path-runner { grid-column: 2; }
+  body.paths-page .path-lesson-rail {
+    display: flex;
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(320px, 88vw);
+    height: 100%;
+    max-height: none;
+    z-index: 60;
+    border-radius: 12px 0 0 12px;
+    transform: translateX(102%);
+    transition: transform .18s ease;
+    box-shadow: -18px 0 48px rgba(0, 0, 0, .38);
+  }
+  body.paths-page .path-lesson-rail.is-open { transform: none; }
+  body.paths-page .path-rail-close { display: grid; }
+  body.paths-page #paths-toggle,
+  body.paths-page #path-lessons-toggle { display: inline-flex; }
+  body.paths-page .paths-browser {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(340px, 88vw);
+    height: 100%;
+    max-height: none;
+    z-index: 60;
+    overflow: auto;
+    border-radius: 0 12px 12px 0;
+    transform: translateX(-102%);
+    transition: transform .18s ease;
+    box-shadow: 18px 0 48px rgba(0, 0, 0, .38);
+  }
+  body.paths-page .paths-browser.is-open { transform: none; }
+  body.paths-page .path-drawer-close { display: grid; margin-left: auto; }
+  body.paths-page .path-title { display: block; }
+  body.paths-page .path-side { margin-top: .7rem; }
+  body.paths-page .path-stage { display: block !important; }
+  body.paths-page .path-map-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.paths-page .paths-intro { gap: 8px; margin-bottom: 10px; }
+  body.paths-page .paths-intro h1 { font-size: 1.55rem; }
+  body.paths-page .paths-intro > div > p:not(.eyebrow) { display: none; }
+  body.paths-page .paths-total { display: none; }
+}
+
+/* Phone: content on top, runner underneath. The lesson list is a drawer. */
+@media (max-width: 599px) {
+  body.paths-page .paths-shell { padding: 8px 8px 10px; }
+  body.paths-page .paths-intro { margin: 0 0 6px; gap: 6px; }
+  body.paths-page .paths-intro > div:first-child { display: none; }
+  body.paths-page .paths-intro > .paths-intro-actions { display: flex !important; flex-wrap: nowrap; gap: 6px !important; width: 100%; }
+  body.paths-page #paths-toggle,
+  body.paths-page #path-lessons-toggle { flex: 1 1 0; width: auto; min-width: 0; min-height: 38px; margin-left: 0; padding: 7px 8px; font-size: 11px; white-space: nowrap; }
+  body.paths-page .paths-total { display: none; }
+  body.paths-page .paths-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  body.paths-page #path-content { grid-column: 1; grid-row: 1; padding-right: 0; }
+  body.paths-page .path-runner {
+    grid-column: 1;
+    grid-row: 2;
+    position: static;
+    height: auto;
+    max-height: 210px;
+    padding: 10px;
+    gap: 6px;
+  }
+  body.paths-page .path-runner-head h3 { font-size: .9rem; }
+  body.paths-page .path-runner-note { display: none; }
+  body.paths-page .path-runner-actions { grid-template-columns: 1fr 1fr; }
+  body.paths-page .path-runner-actions .path-button:first-child { grid-column: 1 / -1; }
+  body.paths-page .path-lesson-rail {
+    display: flex;
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(320px, 88vw);
+    height: 100%;
+    max-height: none;
+    z-index: 60;
+    border-radius: 12px 0 0 12px;
+    transform: translateX(102%);
+    transition: transform .18s ease;
+    box-shadow: -18px 0 48px rgba(0, 0, 0, .38);
+  }
+  body.paths-page .path-lesson-rail.is-open { transform: none; }
+  body.paths-page .path-rail-close { display: grid; }
+  body.paths-page #paths-toggle,
+  body.paths-page #path-lessons-toggle { display: inline-flex; }
+  body.paths-page .paths-browser {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(340px, 88vw);
+    height: 100%;
+    max-height: none;
+    z-index: 60;
+    overflow: auto;
+    border-radius: 0 12px 12px 0;
+    transform: translateX(-102%);
+    transition: transform .18s ease;
+    box-shadow: 18px 0 48px rgba(0, 0, 0, .38);
+  }
+  body.paths-page .paths-browser.is-open { transform: none; }
+  body.paths-page .path-drawer-close { display: grid; margin-left: auto; }
+  body.paths-page .path-title { display: block; }
+  body.paths-page .path-side { margin-top: .6rem; }
+  body.paths-page .path-stage { display: block !important; }
+  body.paths-page .path-map-stages { grid-template-columns: minmax(0, 1fr); }
+  body.paths-page .path-map-stage { grid-template-columns: auto minmax(0, 1fr) auto; padding: .65rem .7rem; }
+  body.paths-page .path-map-state { grid-column: 3; grid-row: 1; align-self: start; margin-top: .1rem; }
+  body.paths-page .path-map-body small { display: none; }
+  body.paths-page .path-outcome { display: none; }
+  body.paths-page .path-title,
+  body.paths-page .path-stage,
+  body.paths-page .path-next,
+  body.paths-page .path-support { padding: .8rem; }
+}
+
+/* The content column is narrower than the old full-width page at medium and
+   small sizes. Keep the stage reading order single-column there. */
+@media (max-width: 1199px) {
+  body.paths-page .path-title { display: block; }
+  body.paths-page .path-side { margin-top: .7rem; }
+  body.paths-page .path-stage { display: block !important; }
+}
+
+@media (max-width: 699px) {
+  body.paths-page .path-map-stages { grid-template-columns: minmax(0, 1fr); }
+}
+
