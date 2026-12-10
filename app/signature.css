@@ -1738,7 +1738,8 @@ body.playground-page .execution-rail:has(.method-rail.is-reading) > .live-previe
    --------------------------------------------------------------------------- */
 @media (min-width: 1100px) {
   body.playground-page .layout:not(.writing-focus-layout) .editor-area {
-    grid-template-rows: clamp(72px, 9vh, 86px) minmax(0, 1fr) clamp(120px, 18vh, 168px) !important;
+    /* Rows are owned by playground-cockpit.css so the desktop cockpit keeps
+       its editor / insights / Atlas proportions. */
   }
 
   body.playground-page .layout:not(.writing-focus-layout) .editor-area > .code-map {
