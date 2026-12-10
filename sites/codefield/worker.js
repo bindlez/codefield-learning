@@ -5,36 +5,6 @@
 // and long-lived caching for content-hashed bundles.
 
 const ORIGIN = 'https://codefield-y3obq4.freebuff.site';
-const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${ORIGIN}/app/</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>
-  <url><loc>${ORIGIN}/app/blog</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>${ORIGIN}/app/learn</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>${ORIGIN}/app/problems-v2</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>${ORIGIN}/app/language-reference</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>${ORIGIN}/app/algorithm</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>${ORIGIN}/app/book-studio</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>${ORIGIN}/app/web-lab</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>${ORIGIN}/app/rustlings</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>${ORIGIN}/app/ui-history</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>${ORIGIN}/app/bug-hunt</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>${ORIGIN}/app/content-pack-maker</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>${ORIGIN}/app/demo</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.4</priority></url>
-  <url><loc>${ORIGIN}/app/documentation-lab</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>${ORIGIN}/app/floating</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.3</priority></url>
-  <url><loc>${ORIGIN}/app/learning-lab</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>${ORIGIN}/app/learning-paths</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>${ORIGIN}/app/original-track</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>${ORIGIN}/app/problem-maker</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>${ORIGIN}/app/problem-trails</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>${ORIGIN}/app/projects</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>${ORIGIN}/app/ruby-trail</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>${ORIGIN}/app/script-board</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>${ORIGIN}/app/skill-explorer</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>${ORIGIN}/app/visualization</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>${ORIGIN}/app/voice</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-</urlset>
-`;
 const HASHED_ASSET = /^\/app\/(?:route-[^/]+?\.[A-Z0-9]{10}\.(?:bundle\.js|js|css)|route-chunk-[A-Z0-9]+\.js|route-palette\.[A-Z0-9]+\.js)$/;
 const CAPTURE = /^\/app\/ui-history\/[^/]+\/[^/]+\.png$/;
 
@@ -81,9 +51,7 @@ export default {
       return textResponse(body, 'text/plain; charset=utf-8');
     }
 
-    if (url.pathname === '/sitemap.xml') {
-      return textResponse(SITEMAP, 'application/xml; charset=utf-8');
-    }
+    // /sitemap.xml is a staged asset, generated from tools/route-catalog.js.
 
     if (url.pathname === '/healthz') {
       return textResponse(JSON.stringify({ok: true, site: 'codefield'}), 'application/json; charset=utf-8', 'no-store');

@@ -53,17 +53,21 @@ Open <http://127.0.0.1:8765/>. The per-page bundles under `app/` ship with the a
 
 ### Hosting and quality
 
-The public site is static. [`sites/codefield/worker.js`](sites/codefield/worker.js) adds canonical redirects, `/robots.txt`, `/sitemap.xml`, security headers, and one-year immutable caching for content-hashed route assets. HTML revalidates so a new deploy is visible. The UI history gallery lazy-loads its screenshots.
+The public site is static. [`sites/codefield/worker.js`](sites/codefield/worker.js) adds canonical redirects, `/robots.txt`, security headers, and one-year immutable caching for content-hashed route assets. `/sitemap.xml` is generated from the route catalog at stage time, so it cannot drift from the pages. HTML revalidates so a new deploy is visible. The UI history gallery lazy-loads its screenshots.
 
-This checkout is the source of truth. `sites/codefield/public/` is generated and git-ignored; `npm run sites:stage` rebuilds it from `app/` and `src/` every time, so a deploy can never ship an old page or a stale hashed bundle. The Worker, manifest and site id stay in `sites/codefield/`, next to the app they serve.
+This checkout is the source of truth. `sites/codefield/public/` is generated and git-ignored; `npm run sites:stage` rebuilds it from `app/`, `src/` and `tools/route-catalog.js` every time. `sites:check` compares the staged tree with the checkout byte for byte, so an edited public file fails the gate instead of shipping. The Worker, manifest and site id stay in `sites/codefield/`, next to the app they serve.
 
 ```bash
 npm run build            # routes, UI history, book assets
-npm run sites:stage      # app/ + src/ -> sites/codefield/public/
-npm run sites:check      # prove public/ matches the checkout
+npm run sites:stage      # app/ + src/ -> sites/codefield/public/ + sitemap.xml
+npm run sites:check      # byte compare, then run the Worker against the result
 ```
 
+Static assets are served before the Worker. Never stage a root `index.html` or a root page: it would shadow the `/` redirect. If an older deploy left root files behind, deploy an empty `assetsDirectory` once, then deploy `sites/codefield/` again.
+
 Then deploy `sites/codefield/manifest.json`, publish production, and check `/`, `/app/`, `/robots.txt`, `/sitemap.xml` and `/healthz` on the live host. The Freebuff Sites uploader reads only the chat workspace folder, so copy `sites/codefield/` into that workspace as transport first. Edit here, never there. A deploy that skips `npm run sites:stage` can ship an old page.
+
+The earlier host, `codefield-gz63gc.freebuff.site`, is a December 9 mirror that this account cannot update. It still serves a self-canonical copy. Retire it or redirect it from the account that owns it.
 
 ```bash
 node tools/layout-audit.js http://127.0.0.1:8765 --routes=playground
