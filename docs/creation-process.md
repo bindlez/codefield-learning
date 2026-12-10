@@ -1,0 +1,149 @@
+# How Codefield was made
+
+Codefield is a local-first coding workspace that keeps the program visible while you learn, run, and practice. This document is the engineering story behind it: the constraints, the main loops, the parts that were hard, and the choices that made the result feel like one workspace instead of a pile of pages.
+
+It is not a feature list. The [README](../README.md) covers what ships. This is how the pieces fit, and why they fit that way.
+
+## The first constraint
+
+The project began with a small, stubborn question: **what should a learner see while code runs?**
+
+An output-only editor gives the answer after the interesting part has already gone. A full debugger gives every detail at once, which is excellent when you know what you are looking for and heavy when you do not. Codefield took the middle path. One beat of the program becomes the unit of attention: the active line, the values in scope, what changed, and what the next step will touch.
+
+That choice shaped the architecture:
+
+- The app must work without an account and without a server for the core loop.
+- Recorded execution is the source of truth. The UI may summarize it, but it must not invent it.
+- The editor, the lesson, the method explorer, and the run scene must share one model.
+- Static hosting is a first-class target, not an afterthought.
+
+## The build in six loops
+
+### 1. Start with a dependency-free editor
+
+`src/editor.js` is a plain browser editor: text input, line numbers, syntax highlighting, bracket pairing, indentation, find, selection, and completion. It has no framework runtime. The app can be served as static files, opened in a browser, and embedded without a build step.
+
+`app/workspace-editor.js` turns that input layer into a workspace editor. It adds the method dock, value explorer, file tools, trace navigation, appearance controls, and the surfaces shared by the Playground, Learn, Practice, and the LeetCode panel. The goal is one editor with different layers, not one editor per page.
+
+### 2. Run code where it can be seen
+
+Ruby, JavaScript, and Python run in browser workers. The workers keep the main thread responsive and give each run a clear start, result, and stop point. The result is normalized before the UI sees it: output, error, value, observations, and timing have one shape.
+
+Compiled languages are different. Rust, C, C++, and Go can use a local toolchain when one is installed. When it is not, the user can choose a remote execution service. The UI reports which path was used. Local browser workers are convenient, but they are not a security sandbox; this is stated in the product and in the README.
+
+### 3. Make the trace canonical
+
+The run scene is only as good as the trace below it. `app/record-trace.js` runs the instrumented program, parses the runtime output, and builds a normalized trace. `src/trace-normalize.js` is the boundary: raw observations become steps with a line, event, snapshot, and changes. The scene never parses raw output on its own.
+
+The pieces are deliberately separate:
+
+| Layer | Responsibility |
+| --- | --- |
+| Runtime worker | Execute and return output |
+| `record-trace.js` | Instrument, run, parse, and build a trace |
+| `trace-normalize.js` | Turn observations into canonical steps |
+| `execution-scene-model.js` | Decide what one beat means |
+| `execution-scene.js` | Draw that beat on a canvas |
+| `live-insight.js` | Read the same beat as compact DOM |
+
+This is why the Run Atlas and the live result can show the same step. They read one model. When they disagree, the bug is in the step hand-off, not in two separate animation systems.
+
+### 4. Teach at the cursor
+
+Autocomplete is the shortest path between “I know the idea” and “I know the method.” Codefield's completion uses local type catalogues, not a model call. For Ruby and Python, runtime methods can extend the catalogue where the workers can observe them.
+
+The method explorer follows the highlighted suggestion. Its important rule is **receiver first**: if a learner types `word.ch`, the explorer stays on `String` and highlights `chars`. `chars` returns an `Array`, but the method belongs to `String`. Switching the list to `Array` too early hid the method the learner was actually choosing.
+
+The same rule survives acceptance. After `word.chars`, the result is an array, but the method reader still says `String#chars` and explains that it returns an array of characters. The path chip carries the result type. The reader carries the truth.
+
+The preview layer is intentionally bounded. It can show supported string, collection, and scalar transformations without executing arbitrary source. Guesses are labeled as guesses. The editor remains useful when inference stops.
+
+### 5. Build a learning surface, not a course folder
+
+Learn is a set of paths and tutorials built on the native content SDK. A tutorial has a predict → run → explain → apply loop, a runnable lab, a quiz, and a path position. A problem has examples, a starter, and a judge that can use the same editor. A path connects lessons and problems instead of listing them.
+
+The learning layer adds:
+
+- **Recall cards** from every quiz.
+- **A local memory ledger** for reviews, failed cases, and checkpoints.
+- **Next Best Action** that explains why a review or problem is next.
+- **A mastery map** that says “Not started” when there is no evidence.
+- **Rustlings Rebuilt** and a faithful Rustlings 6.5.0 port in the same workspace.
+
+The content model is declarative. A pack can carry tutorials, problems, problem sets, and paths. Validation catches missing ids, broken references, and bad quiz answers before the UI sees them. The format is documented in [content-sdk.md](./content-sdk.md) and [learning-pack-format.md](./learning-pack-format.md).
+
+### 6. Make the workspace feel like one place
+
+The unified navigation, shared tokens, and common run rail came later than the features. They are not decoration. They reduce the cost of moving from a lesson to a problem to a reference page. The same editor and run stage mean a learner does not have to relearn the interface at every step.
+
+The workspace now includes the Playground, Learn, Books, Web Lab, Practice, Programs, the Script Board, Voice, Language Reference, Algorithm Studio, Bug Hunt, Rustlings, and the living UI map. Book Studio imports a PDF or EPUB locally and keeps reading and code in one window. Web Lab previews a Sinatra or Rails app in the browser. Voice turns a small command language into editable code. Each surface is optional; the core loop stays the same.
+
+## The cockpit pass
+
+The final pass before launch was about consistency, not more surface area. Three problems were visible enough to slow a learner down:
+
+1. **The method disappeared while choosing it.** The explorer switched to the result type too early. The fix was receiver-first browsing, a centered active row, and a clear “Choose a method” state instead of a Ruby error while the expression was incomplete.
+2. **The run views disagreed.** The Run Atlas restarted playback at step zero after the live result had already selected the last beat. The fix was to stop restarting and seek the scene to the same step as the model.
+3. **Short screens hid the values.** The compact band could not fit a value card, so it printed “No local values” even when the trace had a binding. The fix was a compact value line, and a value in the step header when even that line would not fit.
+
+A fourth change was quieter: the desktop toolbar stays on one row. The full Download label remains on wide screens; narrower screens use a compact icon with a title. The floating help pill is hidden on short desktop screens because the header already exposes Brain and the pill covered the Atlas.
+
+These are small changes. Together they remove the feeling that the cockpit is still a prototype.
+
+## The quality loop
+
+The project uses checks that match the way the UI can break:
+
+- **Unit tests** for inference, completion, trace normalization, content packs, execution results, and learning state.
+- **Route build checks** for the generated HTML, content-hashed bundles, styles, and palette.
+- **Layout audits** across viewport sizes. The playground layout audit checks 330 conditions across its desktop, medium, and phone frames.
+- **UI history** snapshots recorded by the build and clean browser captures of the shipped routes.
+- **Browser smoke checks** for the coach and Brain on a running server.
+
+Generated route bundles are content-hashed. The build only writes files whose bytes changed, so a clean rebuild does not invalidate every cache. The UI history tool records a structural snapshot only when the UI source changes.
+
+## Hosting and performance
+
+The public site is static. `sites/codefield/worker.js` serves the prebuilt `app/` and `src/` assets and adds the parts a production origin needs:
+
+- `/` and `/app` redirect to `/app/`.
+- `/robots.txt` and `/sitemap.xml` describe the public app.
+- Hashed route bundles receive a one-year immutable cache header.
+- HTML revalidates on each request so a new deploy is visible.
+- Security headers set `nosniff`, a strict referrer policy, and HSTS.
+- Preview hosts are marked `noindex`.
+
+The UI history gallery used to request all of its full-size screenshots on page load. The images are now lazy and carry intrinsic dimensions, so the map and timeline paint before the gallery's 2.5 MB of captures is needed.
+
+The app is a set of static modules and route bundles. The build uses esbuild for route code and PurgeCSS for route CSS. The initial route ships only what that route uses; the more specialized surfaces load through their own bundles. The goal is not a tiny demo. It is a workspace that opens quickly and stays responsive while the editor is doing real work.
+
+## What was hard
+
+- **One truth across surfaces.** The scene, live insight, and trace navigation had to read the same canonical steps. Every “helpful” local interpretation made drift more likely.
+- **Keeping inference honest.** Completion and previews are useful only if the UI distinguishes observed values from guesses. The wording, labels, and fallback states matter as much as the model.
+- **Static hosting with a real app.** Relative worker paths, lazy route chunks, content hashing, and a Worker that only adds headers and redirects. The app stays portable because it does not depend on a server for its main loop.
+- **Accessibility and width.** A cockpit at 1440, 1024, and 390 is three different products. The medium and phone layouts were kept intentionally different instead of shrinking the desktop view.
+
+## What remains
+
+Codefield is alpha software. The next work is not a secret roadmap; it is in the repository:
+
+- Mobile and screen-reader coverage.
+- Deeper trace support for more languages.
+- More comparison and review surfaces for practice.
+- Stronger offline retention and export.
+- Better performance measurement on real devices, not only build size.
+
+The core promise is already in place: write code, see the run, inspect the method, and keep the lesson close.
+
+## Run it
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+Open `http://127.0.0.1:8765/` for the local server, or serve the static app for the core workspace. Node.js 22 or newer is recommended.
+
+Read next: the [launch story](../app/blog.html), the [README](../README.md), and the [launch kit](./marketing/launch-kit.md).

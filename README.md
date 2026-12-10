@@ -1,14 +1,66 @@
 # Codefield
 
-### See your code think.
+**See your code think.**
 
-An interactive coding workspace for learning, experimenting, and practicing problems—with a companion editor that lives beside LeetCode.
+Codefield is a local-first coding workspace for learning, experimenting, and practicing problems. It keeps the program visible: live values beside the source, a run atlas built from real trace steps, method previews at the cursor, and guided practice in 11 languages. The core works in the browser without an account. The optional Node server adds live imports, local model connections, and documentation proxying.
 
 ![Codefield for LeetCode: editor, live values, trace, and method explorer](docs/images/leetcode-workspace.png)
 
-**[Open Codefield](https://bindlez.github.io/codefield-learning/app/)** · **[Install the LeetCode extension](leetcode-extension/README.md)** · **[What’s new](docs/release-0.6.1-alpha.md)** · **[Living UI map](app/ui-history.html)** · **[Language reference guide](docs/language-reference.md)** · **[Rustlings, rebuilt and preserved](docs/rustlings-rebuilt.md)** · **[Next steps](docs/next-pass.md)**
+**[Open the live cockpit](https://codefield-gz63gc.freebuff.site/app/)** · **[Read the launch story](https://codefield-gz63gc.freebuff.site/app/blog)** · **[How it was made](docs/creation-process.md)** · **[Launch kit](docs/marketing/launch-kit.md)** · **[GitHub](https://github.com/bindlez/codefield-learning)**
+
+**[What’s new](docs/release-0.6.2-alpha.md)** · **[Install the LeetCode extension](leetcode-extension/README.md)** · **[Living UI map](app/ui-history.html)** · **[Language reference guide](docs/language-reference.md)** · **[Rustlings, rebuilt and preserved](docs/rustlings-rebuilt.md)** · **[Next steps](docs/next-pass.md)**
 
 **[Product specification and delivery plan](docs/product-spec-and-plan.md)**
+
+## Start in 60 seconds
+
+```bash
+# Node.js 22 or newer
+npm install
+npm run build
+npm start
+```
+
+Open <http://127.0.0.1:8765/>. The per-page bundles under `app/` ship with the app, so the static app can also be served without a build. Run `npm install` once because the LAN pairing QR uses `qrcode`.
+
+### What it does
+
+- **See the run.** Live values and a recorded Run Atlas show the line, the locals, the changes, and the next beat.
+- **Learn in context.** The method explorer follows the receiver you are browsing, then keeps the method's real owner when you accept it.
+- **Practice in the same editor.** LeetCode-style problems, published examples, local traces, and a free offline coach share one workspace.
+- **Keep it local.** The core runs in browser workers, saves in this browser, and needs no account. Remote compilers and hosted models are opt-in.
+
+### Project map
+
+| Path | What lives there |
+| --- | --- |
+| `app/` | Routed pages and their browser modules |
+| `src/` | Editor, tokenizers, inference, completion, trace model |
+| `server/` | Optional local server: AI proxy, docs, imports, LAN pairing |
+| `sites/codefield/` | Production Worker and Sites manifest |
+| `tools/` | Route/content/UI-history builds and audits |
+| `docs/` | Field guides, release notes, creation story, marketing kit |
+| `tests/` | Node unit and browser-level checks |
+| `leetcode-extension/` | Codefield for LeetCode extension |
+| `sdk/` | Content SDK and Open Learning Pack tooling |
+
+### How it works
+
+1. The editor records a run through a browser worker or an opted-in local/remote runtime.
+2. The trace adapter normalizes the run into canonical steps. The live result and the Run Atlas read the same model.
+3. The method explorer resolves the receiver's methods from local catalogues. Preview and autocomplete never execute arbitrary source to make a suggestion.
+4. Learn, Practice, Books, and the LeetCode panel reuse the editor and run stage, so a concept can move from reading to running without a new tool.
+
+### Hosting and quality
+
+The public site is static. [`sites/codefield/worker.js`](sites/codefield/worker.js) adds canonical redirects, `/robots.txt`, `/sitemap.xml`, security headers, and one-year immutable caching for content-hashed route assets. HTML revalidates so a new deploy is visible. The UI history gallery lazy-loads its screenshots.
+
+```bash
+node tools/layout-audit.js http://127.0.0.1:8765 --routes=playground
+node --test tests/*.test.js
+```
+
+See the [creation process](docs/creation-process.md) for the architecture and the build history, and the [launch kit](docs/marketing/launch-kit.md) for positioning, copy, and channel plans.
 
 ### Phase One demo
 
@@ -16,13 +68,13 @@ An interactive coding workspace for learning, experimenting, and practicing prob
 
 ### Living UI map
 
-`app/ui-history.html` is the visual record of the workspace itself: every route, the surface it belongs to, curated milestones, structural snapshots recorded by `npm run build`, and five clean visual frames captured with `npm run ui:capture`. The map is generated from the pages that ship and fails the build if a route disappears or is left off the map. Read [the UI history guide](docs/ui-history.md) for the ledger workflow.
+`app/ui-history.html` is the visual record of the workspace itself: every route, the surface it belongs to, curated milestones, structural snapshots recorded by `npm run build`, and the clean visual frames captured with `npm run ui:capture`. The map is generated from the pages that ship and fails the build if a route disappears or is left off the map. Read [the UI history guide](docs/ui-history.md) for the ledger workflow.
 
 ### Algorithm Studio
 
 `app/algorithm.html` is the plan-first coding lab. Write a canonical pseudocode plan, compare linked JavaScript and Python panes, add up to four languages, then translate real code back into the same plan and out to another language. The translator is deterministic browser code—there is no model call and no invented output. Five worked examples cover filtering, indexed lookup, counting, threshold predicates, and if/else branches; every generated line points back to its plan row. See the [Algorithm Studio guide](docs/algorithm-studio.md) for the supported grammar and translation flow.
 
-### Start here
+### Codefield for LeetCode
 
 1. Download the extension archive from the latest GitHub release and extract it.
 2. Open Edge or Chrome extensions, enable developer mode, and choose **Load unpacked**. Select the extracted folder.
@@ -30,11 +82,11 @@ An interactive coding workspace for learning, experimenting, and practicing prob
 
 The extension runs published examples automatically where supported. A green example result helps you check your work; submit on LeetCode for its official verdict and hidden tests.
 
-## Codefield 0.6.1-alpha
+## Codefield 0.6.2-alpha
 
 To use the Codefield editor directly beside a problem on the LeetCode website, install the separate [Codefield for LeetCode extension](leetcode-extension/README.md). Its bundled local runners provide step replay for JavaScript, Ruby and Python without starting the app server.
 
-This release adds the LeetCode browser extension, a shared file drawer, method previews, additional language checkpoints and voice editing commands. The playground, practice and learning workspaces share the editor. See the [release notes](docs/release-0.6.0-alpha.md) for verified coverage and the [next-pass backlog](docs/next-pass.md) for remaining work.
+This cockpit release keeps the completion explorer on the method's receiver, keeps the Run Atlas on the same step as the live result, shows values in short bands, and keeps the code tools on one row. The playground, practice and learning workspaces share the editor. See the [0.6.2 notes](docs/release-0.6.2-alpha.md), the [launch story](https://codefield-gz63gc.freebuff.site/app/blog), and the [next-pass backlog](docs/next-pass.md) for remaining work.
 
 On Windows, double-click `Start Codefield.cmd` for this computer only, or `Start Codefield LAN.cmd` to pair a phone or another device on the same trusted network. To enable the website's **Start local server** link, run `Enable site launcher.ps1` once. The launcher uses the project directory containing that script. Rust, C, C++ and Go use an installed local toolchain when available and otherwise fall back to remote services. Java, Crystal and C# use remote services. Speech recognition depends on browser support and may require a network connection. A third-party recognizer such as Lyra can register through the voice provider contract; see [the Lyra SDK handoff](docs/lyra-integration-handoff.md) and [tasklist](docs/lyra-tasklist.md).
 

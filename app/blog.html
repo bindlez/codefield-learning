@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#120c1c">
+  <meta name="description" content="The Codefield launch story: a local-first coding workspace that keeps the program visible while you learn, run, and practice.">
+  <meta name="robots" content="index,follow">
+  <title>See your code think — the Codefield launch story</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://codefield-gz63gc.freebuff.site/app/blog">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Codefield">
+  <meta property="og:title" content="See your code think — the Codefield launch story">
+  <meta property="og:description" content="A local-first coding workspace that keeps the program visible while you learn, run, and practice.">
+  <meta property="og:url" content="https://codefield-gz63gc.freebuff.site/app/blog">
+  <meta property="og:image" content="https://codefield-gz63gc.freebuff.site/app/og-codefield.png">
+  <meta property="og:image:width" content="1000">
+  <meta property="og:image:height" content="900">
+  <meta property="og:image:alt" content="The Codefield editor beside LeetCode, with live values and a recorded trace.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="See your code think — the Codefield launch story">
+  <meta name="twitter:description" content="A local-first coding workspace that keeps the program visible while you learn, run, and practice.">
+  <meta name="twitter:image" content="https://codefield-gz63gc.freebuff.site/app/og-codefield.png">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      "headline": "See your code think: the Codefield launch story",
+      "description": "A local-first coding workspace that keeps the program visible while you learn, run, and practice.",
+      "datePublished": "2026-12-09",
+      "dateModified": "2026-12-09",
+      "mainEntityOfPage": "https://codefield-gz63gc.freebuff.site/app/blog",
+      "image": "https://codefield-gz63gc.freebuff.site/app/og-codefield.png",
+      "publisher": {
+        "@type": "Organization",
+        "name": "Codefield",
+        "url": "https://codefield-gz63gc.freebuff.site/app/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #0b0712;
+      --panel: #171021;
+      --panel-2: #1d142b;
+      --ink: #f5efff;
+      --muted: #c7b9d9;
+      --faint: #9484a9;
+      --mint: #8ef0c3;
+      --violet: #c9b2ff;
+      --gold: #ffd58b;
+      --line: rgba(201, 178, 255, .18);
+      --line-strong: rgba(201, 178, 255, .32);
+      --sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); color-scheme: dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 8% -8%, rgba(142, 240, 195, .12), transparent 62%),
+        radial-gradient(760px 440px at 92% 8%, rgba(201, 178, 255, .14), transparent 60%),
+        var(--bg);
+      font: 17px/1.72 var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--mint); text-underline-offset: 3px; }
+    a:hover { color: #c4ffe4; }
+    .site-head {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      font: 800 17px/1 var(--sans);
+      letter-spacing: -.02em;
+      text-decoration: none;
+    }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 31px;
+      height: 31px;
+      border: 1px solid rgba(142, 240, 195, .5);
+      border-radius: 9px;
+      color: var(--mint);
+      background: rgba(142, 240, 195, .08);
+      font-size: 16px;
+    }
+    .head-links { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .head-links a { color: var(--muted); font: 650 12px/1 var(--sans); text-decoration: none; }
+    .head-links a:hover { color: var(--ink); }
+    .hero {
+      width: min(1040px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 76px 0 44px;
+    }
+    .kicker {
+      margin: 0 0 18px;
+      color: var(--mint);
+      font: 750 10px/1.4 var(--mono);
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3 { font-family: var(--sans); letter-spacing: -.035em; }
+    h1 {
+      max-width: 860px;
+      margin: 0;
+      font-size: clamp(42px, 7.3vw, 86px);
+      line-height: .98;
+      font-weight: 800;
+    }
+    h1 span { color: var(--mint); }
+    .dek {
+      max-width: 720px;
+      margin: 24px 0 0;
+      color: var(--muted);
+      font-size: clamp(17px, 2vw, 20px);
+      line-height: 1.6;
+    }
+    .byline {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 26px;
+      color: var(--faint);
+      font: 650 10px/1.4 var(--mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .byline .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--mint); }
+    .hero-shot {
+      width: min(1040px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+    figure { margin: 0; }
+    .shot {
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: 18px;
+      background: var(--panel);
+      box-shadow: 0 28px 90px rgba(0, 0, 0, .35);
+    }
+    .shot img { display: block; width: 100%; height: auto; }
+    figcaption {
+      padding: 11px 14px 0;
+      color: var(--faint);
+      font: 600 10px/1.45 var(--mono);
+      letter-spacing: .03em;
+    }
+    article {
+      width: min(760px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 58px 0 90px;
+    }
+    article p { margin: 0 0 22px; color: var(--muted); }
+    article p.lead { color: var(--ink); font-size: 21px; line-height: 1.65; }
+    article strong { color: var(--ink); }
+    article h2 {
+      margin: 58px 0 16px;
+      color: var(--ink);
+      font-size: clamp(27px, 4vw, 38px);
+      line-height: 1.12;
+      font-weight: 780;
+    }
+    article h3 {
+      margin: 32px 0 10px;
+      color: var(--ink);
+      font-size: 19px;
+      line-height: 1.25;
+    }
+    article ul, article ol { margin: 0 0 24px; padding-left: 21px; color: var(--muted); }
+    article li { margin: 8px 0; padding-left: 4px; }
+    article li::marker { color: var(--mint); }
+    article code {
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: var(--ink);
+      background: rgba(201, 178, 255, .07);
+      font: .86em/1.4 var(--mono);
+    }
+    .note {
+      margin: 30px 0;
+      padding: 20px 22px;
+      border: 1px solid rgba(142, 240, 195, .23);
+      border-left: 3px solid var(--mint);
+      border-radius: 0 13px 13px 0;
+      background: linear-gradient(100deg, rgba(142, 240, 195, .08), rgba(142, 240, 195, .015));
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.68;
+    }
+    .note strong { display: block; margin-bottom: 5px; color: var(--mint); font: 750 10px/1.4 var(--mono); letter-spacing: .12em; }
+    .principles {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 28px 0 8px;
+    }
+    .principle {
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(23, 16, 33, .72);
+    }
+    .principle b { display: block; margin-bottom: 7px; color: var(--ink); font-size: 13px; }
+    .principle span { color: var(--faint); font-size: 12px; line-height: 1.55; }
+    .feature-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px 22px;
+      margin: 24px 0 30px;
+      padding: 0;
+      list-style: none;
+    }
+    .feature-list li { position: relative; margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+    .feature-list li::before { content: "↳"; position: absolute; left: 0; color: var(--mint); font-family: var(--mono); }
+    .cta {
+      margin: 56px 0 0;
+      padding: 28px;
+      border: 1px solid var(--line-strong);
+      border-radius: 17px;
+      background:
+        radial-gradient(400px 180px at 100% 0, rgba(201, 178, 255, .13), transparent 70%),
+        var(--panel);
+    }
+    .cta h2 { margin: 0 0 8px; font-size: 27px; }
+    .cta p { margin: 0 0 19px; font-size: 15px; }
+    .actions { display: flex; gap: 9px; flex-wrap: wrap; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 0 15px;
+      border: 1px solid var(--line-strong);
+      border-radius: 9px;
+      color: var(--ink);
+      font: 700 12px/1 var(--sans);
+      text-decoration: none;
+    }
+    .button:hover { border-color: var(--mint); color: var(--mint); }
+    .button.primary { border-color: var(--mint); color: #082019; background: var(--mint); }
+    .button.primary:hover { background: #c4ffe4; color: #082019; }
+    .site-foot {
+      width: min(760px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 22px 0 42px;
+      border-top: 1px solid var(--line);
+      color: var(--faint);
+      font: 600 10px/1.6 var(--mono);
+      letter-spacing: .03em;
+    }
+    .site-foot a { color: var(--muted); }
+    @media (max-width: 740px) {
+      body { font-size: 16px; }
+      .hero { padding-top: 54px; }
+      .principles, .feature-list { grid-template-columns: 1fr; }
+      article { padding-top: 44px; }
+      .site-head { align-items: flex-start; }
+      .head-links { justify-content: flex-end; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <header class="site-head">
+    <a class="brand" href="./" aria-label="Codefield home"><span class="brand-mark" aria-hidden="true">⌘</span> codefield</a>
+    <nav class="head-links" aria-label="Blog links">
+      <a href="./">Playground</a>
+      <a href="./learn">Learn</a>
+      <a href="https://github.com/bindlez/codefield-learning">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <header class="hero">
+      <p class="kicker">Field notes / 01 · Launch story</p>
+      <h1>See your code <span>think.</span></h1>
+      <p class="dek">Most tools tell you what your program printed. Codefield shows how it got there: the values, the path, and the method you are about to use — while the code is still under your hands.</p>
+      <p class="byline"><span>December 9, 2026</span><span class="dot" aria-hidden="true"></span><span>8 min read</span><span class="dot" aria-hidden="true"></span><span>Alpha field notes</span></p>
+    </header>
+
+    <figure class="hero-shot shot">
+      <img src="./og-codefield.png" alt="The Codefield editor beside a LeetCode problem, with live values, a method explorer, and a recorded trace." width="1000" height="900" fetchpriority="high" decoding="async">
+      <figcaption>Codefield for LeetCode: edit, inspect a value, and replay the run in the same view.</figcaption>
+    </figure>
+
+    <article>
+      <p class="lead">A program can be correct and still be a mystery. You press Run, a line appears, and the journey from source to value disappears. The bug is somewhere between the two, but the tools make you guess.</p>
+
+      <p>Codefield started as a different kind of editor: one that keeps the program in view. It is a coding workspace for learning, experimenting, and practicing problems. It runs in the browser, keeps your work on your machine, and works best when you can see the shape of an idea before you name it.</p>
+
+      <p>This is the launch story: the idea, the build behind it, and the small cockpit changes that made it feel ready to sit in front of.</p>
+
+      <h2>The problem with “it works”</h2>
+      <p>When a run only returns output, a learner has very little to hold. A string becomes an array; an array becomes a tally; a loop visits one more element than expected. The final line can be right while the mental model is wrong.</p>
+      <p>Traditional debuggers show everything at once. That is useful when you already know what you are looking for. It is less useful when you are still building the picture. Codefield makes one beat of the program the unit of attention: this line, these values, this change, this next step.</p>
+
+      <div class="principles" aria-label="Three design principles">
+        <div class="principle"><b>Keep the program in view</b><span>Values sit beside the code. The run has a visible path, not only a final answer.</span></div>
+        <div class="principle"><b>Teach at the moment</b><span>A method suggestion opens its real receiver, its docs, and an example before it becomes a guess.</span></div>
+        <div class="principle"><b>Stay local first</b><span>The editor, runs, saves, and free coach work without an account. Online compilers and hosted models are opt-in.</span></div>
+      </div>
+
+      <h2>Make the run visible</h2>
+      <p>The heart of the workspace is a shared execution trace. Ruby, JavaScript, and Python run in local browser workers. The trace adapter records steps, the editor maps them to lines, and the scene turns the selected beat into a readable card: the active line, the locals, what changed, and what was produced.</p>
+      <p>The important word is <strong>recorded</strong>. The scene does not replay a hand-made animation or guess at a value. If a step has no locals, it says so. If the source changed, the trace is marked stale. The same rule runs through live previews, practice problems, and the full scene.</p>
+
+      <figure class="shot" style="margin: 32px 0;">
+        <img src="./ui-history/2026-12-09/playground.png" alt="The Codefield playground: editor, method explorer, live result, and the Run Atlas beneath them." width="1440" height="900" loading="lazy" decoding="async">
+        <figcaption>The cockpit: code, the method you are inspecting, the live result, and the Run Atlas on one screen.</figcaption>
+      </figure>
+
+      <h2>Put the lesson where the cursor is</h2>
+      <p>Autocomplete usually ends at a name. Codefield continues: type <code>word.ch</code> and the method explorer stays on the receiver you are browsing. <code>chars</code> is listed because it belongs to String; it stays highlighted; the path chip shows that the result is an Array. The docs and example update with the method, not with the type that happens to come next.</p>
+      <p>That distinction sounds small. It is the difference between a list of names and a place to learn. When you accept <code>chars</code>, the code runs, the result becomes an array, and the reader still tells the truth: <code>String#chars</code> returns an array of characters.</p>
+
+      <div class="note"><strong>The principle</strong>Do not hide the method behind its result type. A learner needs to see where the transformation comes from.</div>
+
+      <h2>The cockpit pass</h2>
+      <p>The last build was less about new surface area and more about removing the small lies that make a workspace feel unfinished:</p>
+      <ul>
+        <li><strong>Highlight what you are choosing.</strong> The completion list and the method explorer now agree, at desktop, medium, and phone widths.</li>
+        <li><strong>Let the two run views agree.</strong> The Run Atlas follows the same step as the live result instead of restarting at step zero.</li>
+        <li><strong>Show the value, even when the band is short.</strong> A compact value line or step-header value replaces the false “No local values” note.</li>
+        <li><strong>Keep the tools in one line.</strong> The wide desktop keeps the full Download label; narrower desktops use a compact icon with a title.</li>
+        <li><strong>Get out of the data’s way.</strong> The floating help pill no longer covers the Atlas on short desktop screens; Brain stays in the header.</li>
+      </ul>
+
+      <h2>Not just a playground</h2>
+      <p>Codefield grew into one workspace with several kinds of attention. The same editor appears in lessons, practice, books, and the reference shelf, so a concept can move from reading to running without a new tool.</p>
+      <ul class="feature-list">
+        <li>11 languages, from Ruby and Python to Rust, Go, C, and C++</li>
+        <li>12 guided learning paths and hundreds of authored tutorials</li>
+        <li>LeetCode-style practice with published examples and local traces</li>
+        <li>Books: import a PDF or EPUB and read it beside the code</li>
+        <li>Rustlings Rebuilt and the Rustlings 6.5.0 port</li>
+        <li>Algorithm Studio and a spatial Script Board</li>
+        <li>Web Lab, Voice, Bug Hunt, and Learning Lab</li>
+        <li>An offline coach that never calls a model</li>
+        <li>Local files, versions, recall cards, and progress</li>
+        <li>A living UI map built from the pages that ship</li>
+      </ul>
+
+      <h2>Honest by default</h2>
+      <p>Codefield is alpha software. The core is local, but “local” is not the same as “unrestricted”: browser workers are not a security sandbox. Rust, C, C++, and Go can use a local compiler. Online compilers receive code only when you choose to run it. Hosted AI is optional; the free coach stays offline. Some docs need the local server, some sites block embedding, and some language coverage is still thin.</p>
+      <p>The aim is not to hide those edges. It is to make every result, estimate, and suggestion clear enough that a learner can decide what to trust.</p>
+
+      <h2>What comes next</h2>
+      <p>The next work is practical: stronger mobile and screen-reader coverage, deeper trace support in more languages, clearer comparisons between approaches, and more ways to carry a lesson into a real project. The learning loop is already here. The work is to make it feel inevitable at every width and every step.</p>
+
+      <div class="cta">
+        <h2>Open the cockpit.</h2>
+        <p>Write a line, inspect a value, and follow the run. No account is needed for the core workspace.</p>
+        <div class="actions">
+          <a class="button primary" href="./">Start in the Playground →</a>
+          <a class="button" href="./learn">Browse the paths</a>
+          <a class="button" href="https://github.com/bindlez/codefield-learning">Read the source</a>
+        </div>
+      </div>
+
+      <p style="margin-top: 30px; color: var(--faint); font-size: 13px;">The deeper build notes live in <a href="https://github.com/bindlez/codefield-learning/blob/main/docs/creation-process.md">the creation process</a>. The launch copy and channel plan live in <a href="https://github.com/bindlez/codefield-learning/blob/main/docs/marketing/launch-kit.md">the launch kit</a>.</p>
+    </article>
+  </main>
+
+  <footer class="site-foot">
+    <span>Codefield · See your code think. · </span><a href="./">Playground</a> · <a href="https://github.com/bindlez/codefield-learning">GitHub</a> · <a href="./ui-history">Living UI map</a>
+  </footer>
+</body>
+</html>

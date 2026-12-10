@@ -26,6 +26,7 @@ const host = lanMode
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
@@ -49,6 +50,7 @@ async function serveStatic(req, res, pathname) {
     return;
   }
   let info;
+  const cleanPath = path;
   try {
     info = await stat(path);
     if (info.isDirectory()) {
@@ -56,13 +58,24 @@ async function serveStatic(req, res, pathname) {
       info = await stat(path);
     }
   } catch {
-    res.writeHead(404).end('Not found');
-    return;
+    // Match the hosted site's clean URLs without changing existing .html links.
+    if (extname(cleanPath)) {
+      res.writeHead(404).end('Not found');
+      return;
+    }
+    try {
+      const htmlPath = cleanPath + '.html';
+      info = await stat(htmlPath);
+      path = htmlPath;
+    } catch {
+      res.writeHead(404).end('Not found');
+      return;
+    }
   }
   try {
     const accepts=req.headers['accept-encoding']||'';
     const acceptsEncoding=name=>new RegExp('\\b'+name+'\\b(?![^,;]*;\\s*q=0(?:\\.0*)?(?:,|$))','i').test(accepts);
-    const compressible=info.size>=2048 && /\.(css|html|js|json|svg)$/.test(path);
+    const compressible=info.size>=2048 && /\.(css|html|js|mjs|json|svg)$/.test(path);
     const encoding=compressible&&acceptsEncoding('br')?'br':compressible&&acceptsEncoding('gzip')?'gzip':null;
     const etag='W/"'+info.size+'-'+info.mtimeMs+'"';
     res.setHeader('Vary','Accept-Encoding');
@@ -84,7 +97,7 @@ async function serveStatic(req, res, pathname) {
     res.writeHead(200, {
       'Content-Type': types[extension] || 'application/octet-stream',
       'Content-Length': data.length,
-      'Cache-Control': IMMUTABLE_ROUTE.test(basename(path)) ? 'public, max-age=31536000, immutable' : ['.html', '.js', '.css'].includes(extension) ? 'no-cache' : 'public, max-age=60',
+      'Cache-Control': IMMUTABLE_ROUTE.test(basename(path)) ? 'public, max-age=31536000, immutable' : ['.html', '.js', '.mjs', '.css'].includes(extension) ? 'no-cache' : 'public, max-age=60',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer'
     });
