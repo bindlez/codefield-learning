@@ -1098,6 +1098,16 @@ function markRunError(result,code){
 window.codefieldEditors = {createEditor, activeEditor: findActiveEditor};
 
 function uniqueTextParts(values){const seen=new Set();return values.filter(value=>{if(!value||seen.has(value))return false;seen.add(value);return true})}
+function showLastRunInLive(code,result){
+  // A manual run closes the Run drawer on success. Leave its result in the
+  // Auto-run panel so the learner does not land on an older preview.
+  if(!editor || code!==editor.getValue())return;
+  const output=$('#live-preview-output');if(!output)return;
+  const shown=result.value && result.value!=='undefined'?result.value:'';
+  const text=uniqueTextParts([result.output,result.stderr,result.ok&&shown?'⇒ '+shown:'',!result.ok?result.error:'']).join('\n') || (result.ok?'Program finished without output.':'Run failed.');
+  output.hidden=false;output.textContent=text;
+  const status=$('#live-preview-status');if(status)status.textContent=result.ok?'Last run':'Last run failed';
+}
 function appendEntry(code,result,announce=true){
   // A history card belongs to the saved run, not whichever code is currently
   // in the editor. Open that run before revealing a line or starting strict
@@ -1140,6 +1150,7 @@ function appendEntry(code,result,announce=true){
   div.append(submitted);
   div.dataset.resultSummary=rubyError?('Line '+(rubyError.line||'?')+': '+rubyError.message):baseline?baseline.headline:(result.ok?(shown?'⇒ '+shown:''):(result.error||''));
   markRunError(result,code);
+  if(announce)showLastRunInLive(code,result);
   // History rebuilds are silent; a fresh run gets one compact compiler toast.
   // The full compiler text remains in the output card below.
   if(announce)compilerToast.show(result,{language:result.language||state.language,code,currentCode:editor?.getValue()});
@@ -1502,6 +1513,9 @@ function execute(){
  // Running again replaces the previous run's record, so its result can never
  // land on the new program or leave the rail spinning.
  if(activeRun?.id!==undefined && runGuard.is(activeRun.id))finishRun(activeRun.id);
+ // A failed or timed-out run can leave the guard active with no record. Clear
+ // that stale lock so the next explicit Run is not silently ignored.
+ else if(!activeRun)runGuard.cancel();
  startRun(code,language);
 }
 function startRun(code,language){

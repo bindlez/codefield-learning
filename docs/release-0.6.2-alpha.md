@@ -10,6 +10,7 @@ This release is about the moment after the code runs. The workspace had the feat
 - The Run Atlas and Live Result follow the same trace step instead of restarting at step zero.
 - Short Atlas bands show a compact value line, or the value in the step header, instead of the false “No local values” note.
 - The desktop code tools stay on one row. The full Download label remains on wide screens; narrower desktops use a compact icon.
+- The Run Atlas and Run output now live in a **Run** tab in the Live Result panel. A manual run opens that tab; a successful finish returns to **Auto-run**. A failed run keeps the output visible.
 - The floating Brain pill no longer covers the Atlas on short desktop screens; Brain stays in the header.
 
 ## Learning and practice
