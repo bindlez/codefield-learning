@@ -935,6 +935,11 @@ function renderBanner() {
 }
 
 async function openProblem(slug, preloaded = null) {
+  // On a phone the problem browser is a modal dialog. Choosing a problem used
+  // to update the page behind it and leave the list on top, so nothing looked
+  // selected. Close the modal so the chosen problem is visible.
+  const browser = document.querySelector('.space-drawer[open]');
+  if (browser?.dataset.modal === 'true') browser.querySelector('.space-drawer-close')?.click();
   if (!slug || (slug === state.selected && state.problem)) return;
   if(state.selected && state.selected!==slug){const url=new URL(location.href);url.searchParams.delete('variant');history.replaceState(null,'',url);}
   if (sprintDeadline && sprintSlug !== slug) { clearInterval(sprintTimer); sprintDeadline=0; saveSprint(); $('#sprint-status').textContent='Timer stopped after changing problems.'; }
@@ -1626,6 +1631,9 @@ async function runTests() {
         if (passed) { celebration.show(problem.slug,language,state.variant?'variant':'original',code); state.lastVerifiedCode = code; const key=problem.slug+(state.variant?':harder':''); store.attempts[key] = {...store.attempts[key], passed:true, at:new Date().toISOString()}; saveStore(); renderVariantControl(); if(!state.variant) sprintSolved(); }
         $('#test-status').textContent = passed ? 'All examples passed ✓' : checked.error ? 'Execution failed' : 'Review your results';
         practiceStage?.settle(passed ? 'pass' : 'fail', passed ? 'All examples passed' : checked.error ? 'Execution failed' : 'Review your results');
+        // The run starts on Atlas. Move to the results the run just produced, or
+        // a phone user sees the idle scene and never the pass or fail.
+        showResultPane('tests');
       } else {
         const result = await runProgram(language, code);
         if (state.runToken !== token || state.problem !== problem || languageSelect.value !== language || editor.getValue() !== code) {
@@ -1710,6 +1718,7 @@ async function runTests() {
   const summary = `${passed}/${results.length} pass · ${results.reduce((sum, row) => sum + (row.ms || 0), 0)} ms`;
   $('#test-status').textContent = report.loadError ? 'Could not run. Read the error below.' : summary;
   practiceStage?.settle(allPassed ? 'pass' : 'fail', report.loadError ? 'Could not run' : allPassed ? `${summary} · All examples passed` : summary);
+  showResultPane('tests');
   state.lastReport = JSON.stringify({error:report.loadError || '',diagnostics:Array.isArray(report.diagnostics)?report.diagnostics:[],results});
   if (allPassed) {
     celebration.show(problem.slug,languageSelect.value,state.variant?'variant':'original',code);

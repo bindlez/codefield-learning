@@ -103,3 +103,19 @@ body > header.unified-header .motion-more-toggle.is-active .unified-more-display
   body > header.unified-header .motion-toggle{display:none}
   body > header.unified-header .unified-more .motion-more-toggle{display:flex}
 }
+
+/* Small screens: the header also carries a page control (a language select, a
+   coach button). Let that control use a row of its own. Without the wrap the
+   row is wider than the screen and pushes the nav and the More menu off the
+   right edge, which makes navigation unreachable on a phone. */
+@media(max-width:760px){
+  body > header.unified-header{flex-wrap:wrap;row-gap:8px;column-gap:8px}
+  body > header.unified-header .brand{margin-right:auto;min-width:0}
+  body > header.unified-header .sig-page-label{display:none}
+  body > header.unified-header .unified-nav{order:2}
+  body > header.unified-header .unified-actions{order:3}
+  body > header.unified-header .coach-toggle{order:4;flex:none}
+  body > header.unified-header > label{order:9;flex:1 1 100%;display:flex;align-items:center;gap:8px;min-width:0;margin:0}
+  body > header.unified-header > label > select{flex:1 1 auto;min-width:0;max-width:none}
+  body > header.unified-header .unified-more>div{max-width:calc(100vw - 24px)}
+}

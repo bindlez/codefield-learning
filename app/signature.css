@@ -1565,6 +1565,39 @@ html[data-sig-tier="compact"] body.playground-page .editor-panel .actions .run {
     max-height: none !important;
   }
 }
+/* Phones hide the action bar to give the editor its height, but that also
+   removed the only Run control. Keep the run button on its own slim row. The
+   hide rule lives in practice-overrides, so this override must join that layer
+   to outrank it. */
+@layer practice-overrides {
+  /* The run stage owns #test-run, and every width hides it: phones hide the
+     action bar, tablets hide it too, and desktop had no Run control at all.
+     Show one slim Run row at every width. */
+  /* Show the run stage header only. */
+    html body.practice-page.practice-problem-open .practice-pad-column[class] > .run-stage {
+      display: flex !important;
+      flex: none !important;
+      padding: 2px 4px !important;
+      min-height: 0 !important;
+    }
+    html body.practice-page.practice-problem-open .practice-pad-column[class] > .run-stage > :not(.run-stage-head) {
+      display: none !important;
+    }
+    body.practice-page .run-stage-heading,
+    body.practice-page .run-stage-time,
+    body.practice-page .run-stage-clear { display: none !important; }
+    body.practice-page .run-stage-head {
+      width: 100% !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+    }
+    body.practice-page .run-stage-actions { margin-left: auto !important; }
+    /* Multiplayer was hidden with the action bar, so a phone could not open or
+       join a room at all. Keep the summary row; it collapses until tapped. */
+  body.practice-page #battle { display: block !important; }
+}
+
 @media (max-width: 699px) {
   body.playground-page .mobile-pad-controls { padding: 0 6px !important; min-height: 27px !important; }
   body.playground-page .mobile-pad-row { flex-wrap: nowrap !important; height: 27px !important; gap: 3px !important; overflow-x: auto; scrollbar-width: none; }

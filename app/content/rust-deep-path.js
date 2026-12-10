@@ -154,6 +154,7 @@ export const rustDeepPack = defineContentPack({
     summary: 'Thirty deep seminars from the first cargo command to a production-shaped interpreter and async service. Every seminar pairs a precise mental model with a runnable lab, a compiler error to read, free-recall practice, and a graded problem; every stage adds three challenge problems.',
     language: 'rust',
     level: 'beginner',
+    catalog: true,
     stages
   }]
 });

@@ -7,8 +7,8 @@ export const uiHistory = Object.freeze({
     "routes": 25,
     "surfaces": 11,
     "sourceFiles": 332,
-    "bytes": 5262009,
-    "fingerprint": "30367482d18ba091884a0da2e4589118b1da8133adab308e1bce93f1c89e2e61",
+    "bytes": 5278178,
+    "fingerprint": "cb6fed6c4602d41ef2526459a1931b75706462e24bc28029ebf2d8de0773a1eb",
     "capturedAt": "2026-12-10"
   },
   "surfaces": [
@@ -744,14 +744,58 @@ export const uiHistory = Object.freeze({
       "visualFingerprint": "0d16c52f568d33fe30066fc685e4f0e22b84405e9646da1643c4af1925e1704a"
     },
     {
-      "id": "30367482d18b",
+      "id": "cb6fed6c4602",
       "capturedAt": "2026-12-10",
       "routes": 25,
       "surfaces": 11,
       "sourceFiles": 332,
-      "bytes": 5262009,
-      "fingerprint": "30367482d18ba091884a0da2e4589118b1da8133adab308e1bce93f1c89e2e61",
-      "images": []
+      "bytes": 5278178,
+      "fingerprint": "cb6fed6c4602d41ef2526459a1931b75706462e24bc28029ebf2d8de0773a1eb",
+      "images": [
+        {
+          "id": "playground",
+          "label": "Playground",
+          "src": "./ui-history/2026-12-10/playground.png",
+          "alt": "The editor, live run rail, and reference shelf.",
+          "bytes": 570040
+        },
+        {
+          "id": "practice",
+          "label": "Practice",
+          "src": "./ui-history/2026-12-10/practice.png",
+          "alt": "A problem, examples, and the run rail.",
+          "bytes": 541821
+        },
+        {
+          "id": "learn",
+          "label": "Learn",
+          "src": "./ui-history/2026-12-10/learn.png",
+          "alt": "A lesson with its workbench and study tools.",
+          "bytes": 398286
+        },
+        {
+          "id": "book-studio",
+          "label": "Book Studio",
+          "src": "./ui-history/2026-12-10/book-studio.png",
+          "alt": "The Book Studio shelf, with import and a private local library.",
+          "bytes": 413236
+        },
+        {
+          "id": "reference",
+          "label": "Language Reference",
+          "src": "./ui-history/2026-12-10/reference.png",
+          "alt": "Official docs beside a runnable editor.",
+          "bytes": 309409
+        },
+        {
+          "id": "ui-history",
+          "label": "UI History",
+          "src": "./ui-history/2026-12-10/ui-history.png",
+          "alt": "The living map itself.",
+          "bytes": 436775
+        }
+      ],
+      "visualFingerprint": "cb6fed6c4602d41ef2526459a1931b75706462e24bc28029ebf2d8de0773a1eb"
     }
   ]
 });

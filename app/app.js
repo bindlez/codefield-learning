@@ -1525,6 +1525,13 @@ function execute(){
  // that stale lock so the next explicit Run is not silently ignored.
  else if(!activeRun)runGuard.cancel();
  startRun(code,language);
+ // An explicit Run answers in the Run pane. A language switch, a value
+ // inspection or a restored session can leave Methods selected, and on a phone
+ // that pane fills the rail, so the program output stayed out of sight.
+ revealRailPane('run');
+ // The Run pane has an Atlas tab and a Run output tab. Show the output tab
+ // itself, or a phone shows the idle Atlas drawing instead of the result.
+ playgroundStage?.showOutput?.({reveal: false});
 }
 function startRun(code,language){
  const id=runGuard.begin();

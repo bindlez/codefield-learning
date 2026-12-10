@@ -4,7 +4,7 @@
 // from every official-reference link. Nothing here changes a page's content;
 // it only makes the same workspace readable at every size.
 
-const STYLESHEET = new URL('./signature.css?v=20261208-1', import.meta.url);
+const STYLESHEET = new URL('./signature.css?v=20261210-6', import.meta.url);
 const LYRA_STYLESHEET = new URL('./lyra.css?v=20261204-7', import.meta.url);
 const PAGE = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '') || 'index';
 document.documentElement.dataset.sigPage = PAGE;

@@ -56,15 +56,18 @@ test('the Content Pack links every stage to its tutorial and problem', () => {
   assert.equal(forgePack.paths[0].notesFirst, true);
   assert.equal(forgePack.paths[0].catalog, true);
   assert.ok(contentPaths.length >= 1);
-  assert.equal(contentPaths[0].id, 'forge-line');
-  assert.deepEqual(contentPaths[0].stages.flatMap(stage => stage.slice(2)), forgeProblems.map(problem => problem.id));
-  assert.deepEqual(contentPaths[0].lessons, forgePack.paths[0].tutorialIds);
-  assert.deepEqual(contentPaths[0].outcomes, forgeTrail.stages.map(stage => stage.goal));
-  assert.equal(contentPaths[0].concepts.length, 5);
-  assert.match(contentPaths[0].concepts[0], /running value is a promise/);
-  assert.equal(contentPaths[0].capstone, forgeTrail.capstone);
+  // The catalog now holds several paths, so find the forge line by id
+  // instead of assuming it is the first entry.
+  const forgePath = contentPaths.find(path => path.id === 'forge-line');
+  assert.ok(forgePath, 'the forge line stays in the catalog');
+  assert.deepEqual(forgePath.stages.flatMap(stage => stage.slice(2)), forgeProblems.map(problem => problem.id));
+  assert.deepEqual(forgePath.lessons, forgePack.paths[0].tutorialIds);
+  assert.deepEqual(forgePath.outcomes, forgeTrail.stages.map(stage => stage.goal));
+  assert.equal(forgePath.concepts.length, 5);
+  assert.match(forgePath.concepts[0], /running value is a promise/);
+  assert.equal(forgePath.capstone, forgeTrail.capstone);
   assert.equal(forgePack.paths[0].capstone, forgeTrail.capstone);
-  assert.equal(contentPaths[0].stages[0][0], 'Clamp before you count');
+  assert.equal(forgePath.stages[0][0], 'Clamp before you count');
   assert.deepEqual(forgePack.paths[0].problemIds, forgeProblems.map(problem => problem.id));
 
   for (const [index, stage] of forgePack.paths[0].stages.entries()) {
