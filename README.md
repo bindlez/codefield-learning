@@ -6,7 +6,7 @@ Codefield is a local-first coding workspace for learning, experimenting, and pra
 
 ![Codefield for LeetCode: editor, live values, trace, and method explorer](docs/images/leetcode-workspace.png)
 
-**[Open the live cockpit](https://codefield-gz63gc.freebuff.site/app/)** · **[Read the launch story](https://codefield-gz63gc.freebuff.site/app/blog)** · **[How it was made](docs/creation-process.md)** · **[Launch kit](docs/marketing/launch-kit.md)** · **[GitHub](https://github.com/bindlez/codefield-learning)**
+**[Open the live cockpit](https://codefield-y3obq4.freebuff.site/app/)** · **[Read the launch story](https://codefield-y3obq4.freebuff.site/app/blog)** · **[How it was made](docs/creation-process.md)** · **[Launch kit](docs/marketing/launch-kit.md)** · **[GitHub](https://github.com/bindlez/codefield-learning)**
 
 **[What’s new](docs/release-0.6.2-alpha.md)** · **[Install the LeetCode extension](leetcode-extension/README.md)** · **[Living UI map](app/ui-history.html)** · **[Language reference guide](docs/language-reference.md)** · **[Rustlings, rebuilt and preserved](docs/rustlings-rebuilt.md)** · **[Next steps](docs/next-pass.md)**
 
@@ -55,6 +55,16 @@ Open <http://127.0.0.1:8765/>. The per-page bundles under `app/` ship with the a
 
 The public site is static. [`sites/codefield/worker.js`](sites/codefield/worker.js) adds canonical redirects, `/robots.txt`, `/sitemap.xml`, security headers, and one-year immutable caching for content-hashed route assets. HTML revalidates so a new deploy is visible. The UI history gallery lazy-loads its screenshots.
 
+This checkout is the source of truth. `sites/codefield/public/` is generated and git-ignored; `npm run sites:stage` rebuilds it from `app/` and `src/` every time, so a deploy can never ship an old page or a stale hashed bundle. The Worker, manifest and site id stay in `sites/codefield/`, next to the app they serve.
+
+```bash
+npm run build            # routes, UI history, book assets
+npm run sites:stage      # app/ + src/ -> sites/codefield/public/
+npm run sites:check      # prove public/ matches the checkout
+```
+
+Then deploy `sites/codefield/manifest.json`, publish production, and check `/`, `/app/`, `/robots.txt`, `/sitemap.xml` and `/healthz` on the live host. The Freebuff Sites uploader reads only the chat workspace folder, so copy `sites/codefield/` into that workspace as transport first. Edit here, never there. A deploy that skips `npm run sites:stage` can ship an old page.
+
 ```bash
 node tools/layout-audit.js http://127.0.0.1:8765 --routes=playground
 node --test tests/*.test.js
@@ -86,7 +96,7 @@ The extension runs published examples automatically where supported. A green exa
 
 To use the Codefield editor directly beside a problem on the LeetCode website, install the separate [Codefield for LeetCode extension](leetcode-extension/README.md). Its bundled local runners provide step replay for JavaScript, Ruby and Python without starting the app server.
 
-This cockpit release keeps the completion explorer on the method's receiver, keeps the Run Atlas on the same step as the live result, shows values in short bands, and keeps the code tools on one row. The playground, practice and learning workspaces share the editor. See the [0.6.2 notes](docs/release-0.6.2-alpha.md), the [launch story](https://codefield-gz63gc.freebuff.site/app/blog), and the [next-pass backlog](docs/next-pass.md) for remaining work.
+This cockpit release keeps the completion explorer on the method's receiver, keeps the Run Atlas on the same step as the live result, shows values in short bands, and keeps the code tools on one row. The playground, practice and learning workspaces share the editor. See the [0.6.2 notes](docs/release-0.6.2-alpha.md), the [launch story](https://codefield-y3obq4.freebuff.site/app/blog), and the [next-pass backlog](docs/next-pass.md) for remaining work.
 
 On Windows, double-click `Start Codefield.cmd` for this computer only, or `Start Codefield LAN.cmd` to pair a phone or another device on the same trusted network. To enable the website's **Start local server** link, run `Enable site launcher.ps1` once. The launcher uses the project directory containing that script. Rust, C, C++ and Go use an installed local toolchain when available and otherwise fall back to remote services. Java, Crystal and C# use remote services. Speech recognition depends on browser support and may require a network connection. A third-party recognizer such as Lyra can register through the voice provider contract; see [the Lyra SDK handoff](docs/lyra-integration-handoff.md) and [tasklist](docs/lyra-tasklist.md).
 

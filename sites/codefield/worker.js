@@ -4,7 +4,7 @@
 // origin should have: canonical redirects, crawl files, safe response headers,
 // and long-lived caching for content-hashed bundles.
 
-const ORIGIN = 'https://codefield-gz63gc.freebuff.site';
+const ORIGIN = 'https://codefield-y3obq4.freebuff.site';
 const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${ORIGIN}/app/</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>

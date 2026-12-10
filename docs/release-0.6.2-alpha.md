@@ -34,4 +34,4 @@ This release is about the moment after the code runs. The workspace had the feat
 
 ## Try it
 
-<https://codefield-gz63gc.freebuff.site/app/> · [Launch story](../app/blog.html) · [Creation process](./creation-process.md)
+<https://codefield-y3obq4.freebuff.site/app/> · [Launch story](../app/blog.html) · [Creation process](./creation-process.md)

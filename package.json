@@ -9,6 +9,8 @@
     "start:lan": "node server.js --lan",
     "build": "node tools/copy-book-assets.js && node tools/build-ui-history.js && node tools/build-routes.js",
     "ui:capture": "node tools/capture-ui-history.js",
+    "sites:stage": "node tools/stage-sites.js",
+    "sites:check": "node tools/stage-sites.js --check && node tools/worker-check.mjs",
     "test": "node --test tests/*.test.js && node --test tests/book-code-lab-browser.check.mjs",
     "test:unit": "node --test tests/*.test.js",
     "test:browser": "node --test tests/rustlings-lab-browser.test.js",
