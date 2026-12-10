@@ -131,13 +131,13 @@
       "visualFingerprint": "0d16c52f568d33fe30066fc685e4f0e22b84405e9646da1643c4af1925e1704a"
     },
     {
-      "id": "ecec45fbb7c6",
+      "id": "30367482d18b",
       "capturedAt": "2026-12-10",
       "routes": 25,
       "surfaces": 11,
       "sourceFiles": 332,
-      "bytes": 5261215,
-      "fingerprint": "ecec45fbb7c6ae47173ddbe8eeffbad0c5e67dc9c2b1e50b746018d8328bf2d6",
+      "bytes": 5262009,
+      "fingerprint": "30367482d18ba091884a0da2e4589118b1da8133adab308e1bce93f1c89e2e61",
       "images": []
     }
   ]
