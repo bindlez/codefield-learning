@@ -131,7 +131,6 @@ export function mountPlaygroundStage(options = {}) {
   const file = document.querySelector('#file-name');
   const language = document.querySelector('#language');
   const livePanel = document.querySelector('.live-preview');
-  const editorArea = panel?.closest('.editor-area');
   if (!panel || !output || !run || panel.querySelector('.compact-runner')) return null;
 
   panel.classList.remove('run-stage-host');
@@ -231,33 +230,28 @@ export function mountPlaygroundStage(options = {}) {
     runner.append(status);
   }
 
-  // The run surface is a drawer, not a permanent second page below the editor.
-  // The Live Result panel owns the two views: Auto-run stays in view, while Run
-  // opens the Atlas and its output only when the learner asks for them.
+  // The Atlas is always visible on desktop. These tabs are shortcuts: Auto-run
+  // scrolls back to the live result, Run scrolls to the Atlas and its output.
   const desktop = window.matchMedia('(min-width: 1200px)');
   const drawerTabs = {};
   let drawerTab = 'auto';
   let drawerTabsElement = null;
   function applyDrawer() {
-    const open = drawerTab === 'run';
     for (const [name, tab] of Object.entries(drawerTabs)) {
-      const active = name === drawerTab;
-      tab.setAttribute('aria-pressed', String(active));
-      if (name === 'run') tab.setAttribute('aria-expanded', String(open));
+      tab.setAttribute('aria-pressed', String(name === drawerTab));
     }
-    if (desktop.matches) {
-      panel.hidden = !open;
-      editorArea?.classList.toggle('run-drawer-open', open);
-    } else {
-      // Smaller layouts already have their own Result / Run / Methods tabs.
-      panel.hidden = false;
-      editorArea?.classList.remove('run-drawer-open');
-    }
+    // The Atlas is part of the page at every size. The tabs only move focus
+    // and scroll; they never hide the run output.
+    panel.hidden = false;
   }
-  function setDrawerTab(next, {focus = false} = {}) {
+  function setDrawerTab(next, {focus = false, reveal = false} = {}) {
     const focusInside = panel.contains(document.activeElement) || drawerTabsElement?.contains(document.activeElement);
     drawerTab = next === 'run' ? 'run' : 'auto';
     applyDrawer();
+    if (reveal && desktop.matches) {
+      const target = drawerTab === 'run' ? panel : livePanel;
+      target?.scrollIntoView?.({block: 'nearest', behavior: 'smooth'});
+    }
     if (focus) drawerTabs[drawerTab]?.focus();
     else if (focusInside && drawerTab === 'auto') drawerTabs.auto?.focus({preventScroll: true});
   }
@@ -267,8 +261,8 @@ export function mountPlaygroundStage(options = {}) {
     drawerTabsElement.setAttribute('role', 'group');
     drawerTabsElement.setAttribute('aria-label', 'Result view');
     for (const [id, label, title] of [
-      ['auto', 'Auto-run', 'Show the auto-run result'],
-      ['run', 'Run', 'Open the run atlas and output']
+      ['auto', 'Auto-run', 'Jump to the auto-run result'],
+      ['run', 'Run', 'Jump to the run atlas and output']
     ]) {
       const tab = document.createElement('button');
       tab.type = 'button';
@@ -277,8 +271,7 @@ export function mountPlaygroundStage(options = {}) {
       tab.textContent = label;
       tab.title = title;
       tab.setAttribute('aria-controls', id === 'run' ? panel.id : 'live-preview-output');
-      if (id === 'run') tab.setAttribute('aria-haspopup', 'true');
-      tab.onclick = () => setDrawerTab(id);
+      tab.onclick = () => setDrawerTab(id, {reveal: true});
       drawerTabsElement.append(tab);
       drawerTabs[id] = tab;
     }
@@ -288,7 +281,7 @@ export function mountPlaygroundStage(options = {}) {
       const current = ids.indexOf(drawerTab);
       const delta = event.key === 'ArrowRight' ? 1 : -1;
       const next = event.key === 'Home' ? 'auto' : event.key === 'End' ? 'run' : ids[(current + delta + ids.length) % ids.length];
-      setDrawerTab(next, {focus: true});
+      setDrawerTab(next, {focus: true, reveal: true});
       event.preventDefault();
     });
     livePanel.querySelector('.panel-bar')?.after(drawerTabsElement);
@@ -378,29 +371,29 @@ export function mountPlaygroundStage(options = {}) {
     scene,
     attach,
     begin() {
-      setDrawerTab('run');
+      setDrawerTab('run', {reveal: true});
       selectPane('atlas');
       paint('running', 'Running your program');
       scene.setPending('Mapping this run…', options.getEditor?.()?.getValue?.() || '');
     },
     settle(next = 'done', text = '') {
       paint(next, text);
-      // A failed run needs its message, not the map. Keep the Run drawer open
-      // for the diagnostic; a successful run returns to the Auto-run view.
+      // A failed run needs its message, not the map. A successful run returns
+      // to the Auto-run view; the Atlas stays visible below either way.
       if (next === 'fail') {
-        setDrawerTab('run');
+        setDrawerTab('run', {reveal: true});
         selectPane('output');
       } else {
-        setDrawerTab('auto');
+        setDrawerTab('auto', {reveal: true});
       }
     },
     fail(text = 'Did not finish') {
       paint('fail', text);
-      setDrawerTab('run');
+      setDrawerTab('run', {reveal: true});
       selectPane('output');
     },
     showOutput({reveal = true} = {}) {
-      setDrawerTab('run');
+      setDrawerTab('run', {reveal});
       selectPane('output');
       // Compiler reveal moves to the diagnostic heading itself. Skipping this
       // generic runner scroll avoids a second, later scroll racing it.
@@ -476,7 +469,6 @@ export function mountPlaygroundStage(options = {}) {
       runner.remove();
       panel.classList.remove('compact-runner-panel');
       panel.hidden = false;
-      editorArea?.classList.remove('run-drawer-open');
     }
   };
 }

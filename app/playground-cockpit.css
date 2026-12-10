@@ -110,10 +110,10 @@ html body.playground-page .playground-visualizer > .output-panel {
 }
 
 html body.playground-page .playground-visualizer > .live-preview {
-  flex: 0 0 208px !important;
-  height: 208px !important;
-  min-height: 208px !important;
-  max-height: 208px !important;
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
 }
 
 html body.playground-page .playground-visualizer > .output-panel {
@@ -123,17 +123,122 @@ html body.playground-page .playground-visualizer > .output-panel {
 }
 
 html body.playground-page .live-preview .live-preview-body {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 0 8px 8px !important;
+  overflow: hidden !important;
+}
+
+/* Reserve the top of the Live Result column for code visualization. The
+   current live value uses it now; future views can replace the contents
+   without moving Auto-run or the Atlas. */
+html body.playground-page .live-preview .live-visualizer {
+  display: flex !important;
+  flex: 0 0 clamp(150px, 20dvh, 195px) !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  border: 1px solid rgba(201, 182, 255, .16) !important;
+  border-radius: 8px !important;
+  background:
+    linear-gradient(rgba(201, 182, 255, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(201, 182, 255, .035) 1px, transparent 1px),
+    rgba(12, 7, 22, .35) !important;
+  background-size: 18px 18px !important;
+  overflow: hidden !important;
+}
+
+html body.playground-page .live-preview .live-visualizer-head {
+  display: flex !important;
+  flex: none !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 5px 8px !important;
+  border-bottom: 1px solid rgba(201, 182, 255, .12) !important;
+  color: #c9b6ff !important;
+  font: 700 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  letter-spacing: .08em !important;
+}
+
+html body.playground-page .live-preview .live-visualizer-head span:last-child {
+  color: #8d7fa8 !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+
+html body.playground-page .live-preview .live-visualizer .live-insight {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow: auto !important;
+}
+
+html body.playground-page .live-preview .live-visualizer-empty {
+  display: grid !important;
+  flex: 1 1 auto !important;
+  place-items: center !important;
+  margin: 0 !important;
+  padding: 8px !important;
+  color: #8d7fa8 !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+  text-align: center !important;
+}
+
+html body.playground-page .live-preview .live-visualizer #live-preview-insight:not([hidden]):not(:empty) ~ .live-visualizer-empty {
+  display: none !important;
+}
+
+/* An error card is the lesson. Give it the whole output area and hide the
+   empty visualizer stage so the heading and first steps are visible. */
+html body.playground-page .live-preview.has-error .live-visualizer {
+  display: none !important;
+}
+
+html body.playground-page .live-preview.has-error .live-output-wrap #live-preview-output {
+  flex: 0 1 auto !important;
+  max-height: 30% !important;
+}
+
+html body.playground-page .live-preview .live-output-wrap {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+html body.playground-page .live-preview .live-output-wrap #live-preview-output {
   flex: 1 1 auto !important;
   min-height: 0 !important;
   max-height: none !important;
   overflow: auto !important;
 }
 
+html body.playground-page .live-preview .live-output-wrap #live-preview-diagnostic {
+  flex: 1 1 auto !important;
+  max-height: none !important;
+  overflow: auto !important;
+}
+
+html body.playground-page .live-preview.has-error .live-output-wrap #live-preview-guidance {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+}
+
 html body.playground-page .live-preview .live-note { display: none !important; }
 html body.playground-page .live-preview #live-preview-output { min-height: 0 !important; }
 
-/* The run surface is a drawer. These tabs live in the Live Result panel so the
-   Atlas and its output stay out of the reading flow until they are requested. */
+/* The Atlas stays visible below. These tabs are shortcuts in the Live Result
+   panel: Auto-run scrolls back to the live card, Run scrolls to the Atlas. */
 html body.playground-page .live-preview > .live-preview-tabs {
   display: flex !important;
   flex: none !important;
@@ -440,13 +545,13 @@ html body.playground-page .insights-panel .insights-body {
 
 html body.playground-page .insights-panel .insights-heading { min-height: 30px !important; }
 
-/* Desktop: top map, then editor and methods beside the live result. The
-   Atlas / Run output surface sits directly under the editor so the trace
-   reads as the next step after the code. Insights follow underneath. */
+/* Desktop: a tall three-column cockpit. The editor and Code insights share
+   the left column; Methods and Live Result run taller beside them. The Atlas
+   and Run output stay fully visible in a wide band below, not hidden in a tab. */
 @media (min-width: 1200px) {
   html body.playground-page .workspace .editor-area {
-    grid-template-columns: minmax(0, 1fr) clamp(300px, 23vw, 340px) clamp(280px, 22vw, 340px) !important;
-    grid-template-rows: 42px clamp(400px, 47dvh, 440px) auto auto !important;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 22vw, 340px) clamp(320px, 24vw, 380px) !important;
+    grid-template-rows: 42px clamp(430px, 50dvh, 520px) clamp(180px, 21dvh, 230px) clamp(340px, 38dvh, 420px) !important;
   }
 
   html body.playground-page .workspace .editor-area > .editor-panel {
@@ -456,9 +561,20 @@ html body.playground-page .insights-panel .insights-heading { min-height: 30px !
   }
 
   html body.playground-page .workspace .editor-area > .insights-panel {
-    grid-column: 1 / -1 !important;
-    grid-row: 4 !important;
-    max-height: 112px !important;
+    display: flex !important;
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  html body.playground-page .workspace .editor-area > .insights-panel .insights-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: auto !important;
   }
 
   html body.playground-page .workspace .editor-area > .execution-rail {
@@ -467,7 +583,7 @@ html body.playground-page .insights-panel .insights-heading { min-height: 30px !
 
   html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
     grid-column: 2 !important;
-    grid-row: 2 !important;
+    grid-row: 2 / 4 !important;
     position: relative !important;
     top: auto !important;
     height: 100% !important;
@@ -483,16 +599,17 @@ html body.playground-page .insights-panel .insights-heading { min-height: 30px !
 
   html body.playground-page .playground-visualizer > .live-preview {
     grid-column: 3 !important;
-    grid-row: 2 !important;
-    height: 100% !important;
+    grid-row: 2 / 4 !important;
+    align-self: stretch !important;
+    height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
   }
 
   html body.playground-page .playground-visualizer > .output-panel {
     grid-column: 1 / -1 !important;
-    grid-row: 3 !important;
-    height: clamp(240px, 28dvh, 300px) !important;
+    grid-row: 4 !important;
+    height: 100% !important;
     min-height: 0 !important;
     max-height: none !important;
   }
@@ -621,11 +738,7 @@ html body.playground-page .insights-panel .insights-heading { min-height: 30px !
      Atlas values and scrubber when the cockpit is short. */
   html body.playground-page .brain-launch { display: none !important; }
   html body.playground-page .workspace .editor-area {
-    grid-template-rows: 42px clamp(390px, 46dvh, 420px) auto auto !important;
-  }
-  html body.playground-page .workspace .editor-area > .insights-panel { max-height: 96px !important; }
-  html body.playground-page .workspace .editor-area > .insights-panel .insights-body {
-    max-height: 54px !important;
+    grid-template-rows: 42px clamp(400px, 48dvh, 460px) clamp(170px, 20dvh, 200px) clamp(340px, 38dvh, 380px) !important;
   }
 }
 

@@ -126,7 +126,7 @@ selectedFilter.querySelector('#selected-search').addEventListener('keydown',even
 });
 const previewPanel=document.createElement('section');
 previewPanel.className='panel live-preview';
-previewPanel.innerHTML='<div class="panel-bar"><div><span class="section-label">LIVE RESULT</span><p id="live-preview-status">Fresh run after you pause</p></div><label class="preview-toggle"><input id="live-preview-toggle" type="checkbox"> Auto-run</label></div><div class="live-preview-body"><div id="live-preview-insight" class="live-insight" hidden></div><div class="live-output-wrap"><span class="live-output-label">OUTPUT</span><pre id="live-preview-output" role="status">Enable auto-run to preview your code as you type.</pre><div id="live-preview-diagnostic" class="live-diagnostic" aria-live="polite" hidden></div></div></div><p class="live-note">Use p age on its own line to inspect a value. Simple Go probes preview locally. Compiled auto-runs use online services.</p>';
+previewPanel.innerHTML='<div class="panel-bar"><div><span class="section-label">LIVE RESULT</span><p id="live-preview-status">Fresh run after you pause</p></div><label class="preview-toggle"><input id="live-preview-toggle" type="checkbox"> Auto-run</label></div><div class="live-preview-body"><section class="live-visualizer" aria-label="Code visualization"><div class="live-visualizer-head"><span>VISUALIZER</span><span>Current value</span></div><div id="live-preview-insight" class="live-insight" hidden></div><p class="live-visualizer-empty">Run code to see the current value here.</p></section><div class="live-output-wrap"><span class="live-output-label">OUTPUT</span><pre id="live-preview-output" role="status">Enable auto-run to preview your code as you type.</pre><div id="live-preview-diagnostic" class="live-diagnostic" aria-live="polite" hidden></div></div></div><p class="live-note">Use p age on its own line to inspect a value. Simple Go probes preview locally. Compiled auto-runs use online services.</p>';
 // Keep the live-result rail close to its original shape. The value focus is
 // already rendered inside the live iteration card, so a second history card
 // would only squeeze the auto-run output.
@@ -1015,6 +1015,8 @@ function clearLiveRubyError(){
 }
 function clearLiveGuidance(){
   document.querySelector('#live-preview-guidance')?.remove();
+  const diagnostic=$('#live-preview-diagnostic');
+  if(!diagnostic || diagnostic.hidden)document.querySelector('.live-preview')?.classList.remove('has-error');
 }
 function showLiveGuidance(result,code){
   clearLiveGuidance();
@@ -1028,6 +1030,8 @@ function showLiveGuidance(result,code){
   const card=renderNextMoveCard({error,code,language:state.language,phase:/compile|compiler|build/i.test(error)?'compile':'run',diagnostics:result.diagnostics,errorInfo:result.errorInfo},{onGoToLine:goToErrorLine,onAskAi:report=>window.codefieldCoach?.ask?.(`${report.code}: ${report.title}. Ask me questions about it first.`),onStrictReview:()=>window.codefieldStrictReview?.open?.()});
   card.id='live-preview-guidance';
   wrap.append(card);
+  wrap.classList.add('has-error');
+  wrap.closest('.live-preview')?.classList.add('has-error');
 }
 function showLiveRubyError(result,code,options={}){
   const preview=options.preview===true;
