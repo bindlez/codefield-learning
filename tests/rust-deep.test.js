@@ -32,7 +32,9 @@ function runRust(source, { execute = true } = {}) {
     });
     return { ok: result.status === 0, output: result.stdout || '', error: result.stderr || '' };
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    // Windows can keep the compiler output open for a moment after rustc
+    // exits. Retry the temp cleanup instead of failing a passing compile.
+    rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   }
 }
 

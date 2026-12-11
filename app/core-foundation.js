@@ -10,13 +10,17 @@ try { applySavedPalette(); } catch {}
 const layerOrder = document.createElement('style');
 layerOrder.textContent = '@layer playground-cockpit;';
 document.head.append(layerOrder);
-const sheet = document.createElement('link');
-sheet.rel = 'stylesheet';
-  sheet.href = new URL('./core-foundation.css?v=20261209-18', import.meta.url).href;
-const cockpit = document.createElement('link');
-cockpit.rel = 'stylesheet';
-cockpit.href = new URL('./playground-cockpit.css?v=20261210-21', import.meta.url).href;
-document.head.append(sheet, cockpit);
+// The Playground puts these two sheets in its head so the cockpit grid is in
+// place before first paint. Other routes still load them here.
+if (!document.querySelector('style[data-codefield-core]')) {
+  const sheet = document.createElement('link');
+  sheet.rel = 'stylesheet';
+  sheet.href = new URL('./core-foundation.css?v=20261210-3', import.meta.url).href;
+  const cockpit = document.createElement('link');
+  cockpit.rel = 'stylesheet';
+  cockpit.href = new URL('./playground-cockpit.css?v=20261211-14', import.meta.url).href;
+  document.head.append(sheet, cockpit);
+}
 
 // A small, stable command surface for the forthcoming voice client. All edits
 // use the editor's normal insertion/undo pipeline; no simulated keystrokes.
@@ -115,7 +119,9 @@ function expandPanel(panel, trigger) {
 }
 
 function mountExpanders() {
-  for (const [selector, title] of [['.compact-runner-panel', 'Run atlas and output'], ['.live-preview', 'Live result'], ['.method-rail', 'Methods and documentation'], ['.insights-panel', 'Code insights'], ['.practice-output-panel', 'Test results'], ['.learn-workbench', 'Lesson checkpoint']]) {
+  // The method explorer has one layout: the split list and method card. It no
+  // longer gets a long full-window copy, so do not mount an expand control.
+  for (const [selector, title] of [['.compact-runner-panel', 'Run atlas and output'], ['.live-preview', 'Live result'], ['.insights-panel', 'Code insights'], ['.practice-output-panel', 'Test results'], ['.learn-workbench', 'Lesson checkpoint']]) {
     const panel = document.querySelector(selector);
     if (!panel || panel.querySelector(':scope > .core-expand')) continue;
     const action = document.createElement('button'); action.className = 'core-expand'; action.type = 'button';

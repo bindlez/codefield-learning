@@ -1,0 +1,58 @@
+{
+  "domain": "layout",
+  "target": "fixture",
+  "surfaces": [
+    {
+      "id": "playground-1440",
+      "route": "playground",
+      "viewport": "1440x900",
+      "evidence": "fixture: desktop editor, output, and method rail",
+      "observations": {
+        "required-regions": true,
+        "primary-actions": true,
+        "method-pair": true,
+        "empty-and-error": true,
+        "no-hidden-required-panel": true,
+        "work-surface-share": true,
+        "no-empty-gap-over-48": false,
+        "one-scroll-owner": true,
+        "no-duplicate-pane": true,
+        "method-select-preview": true,
+        "run-and-read": true,
+        "tabs-and-collapse": true,
+        "no-overlap": true,
+        "state-restore": true,
+        "primary-action-visible": true,
+        "reading-surface": true,
+        "touch-and-text": true,
+        "no-page-horizontal-scroll": true
+      }
+    },
+    {
+      "id": "practice-390",
+      "route": "practice",
+      "viewport": "390x844",
+      "evidence": "fixture: phone statement and result rail",
+      "observations": {
+        "required-regions": true,
+        "primary-actions": true,
+        "method-pair": true,
+        "empty-and-error": true,
+        "no-hidden-required-panel": true,
+        "work-surface-share": true,
+        "no-empty-gap-over-48": true,
+        "one-scroll-owner": true,
+        "no-duplicate-pane": true,
+        "method-select-preview": true,
+        "run-and-read": true,
+        "tabs-and-collapse": true,
+        "no-overlap": true,
+        "state-restore": false,
+        "primary-action-visible": true,
+        "reading-surface": true,
+        "touch-and-text": true,
+        "no-page-horizontal-scroll": true
+      }
+    }
+  ]
+}

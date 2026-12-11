@@ -293,3 +293,13 @@ export function isTrailComplete(state, trail) {
 export function stepIsDone(state, step) {
   return Array.isArray(state.done) && state.done.includes(step.id);
 }
+
+// The guide shows one primary action. Its label changes as the learner moves
+// through the same stop: ask to see the work, then move to the next stop.
+export function motionPrimaryLabel({step, isFinal, onPage, offTrail, started, visited}) {
+  if (!step) return 'Next stop →';
+  if (isFinal) return 'Finish trail';
+  if (onPage && step.target) return visited ? 'Next stop →' : step.onPageCta || 'Show me';
+  if (offTrail && started) return `Continue to ${step.title.toLowerCase()}`;
+  return step.cta;
+}

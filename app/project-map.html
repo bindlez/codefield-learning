@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="A project workspace built from the real Codefield delivery data: project areas, cards, proof, and next moves.">
+  <title>Project Map · Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./route-project-map.853BAC2045.css" data-sources="./delivery-board.css,./project-map.css">
+  
+  <script type="module" src="./route-project-map.D911848418.bundle.js" data-modules="project-map.js"></script>
+</head>
+<body class="project-map-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="board-head">
+    <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
+    <nav aria-label="Project map links">
+      <a href="./delivery-board.html">Delivery board</a>
+      <a href="./project-map.html" aria-current="page">Project map</a>
+      <a href="./index.html">Playground</a>
+    </nav>
+  </header>
+
+  <main id="main" class="project-shell">
+    <section class="project-intro" aria-labelledby="project-title">
+      <div class="project-intro-copy">
+        <p class="eyebrow">PROJECT WORKSPACE <span>/</span> LIVE DELIVERY DATA</p>
+        <h1 id="project-title">Build the project, <em>not just the list.</em></h1>
+        <p class="project-lede">The same cards and proof as the Delivery Board, arranged as a working project: choose an area, open a card, and see the next move without leaving the structure.</p>
+      </div>
+      <div class="project-health" aria-label="Project completion">
+        <div class="project-health-head"><span>WEIGHTED COMPLETION</span><strong id="project-score">—</strong></div>
+        <div class="project-meter" aria-hidden="true"><span id="project-score-bar"></span></div>
+        <p id="project-summary" class="project-summary">Loading the project…</p>
+        <p class="project-freshness">Updated <span id="project-updated">—</span> · <a href="./delivery-board.html">Full delivery board ↗</a></p>
+      </div>
+    </section>
+
+    <aside class="panel project-tree" aria-label="Project tree">
+      <div class="panel-label">PROJECT TREE</div>
+      <div id="tree"></div>
+    </aside>
+
+    <section class="panel project-canvas" aria-labelledby="canvas-title">
+      <div id="canvas" aria-live="polite"></div>
+    </section>
+
+    <aside class="panel project-inspector" aria-label="Project inspector">
+      <div class="panel-label">INSPECTOR</div>
+      <div id="inspector" aria-live="polite"></div>
+    </aside>
+  </main>
+
+  <footer class="board-foot">
+    <span>Codefield · Project map</span>
+    <span><a href="./delivery-board.html">Delivery board</a> · <a href="./index.html">Playground</a></span>
+  </footer>
+</body>
+</html>

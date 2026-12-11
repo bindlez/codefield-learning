@@ -10,6 +10,7 @@ const rules=[
   ['function',new RegExp('^FUNCTION ('+id+')\\(('+id+')(?:,\\s*('+id+'))?\\)$','i')],
   ['each',new RegExp('^FOR EACH ('+id+') IN ('+id+')$','i')],
   ['set',new RegExp('^SET ('+id+') = (.+)$','i')],
+  ['print',/^PRINT (.+)$/i],
   ['elseif',/^ELSE IF (.+)$/i],['else',/^ELSE$/i],
   ['if',/^IF (.+)$/i],['return',/^RETURN (.+)$/i],['end',/^END (IF|FOR|FUNCTION)$/i]
 ];
@@ -48,6 +49,7 @@ export function parseAlgorithm(text){
         Object.assign(row,{a:seen.a,b:seen.b,c:loop.b});
       }
       if(kind==='set'){row.b=expression(b,scope);row.declare=!scope.has(a);scopes.at(-1).add(a);}
+      if(kind==='print'){row.a=expression(a,scope);}
       if(kind==='if'||kind==='elseif'||kind==='return'){row.a=expression(a,scope);if(kind==='if'){stack.push('if');scopes.push(new Set());}}
       rows.push(row);
     }catch(e){errors.push('Line '+(i+1)+' · '+e.message);break;}
@@ -79,6 +81,12 @@ export function generateAlgorithm(ast,lang){
     if(r.kind==='else')s=ruby?'else':py?'else:':'} else {';
     if(r.kind==='if')s=ruby?'if '+r.a:py?'if '+r.a+':':rs?'if '+r.a+' {':'if ('+r.a+') {';
     if(r.kind==='return')s='return '+r.a+(semi?';':'');
+    if(r.kind==='print')s={
+      ruby:'puts '+r.a,crystal:'puts '+r.a,python:'print('+r.a+')',
+      javascript:'console.log('+r.a+');',rust:'println!("{}", '+r.a+');',
+      cpp:'std::cout << '+r.a+' << std::endl;',csharp:'Console.WriteLine('+r.a+');',
+      java:'System.out.println('+r.a+');'
+    }[lang];
     if(r.kind==='end')s=ruby?'end':py?'':'}';
     const indexed=ast.rows.some(row=>row.kind==='pair'||row.kind==='empty');
     if(indexed && r.kind==='function')s=s.replace('-> i32','-> Vec<i32>').replace(') : Int32',') : Array(Int32)').replace(/^int /,'std::vector<int> ').replace(/^static int /,'static int[] ');

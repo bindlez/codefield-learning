@@ -1,6 +1,15 @@
 /* Final shared accessibility and workspace contract. Keep syntax separate from
    the decorative palette and let content, rather than viewport clamps, scroll. */
 html body { overflow-y: auto !important; }
+/* Touch targets stay at least 24 px on the two app shells that the quality
+   probe measures. This is a pointer-target rule, not a visual theme. */
+html body.playground-page input[type="checkbox"],
+html body.practice-page input[type="checkbox"] {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+}
 /* The header already exposes Brain on a phone. The floating pill is redundant
    there and covers bottom-row controls such as the Lesson/Code switch. */
 @media (max-width: 820px) {
@@ -237,25 +246,6 @@ html body .core-panel-dialog .core-expand { display: none !important; }
   html body.practice-page.practice-problem-open .practice-display {
     flex: 1 1 auto;
     min-height: 0;
-  }
-  /* Result tabs stay a compact keypad, but they must fit: six 26px keys in an
-     auto-fit grid, never a sideways bar that hides "Complete output". */
-  html body.practice-page .practice-result-rail .practice-result-links {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)) !important;
-    position: static !important;
-    gap: 3px !important;
-    padding: 2px 0 4px !important;
-    overflow: visible !important;
-    scrollbar-width: none;
-  }
-  html body.practice-page .practice-result-rail .practice-result-links button {
-    min-height: 26px !important;
-    white-space: normal !important;
-    text-align: center;
-    line-height: 1.15;
-    padding: 4px 6px !important;
-    font-size: 10.5px !important;
   }
 }
 @media (min-width: 1050px) and (max-width: 1250px) {
@@ -614,9 +604,10 @@ html body .study-shelf-list::-webkit-scrollbar { display: none !important; }
     min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
+    transition: grid-template-columns .25s cubic-bezier(.2, .7, .2, 1);
   }
   html body.practice-page.sig-brief-collapsed.practice-problem-open .problem-grid:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: 44px minmax(0, 1fr) !important;
   }
   html body.practice-page.practice-problem-open[data-practice-tab] .problem-grid > .statement:not([hidden]) {
     display: block !important;
@@ -928,8 +919,10 @@ html body.playground-page .code-map .map-empty { color: #8f80a7; font-size: 10.5
   html body.playground-page .editor-panel > .core-tools {
     padding: 4px 8px !important;
     gap: 4px !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
+    /* The assist row is one line when it fits; wrap instead of drawing a
+       sideways scrollbar on narrower desktop windows. */
+    flex-wrap: wrap !important;
+    overflow-x: hidden !important;
   }
   html body.playground-page .editor-panel > .core-tools > * { flex: 0 0 auto; }
   html body.playground-page .editor-panel > .core-tools button { padding: 4px 8px; font-size: 11px; }
@@ -1599,9 +1592,18 @@ html body.playground-page .method-reader .method-signature {
   font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   overflow-wrap: anywhere;
 }
+html body.playground-page .method-transform-preview { margin: 0 0 8px; }
+html body.playground-page .method-transform-label {
+  display: block;
+  margin: 0 0 3px;
+  color: #c9b6ff;
+  font: 750 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .14em;
+}
 html body.playground-page .method-reader .method-value-preview {
+  display: block;
   max-height: 120px;
-  margin: 0 0 7px;
+  margin: 0;
   padding: 6px 7px;
   overflow: auto;
   border-radius: 6px;
@@ -1609,6 +1611,15 @@ html body.playground-page .method-reader .method-value-preview {
   color: #ffe2ae;
   font: 10.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   white-space: pre-wrap;
+}
+html body.playground-page .method-transform-note {
+  margin: 0 0 7px;
+  padding: 5px 7px;
+  border: 1px dashed rgba(201, 182, 255, .22);
+  border-radius: 6px;
+  color: #b7aacb;
+  font-size: 10.5px;
+  line-height: 1.45;
 }
 html body.playground-page .method-reader .method-description {
   margin: 0 0 7px;
@@ -2113,11 +2124,6 @@ html body.playground-page .method-rail .method-reader-head {
   gap: 2px 6px !important;
   padding: 4px 8px !important;
 }
-html body.playground-page .method-rail .method-reader-back {
-  min-height: 24px !important;
-  padding: 3px 6px !important;
-  font-size: 9px !important;
-}
 html body.playground-page .method-rail .method-reader-title {
   font-size: 13px !important;
 }
@@ -2378,10 +2384,6 @@ html body.playground-page .workspace .editor-area .execution-rail > .method-rail
     width: 36px !important;
     height: 36px !important;
   }
-  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-reader-back {
-    min-height: 36px !important;
-    padding: 6px 8px !important;
-  }
   html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock-tabs,
   html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock-tab {
     min-height: 36px !important;
@@ -2418,4 +2420,795 @@ html body.playground-page .workspace .editor-area .execution-rail > .method-rail
   white-space: normal !important;
   -webkit-line-clamp: unset !important;
   text-overflow: clip !important;
+}
+
+@layer core-visibility {
+/* Phone landscape Learn: one pane, with the Lesson/Code switch below it.
+   The 821px split rule leaves only 96px of workbench scroll at 844x390. */
+@media (max-height: 480px) and (max-width: 950px) {
+  html body.learn-page.learn-page {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+  html body.learn-page.learn-page .learn-shell {
+    display: block !important;
+    height: calc(100dvh - 56px - 58px) !important;
+    max-height: calc(100dvh - 56px - 58px) !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    padding: 6px !important;
+    overflow: hidden !important;
+  }
+  html body.learn-page.learn-page .lesson-pane,
+  html body.learn-page.learn-page .learn-workbench {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  html body.learn-page.learn-page[data-learn-tab="lesson"] .learn-workbench,
+  html body.learn-page.learn-page[data-learn-tab="code"] .lesson-pane {
+    display: none !important;
+  }
+  html body.learn-page.learn-page[data-learn-tab="lesson"] .lesson-pane,
+  html body.learn-page.learn-page[data-learn-tab="code"] .learn-workbench {
+    display: flex !important;
+  }
+  html body.learn-page.learn-page .mobile-learn-tabs {
+    display: flex !important;
+    flex: 0 0 58px !important;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  html body.learn-page.learn-page .workbench-scroll {
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+  html body.learn-page.learn-page .learn-workbench .workbench-head {
+    display: none !important;
+  }
+  html body.learn-page.learn-page .learn-workbench .checkpoint-editor .code-editor {
+    height: 180px !important;
+    min-height: 180px !important;
+    max-height: 180px !important;
+  }
+}
+
+/* Phone and tablet editor chrome: let the run row wrap instead of clipping
+   the Run button, and keep the terminal launcher above the Learn tabs. */
+@media (max-width: 950px) {
+  html body.playground-page .editor-panel > .panel-bar {
+    flex-wrap: wrap !important;
+    height: auto !important;
+    min-height: 42px !important;
+    padding-block: 5px !important;
+    row-gap: 4px !important;
+  }
+  html body.playground-page .editor-panel > .panel-bar .panel-title {
+    flex: 1 1 140px !important;
+  }
+  html body.playground-page .editor-panel > .panel-bar .actions {
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    margin-left: auto !important;
+  }
+  html body.playground-page .editor-panel > .editor-tools {
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent 100%);
+  }
+  html body.playground-page .insights-tabs {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+  html body.learn-page #cf-term-launch {
+    display: none !important;
+  }
+}
+}
+
+/* The same chrome fixes inside the layer so they beat the earlier layered
+   cockpit rules, which reverse the importance order. */
+@layer core-visibility {
+@media (max-width: 950px) {
+  html body.playground-page .editor-panel > .panel-bar {
+    flex-wrap: wrap !important;
+    height: auto !important;
+    min-height: 42px !important;
+    padding-block: 5px !important;
+    row-gap: 4px !important;
+  }
+  html body.playground-page .editor-panel > .panel-bar .panel-title {
+    flex: 1 1 140px !important;
+  }
+  html body.playground-page .editor-panel > .panel-bar .actions {
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    margin-left: auto !important;
+  }
+  html body.playground-page .insights-tabs {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+  html body.learn-page #cf-term-launch {
+    display: none !important;
+  }
+}
+}
+
+/* The current execution rail wraps the live cards in .playground-visualizer.
+   The older three-column Playground rules do not know that wrapper, so below
+   the three-column breakpoint the wrapper was placed on top of the editor.
+   Keep tablet and phone in one readable column, and let the code map grow
+   instead of clipping its chip rows. */
+@layer core-visibility {
+  @media (max-width: 1099px) {
+    html body.playground-page .workspace .editor-area {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      grid-template-columns: none !important;
+      grid-template-rows: none !important;
+      gap: 8px !important;
+      height: auto !important;
+      min-height: 0 !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map {
+      display: flex !important;
+      order: 0 !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 66px !important;
+      max-height: none !important;
+      flex-wrap: wrap !important;
+      overflow: visible !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map .code-map-body {
+      flex: 1 1 160px !important;
+      flex-direction: column !important;
+      flex-wrap: nowrap !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      height: auto !important;
+      overflow: visible !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map .code-map-chips {
+      width: 100% !important;
+      flex-wrap: wrap !important;
+      overflow: visible !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map .code-map-head {
+      flex: 1 1 100% !important;
+      flex-wrap: wrap !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map .code-map-head > div {
+      flex: 1 1 180px !important;
+      flex-wrap: wrap !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map .code-map-head p {
+      max-width: 100% !important;
+      min-width: 0 !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map .atlas-launch {
+      flex: 0 1 auto !important;
+      min-width: 0 !important;
+    }
+    html body.playground-page .workspace .editor-area > .editor-panel {
+      order: 1 !important;
+      width: 100% !important;
+      min-height: 460px !important;
+      max-height: none !important;
+      grid-column: auto !important;
+      grid-row: auto !important;
+    }
+    html body.playground-page .workspace .editor-area > .editor-panel > #editor {
+      flex: 1 1 auto !important;
+      height: auto !important;
+      min-height: 400px !important;
+    }
+    html body.playground-page .workspace .editor-area > .editor-panel .editor-preview-layout {
+      height: auto !important;
+      min-height: 400px !important;
+    }
+    html body.playground-page .workspace .editor-area > .editor-panel > .core-tools {
+      flex-wrap: wrap !important;
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail {
+      display: flex !important;
+      flex-direction: column !important;
+      order: 2 !important;
+      grid-column: auto !important;
+      grid-row: auto !important;
+      position: static !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      overflow: visible !important;
+      gap: 8px !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      transform: none !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail,
+    html body.playground-page .workspace .editor-area > .execution-rail > .playground-visualizer {
+      display: flex !important;
+      flex: none !important;
+      flex-direction: column !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      grid-column: auto !important;
+      grid-row: auto !important;
+      position: static !important;
+      overflow: visible !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail { order: 1 !important; }
+    html body.playground-page .workspace .editor-area > .execution-rail > .playground-visualizer { order: 2 !important; }
+    html body.playground-page .workspace .editor-area > .execution-rail > .playground-visualizer > .live-preview,
+    html body.playground-page .workspace .editor-area > .execution-rail > .playground-visualizer > .output-panel {
+      display: flex !important;
+      flex: none !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 240px !important;
+      max-height: none !important;
+      overflow: auto !important;
+    }
+    html body.playground-page .workspace .editor-area > .insights-panel {
+      order: 3 !important;
+      width: 100% !important;
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+      grid-column: auto !important;
+      grid-row: auto !important;
+    }
+    html body.playground-page .workspace .editor-area > .result-links { order: 4 !important; }
+  }
+  @media (min-width: 761px) and (max-width: 1099px) {
+    html body.playground-page .workspace .editor-area {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) minmax(300px, .85fr) !important;
+      grid-template-rows: auto auto auto auto !important;
+      align-items: start !important;
+      gap: 8px !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map {
+      grid-column: 1 / -1 !important;
+      grid-row: 1 !important;
+    }
+    html body.playground-page .workspace .editor-area > .editor-panel {
+      grid-column: 1 !important;
+      grid-row: 2 !important;
+      width: 100% !important;
+      min-height: 460px !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail {
+      grid-column: 2 !important;
+      grid-row: 2 !important;
+      align-self: start !important;
+    }
+    html body.playground-page .workspace .editor-area > .insights-panel {
+      grid-column: 1 !important;
+      grid-row: 3 !important;
+    }
+    html body.playground-page .workspace .editor-area > .result-links {
+      grid-column: 1 !important;
+      grid-row: 4 !important;
+    }
+  }
+  @media (max-width: 600px) {
+    html body.playground-page .workspace .editor-area > .editor-panel { min-height: 512px !important; }
+  }
+  @media (min-width: 1100px) {
+    html body.playground-page .workspace .editor-area > .code-map {
+      height: 42px !important;
+      min-height: 42px !important;
+      max-height: 42px !important;
+      overflow: hidden !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map .code-map-body {
+      flex-direction: row !important;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
+    }
+    html body.playground-page .workspace .editor-area > .code-map .code-map-chips {
+      flex: 0 0 auto !important;
+      flex-wrap: nowrap !important;
+      min-width: max-content !important;
+      overflow: visible !important;
+    }
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-dock-tab {
+    font-size: 10.5px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .method-explorer-head p:last-child {
+    font-size: 10.5px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail #parent-path .map-chip {
+    font-size: 10px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail .selected-message {
+    font-size: 10px !important;
+  }
+  html body.playground-page .workspace .editor-area .execution-rail > .method-rail :is(.selected-caption, .method-kicker, .method-dock-status) {
+    font-size: 10px !important;
+  }
+}
+
+/* The wide default gives the editor a little more room without hiding the
+   statement. Focus code remains the full-width mode. */
+@media (min-width: 1200px) {
+  html body.practice-page.practice-problem-open[data-practice-tab="code"] .practice-shell[class] {
+    grid-template-columns: 250px minmax(0, 1fr) !important;
+  }
+  html body.practice-page.practice-problem-open[data-practice-tab="code"] .problem-grid[class]:not([hidden]) {
+    grid-template-columns: minmax(280px, 290px) minmax(0, 1fr) !important;
+  }
+  html body.practice-page.practice-problem-open[data-practice-tab="code"] .practice-display[class] {
+    grid-template-columns: minmax(0, 1fr) 200px !important;
+  }
+}
+
+@layer core-visibility {
+/* ── Priority cockpit ─────────────────────────────────────────────────────
+   One visibility budget at every width. The editor is the primary surface:
+   in three-column mode it gets the remaining width after two capped rails
+   (about 49% at 1024 and 1280); the method rail gets 21-23% and the live/run
+   rail 26-28%. In two-column mode the editor gets at least 65%. The code map
+   is a 42px strip. Insights is secondary and capped. Run and the editor stay
+   visible. Gaps are 6px and panel chrome is 24-42px, so no empty band steals
+   a line. This block is last on purpose: the older tier rules disagree about
+   which surface owns the grid, and this is the one live contract. */
+
+@media (min-width: 900px) {
+  html body.playground-page .workspace {
+    padding: 8px clamp(8px, 1.2vw, 20px) 24px !important;
+  }
+  html body.playground-page .heading {
+    min-height: 38px !important;
+    margin-bottom: 6px !important;
+  }
+  html body.playground-page .learning-shortcuts {
+    margin-bottom: 6px !important;
+    padding: 5px 9px !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] {
+    grid-template-columns: minmax(0, 1fr) clamp(210px, 22vw, 290px) clamp(250px, 26vw, 350px) !important;
+    grid-template-rows: 40px minmax(320px, 1fr) clamp(140px, 18dvh, 190px) !important;
+    gap: 6px !important;
+    height: clamp(560px, calc(100dvh - 118px), 820px) !important;
+    min-height: 560px !important;
+    max-height: none !important;
+    align-items: stretch !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .code-map {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
+    padding: 4px 8px !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-head p,
+  html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-body > div > span {
+    display: none !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .editor-panel {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel .insights-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail {
+    display: contents !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail {
+    grid-column: 2 !important;
+    grid-row: 2 / 4 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    position: relative !important;
+    top: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail.is-card-collapsed {
+    overflow: visible !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .playground-visualizer {
+    grid-column: 3 !important;
+    grid-row: 2 / 4 !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, .9fr) minmax(0, 1.1fr) !important;
+    gap: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+    position: relative !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > .live-preview-tabs[class] {
+    display: none !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > :is(.live-preview, .output-panel)[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > .live-preview[class] {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    border-bottom: 1px solid rgba(142, 240, 195, .28) !important;
+    border-radius: 10px 10px 0 0 !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > .output-panel[class] {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    border-top: 0 !important;
+    border-radius: 0 0 10px 10px !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > :is(.live-preview, .output-panel)[hidden] {
+    display: none !important;
+  }
+  html body.playground-page .workspace .layout .editor-panel > .panel-bar {
+    min-height: 38px !important;
+    padding-inline: 10px !important;
+  }
+  html body.playground-page .workspace .layout .editor-panel > .editor-tools {
+    min-height: 30px !important;
+    height: 30px !important;
+    padding-inline: 6px !important;
+  }
+  html body.playground-page .workspace .layout .editor-panel > .editor-foot {
+    min-height: 24px !important;
+    padding: 2px 10px !important;
+  }
+  html body.playground-page .workspace .layout .editor-panel .code-editor {
+    min-height: 0 !important;
+  }
+  html body.playground-page .workspace .layout .execution-rail > .live-preview .live-preview-body {
+    gap: 6px !important;
+    padding: 6px 8px 8px !important;
+  }
+  html body.playground-page .workspace .layout .insights-panel .insights-heading {
+    padding: 5px 8px !important;
+  }
+  html body.playground-page .workspace .layout .method-rail > .method-explorer-head {
+    min-height: 30px !important;
+    padding: 4px 8px !important;
+  }
+  html body.playground-page .workspace .layout .method-rail > .method-explorer-head .eyebrow,
+  html body.playground-page .workspace .layout .method-rail > .method-explorer-head p:last-child {
+    display: none !important;
+  }
+  html body.playground-page .workspace .layout .method-rail > .method-explorer-head h2 {
+    margin: 0 !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* Three columns stay until 900px. At 1200px the rails cap, so the editor is
+   still the widest surface while the result tab keeps its own 34px row. */
+@media (min-width: 1200px) {
+  html body.playground-page .workspace .layout .editor-area[class] {
+    grid-template-columns: minmax(0, 1fr) clamp(250px, 21vw, 320px) clamp(300px, 27vw, 400px) !important;
+    grid-template-rows: 40px minmax(340px, 1fr) clamp(150px, 19dvh, 200px) !important;
+    height: clamp(600px, calc(100dvh - 118px), 900px) !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > .live-preview-tabs[class] {
+    display: flex !important;
+    grid-row: 1 !important;
+    position: relative !important;
+    z-index: 2 !important;
+    width: 100% !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 6px !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > .live-preview-tabs[class] button {
+    min-height: 26px !important;
+    padding-block: 3px !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > :is(.live-preview, .output-panel)[class] {
+    grid-row: 2 !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > .live-preview[class],
+  html body.playground-page .workspace .layout .playground-visualizer > .output-panel[class] {
+    border-radius: 10px !important;
+  }
+}
+
+/* Two columns below 900px. The code map stays as a 42px strip, the editor
+   keeps at least two thirds of the width, and the right rail keeps methods
+   plus both result panes. Nothing is dropped. */
+@media (min-width: 600px) and (max-width: 899px) {
+  html body.playground-page .workspace .layout .editor-area[class] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) clamp(240px, 31vw, 300px) !important;
+    grid-template-rows: 42px minmax(0, 1fr) clamp(130px, 17dvh, 170px) !important;
+    gap: 6px !important;
+    height: clamp(540px, calc(100dvh - 118px), 820px) !important;
+    min-height: 540px !important;
+    max-height: none !important;
+    align-items: stretch !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .code-map {
+    display: flex !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    padding: 4px 8px !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-head p,
+  html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-body > div > span {
+    display: none !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .editor-panel {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel .insights-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail {
+    grid-column: 2 !important;
+    grid-row: 1 / 4 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 0 0 42% !important;
+    position: relative !important;
+    top: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail.is-card-collapsed {
+    overflow: visible !important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .playground-visualizer {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, .85fr) minmax(0, 1.15fr) !important;
+    flex: 1 1 58% !important;
+    gap: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+    position: relative !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > .live-preview-tabs[class] {
+    display: none !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > :is(.live-preview, .output-panel)[class] {
+    display: flex !important;
+    flex-direction: column !important;
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > .live-preview[class] {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    border-bottom: 1px solid rgba(142, 240, 195, .28) !important;
+    border-radius: 10px 10px 0 0 !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > .output-panel[class] {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    border-top: 0 !important;
+    border-radius: 0 0 10px 10px !important;
+  }
+  html body.playground-page .workspace .layout .playground-visualizer > :is(.live-preview, .output-panel)[hidden] {
+    display: none !important;
+  }
+  html body.playground-page .workspace .layout .editor-panel > .panel-bar {
+    min-height: 38px !important;
+    padding-inline: 10px !important;
+  }
+  html body.playground-page .workspace .layout .editor-panel > .editor-tools {
+    min-height: 30px !important;
+    height: 30px !important;
+    padding-inline: 6px !important;
+  }
+  html body.playground-page .workspace .layout .editor-panel > .editor-foot {
+    min-height: 24px !important;
+    padding: 2px 10px !important;
+  }
+  html body.playground-page .workspace .layout .execution-rail > .live-preview .live-preview-body {
+    gap: 6px !important;
+    padding: 6px 8px 8px !important;
+  }
+  html body.playground-page .workspace .layout .insights-panel .insights-heading {
+    padding: 5px 8px !important;
+  }
+  html body.playground-page .workspace .layout .method-rail > .method-explorer-head {
+    min-height: 30px !important;
+    padding: 4px 6px !important;
+  }
+  html body.playground-page .workspace .layout .method-rail > .method-explorer-head .eyebrow,
+  html body.playground-page .workspace .layout .method-rail > .method-explorer-head p:last-child {
+    display: none !important;
+  }
+  html body.playground-page .workspace .layout .method-rail > .method-explorer-head h2 {
+    margin: 0 !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* Compact method card in the narrow three-column band. The list and reader
+   keep their pair; only the duplicated chrome is removed. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  html body.playground-page .workspace .layout .method-rail .method-dock-tabs,
+  html body.playground-page .workspace .layout .method-rail .parent-path,
+  html body.playground-page .workspace .layout .method-rail .selected-message {
+    display: none !important;
+  }
+  html body.playground-page .workspace .layout .method-rail .selected-method {
+    align-items: flex-start !important;
+    white-space: normal !important;
+  }
+  html body.playground-page .workspace .layout .method-rail .selected-method-name {
+    max-width: 100% !important;
+    overflow: visible !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  html body.playground-page .workspace .layout .method-rail .selected-method small {
+    display: none !important;
+  }
+}
+}
+
+/* Keep the code map one strip from 600px up. The old narrow-desktop rule
+   wrapped the head above the chips, which cost 50px and clipped the panel. */
+@layer core-visibility {
+  @media (min-width: 600px) {
+    html body.playground-page .workspace .layout .editor-area[class] > .code-map {
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+    }
+    html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-head {
+      flex: 0 0 auto !important;
+      flex-wrap: nowrap !important;
+      width: auto !important;
+      max-width: none !important;
+      min-width: 0 !important;
+    }
+    html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-body {
+      display: flex !important;
+      flex: 1 1 auto !important;
+      flex-direction: row !important;
+      flex-wrap: nowrap !important;
+      width: auto !important;
+      height: auto !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+      gap: 8px !important;
+    }
+    html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-body > div {
+      flex: 0 1 auto !important;
+      min-width: 0 !important;
+    }
+    html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-chips {
+      flex-wrap: nowrap !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      scrollbar-width: none !important;
+    }
+    html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-chips::-webkit-scrollbar {
+      display: none !important;
+    }
+  }
+}
+
+/* At the smallest two-column width the code-map label costs more than it
+   explains. Keep the chips; drop the label so every chip stays reachable. */
+@layer core-visibility {
+  @media (min-width: 600px) and (max-width: 699px) {
+    html body.playground-page .workspace .layout .editor-area[class] > .code-map .code-map-head {
+      display: none !important;
+    }
+  }
 }

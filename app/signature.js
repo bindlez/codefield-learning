@@ -4,12 +4,16 @@
 // from every official-reference link. Nothing here changes a page's content;
 // it only makes the same workspace readable at every size.
 
-const STYLESHEET = new URL('./signature.css?v=20261210-6', import.meta.url);
+import { createCollapsibleTab } from './collapsible-tab.js';
+
+const STYLESHEET = new URL('./signature.css?v=20261211-3', import.meta.url);
 const LYRA_STYLESHEET = new URL('./lyra.css?v=20261204-7', import.meta.url);
 const PAGE = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '') || 'index';
 document.documentElement.dataset.sigPage = PAGE;
 
-if (!document.querySelector('link[data-codefield-signature]')) {
+const preloaded = Boolean(document.querySelector('style[data-codefield-core]'));
+
+if (!preloaded && !document.querySelector('link[data-codefield-signature]')) {
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = STYLESHEET.href;
@@ -17,7 +21,7 @@ if (!document.querySelector('link[data-codefield-signature]')) {
   document.head.append(link);
 }
 
-if (!document.querySelector('link[data-codefield-lyra]')) {
+if (!preloaded && !document.querySelector('link[data-codefield-lyra]')) {
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = LYRA_STYLESHEET.href;
@@ -233,50 +237,51 @@ function addPracticeCompare() {
 }
 
 let practiceBrief = null;
+let practiceBriefObserver = null;
 
-/* One visibility owner per band. Above 1050px the column toggle owns the
-   statement (default expanded, remembered in localStorage). Below 1050px the
-   Study/Code switch owns it, so the toggle is hidden and the statement is
-   never left collapsed behind an inactive pane. */
-function applyPracticeBriefState() {
-  if (!practiceBrief) return;
-  const { toggle, statement } = practiceBrief;
-  // The split band (761–1049) keeps the statement column, so the toggle is
-  // available there too; only the single-pane phone band hands it to the tabs.
-  const wide = window.matchMedia('(min-width: 761px)').matches;
-  let stored = false;
-  try { stored = localStorage.getItem('codefield.brief-collapsed') === '1'; } catch { /* storage can be unavailable */ }
-  const collapsed = wide && stored;
-  statement.hidden = collapsed;
-  toggle.hidden = !wide;
-  toggle.setAttribute('aria-pressed', String(!collapsed));
-  toggle.title = collapsed ? 'Show the problem statement' : 'Hide the problem statement';
-  document.body.classList.toggle('sig-brief-collapsed', collapsed);
-}
-
-function setPracticeBrief(collapsed) {
-  try { localStorage.setItem('codefield.brief-collapsed', collapsed ? '1' : '0'); } catch { /* storage can be unavailable */ }
-  applyPracticeBriefState();
-}
-
+/* One visibility owner per band. Above 760px the statement tab owns the
+   column (default expanded, remembered in localStorage). Below 761px the
+   Study/Code switch owns it, so the tab is hidden and the statement is never
+   left collapsed behind an inactive pane. */
 function addPracticeBrief() {
   if (!document.body.classList.contains('practice-page')) return;
-  const head = document.querySelector('.problem-head');
   const grid = document.querySelector('.problem-grid');
   const statement = grid?.querySelector(':scope > .statement');
-  if (!head || !statement) return;
-  if (practiceBrief && practiceBrief.toggle.isConnected && practiceBrief.statement === statement) {
-    applyPracticeBriefState();
-    return;
+  if (!statement) return;
+  if (practiceBrief?.tab?.isConnected && practiceBrief.statement === statement) return;
+  practiceBriefObserver?.disconnect();
+  practiceBrief?.destroy?.();
+  const content = [...statement.children].filter(node => !node.classList.contains('statement-rail-tab'));
+  const tab = createCollapsibleTab({
+    id: 'statement-rail-tab',
+    surface: statement,
+    content,
+    controls: 'statement-body',
+    labelOpen: 'Hide statement',
+    labelClosed: 'Open statement',
+    icon: '▤',
+    hint: 'Open statement',
+    storageKey: 'codefield.brief-collapsed',
+    collapsedClass: 'is-collapsed',
+    bodyClass: 'sig-brief-collapsed',
+    pulseClass: 'statement-rail-calling',
+    wide: '(min-width: 761px)',
+    className: 'sig-brief-toggle statement-rail-tab',
+    mountTo: statement,
+    onChange: collapsed => {
+      // The route bundles set grid widths with higher-specificity !important
+      // rules. Own the track inline so the spec's 40% open width and the 44px
+      // collapsed rail survive every desktop band.
+      const width = collapsed ? 44 : Math.min(560, Math.max(340, Math.round((grid.clientWidth || 0) * .4)));
+      grid.style.setProperty('grid-template-columns', `${width}px minmax(0, 1fr)`, 'important');
+    },
+    focusOnOpen: () => (statement.querySelector('.statement-tabs button[aria-selected="true"]') || statement.querySelector('.statement-body a, .statement-body button'))?.focus()
+  });
+  practiceBrief = tab ? { ...tab, statement } : null;
+  if (practiceBrief && 'ResizeObserver' in window) {
+    practiceBriefObserver = new ResizeObserver(() => practiceBrief?.apply?.());
+    practiceBriefObserver.observe(grid);
   }
-  practiceBrief?.toggle.remove();
-  const toggle = button('sig-brief-toggle pill-button', '▤ Problem', () => {
-    setPracticeBrief(!practiceBrief.statement.hidden);
-  }, 'Show or hide the problem statement');
-  toggle.dataset.sigBrief = 'toggle';
-  head.insertBefore(toggle, head.querySelector('#problems-toggle') || head.querySelector('.spacer'));
-  practiceBrief = { toggle, statement };
-  applyPracticeBriefState();
 }
 
 function addLearnDocs() {

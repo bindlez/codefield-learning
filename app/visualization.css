@@ -1,6 +1,23 @@
 /* Visual Studio — block canvas, generated code, and output. */
 [hidden] { display: none !important; }
 
+/* The tiny switch between the two studios. It carries the block program. */
+.studio-switch {
+  flex: none;
+  padding: 6px 9px;
+  border: 1px solid var(--cf-344353, #344353);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cf-9fe9d1, #9fe9d1);
+  font: 650 9px/1 ui-monospace, monospace;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.studio-switch:hover {
+  border-color: var(--cf-9fe9d1, #9fe9d1);
+  background: rgba(159, 233, 209, .08);
+}
+
 .studio-library-tools {
   display: grid;
   gap: 5px;
@@ -324,4 +341,91 @@
   .studio-canvas-hint { display: none; }
   .studio-code, .studio-output { min-height: 220px; }
   .studio-tab-toolbar { flex-wrap: wrap; }
+}
+
+/* ── Saved programs and the Algorithm Studio handoff ─────────────────── */
+
+.studio-bridge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 3px 8px;
+  margin: 0 12px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--cf-3a5a52, #3a5a52);
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(159, 233, 209, .08), rgba(201, 184, 255, .06));
+  color: var(--cf-b8c5d6, #b8c5d6);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.studio-bridge[hidden] { display: none; }
+
+.studio-bridge span {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.studio-bridge-link {
+  grid-column: 1;
+  color: var(--cf-9fe9d1, #9fe9d1);
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.studio-bridge-link:hover { text-decoration: underline; }
+
+.studio-bridge-close {
+  grid-column: 2;
+  grid-row: 1;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--cf-344353, #344353);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--cf-8d9ab0, #8d9ab0);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.studio-bridge-close:hover { color: var(--cf-e8ecf5, #e8ecf5); }
+
+.studio-help select {
+  width: 100%;
+  height: 27px;
+  padding: 3px 5px;
+  border: 1px solid var(--cf-344353, #344353);
+  border-radius: 5px;
+  background: var(--cf-0e1722, #0e1722);
+  color: var(--cf-e8ecf5, #e8ecf5);
+  font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.studio-program-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.studio-program-actions .studio-button {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}
+
+/* A body socket can hold several steps. Keep each nested block readable. */
+.socket .node + .node { margin-top: 6px; }
+.socket .socket { margin-top: 5px; }
+
+@media (max-width: 640px) {
+  .studio-bridge { margin: 0 8px 8px; }
+}
+
+@media (max-width: 600px) {
+  .studio-statusbar #program-summary { white-space: nowrap; }
+  .studio-statusbar #status { max-width: 40vw; }
 }

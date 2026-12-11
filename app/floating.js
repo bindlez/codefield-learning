@@ -4,6 +4,7 @@ import {runProgram, tokenizers} from './languages.js';
 import {renderRunOutput} from './run-output.js';
 import {normalizeDisplayConfig, readDisplayConfig, writeDisplayConfig} from './display-config.js';
 import {bootstrapRemoteSession, connectRemoteEvents, joinRemoteSession, readPairing, sendRemoteMessage} from './display-remote.js';
+import {applySavedPalette} from './theme-editor.js';
 
 const pairing = readPairing();
 const token = location.hash.slice(1);
@@ -62,17 +63,7 @@ function setConnection(text, tone = '') {
 
 function applyLook() {
   try {
-    const palette = JSON.parse(localStorage.getItem('codefield.editor.appearance') || 'null');
-    if (palette && window.codefieldPalette) window.codefieldPalette.apply(palette);
-    const area = document.querySelector('.code-editor');
-    if (area && palette) {
-      area.dataset.editorTheme = palette.theme || 'custom';
-      for (const key of ['background', 'foreground', 'keyword', 'string', 'number', 'comment', 'method', 'gutter', 'lineNumbers', 'caret', 'selection']) {
-        if (typeof palette[key] === 'string') area.style.setProperty('--editor-' + key, palette[key]);
-      }
-    }
-    const size = Math.min(22, Math.max(12, Number(localStorage.getItem('codefield.editor.size')) || 14));
-    document.documentElement.style.setProperty('--editor-font-size', size + 'px');
+    applySavedPalette();
   } catch {}
 }
 

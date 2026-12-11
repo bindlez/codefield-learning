@@ -117,6 +117,8 @@ const SURFACES = [
       ['content-pack-maker.html', 'Content Pack Maker'],
       ['demo.html', 'Phase One demo'],
       ['floating.html', 'Second display'],
+      ['delivery-board.html', 'Delivery board'],
+      ['project-map.html', 'Project map'],
       ['ui-history.html', 'UI history']
     ]
   }

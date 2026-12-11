@@ -1,4 +1,4 @@
-import {rustCompilerBaseline} from '../src/compiler-baseline.js';
+import {compilerBaseline} from '../src/compiler-baseline.js';
 
 const COMPANION = 'compiler-baseline-guide';
 const originalTitles = new WeakMap();
@@ -25,7 +25,7 @@ function companionFor(baseline) {
   label.textContent = [baseline.code, baseline.location].filter(Boolean).join(' · ') || 'compiler diagnostic';
   const note = document.createElement('span');
   note.className = 'compiler-baseline-note';
-  note.textContent = '· Exact output · no summary';
+  note.textContent = '· Exact compiler output · no summary';
   identity.append(tool, label, note);
 
   const actions = document.createElement('div');
@@ -117,7 +117,7 @@ function paint(node, baseline) {
  */
 export function applyCompilerBaseline(node, result, language = '') {
   if (!node) return null;
-  const baseline = rustCompilerBaseline(result, language);
+  const baseline = compilerBaseline(result, language);
   if (!baseline) {
     clearCompilerBaseline(node);
     return null;
@@ -133,7 +133,7 @@ export function applyCompilerBaseline(node, result, language = '') {
  */
 export function showCompilerBaseline(host, result, language = '', {className = '', onShown} = {}) {
   if (!host) return null;
-  const baseline = rustCompilerBaseline(result, language);
+  const baseline = compilerBaseline(result, language);
   if (!baseline) return null;
   const node = document.createElement('pre');
   node.className = ['compiler-baseline', className].filter(Boolean).join(' ');

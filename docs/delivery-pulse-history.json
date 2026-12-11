@@ -1,0 +1,985 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "fingerprint": "9618980a5b5f034ec6f6ef3c06162f09e643592aa3b8a11f759f02d4ef868edd",
+      "at": "2026-12-11T06:30:45.801Z",
+      "report": {
+        "schema": "codefield.delivery-pulse.v1",
+        "pulse": 23.5,
+        "scoreLeft": 76.5,
+        "proofDebt": 23,
+        "counts": {
+          "total": 44,
+          "done": 9,
+          "verify": 7,
+          "open": 28,
+          "proofDebtCards": 7
+        },
+        "categories": [
+          {
+            "id": "layout",
+            "label": "Layout and UI",
+            "weight": 16,
+            "score": 19.4,
+            "done": 2,
+            "verify": 1,
+            "open": 8
+          },
+          {
+            "id": "fun",
+            "label": "Fun",
+            "weight": 10,
+            "score": 0,
+            "done": 0,
+            "verify": 0,
+            "open": 3
+          },
+          {
+            "id": "dopamine",
+            "label": "Dopamine / addicting",
+            "weight": 10,
+            "score": 0,
+            "done": 0,
+            "verify": 0,
+            "open": 1
+          },
+          {
+            "id": "visualization",
+            "label": "Code Visualization",
+            "weight": 14,
+            "score": 49.1,
+            "done": 1,
+            "verify": 1,
+            "open": 1
+          },
+          {
+            "id": "tutoring",
+            "label": "Code Tutoring",
+            "weight": 16,
+            "score": 36.2,
+            "done": 1,
+            "verify": 3,
+            "open": 3
+          },
+          {
+            "id": "optimizations",
+            "label": "Optimizations",
+            "weight": 10,
+            "score": 44.4,
+            "done": 4,
+            "verify": 0,
+            "open": 2
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "weight": 8,
+            "score": 0,
+            "done": 0,
+            "verify": 0,
+            "open": 4
+          },
+          {
+            "id": "stability",
+            "label": "Stability",
+            "weight": 10,
+            "score": 33.3,
+            "done": 1,
+            "verify": 2,
+            "open": 4
+          },
+          {
+            "id": "security",
+            "label": "Security",
+            "weight": 6,
+            "score": 0,
+            "done": 0,
+            "verify": 0,
+            "open": 2
+          }
+        ],
+        "criticalPath": [
+          {
+            "id": "PHONE-02",
+            "title": "Ground-up 320/360 layout",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "PHONE-02C",
+            "title": "Phone method split",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-02",
+            "title": "780 px Method explorer and release evidence",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02C"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "CLS-01",
+            "title": "Stable Playground and Learn first paint",
+            "status": "queued",
+            "weight": 4,
+            "category": "speed",
+            "release": true,
+            "ready": false,
+            "blockedBy": [
+              "EDITOR-02"
+            ],
+            "impact": 32
+          },
+          {
+            "id": "PHONE-01",
+            "title": "Honest tabs and compact collapsibles",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-01",
+            "title": "One method-preview owner",
+            "status": "queued",
+            "weight": 4,
+            "category": "visualization",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 56
+          },
+          {
+            "id": "CONTENT-01",
+            "title": "Complete method descriptions, no generic fallback",
+            "status": "queued",
+            "weight": 3,
+            "category": "tutoring",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          },
+          {
+            "id": "PHONE-03",
+            "title": "Safe areas and soft keyboard",
+            "status": "queued",
+            "weight": 3,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          }
+        ]
+      }
+    },
+    {
+      "fingerprint": "f6d64e2cd933909abaf2279bd3918f99e26ff6572404f7c56b18d2ba4c77a36e",
+      "at": "2026-12-11T07:54:06.859Z",
+      "report": {
+        "schema": "codefield.delivery-pulse.v1",
+        "pulse": 47.1,
+        "scoreLeft": 52.9,
+        "proofDebt": 29,
+        "counts": {
+          "total": 44,
+          "done": 13,
+          "verify": 9,
+          "open": 22,
+          "proofDebtCards": 9
+        },
+        "categories": [
+          {
+            "id": "layout",
+            "label": "Layout and UI",
+            "weight": 16,
+            "score": 19.4,
+            "done": 2,
+            "verify": 1,
+            "open": 8
+          },
+          {
+            "id": "fun",
+            "label": "Fun",
+            "weight": 10,
+            "score": 50,
+            "done": 1,
+            "verify": 0,
+            "open": 2
+          },
+          {
+            "id": "dopamine",
+            "label": "Dopamine / addicting",
+            "weight": 10,
+            "score": 100,
+            "done": 1,
+            "verify": 0,
+            "open": 0
+          },
+          {
+            "id": "visualization",
+            "label": "Code Visualization",
+            "weight": 14,
+            "score": 49.1,
+            "done": 1,
+            "verify": 1,
+            "open": 1
+          },
+          {
+            "id": "tutoring",
+            "label": "Code Tutoring",
+            "weight": 16,
+            "score": 50.5,
+            "done": 2,
+            "verify": 3,
+            "open": 2
+          },
+          {
+            "id": "optimizations",
+            "label": "Optimizations",
+            "weight": 10,
+            "score": 66.7,
+            "done": 5,
+            "verify": 0,
+            "open": 1
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "weight": 8,
+            "score": 20,
+            "done": 0,
+            "verify": 1,
+            "open": 3
+          },
+          {
+            "id": "stability",
+            "label": "Stability",
+            "weight": 10,
+            "score": 33.3,
+            "done": 1,
+            "verify": 2,
+            "open": 4
+          },
+          {
+            "id": "security",
+            "label": "Security",
+            "weight": 6,
+            "score": 40,
+            "done": 0,
+            "verify": 1,
+            "open": 1
+          }
+        ],
+        "criticalPath": [
+          {
+            "id": "PHONE-02",
+            "title": "Ground-up 320/360 layout",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "PHONE-02C",
+            "title": "Phone method split",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-02",
+            "title": "780 px Method explorer and release evidence",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02C"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "CLS-01",
+            "title": "Stable Playground and Learn first paint",
+            "status": "verify",
+            "weight": 4,
+            "category": "speed",
+            "release": true,
+            "ready": false,
+            "blockedBy": [
+              "EDITOR-02"
+            ],
+            "impact": 12.8
+          },
+          {
+            "id": "PHONE-01",
+            "title": "Honest tabs and compact collapsibles",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-01",
+            "title": "One method-preview owner",
+            "status": "queued",
+            "weight": 4,
+            "category": "visualization",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 56
+          },
+          {
+            "id": "PHONE-03",
+            "title": "Safe areas and soft keyboard",
+            "status": "queued",
+            "weight": 3,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          },
+          {
+            "id": "PHONE-04",
+            "title": "Touch-target final sweep",
+            "status": "queued",
+            "weight": 3,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          }
+        ]
+      }
+    },
+    {
+      "fingerprint": "ba5e139a7bef6d8003c48e11782237e80bfa4def986a6c03bbb9e4ccfe18952c",
+      "at": "2026-12-11T08:22:58.700Z",
+      "report": {
+        "schema": "codefield.delivery-pulse.v1",
+        "pulse": 44.2,
+        "scoreLeft": 55.8,
+        "proofDebt": 34,
+        "counts": {
+          "total": 44,
+          "done": 11,
+          "verify": 11,
+          "open": 22,
+          "proofDebtCards": 11
+        },
+        "categories": [
+          {
+            "id": "layout",
+            "label": "Layout and UI",
+            "weight": 16,
+            "score": 19.4,
+            "done": 2,
+            "verify": 1,
+            "open": 8
+          },
+          {
+            "id": "fun",
+            "label": "Fun",
+            "weight": 10,
+            "score": 30,
+            "done": 0,
+            "verify": 1,
+            "open": 2
+          },
+          {
+            "id": "dopamine",
+            "label": "Dopamine / addicting",
+            "weight": 10,
+            "score": 100,
+            "done": 1,
+            "verify": 0,
+            "open": 0
+          },
+          {
+            "id": "visualization",
+            "label": "Code Visualization",
+            "weight": 14,
+            "score": 49.1,
+            "done": 1,
+            "verify": 1,
+            "open": 1
+          },
+          {
+            "id": "tutoring",
+            "label": "Code Tutoring",
+            "weight": 16,
+            "score": 50.5,
+            "done": 2,
+            "verify": 3,
+            "open": 2
+          },
+          {
+            "id": "optimizations",
+            "label": "Optimizations",
+            "weight": 10,
+            "score": 57.8,
+            "done": 4,
+            "verify": 1,
+            "open": 1
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "weight": 8,
+            "score": 20,
+            "done": 0,
+            "verify": 1,
+            "open": 3
+          },
+          {
+            "id": "stability",
+            "label": "Stability",
+            "weight": 10,
+            "score": 33.3,
+            "done": 1,
+            "verify": 2,
+            "open": 4
+          },
+          {
+            "id": "security",
+            "label": "Security",
+            "weight": 6,
+            "score": 40,
+            "done": 0,
+            "verify": 1,
+            "open": 1
+          }
+        ],
+        "criticalPath": [
+          {
+            "id": "PHONE-02",
+            "title": "Ground-up 320/360 layout",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "PHONE-02C",
+            "title": "Phone method split",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-02",
+            "title": "780 px Method explorer and release evidence",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02C"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "CLS-01",
+            "title": "Stable Playground and Learn first paint",
+            "status": "verify",
+            "weight": 4,
+            "category": "speed",
+            "release": true,
+            "ready": false,
+            "blockedBy": [
+              "EDITOR-02"
+            ],
+            "impact": 12.8
+          },
+          {
+            "id": "PHONE-01",
+            "title": "Honest tabs and compact collapsibles",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-01",
+            "title": "One method-preview owner",
+            "status": "queued",
+            "weight": 4,
+            "category": "visualization",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 56
+          },
+          {
+            "id": "PHONE-03",
+            "title": "Safe areas and soft keyboard",
+            "status": "queued",
+            "weight": 3,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          },
+          {
+            "id": "PHONE-04",
+            "title": "Touch-target final sweep",
+            "status": "queued",
+            "weight": 3,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          }
+        ]
+      }
+    },
+    {
+      "fingerprint": "a56dc762100943e29be765313d21b74c23c6a55d2088c64c37565e0ac124ccc4",
+      "at": "2026-12-11T08:57:35.822Z",
+      "report": {
+        "schema": "codefield.delivery-pulse.v1",
+        "pulse": 55.5,
+        "scoreLeft": 44.5,
+        "proofDebt": 26,
+        "counts": {
+          "total": 44,
+          "done": 18,
+          "verify": 8,
+          "open": 18,
+          "proofDebtCards": 8
+        },
+        "categories": [
+          {
+            "id": "layout",
+            "label": "Layout and UI",
+            "weight": 16,
+            "score": 19.4,
+            "done": 2,
+            "verify": 1,
+            "open": 8
+          },
+          {
+            "id": "fun",
+            "label": "Fun",
+            "weight": 10,
+            "score": 100,
+            "done": 3,
+            "verify": 0,
+            "open": 0
+          },
+          {
+            "id": "dopamine",
+            "label": "Dopamine / addicting",
+            "weight": 10,
+            "score": 100,
+            "done": 1,
+            "verify": 0,
+            "open": 0
+          },
+          {
+            "id": "visualization",
+            "label": "Code Visualization",
+            "weight": 14,
+            "score": 49.1,
+            "done": 1,
+            "verify": 1,
+            "open": 1
+          },
+          {
+            "id": "tutoring",
+            "label": "Code Tutoring",
+            "weight": 16,
+            "score": 50.5,
+            "done": 2,
+            "verify": 3,
+            "open": 2
+          },
+          {
+            "id": "optimizations",
+            "label": "Optimizations",
+            "weight": 10,
+            "score": 66.7,
+            "done": 5,
+            "verify": 0,
+            "open": 1
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "weight": 8,
+            "score": 36.7,
+            "done": 1,
+            "verify": 1,
+            "open": 2
+          },
+          {
+            "id": "stability",
+            "label": "Stability",
+            "weight": 10,
+            "score": 54.7,
+            "done": 3,
+            "verify": 1,
+            "open": 3
+          },
+          {
+            "id": "security",
+            "label": "Security",
+            "weight": 6,
+            "score": 40,
+            "done": 0,
+            "verify": 1,
+            "open": 1
+          }
+        ],
+        "criticalPath": [
+          {
+            "id": "PHONE-02",
+            "title": "Ground-up 320/360 layout",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "PHONE-02C",
+            "title": "Phone method split",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-02",
+            "title": "780 px Method explorer and release evidence",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02C"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "CLS-01",
+            "title": "Stable Playground and Learn first paint",
+            "status": "verify",
+            "weight": 4,
+            "category": "speed",
+            "release": true,
+            "ready": false,
+            "blockedBy": [
+              "EDITOR-02"
+            ],
+            "impact": 12.8
+          },
+          {
+            "id": "PHONE-01",
+            "title": "Honest tabs and compact collapsibles",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-01",
+            "title": "One method-preview owner",
+            "status": "queued",
+            "weight": 4,
+            "category": "visualization",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 56
+          },
+          {
+            "id": "PHONE-03",
+            "title": "Safe areas and soft keyboard",
+            "status": "queued",
+            "weight": 3,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          },
+          {
+            "id": "PHONE-04",
+            "title": "Touch-target final sweep",
+            "status": "queued",
+            "weight": 3,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          }
+        ]
+      }
+    },
+    {
+      "fingerprint": "9218178bedd0136837e227c3ee5a33befe22a8da4d2e3fac329b6145ec7f20d3",
+      "at": "2026-12-11T09:08:01.026Z",
+      "report": {
+        "schema": "codefield.delivery-pulse.v1",
+        "pulse": 53.5,
+        "scoreLeft": 46.5,
+        "proofDebt": 29,
+        "counts": {
+          "total": 44,
+          "done": 16,
+          "verify": 10,
+          "open": 18,
+          "proofDebtCards": 10
+        },
+        "categories": [
+          {
+            "id": "layout",
+            "label": "Layout and UI",
+            "weight": 16,
+            "score": 19.4,
+            "done": 2,
+            "verify": 1,
+            "open": 8
+          },
+          {
+            "id": "fun",
+            "label": "Fun",
+            "weight": 10,
+            "score": 80,
+            "done": 1,
+            "verify": 2,
+            "open": 0
+          },
+          {
+            "id": "dopamine",
+            "label": "Dopamine / addicting",
+            "weight": 10,
+            "score": 100,
+            "done": 1,
+            "verify": 0,
+            "open": 0
+          },
+          {
+            "id": "visualization",
+            "label": "Code Visualization",
+            "weight": 14,
+            "score": 49.1,
+            "done": 1,
+            "verify": 1,
+            "open": 1
+          },
+          {
+            "id": "tutoring",
+            "label": "Code Tutoring",
+            "weight": 16,
+            "score": 50.5,
+            "done": 2,
+            "verify": 3,
+            "open": 2
+          },
+          {
+            "id": "optimizations",
+            "label": "Optimizations",
+            "weight": 10,
+            "score": 66.7,
+            "done": 5,
+            "verify": 0,
+            "open": 1
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "weight": 8,
+            "score": 36.7,
+            "done": 1,
+            "verify": 1,
+            "open": 2
+          },
+          {
+            "id": "stability",
+            "label": "Stability",
+            "weight": 10,
+            "score": 54.7,
+            "done": 3,
+            "verify": 1,
+            "open": 3
+          },
+          {
+            "id": "security",
+            "label": "Security",
+            "weight": 6,
+            "score": 40,
+            "done": 0,
+            "verify": 1,
+            "open": 1
+          }
+        ],
+        "criticalPath": [
+          {
+            "id": "PHONE-02",
+            "title": "Ground-up 320/360 layout",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "PHONE-02C",
+            "title": "Phone method split",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-02",
+            "title": "780 px Method explorer and release evidence",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": false,
+            "blockedBy": [
+              "PHONE-02C"
+            ],
+            "impact": 64
+          },
+          {
+            "id": "CLS-01",
+            "title": "Stable Playground and Learn first paint",
+            "status": "verify",
+            "weight": 4,
+            "category": "speed",
+            "release": true,
+            "ready": false,
+            "blockedBy": [
+              "EDITOR-02"
+            ],
+            "impact": 12.8
+          },
+          {
+            "id": "PHONE-01",
+            "title": "Honest tabs and compact collapsibles",
+            "status": "queued",
+            "weight": 4,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 64
+          },
+          {
+            "id": "EDITOR-01",
+            "title": "One method-preview owner",
+            "status": "queued",
+            "weight": 4,
+            "category": "visualization",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 56
+          },
+          {
+            "id": "PHONE-03",
+            "title": "Safe areas and soft keyboard",
+            "status": "queued",
+            "weight": 3,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          },
+          {
+            "id": "PHONE-04",
+            "title": "Touch-target final sweep",
+            "status": "queued",
+            "weight": 3,
+            "category": "layout",
+            "release": false,
+            "ready": true,
+            "blockedBy": [],
+            "impact": 48
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -10,22 +10,80 @@ import {createTraceView} from '../src/trace-view.js';
 // This panel never evaluates the learner's code. Trace data is supplied by its host.
 export function mountInsights(host,language,getEditor,getObservation){
   const root=document.createElement('section');root.className='insights-panel';root.setAttribute('aria-label','Code insights');
-  root.innerHTML='<div class="insights-heading"><strong>Code insights</strong><span class="insights-health" data-tone="good">—</span><span class="insights-position"></span></div><div class="insights-tabs" role="tablist" aria-label="Insight views"></div><div class="insights-body" role="tabpanel"></div>';
+  root.innerHTML='<div class="insights-heading"><strong>Code insights</strong><span class="insights-health" data-tone="good">—</span><span class="insights-position"></span></div><div class="insights-tabbar"><button type="button" class="insights-tab-scroll insights-tab-prev" aria-label="Previous insight views" hidden>‹</button><div class="insights-tabs" role="tablist" aria-label="Insight views"></div><button type="button" class="insights-tab-scroll insights-tab-next" aria-label="More insight views" hidden>›</button></div><div class="insights-body" role="tabpanel"></div>';
   const pad = host.querySelector('.editor-preview-layout') || host.querySelector('.code-editor');
   if (pad) pad.after(root);
   else host.append(root);
-  const tabs=root.querySelector('.insights-tabs'),body=root.querySelector('.insights-body');
-  const names=['Overview','Signals','Execution','Code structure','Dissect','Chains','Trace','Skills','Edit','Appearance'];let active='Overview',steps=[],index=0,onStep=null,marker=0,timer,renderRevision=0,traceView=null,disposeView=()=>{};
+  const tabs=root.querySelector('.insights-tabs'),body=root.querySelector('.insights-body'),tabPrev=root.querySelector('.insights-tab-prev'),tabNext=root.querySelector('.insights-tab-next');
+  const names=['X-Ray','Overview','Terminal','Signals','Execution','Code structure','Dissect','Chains','Trace','Skills','Edit','Appearance'];
+  let active='X-Ray',steps=[],index=0,onStep=null,marker=0,timer,renderRevision=0,traceView=null,disposeView=()=>{},pinnedFlow=null,focusFlow=null;
+  const terminalHost=document.createElement('div');terminalHost.className='insights-terminal';terminalHost.hidden=true;
+  let terminalApi=null,terminalLoading=false,terminalFailed=false,focusTerminal=false,refocusTab=false;
+  const slug=name=>name.toLowerCase().replace(/\s+/g,'-');
+  const lineKinds=[
+    ['comment',/^(?:\/\/|#|\/\*|\*|--)/],
+    ['function',/\b(?:def|function|fn|class|struct|impl|module|interface)\b/],
+    ['branch',/\b(?:if|elif|else|unless|match|case|when|switch|try|catch|rescue)\b/],
+    ['loop',/\b(?:for|while|loop|each|map|filter|reduce|times)\b/],
+    ['return',/\b(?:return|yield|break|next|continue)\b/],
+    ['output',/^\s*(?:puts|print|console\.|printf|println|echo|p\s)/],
+    ['assign',/(?<![=!<>])=(?!=|>)/],
+    ['call',/\.[A-Za-z_]\w*/]
+  ];
+  const kindMarks={assign:'←',branch:'?',loop:'↻',function:'ƒ',return:'↩',output:'▸',comment:'#',call:'·',plain:'·'};
+  const classify=text=>{const line=text.trim();if(!line)return 'gap';const found=lineKinds.find(([,pattern])=>pattern.test(line));return found?found[0]:'plain';};
+  body.id='insights-view';
   const expand=document.createElement('button');
-  expand.type='button';expand.className='insights-expand';expand.textContent='Expand';expand.setAttribute('aria-expanded','false');
-  expand.onclick=()=>{const open=root.classList.toggle('insights-expanded');expand.textContent=open?'Compact':'Expand';expand.setAttribute('aria-expanded',String(open));};
+  expand.type='button';expand.className='insights-expand';expand.textContent='Expand';expand.setAttribute('aria-expanded','false');expand.setAttribute('aria-label','Expand Code insights');
+  const syncExpandedSize=()=>{
+    const area=root.closest('.editor-area'),open=root.classList.contains('insights-expanded'),wasExpanded=area?.classList.contains('is-insights-expanded');
+    area?.classList.toggle('is-insights-expanded',open);
+    area?.style.removeProperty('grid-template-rows');root.style.removeProperty('height');
+    if(!open){
+      /* Chrome keeps the old used grid sizes after an inline/class removal.
+         A synchronous no-paint flush makes the compact layout take effect. */
+      if(area&&wasExpanded){area.style.setProperty('grid-template-rows','none','important');void area.offsetHeight;area.style.removeProperty('grid-template-rows');}
+      return;
+    }
+    /* Playground wide screens use inline rows; narrow screens use the fixed
+       sheet class. Other pages keep the height fallback. */
+    if(area&&document.body.classList.contains('playground-page')){
+      if(matchMedia('(min-width:1200px)').matches)area.style.setProperty('grid-template-rows','42px clamp(280px, 32dvh, 360px) minmax(440px, 56dvh) 0px','important');
+      return;
+    }
+    if(matchMedia('(min-width:1200px)').matches&&area)area.style.setProperty('grid-template-rows','42px clamp(280px, 32dvh, 360px) minmax(440px, 56dvh) 0px','important');
+    else root.style.setProperty('height','min(70dvh, 720px)','important');
+  };
+  window.addEventListener('resize',syncExpandedSize);
+  expand.onclick=()=>{
+    const open=root.classList.toggle('insights-expanded');
+    syncExpandedSize();
+    expand.textContent=open?'Compact':'Expand';expand.setAttribute('aria-expanded',String(open));expand.setAttribute('aria-label',(open?'Compact':'Expand')+' Code insights');
+    if(open)requestAnimationFrame(()=>root.scrollIntoView({block:'nearest'}));
+  };
   root.querySelector('.insights-heading').append(expand);
   const historyPreference={};
   const replay={};
   const themes=themeEditor(host);
   const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
   function button(text,action){const node=make('button',text);node.type='button';node.onclick=action;return node;}
-  function tabbar(){tabs.replaceChildren();for(const name of names){const b=button(name,()=>{active=name;render();});b.setAttribute('role','tab');b.setAttribute('aria-selected',String(name===active));tabs.append(b);}}
+  function syncTabScroll(){
+    const max=Math.max(0,tabs.scrollWidth-tabs.clientWidth),overflow=max>4;
+    tabPrev.hidden=tabNext.hidden=!overflow;
+    if(!overflow)return;
+    tabPrev.disabled=tabs.scrollLeft<=1;
+    tabNext.disabled=tabs.scrollLeft>=max-1;
+  }
+  function selectTab(name){if(name!=='Terminal')focusTerminal=false;active=name;refocusTab=true;render();}
+  function tabbar(){tabs.replaceChildren();for(const name of names){const b=button(name,()=>selectTab(name));b.id='insights-tab-'+slug(name);b.setAttribute('role','tab');b.setAttribute('aria-controls','insights-view');b.setAttribute('aria-selected',String(name===active));b.tabIndex=name===active?0:-1;b.title=name+' view';tabs.append(b);if(name===active&&tabs.dataset.ready==='1')requestAnimationFrame(()=>{tabs.scrollTo({left:Math.max(0,b.offsetLeft-(tabs.clientWidth-b.offsetWidth)/2),behavior:'smooth'});syncTabScroll();});}tabs.dataset.ready='1';
+    if(refocusTab){refocusTab=false;document.getElementById('insights-tab-'+slug(active))?.focus({preventScroll:true});}
+    requestAnimationFrame(syncTabScroll);
+  }
+  tabs.addEventListener('scroll',syncTabScroll,{passive:true});
+  window.addEventListener('resize',syncTabScroll);
+  tabPrev.addEventListener('click',()=>tabs.scrollBy({left:-Math.max(150,tabs.clientWidth*.7),behavior:'smooth'}));
+  tabNext.addEventListener('click',()=>tabs.scrollBy({left:Math.max(150,tabs.clientWidth*.7),behavior:'smooth'}));
+  tabs.addEventListener('keydown',event=>{const buttons=[...tabs.querySelectorAll('[role=tab]')],at=buttons.indexOf(document.activeElement);if(at<0)return;let next=-1;if(event.key==='ArrowRight')next=(at+1)%buttons.length;else if(event.key==='ArrowLeft')next=(at-1+buttons.length)%buttons.length;else if(event.key==='Home')next=0;else if(event.key==='End')next=buttons.length-1;if(next<0)return;event.preventDefault();buttons[next].click();});
   function render(){
     disposeView();disposeView=()=>{};
     const revision=++renderRevision;tabbar();body.replaceChildren();const editor=getEditor();if(!editor)return;const source=editor.getValue();
@@ -36,7 +94,14 @@ export function mountInsights(host,language,getEditor,getObservation){
     const caret=editor.getCaret();
     const before=source.slice(0,caret);
     root.querySelector('.insights-position').textContent='Ln '+before.split('\n').length+' · Col '+(caret-before.lastIndexOf('\n'));
-    body.dataset.view=active.toLowerCase();
+    body.dataset.view=slug(active);
+    body.classList.toggle('is-xray-view',active==='X-Ray');
+    body.setAttribute('aria-labelledby','insights-tab-'+slug(active));
+    root.classList.toggle('is-shell-view',active==='Terminal');
+    root.classList.toggle('is-visual-view',active==='X-Ray');
+    document.getElementById('cf-term-launch')?.setAttribute('aria-expanded',String(active==='Terminal'));
+    if(active==='Terminal'){renderTerminal();return;}
+    if(active==='X-Ray'){renderXRay(source,inferred,overview);return;}
     if(active==='Execution'){
       if(language==='python')import('./python-replay.js').then(({pythonReplay})=>{if(active==='Execution' && revision===renderRevision)pythonReplay(body,editor,replay);});
       else import('./execution-explorer.js').then(({executionExplorer})=>{if(active==='Execution' && revision===renderRevision){const cleanup=executionExplorer(body,editor,replay,language);if(typeof cleanup==='function')disposeView=cleanup;}});
@@ -89,12 +154,200 @@ export function mountInsights(host,language,getEditor,getObservation){
 
     }
   }
+  function renderTerminal(){
+    body.append(terminalHost);terminalHost.hidden=false;
+    if(terminalApi){
+      if(focusTerminal){focusTerminal=false;requestAnimationFrame(()=>{if(active==='Terminal'&&terminalHost.isConnected)terminalApi.focus();});}
+      return;
+    }
+    if(terminalFailed){terminalHost.replaceChildren(make('p','The shell did not start. Reload the page and try again.','insights-note'));return;}
+    if(terminalLoading){terminalHost.textContent='Starting the shell…';return;}
+    terminalLoading=true;terminalHost.textContent='Starting the shell…';
+    import('./code-terminal.js').then(({mountTerminal})=>{
+      terminalLoading=false;terminalHost.replaceChildren();
+      terminalApi=mountTerminal({host:terminalHost});
+      if(focusTerminal&&active==='Terminal'&&terminalHost.isConnected){focusTerminal=false;terminalApi.focus();}
+    }).catch(()=>{
+      terminalLoading=false;terminalFailed=true;terminalHost.replaceChildren();
+      terminalHost.append(make('p','The shell did not start. Reload the page and try again.','insights-note'));
+    });
+  }
+
+  function openTerminalView(){
+    root.scrollIntoView({block:'nearest'});
+    focusTerminal=true;
+    if(active==='Terminal'&&terminalApi){terminalApi.focus();focusTerminal=false;return;}
+    active='Terminal';render();
+    requestAnimationFrame(()=>root.scrollIntoView({block:'nearest'}));
+  }
+
+  function escapeFlow(text){return String(text).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+  function lineStartAt(text,line){return text.split('\n').slice(0,Math.max(0,line-1)).reduce((sum,row)=>sum+row.length+1,0);}
+  function wordAt(text,caret){
+    const left=(text.slice(0,caret).match(/[A-Za-z_$][\w$]*$/)||[''])[0];
+    const right=(text.slice(caret).match(/^[\w$]*/)||[''])[0];
+    return left+right;
+  }
+  function linePercent(line,total){return total<=1?50:3+((line-1)/(total-1))*94;}
+  function parameterNames(source){
+    const names=[];
+    const add=text=>{for(const raw of String(text).split(',')){const name=(raw.trim().replace(/^\.\.\./,'').match(/^[A-Za-z_$][\w$]*/)||[])[0];if(name)names.push(name)}};
+    for(const match of source.matchAll(/(?:\(([^()]*)\)|([A-Za-z_$][\w$]*))\s*=>/g))add(match[1]??match[2]??'');
+    for(const match of source.matchAll(/\b(?:function|def|fn)\s+[A-Za-z_]\w*\s*\(([^)]*)\)/g))add(match[1]);
+    for(const match of source.matchAll(/\|([^|\n]+)\|/g))add(match[1]);
+    return [...new Set(names)];
+  }
+  function buildFlow(source,inferred){
+    const lines=source.split('\n'),vars=[],seen=new Set();
+    const masked=source.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1|\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*/g,match=>match.replace(/[^\n]/g,' '));
+    const known=new Set(inferred.map(([name])=>name));
+    const candidates=[...inferred,...parameterNames(masked).filter(name=>!known.has(name)).map(name=>[name,'param'])];
+    for(const [name,type] of candidates){
+      if(seen.has(name)||vars.length>=7)continue;seen.add(name);
+      const pattern=new RegExp('(^|[^A-Za-z0-9_$])'+escapeFlow(name)+'(?![A-Za-z0-9_$])','g');
+      const hits=[],counts=new Map();
+      for(const match of masked.matchAll(pattern)){
+        const position=match.index+(match[1]?match[1].length:0),line=source.slice(0,position).split('\n').length;
+        hits.push({position,line});counts.set(line,(counts.get(line)||0)+1);
+      }
+      if(!hits.length)continue;
+      const byLine=[...counts.keys()].sort((a,b)=>a-b);
+      const definition=new RegExp('(?:^|[^A-Za-z0-9_$])(?:const|let|var|local|val|auto|def|fn)?\\s*'+escapeFlow(name)+'\\s*(?::[^=\\n]+)?=(?!=|>)');
+      const defLine=byLine.find(line=>definition.test(lines[line-1]))||byLine[0];
+      vars.push({name,type,color:['#9fe8cd','#c9b6ff','#f3bc76','#e98fba','#78acf7','#69cbb7','#ff9dae'][vars.length%7],hits,counts,byLine,defLine,param:type==='param',unused:hits.length===1&&defLine===byLine[0]});
+    }
+    return {lines,vars};
+  }
+  function describeFlow(lines,kinds,vars,methods){
+    const parts=[],named=new Set(vars.map(value=>value.name)),known=methods.filter(name=>!named.has(name));
+    if(kinds.has('function'))parts.push('builds a function');
+    if(kinds.has('loop'))parts.push('walks through values');
+    if(kinds.has('branch'))parts.push('chooses a path');
+    if(known.length)parts.push('uses '+known.slice(0,2).join(' and '));
+    if(kinds.has('output'))parts.push('prints a result');
+    if(kinds.has('return'))parts.push('returns a result');
+    if(!parts.length)parts.push(`works through ${lines.length} ${lines.length===1?'line':'lines'}`);
+    return 'This code '+parts.slice(0,3).join(', then ')+'.';
+  }
+  function nextMove(source,lines,kinds,flow){
+    const unused=flow.vars.find(value=>value.unused);
+    if(unused)return {line:unused.defLine,text:unused.param?`${unused.name} is a parameter that is never used. Remove it or use it.`:`${unused.name} is set but never used. Remove it or use it.`};
+    const seen=new Map();
+    for(let i=0;i<lines.length;i++){
+      const key=lines[i].trim();
+      if(key.length<16||/^[{}()\[\],;]+$/.test(key)||/^(end|else|try|finally|do)$/.test(key))continue;
+      if(seen.has(key))return {line:i+1,text:`Lines ${seen.get(key)} and ${i+1} repeat. Use a loop or a helper.`};
+      seen.set(key,i+1);
+    }
+    const deep=lines.findIndex(line=>line.trim()&&line.match(/^\s*/)[0].replace(/\t/g,'  ').length>=6);
+    if(deep>=0)return {line:deep+1,text:`Line ${deep+1} is nested deep. Pull one step out.`};
+    const long=lines.findIndex(line=>line.length>96);
+    if(long>=0)return {line:long+1,text:`Line ${long+1} is long. Split it into smaller steps.`};
+    if(lines.length>4&&!kinds.has('return')&&!kinds.has('output')&&!kinds.has('branch'))return {line:lines.length,text:'No return yet. Name the result so the next step can use it.'};
+    return null;
+  }
+  function renderXRay(source,inferred,overview){
+    const editor=getEditor();if(!editor)return;
+    const lines=source.split('\n'),kinds=lines.map(classify),flow=buildFlow(source,inferred),analysis=codeInsights(source);
+    const caret=editor.getCaret(),caretLine=source.slice(0,caret).split('\n').length;
+    const cursorName=flow.vars.find(value=>value.name===wordAt(source,caret))?.name||null;
+    const auto=flow.vars.slice().sort((a,b)=>b.byLine.length-a.byLine.length||b.hits.length-a.hits.length)[0]?.name||null;
+    const selected=pinnedFlow&&flow.vars.some(value=>value.name===pinnedFlow)?pinnedFlow:(cursorName||auto);
+    const active=flow.vars.find(value=>value.name===selected)||null;
+    const status=pinnedFlow&&active?'locked on '+active.name:cursorName&&active?'following '+active.name:active?'showing '+active.name:'place the cursor on a name';
+    const links=flow.vars.reduce((sum,value)=>sum+Math.max(0,value.byLine.length-1),0);
+    const jumpTo=(line,name)=>{
+      const start=lineStartAt(source,line);
+      const wanted=name?flow.vars.find(value=>value.name===name):null;
+      const hit=wanted?.hits.find(item=>item.line===line) || flow.vars.flatMap(value=>value.hits).filter(item=>item.line===line).sort((a,b)=>a.position-b.position)[0];
+      const at=hit?hit.position:start;
+      pinnedFlow=null;editor.selectRange(at,at);editor.focus?.();render();
+    };
+    const wrap=make('div',undefined,'xray');
+    const head=make('div',undefined,'xray-head'),copy=make('div',undefined,'xray-copy');
+    const kicker=make('span',undefined,'xray-kicker');kicker.title='Updates as you type. Static map, not an execution trace.';kicker.append(make('i'),make('span','LIVE X-RAY'));
+    copy.append(kicker,make('p',describeFlow(lines,new Set(kinds),flow.vars,analysis.methods),'xray-story'));
+    const badge=make('div',undefined,'xray-badge');badge.append(make('strong',String(links)),make('span',links===1?'link':'links'));
+    head.append(copy,badge);wrap.append(head);
+    const facts=make('div',undefined,'xray-facts');
+    for(const [value,label] of [[overview.lines,'line'], [flow.vars.length,'value'], [kinds.filter(kind=>kind==='loop').length,'loop'], [kinds.filter(kind=>kind==='branch').length,'branch']]){
+      const fact=make('span',undefined,'xray-fact');fact.append(make('b',String(value)),label==='branch'?(value===1?'branch':'branches'):label+(value===1?'':'s'));facts.append(fact);
+    }
+    wrap.append(facts);
+    if(flow.vars.length){
+      const lanes=make('div',undefined,'xray-lanes');lanes.setAttribute('aria-label','Value paths. Each row is one value and each dot is a line where it appears.');
+      const laneHead=make('div',undefined,'xray-lanes-head');const follow=make('span',status,'xray-follow');follow.setAttribute('aria-live','polite');laneHead.append(make('span','VALUE PATHS'),follow);
+      lanes.append(laneHead);
+      for(const value of flow.vars.slice(0,6)){
+        const lane=make('div',undefined,'xray-lane'+(value===active?' is-active':''));lane.style.setProperty('--flow',value.color);lane.title=`${value.hits.length} mentions across ${value.byLine.length} ${value.byLine.length===1?'line':'lines'}`;
+        const label=make('button',undefined,'xray-lane-label');label.type='button';label.setAttribute('aria-pressed',String(value===active));label.title='Follow '+value.name;
+        label.append(make('i',undefined,'xray-lane-dot'),make('span',value.name),make('small',value.type));
+        label.onclick=()=>{pinnedFlow=pinnedFlow===value.name?null:value.name;focusFlow=value.name;render();};
+        const track=make('div',undefined,'xray-track'),rail=make('i',undefined,'xray-rail');
+        const first=linePercent(value.byLine[0],lines.length),last=linePercent(value.byLine.at(-1),lines.length);
+        rail.style.left=first+'%';rail.style.right=(100-last)+'%';if(first===last)rail.hidden=true;
+        track.append(rail);
+        for(const [line,count] of value.counts){
+          const dot=make('button',undefined,'xray-dot'+(line===value.defLine?' is-def':' is-use'));dot.type='button';dot.style.left=linePercent(line,lines.length)+'%';dot.title='Line '+line+(count>1?' · '+count+' mentions':'');dot.setAttribute('aria-label','Jump to line '+line+' for '+value.name);
+          dot.onclick=()=>jumpTo(line,value.name);
+          track.append(dot);
+        }
+        lane.append(label,track,make('span',String(value.byLine.length),'xray-lane-count'));lanes.append(lane);
+      }
+      if(flow.vars.length>6)laneHead.append(make('span','+'+(flow.vars.length-6),'xray-more'));
+      wrap.append(lanes);
+    } else {
+      const empty=make('div',undefined,'xray-empty');empty.append(make('strong','No named values yet.'),make('p','Add a value such as count = 0 to start a path.'));wrap.append(empty);
+    }
+    if(active){
+      const stops=[...new Map(active.hits.map(hit=>[hit.line,hit])).values()];
+      const trail=make('div',undefined,'xray-trail');
+      const trailHead=make('div',undefined,'xray-trail-head');trailHead.append(make('span','TRAIL · '+active.name),make('span',stops.length+(stops.length===1?' stop':' stops'),'xray-trail-count'));trail.append(trailHead);
+      for(const hit of stops.slice(0,8)){
+        const kind=kinds[hit.line-1],text=(lines[hit.line-1]||'').trim();
+        const label=hit.line===active.defLine?'starts':kind==='return'?'returns':kind==='assign'?'updates':kind==='loop'?'loops':kind==='branch'?'checks':'uses';
+        const row=make('button',undefined,'xray-trail-row');row.type='button';row.setAttribute('aria-label','Line '+hit.line+', '+label+': '+text);
+        row.append(make('span',String(hit.line),'xray-trail-line'),make('span',label,'xray-trail-kind'),make('code',text.slice(0,120)||' '),make('span',(active.counts.get(hit.line)||1)>1?'×'+active.counts.get(hit.line):'','xray-trail-times'));
+        row.onclick=()=>jumpTo(hit.line,active.name);trail.append(row);
+      }
+      wrap.append(trail);
+    }
+    const map=make('div',undefined,'xray-map');map.setAttribute('role','group');map.setAttribute('aria-label','Code line map. Click a line to jump.');
+    for(const [index,text] of lines.slice(0,120).entries()){
+      const kind=kinds[index];
+      if(kind==='gap'){map.append(make('div',undefined,'xray-line is-gap'));continue;}
+      const cleaned=text.trim(),row=make('button',undefined,'xray-line');row.type='button';row.dataset.kind=kind;
+      const onLine=active?active.counts.has(index+1):false;
+      if(active){row.classList.toggle('is-flow',onLine);row.classList.toggle('is-muted',!onLine);if(onLine)row.style.setProperty('--flow',active.color);}
+      if(index+1===caretLine){row.classList.add('is-cursor');row.setAttribute('aria-current','true');}
+      row.setAttribute('aria-label','Line '+(index+1)+', '+kind+': '+cleaned);
+      row.append(make('span',String(index+1),'xray-line-no'),make('span',kindMarks[kind]||'·','xray-line-role'),make('code',cleaned.slice(0,180)||' '));
+      const marks=make('span',undefined,'xray-line-marks');
+      for(const value of flow.vars){if(!value.counts.has(index+1))continue;const mark=make('i',undefined,'xray-mark');mark.style.setProperty('--flow',value.color);mark.title=value.name;marks.append(mark);if(marks.children.length>=4)break}
+      row.append(marks);
+      row.onclick=()=>jumpTo(index+1);
+      map.append(row);
+    }
+    if(lines.length>120)map.append(make('p','Showing the first 120 lines.','xray-more'));
+    wrap.append(map);
+    const move=nextMove(source,lines,new Set(kinds),flow);
+    if(move){const action=make('button',undefined,'xray-move');action.type='button';action.append(make('span','NEXT','xray-move-key'),make('span',move.text),make('span','→','xray-move-arrow'));action.onclick=()=>jumpTo(move.line);wrap.append(action);}
+    else{const clear=make('div',undefined,'xray-ok');clear.append(make('span','✓','xray-ok-mark'),make('span','Shape is clear. Follow a path to check every value.'));wrap.append(clear);}
+    body.append(wrap);
+    if(focusFlow){const target=[...wrap.querySelectorAll('.xray-lane-label')].find(node=>node.querySelector('span')?.textContent===focusFlow);focusFlow=null;if(target)target.focus({preventScroll:true});}
+  }
+
+  function ownsEvent(target){
+    const area=root.closest('.editor-area');
+    return area?target.closest('.editor-area')===area:host.contains(target);
+  }
   function schedule(event){
+    if(!ownsEvent(event.target))return;
     if(event.target.closest?.('#reset')){clearTimeout(timer);timer=setTimeout(()=>render(),60);return;}
     if(!event.target.matches('.code-input'))return;
     clearTimeout(timer);
     timer=setTimeout(()=>{
-      if(['Overview','Signals','Code structure','Dissect','Chains'].includes(active))render();
+      if(['X-Ray','Overview','Signals','Code structure','Dissect','Chains'].includes(active))render();
       else {
         const editor=getEditor();if(!editor)return;
         const before=editor.getValue().slice(0,editor.getCaret());
@@ -102,6 +355,8 @@ export function mountInsights(host,language,getEditor,getObservation){
       }
     },180);
   }
-  host.addEventListener('input',schedule);host.addEventListener('keyup',schedule);host.addEventListener('click',schedule);render();
-  return {element:root,setTrace(next,selected,handler){steps=next || [];index=selected || 0;onStep=handler || onStep;traceView=steps.length?createTraceView({steps},{selectedId:steps[index]?.id}):null;if(active==='Trace')render();},selectTraceStep(next){index=Math.max(0,Math.min(steps.length-1,Number(next)||0));if(active==='Trace')render();},destroy(){disposeView();clearTimeout(timer);host.removeEventListener('input',schedule);host.removeEventListener('keyup',schedule);host.removeEventListener('click',schedule);root.remove();}};
+  document.addEventListener('input',schedule);document.addEventListener('keyup',schedule);document.addEventListener('click',schedule);
+  if(document.body.classList.contains('playground-page'))window.__codefieldInsightsOpenTerminal=openTerminalView;
+  render();
+  return {element:root,setTrace(next,selected,handler){steps=next || [];index=selected || 0;onStep=handler || onStep;traceView=steps.length?createTraceView({steps},{selectedId:steps[index]?.id}):null;if(active==='Trace')render();},selectTraceStep(next){index=Math.max(0,Math.min(steps.length-1,Number(next)||0));if(active==='Trace')render();},destroy(){disposeView();clearTimeout(timer);document.removeEventListener('input',schedule);document.removeEventListener('keyup',schedule);document.removeEventListener('click',schedule);window.removeEventListener('resize',syncTabScroll);window.removeEventListener('resize',syncExpandedSize);if(window.__codefieldInsightsOpenTerminal===openTerminalView)delete window.__codefieldInsightsOpenTerminal;const area=root.closest('.editor-area');area?.classList.remove('is-insights-expanded');area?.style.removeProperty('grid-template-rows');root.style.removeProperty('height');root.remove();}};
 }

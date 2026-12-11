@@ -105,14 +105,25 @@ def __codefield_run(source, observe)
   previous_stdout, previous_stderr = $stdout, $stderr
   output, errors = StringIO.new, StringIO.new
   $stdout, $stderr = output, errors
+  # IRB-style underscore carries the last result into the next entry.
+  $codefield_binding.local_variable_set(:_, $codefield_last) if defined?($codefield_last)
   begin
     history = CodefieldValueHistory.new if observe
     program = -> { eval(source, $codefield_binding, '(playground)') }
     value = history ? history.run($codefield_binding, &program) : program.call
+    $codefield_last = value
+    $codefield_binding.local_variable_set(:_, value)
     history&.record('Result', value, nil)
     output_text, output_limited = __codefield_bounded(output.string)
     error_text, error_limited = __codefield_bounded(errors.string)
-    { ok: true, value: value.inspect, type: value.class.to_s, output: output_text, outputLimited: output_limited, stderr: error_text, errorLimited: error_limited,
+    # Give the Value lens real JSON for the shapes people inspect most. Plain
+    # inspect output stays the transcript's display text.
+    visual_json = begin
+      (value.is_a?(Array) || value.is_a?(Hash)) ? value.to_json : nil
+    rescue Exception
+      nil
+    end
+    { ok: true, value: value.inspect, type: value.class.to_s, visualJson: visual_json, output: output_text, outputLimited: output_limited, stderr: error_text, errorLimited: error_limited,
       methods: value.methods.map(&:to_s).sort.take(200), observations: history&.entries, observationsLimited: history&.limited }.to_json
   rescue Exception => error
     output_text, output_limited = __codefield_bounded(output.string)

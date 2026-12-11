@@ -275,15 +275,19 @@ async function benchmarkBrowser() {
     await client.page('Page.enable');
     await client.page('Runtime.enable');
     await client.page('Network.enable');
+    // A cold sample must not read the previous navigation from the service
+    // worker cache. PWA behaviour has its own checks.
+    await client.page('Network.setBypassServiceWorker', { bypass: true }).catch(() => {});
     await client.page('Performance.enable');
     await client.page('Page.addScriptToEvaluateOnNewDocument', { source: pageProbe });
     await client.page('Emulation.setDeviceMetricsOverride', {
       width: 390, height: 844, deviceScaleFactor: 2, mobile: true
     });
-    // Throwaway navigation warms the browser process, not the app cache.
-    await client.page('Page.navigate', { url: `${base}/app/index.html` });
+    // Warm the browser process without running the app or installing its
+    // service worker before the cold measurement.
+    await client.page('Page.navigate', { url: 'about:blank' });
     await client.waitFor('document.readyState === "complete"');
-    await sleep(800);
+    await sleep(300);
     const results = [];
     for (const pathname of pages) {
       const runs = [];

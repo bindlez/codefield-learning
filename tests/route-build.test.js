@@ -39,14 +39,7 @@ test('generated route HTML points at content-hashed, existing assets', async () 
       assert.equal(name.match(/\.([A-Z0-9]+)\.css$/)[1], digest(css), `${page} stylesheet hash is current`);
     }
 
-    const palettes = [...markup.matchAll(/<script\b[^>]*\bdata-source="workspace-palette\.js"[^>]*><\/script>/gi)].map(match => match[0]);
-    if (palettes.length) {
-      assert.equal(palettes.length, 1, `${page} has one command palette`);
-      const name = attribute(palettes[0], 'src').replace(/^\.\//, '');
-      assert.match(name, /^route-palette\.[A-Z0-9]+\.js$/, `${page} uses a hashed palette`);
-      const palette = await readFile(resolve(appDirectory, name));
-      assert.equal(name.match(/\.([A-Z0-9]+)\.js$/)[1], digest(palette), `${page} palette hash is current`);
-    }
+    assert.doesNotMatch(markup, /workspace-palette\.js/, `${page} does not load the palette eagerly`);
   }
-  assert.equal(routed, 25, 'every routed page was checked');
+  assert.equal(routed, 27, 'every routed page was checked');
 });

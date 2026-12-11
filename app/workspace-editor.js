@@ -7,7 +7,7 @@ import {content} from './content.js';
 import {methodGuide} from './method-guides.js';
 import {methodInfo} from './method-info.js';
 
-const genericMethodCopy = /^(?:Performs the |Tests the .*value|Returns the .* form of this |Reads .* from this |Updates this .* by |Removes .* from this )/;
+const genericMethodCopy = /^(?:Performs the .* operation on this .* value|Tests the .* value:|Returns the .* form of this .* value|Reads .* from this .* value|Updates this .* by |Removes .* from this .* value)/i;
 const usefulMethodCopy = value => typeof value === 'string' && value.length > 4 && !genericMethodCopy.test(value) ? value : '';
 import {tokenizers} from './languages.js';
 import {modelPanel} from './model-panel.js';
@@ -224,8 +224,8 @@ export function createEditor(target,options) {
     if(!result.available && binding?.known && !context?.chain?.length){const simulated=previewKnownValue(binding.value,method,language);if(simulated.available)result={...simulated,label:binding.origin+" value · preview"};}
     preview.textContent=previewText(result);
     if(doc)picker.value=doc.name;
-    const guide=completionItem?.preview || (language==='python'?pythonGuide(method):methodGuide(language,method,doc));
     const infoType=completionItem?.receiverType || (language === 'c' ? 'String' : referenceType || '');
+    const guide=completionItem?.preview || (language==='python'?pythonGuide(method,infoType):methodGuide(language,method,doc));
     const info=methodInfo(language,infoType,method,doc,referenceOwner);
     const infoDescription=usefulMethodCopy(info.description);
     let signature=completionItem?.replaceReceiver ? completionItem.insert : guide.signature || (infoDescription ? info.signature : '') || doc?.name || method;
@@ -293,7 +293,7 @@ export function createEditor(target,options) {
       if(options.completionOverlay === false)return items;
       return items.map(item=>{
         const doc=(content[language]?.docs || []).find(entry=>entry.name.split(/[.#]/).at(-1)===item.label);
-        const guide=language==='python'?pythonGuide(item.label):methodGuide(language,item.label,doc);
+        const guide=language==='python'?pythonGuide(item.label,item.receiverType || referenceType || ''):methodGuide(language,item.label,doc);
         const info=methodInfo(language,item.receiverType || (language === 'c' ? 'String' : referenceType || ''),item.label,doc);
         return {...item,detail:item.preview?.description || usefulMethodCopy(info.description) || doc?.description || item.detail || guide.description};
       });

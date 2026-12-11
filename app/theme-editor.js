@@ -51,50 +51,73 @@ function normalize(data, strict=false) {
   return result;
 }
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key)) ?? fallback;}catch{return fallback;}}
-// Paint the saved palette on every route at load, not only once the
-// Appearance panel has been opened. The same colours then reach the editor,
-// inline code and the tutor from the first frame.
-export function applySavedPalette(){
-  const palette=normalize(read(activeKey,{theme:'midnight'}));
+let palettePromise;
+// Most readers never change workspace colours, so keep the large colour index
+// out of the first load. The Appearance panel and a saved light/custom
+// workspace ask for it explicitly.
+export function loadPalette(){
+  if(window.codefieldPalette)return Promise.resolve(window.codefieldPalette);
+  palettePromise??=import('./workspace-palette.js').then(()=>window.codefieldPalette||null).catch(()=>{palettePromise=null;return null;});
+  return palettePromise;
+}
+function needsWorkspacePalette(palette){
+  return palette.mode==='light' || Object.keys(palette.inks||{}).length>0;
+}
+function paintRoot(palette){
   const root=document.documentElement;
   for(const key of colors)root.style.setProperty('--editor-'+key,palette[key]);
   root.style.setProperty('--editor-font-size',palette.size+'px');
   root.dataset.editorTheme=palette.theme;
   root.dataset.editorMode=palette.mode;
-  window.codefieldPalette?.apply?.(palette);
+  for(const area of document.querySelectorAll('.code-editor'))area.dataset.editorTheme=palette.theme;
+}
+function savedSetting(){
+  const saved=read(activeKey,{theme:'midnight'});
+  // Older builds kept text size in a separate key and rendered it on load.
+  // Prefer it until a theme edit updates both keys.
+  const legacy=read('codefield.editor.size',null);
+  if(saved && typeof saved==='object' && Number.isInteger(legacy) && legacy>=12 && legacy<=22)saved.size=legacy;
+  return saved;
+}
+// Paint the saved editor colours immediately. Workspace surfaces need the
+// colour index only when the saved theme is light or has custom overrides.
+export function applySavedPalette(){
+  const palette=normalize(savedSetting());
+  paintRoot(palette);
+  if(needsWorkspacePalette(palette))loadPalette().then(api=>api?.apply(palette));
 }
 function library(){const rows=read(libraryKey,[]);return Array.isArray(rows)?rows.filter(row=>typeof row?.name==='string' && row.palette):[];}
 export function themeEditor(host){
-  let palette=normalize(read(activeKey,{theme:'midnight'}));
+  let palette=normalize(savedSetting());
   function paint(){
     // Tokens are painted from the root so the same colour reaches inline code,
     // docs and the tutor, not just this one editor.
-    const root=document.documentElement;
-    for(const key of colors)root.style.setProperty('--editor-'+key,palette[key]);
-    root.style.setProperty('--editor-font-size',palette.size+'px');
-    root.dataset.editorTheme=palette.theme;
-    root.dataset.editorMode=palette.mode;
+    paintRoot(palette);
     window.codefieldPalette?.apply(palette);
-    const area=host.querySelector('.code-editor');
-    if(!area)return;
-    area.dataset.editorTheme=palette.theme;
-    for(const key of colors)area.style.setProperty('--editor-'+key,palette[key]);
-    area.style.setProperty('--editor-font-size',palette.size+'px');
   }
   paint();
   function render(body){
     body.replaceChildren();
     const form=document.createElement('div');form.className='insights-appearance theme-studio';
-    form.innerHTML='<label>Palette <select data-presets><option value="midnight">Midnight</option><option value="forest">Forest</option><option value="light">Light</option><option value="custom" disabled>Custom</option></select></label><label>Workspace <select data-mode><option value="dark">Dark</option><option value="light">Light</option></select></label><label>Text size <input type="range" min="12" max="22"><output></output></label><div class="code-color-groups"></div><pre class="code-color-preview" aria-label="Live code colour preview"></pre><details class="workspace-inks"></details><fieldset><legend>My themes</legend><input aria-label="Theme name" maxlength="60" placeholder="Theme name"><button type="button" data-save>Save</button><select aria-label="Saved themes"></select><button type="button" data-load>Load</button><button type="button" data-delete>Delete</button><button type="button" data-export>Export current</button><button type="button" data-import>Import…</button><input type="file" accept=".json,application/json" hidden></fieldset><small role="status"></small>';
+    form.innerHTML='<label>Palette <select data-presets><option value="midnight">Midnight</option><option value="forest">Forest</option><option value="light">Light</option><option value="custom" disabled>Custom</option></select></label><label>Workspace <select data-mode><option value="dark">Dark</option><option value="light">Light</option></select></label><label>Text size <input type="range" min="12" max="22"><output></output></label><p class="code-color-map-note"><strong>Semantic code map</strong><span>One palette for the editor, docs, diffs and the Script Board.</span></p><div class="code-color-groups"></div><pre class="code-color-preview" aria-label="Live code colour preview"></pre><details class="workspace-inks"></details><fieldset><legend>My themes</legend><input aria-label="Theme name" maxlength="60" placeholder="Theme name"><button type="button" data-save>Save</button><select aria-label="Saved themes"></select><button type="button" data-load>Load</button><button type="button" data-delete>Delete</button><button type="button" data-export>Export current</button><button type="button" data-import>Import…</button><input type="file" accept=".json,application/json" hidden></fieldset><small role="status"></small>';
     body.append(form);
     const q=s=>form.querySelector(s), preset=q('[data-presets]'), size=q('[type=range]'),name=q('[maxlength]'),list=q('[aria-label="Saved themes"]'),status=q('[role=status]');
     const message=text=>status.textContent=text;
-    function persist(){paint();try{localStorage.setItem(activeKey,JSON.stringify(palette));}catch{message('Browser storage is unavailable. Export to keep your theme.');}}
+    function persist(){paint();try{localStorage.setItem(activeKey,JSON.stringify(palette));localStorage.setItem('codefield.editor.size',String(palette.size));}catch{message('Browser storage is unavailable. Export to keep your theme.');}}
     const mode=q('[data-mode]');
-    const syncInks=inkControls(q('.workspace-inks'),()=>palette,(key,value)=>{
-      if(value)palette.inks[key]=value;else delete palette.inks[key];
-      palette.theme='custom';preset.value='custom';persist();
-    });
+    const inkHost=q('.workspace-inks');
+    let syncInks=()=>{};
+    function mountInks(){
+      if(inkHost.dataset.ready==='1' || !window.codefieldPalette)return;
+      inkHost.dataset.ready='1';
+      syncInks=inkControls(inkHost,()=>palette,(key,value)=>{
+        if(value)palette.inks[key]=value;else delete palette.inks[key];
+        palette.theme='custom';preset.value='custom';persist();
+      });
+      sync();
+    }
+    mountInks();
+    loadPalette().then(()=>{if(!form.isConnected)return;paint();mountInks();sync();});
     mode.onchange=()=>{palette.mode=mode.value;palette.theme='custom';persist();sync();};
     function sync(){
       mode.value=palette.mode;syncInks();
@@ -102,7 +125,11 @@ export function themeEditor(host){
       if(palette.size<floor){palette.size=floor;paint();}
       size.min=String(floor);
       preset.value=palette.theme;size.value=palette.size;q('output').textContent=palette.size+' px';
-      for(const field of form.querySelectorAll('[data-color]'))field.value=palette[field.dataset.color];
+      for(const field of form.querySelectorAll('[data-color]')){
+        field.value=palette[field.dataset.color];
+        const value=field.closest('label')?.querySelector('.code-color-value');
+        if(value)value.textContent=field.value;
+      }
     }
     function refresh(selected){
       list.replaceChildren(new Option('Choose a saved theme',''));
@@ -117,10 +144,11 @@ export function themeEditor(host){
       for(const key of keys){
         const label=document.createElement('label'),input=document.createElement('input');
         input.type='color';input.dataset.color=key;input.setAttribute('aria-label',names[key]||key);
-        const text=document.createElement('span');text.textContent=names[key]||key;
-        label.append(input,text);
+        const text=document.createElement('span');text.className='code-color-name';text.textContent=names[key]||key;
+        const value=document.createElement('code');value.className='code-color-value';value.textContent=palette[key];
+        label.append(input,text,value);
         box.append(label);
-        input.oninput=()=>{palette[key]=input.value;palette.theme='custom';preset.value='custom';persist();};
+        input.oninput=()=>{palette[key]=input.value;value.textContent=input.value;palette.theme='custom';preset.value='custom';persist();};
       }
       groupHost.append(box);
     }
@@ -128,7 +156,10 @@ export function themeEditor(host){
     preview.innerHTML='<span class="p-comment"># a visual map of the code</span>\n' +
       '<span class="p-keyword">const</span> <span class="p-identifier">total</span> <span class="p-operator">=</span> <span class="p-number">42</span>\n' +
       '<span class="p-keyword">const</span> <span class="p-identifier">items</span> <span class="p-operator">=</span> <span class="p-type">Array</span><span class="p-punctuation">.</span><span class="p-function">from</span><span class="p-punctuation">(</span><span class="p-property">list</span><span class="p-punctuation">)</span>\n' +
-      '<span class="p-identifier">name</span><span class="p-punctuation">.</span><span class="p-method">upcase</span> <span class="p-operator">+</span> <span class="p-identifier">items</span><span class="p-punctuation">.</span><span class="p-method">first</span> <span class="p-operator">+</span> <span class="p-constant">MAX_SIZE</span> <span class="p-comment">// stays in this colour everywhere</span>';
+      '<span class="p-identifier">name</span><span class="p-punctuation">.</span><span class="p-method">upcase</span> <span class="p-operator">+</span> <span class="p-identifier">items</span><span class="p-punctuation">.</span><span class="p-method">first</span> <span class="p-operator">+</span> <span class="p-constant">MAX_SIZE</span> <span class="p-comment">// stays in this colour everywhere</span>\n' +
+      '<span class="p-keyword">def</span> <span class="p-function">total</span><span class="p-punctuation">(</span><span class="p-identifier">items</span><span class="p-punctuation">)</span> <span class="p-operator">=</span> <span class="p-string">"ready"</span>\n' +
+      '<span class="p-identifier">items</span><span class="p-punctuation">.</span><span class="p-method-array">first</span> <span class="p-operator">+</span> <span class="p-identifier">word</span><span class="p-punctuation">.</span><span class="p-method-string">upcase</span>\n' +
+      '<span class="p-constant">MAX_SIZE</span> <span class="p-symbol">:</span> <span class="p-type">Integer</span> <span class="p-comment"># the map follows your code</span>';
     preset.onchange=()=>{palette=normalize({...presets[preset.value],theme:preset.value,size:palette.size});persist();sync();};
     size.oninput=()=>{palette.size=Number(size.value);q('output').textContent=size.value+' px';persist();};
     q('[data-save]').onclick=()=>{

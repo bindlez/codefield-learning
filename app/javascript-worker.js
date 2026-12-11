@@ -38,21 +38,54 @@ self.onmessage = async event => {
     return;
   }
   if (event.data.type === 'complete') {
-    // Parenthesized JavaScript calls need semantic analysis; do not guess.
-    if (event.data.chain?.length && !event.data.staticType) { self.postMessage({type:'completion',id:event.data.id,methods:[]}); return; }
-    let value;
+    const chain = Array.isArray(event.data.chain) ? event.data.chain : [];
     const receiver = event.data.receiver;
-    if (event.data.staticType === 'String') value = '';
-    else if (event.data.staticType === 'Array') value = [];
-    else if (/^["']/.test(receiver)) value = '';
-    else if (receiver.startsWith('[')) value = [];
-    else {
-      const descriptor = Object.getOwnPropertyDescriptor(self, receiver);
-      if (descriptor && 'value' in descriptor) value = descriptor.value;
+    let kind = event.data.staticType || '';
+    let value;
+    // Return types for the calls a learner is most likely to chain. Never run
+    // the chain: completion must not cause side effects.
+    const returns = {
+      String: {split: 'Array', match: 'Array', toUpperCase: 'String', toLowerCase: 'String',
+        trim: 'String', trimStart: 'String', trimEnd: 'String', slice: 'String',
+        substring: 'String', replace: 'String', replaceAll: 'String', repeat: 'String',
+        padStart: 'String', padEnd: 'String', concat: 'String', charAt: 'String', at: 'String'},
+      Array: {map: 'Array', filter: 'Array', flat: 'Array', flatMap: 'Array', slice: 'Array',
+        splice: 'Array', concat: 'Array', sort: 'Array', reverse: 'Array', fill: 'Array',
+        toSorted: 'Array', toReversed: 'Array', toSpliced: 'Array', join: 'String', toString: 'String'},
+      Object: {keys: 'Array', values: 'Array', entries: 'Array'}
+    };
+    if (!kind) {
+      if (/^["']/.test(receiver)) kind = 'String';
+      else if (receiver.startsWith('[')) kind = 'Array';
+      else if (receiver.startsWith('{')) kind = 'Object';
+      else {
+        const descriptor = Object.getOwnPropertyDescriptor(self, receiver);
+        if (descriptor && 'value' in descriptor) {
+          value = descriptor.value;
+          kind = Array.isArray(value) ? 'Array' : typeof value === 'string' ? 'String'
+            : typeof value === 'number' ? 'Number' : typeof value === 'boolean' ? 'Boolean'
+              : value === null ? 'null' : 'Object';
+        }
+      }
+    }
+    for (const method of chain) {
+      const next = returns[kind]?.[method];
+      if (!next) { self.postMessage({type:'completion',id:event.data.id,methods:[]}); return; }
+      kind = next;
+    }
+    // A chain result is represented by its inferred type, not by the base
+    // value it started from.
+    if (chain.length) value = undefined;
+    if (value === undefined) {
+      if (kind === 'String') value = '';
+      else if (kind === 'Array') value = [];
+      else if (kind === 'Object') value = {};
+      else if (kind === 'Number') value = 0;
+      else if (kind === 'Boolean') value = false;
     }
     const methods = new Set();
     try { for (let current = value == null ? null : Object(value); current; current = Object.getPrototypeOf(current)) for (const key of Object.getOwnPropertyNames(current)) methods.add(key); } catch {}
-    const receiverType = value == null ? null : Array.isArray(value) ? 'Array' : typeof value === 'string' ? 'String' : typeof value;
+    const receiverType = value == null ? kind || null : Array.isArray(value) ? 'Array' : typeof value === 'string' ? 'String' : kind || typeof value;
     self.postMessage({type:'completion',id:event.data.id,methods:[...methods].sort(),receiverType});
     return;
   }
@@ -68,7 +101,19 @@ self.onmessage = async event => {
   const outputText=()=>{const joined=lines.join('\n');if(joined.length>outputLimit){outputLimited=true;return joined.slice(0,outputLimit)}return joined};
   const code=/^\s*p[ \t]+\S/m.test(event.data.code) ? (await import('../src/debug-print.js')).debugSource('javascript',event.data.code) : event.data.code;
   const old=console.log; console.log=(...args)=>{write(args.map(format).join(' '))};
-  try { const value=(0,eval)(code); self.postMessage({type:'result',result:{ok:true,value:format(value).slice(0,200000),type:value===null?'null':typeof value,output:outputText(),outputLimited,methods:value == null?[]:Object.getOwnPropertyNames(Object.getPrototypeOf(value)).sort().slice(0,400)}}); }
+  const beforeKeys=new Set(Object.keys(self));
+  try {
+    const value=(0,eval)(code);
+    // REPL conveniences: `_` is the last value, and new globals are listed.
+    try { self.__codefieldLast=value; self._=value; } catch {}
+    let vars=self.__codefieldVars||[];
+    try {
+      const added=Object.keys(self).filter(key=>!beforeKeys.has(key)&&key!=='_'&&!key.startsWith('__codefield')&&/^[A-Za-z_$][\w$]*$/.test(key));
+      vars=[...new Set([...vars,...added])].slice(-40);
+      self.__codefieldVars=vars;
+    } catch {}
+    self.postMessage({type:'result',result:{ok:true,value:format(value).slice(0,200000),type:value===null?'null':typeof value,output:outputText(),outputLimited,methods:value == null?[]:Object.getOwnPropertyNames(Object.getPrototypeOf(value)).sort().slice(0,400),vars}});
+  }
   catch(error){self.postMessage({type:'result',result:{ok:false,error:`${error.name}: ${error.message}`,errorInfo:errorDetails(error),output:outputText(),outputLimited}})} finally {console.log=old}
 };
 self.postMessage({type:'ready'});

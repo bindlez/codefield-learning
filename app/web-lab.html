@@ -2,18 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Build and preview a Sinatra or Rails web app entirely in your browser.">
   <title>Web Lab — Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./route-web-lab.24931E8C4E.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./ui-system.css,./web-lab.css">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="theme-color" content="#121826">
+  <meta name="application-name" content="Codefield">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Codefield">
+  <script defer src="./pwa.js"></script>
+  <link rel="stylesheet" href="./route-web-lab.0B56E91B71.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./ui-system.css,./web-lab.css">
   
   
   
-  <script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script>
   
-  <script type="module" src="./route-web-lab.DCBAACB1B2.bundle.js" data-modules="unified-nav.js,web-lab.js,appearance.js"></script>
+  
+  <script type="module" src="./route-web-lab.431180F837.bundle.js" data-modules="unified-nav.js,web-lab.js,appearance.js"></script>
   
   
   
@@ -33,12 +42,12 @@
     <div>
       <p class="eyebrow">WEB LAB <span>/</span> RUBY ON THE WEB</p>
       <h1 id="weblab-title">Build the page. <span class="accent">Refresh the request.</span></h1>
-      <p class="weblab-subtitle" id="weblab-subtitle">A working Sinatra route, params, ERB view, and browser preview. Everything executes locally in a learning runtime.</p>
+      <p class="weblab-subtitle" id="weblab-subtitle">A working Rails route, controller, ERB view, and browser preview. Everything executes locally in a learning runtime.</p>
     </div>
     <div class="weblab-actions">
       <div class="weblab-frameworks" role="group" aria-label="Framework">
-        <button type="button" data-framework="sinatra" aria-pressed="true">Sinatra</button>
-        <button type="button" data-framework="rails" aria-pressed="false">Rails</button>
+        <button type="button" data-framework="sinatra" aria-pressed="false">Sinatra</button>
+        <button type="button" data-framework="rails" aria-pressed="true">Rails</button>
       </div>
       <button type="button" class="weblab-reset" id="reset-project">Reset</button>
       <button type="button" class="run" id="run-preview">▶ &nbsp;Preview</button>
@@ -55,9 +64,9 @@
       <div class="weblab-pane-head">
         <div>
           <p class="eyebrow">APP FILES</p>
-          <strong id="project-title">Palindrome Lab</strong>
+          <strong id="project-title">Reading List</strong>
         </div>
-        <span class="weblab-badge" id="framework-badge">SINATRA</span>
+        <span class="weblab-badge" id="framework-badge">RAILS</span>
       </div>
       <div class="weblab-tabs" id="file-tabs" role="tablist" aria-label="Application files"></div>
       <div class="weblab-editor" id="app-editor"></div>
@@ -66,7 +75,7 @@
         <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> preview</span>
       </div>
       <details class="weblab-routes">
-        <summary>Route map <span id="route-count">3 routes</span></summary>
+        <summary>Route map <span id="route-count">9 routes</span></summary>
         <div id="route-list" class="weblab-route-list"></div>
       </details>
     </section>
@@ -78,6 +87,18 @@
           <strong id="preview-title">localhost <span class="weblab-live-dot" aria-hidden="true"></span></strong>
         </div>
         <span class="weblab-status" id="preview-status">READY</span>
+      </div>
+      <div class="weblab-flow" aria-label="Request flow">
+        <div class="weblab-flow-head">
+          <span>REQUEST FLOW</span>
+          <strong id="flow-summary" aria-live="polite">GET / · waiting</strong>
+        </div>
+        <ol class="weblab-flow-track" id="flow-track">
+          <li data-stage="browser"><span class="weblab-flow-step">01</span><div><strong>Browser</strong><small id="flow-browser">GET /</small></div></li>
+          <li data-stage="route"><span class="weblab-flow-step">02</span><div><strong>Route</strong><small id="flow-route">Waiting for a preview</small></div></li>
+          <li data-stage="controller"><span class="weblab-flow-step">03</span><div><strong>Controller</strong><small id="flow-controller">Waiting for a route</small></div></li>
+          <li data-stage="view"><span class="weblab-flow-step">04</span><div><strong>View</strong><small id="flow-view">Waiting for a render</small></div></li>
+        </ol>
       </div>
       <div class="weblab-browser">
         <div class="weblab-browser-bar">

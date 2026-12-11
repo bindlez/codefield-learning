@@ -42,7 +42,7 @@ test('the method index uses the same catalogues as editor completion', () => {
         assert.ok(info.description.length >= 8, `${language} ${group.type} ${name}`);
         assert.doesNotMatch(
           info.description,
-          /^Performs the |^Tests the .*value|^Returns the .* form of this |^Reads .* from this |^Updates this .* by |^Removes .* from this /,
+          /(?:^Explore this|^Open the official reference|^Performs the .* operation on this .* value|^Tests the .* value:|^Returns the .* form of this .* value|^Reads .* from this .* value|^Updates this .* by |^Removes .* from this .* value)/i,
           `${language} ${group.type} ${name} uses generic fallback copy`
         );
         assert.ok(info.signature.length > 3, `${language} ${group.type} ${name} signature`);

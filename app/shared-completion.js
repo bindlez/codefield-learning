@@ -87,6 +87,11 @@ function catalogKeyFor(language,type){
   return genericNames[type] || type;
 }
 
+/** Alphabetical method order used by the explorer and completion list. */
+export function sortMethodNames(names) {
+  return [...names].filter(Boolean).sort((a, b) => a.localeCompare(b));
+}
+
 /**
  * The complete local member list for a type. This is the single source used by
  * both the editor's suggestions and the playground's method explorer.
@@ -110,7 +115,7 @@ export function memberMethods(language, type, {docs=true} = {}) {
       if (name) names.add(name);
     }
   }
-  return [...names].filter(Boolean).sort();
+  return sortMethodNames([...names]);
 }
 
 /** Members that are callable on an instance, excluding static helpers. */
@@ -203,7 +208,7 @@ export function sharedCompletion(language, source, caret, context, bindings = {}
   if (language==='ruby' && ['Array','Hash','Set'].includes(type)) for(const name of ['tally','map','select','filter','find','count','each','reduce','group_by','any?','all?','none?']) names.add(name);
   const items=[...prefixCalls,...[...names].filter(name=>name.startsWith(context.prefix || '')).sort().map(label=>{
     const call=methodInsert(language,type,label);
-    return {label,insert:call?.insert || label,cursorOffset:call?.cursorOffset,detail:language==='python'?pythonGuide(label).description:type+' method',receiverType:type};
+    return {label,insert:call?.insert || label,cursorOffset:call?.cursorOffset,detail:language==='python'?pythonGuide(label,type).description:type+' method',receiverType:type};
   })];
   return [...new Map(items.map(item=>[item.label,item])).values()];
 }

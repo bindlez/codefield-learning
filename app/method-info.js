@@ -266,6 +266,8 @@ const sharedDescriptions = {
   chars: 'Returns the characters in the string, usually as an array or iterator.',
   clamp: 'Limits a value to the supplied minimum and maximum.',
   clear: 'Removes every element from the collection.',
+  casecmp: 'Compares two strings without regard to case and returns -1, 0, or 1.',
+  casecmpq: 'Reports whether two strings are equal when case is ignored.',
   clone: 'Returns an independent copy.',
   codepointat: 'Returns the Unicode code point at an index.',
   compareto: 'Compares two values and returns a negative, zero, or positive result.',
@@ -635,6 +637,12 @@ function fallbackDescription(type, name) {
 export function methodInfo(language, type, name, doc, owner = '') {
   const rawType = String(type || '').replace(/^&/, '');
   const normalizedType = language === 'csharp' && rawType === 'string' ? 'String'
+    : language === 'python' && rawType === 'str' ? 'String'
+      : language === 'python' && rawType === 'list' ? 'Array'
+        : language === 'python' && rawType === 'dict' ? 'Hash'
+          : language === 'python' && rawType === 'set' ? 'Set'
+            : language === 'python' && rawType === 'int' ? 'Integer'
+              : language === 'python' && rawType === 'float' ? 'Float'
     : language === 'javascript' && rawType === 'string' ? 'String'
       : language === 'java' && ['int', 'long'].includes(rawType) ? 'Integer'
         : language === 'java' && ['double', 'float'].includes(rawType) ? 'Double'
@@ -651,7 +659,7 @@ export function methodInfo(language, type, name, doc, owner = '') {
         : [];
   const operation = operations.find(item => item.label === name || item.code.match(/^(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\(/)?.[1] === name);
   const js = language === 'javascript' ? guideFor(name, normalizedType) : null;
-  const py = language === 'python' ? pythonGuide(name) : null;
+  const py = language === 'python' ? pythonGuide(name, normalizedType) : null;
   const guide = methodGuide(language, name, doc);
   const rust = language === 'rust' ? rustInfo[name] : null;
   const sharedKey = normalize(name);

@@ -22,7 +22,7 @@ The guide is non-modal and sits in a compact panel. It:
 
 - matches the current URL to the nearest trail stop, including `lesson` and problem query parameters;
 - adopts the current lesson's direction on first use (values → First steps, hash maps → Patterns, Rust → Rust) and otherwise starts safely at the path map, then holds that choice even if the next page would infer a different one;
-- highlights and scrolls to the current reading, checkpoint, or `.book-lab` when the learner asks **Show me**;
+- shows one primary action per stop. On the route it is **Show me**; after the target is shown, the same button becomes **Next stop →**. Off the route it becomes **Continue to …**;
 - on a phone, switches to Learn's **Code** tab when the target is in the hidden workbench (and back to **Lesson** when a reading target is hidden), waits for the deferred editor mount, focuses it, and collapses the bottom sheet so the target is readable;
 - keeps the step and visited stops in `localStorage` under `codefield.motion.v1`, so a reload or a different routed page reopens in the same place;
 - lets a learner switch direction at any time without losing access to the page they are on;
@@ -32,7 +32,7 @@ The guide is non-modal and sits in a compact panel. It:
 
 The panel always offers a complete way forward:
 
-- **Off the trail**: if a learner browses to an unrelated page, the guide says where they are, keeps the held stop, and offers **Continue to "…"**, a direction picker, and the rescue list. It does not redirect on its own.
+- **Off the trail**: if a learner browses to an unrelated page, the guide says where they are, keeps the held stop, and offers **Continue to "…"**, the direction picker, and the rescue list. It does not redirect on its own.
 - **I'm stuck**: opens a rescue card with **Take me to the next stop**, **Open the learning map**, **Start this direction over**, **Open the workspace home**, and **Leave Motion**.
 - **Missing target**: if the reading or checkpoint has not mounted, the guide retries the highlight briefly. If the stop is genuinely unavailable, it advances to the next useful stop rather than leaving an inert button.
 - **Completion**: the final card always has real destinations and a way out of the guide.
@@ -43,7 +43,7 @@ The guide does not submit editor code, answer a quiz, or change a lesson's progr
 ## Accessibility and layout
 
 - The panel is a complementary landmark with a labelled heading; step changes use a polite live region.
-- All controls are native buttons, links, and a labelled select. Focus stays inside the guide after Next, Back, or a direction change, follows a newly mounted editor, and returns to the launcher when the guide closes.
+- All controls are native buttons, links, and a labelled select. A stop has one primary action and one **I'm stuck** escape. Focus stays inside the guide after the primary action or a direction change, follows a newly mounted editor, and returns to the launcher when the guide closes.
 - **Esc** inside the panel closes the rescue card first, then the guide. **Alt + M** toggles it from anywhere.
 - The panel is a bottom sheet on narrow screens and docks to the right (or the opposite side of a highlighted target) on wide screens. It respects `prefers-reduced-motion`.
 - The guide is deliberately non-modal, so it does not trap focus or block the header, nav, coach, or dialogs.
@@ -56,6 +56,6 @@ node --test tests/rustlings-lab-browser.test.js
 node tools/build-routes.js
 ```
 
-The model tests cover route matching, language-specific practice matching, first-contact step adoption, no-backward-drag behavior, visited-state transitions, completion after a contextual start that skips orientation, and state normalization. The ten browser scenarios cover: the contextual start and highlighted reading; advancing to the checkpoint with focus retained; the handoff to Two Sum; the rescue list; closing and reload persistence; a held step reopening on another route before it is visited; finishing the final stop without a prefilled orientation visit; off-trail recovery; and a narrow-screen reading handoff that keeps the collapsed guide's Open control focused. A failed target reveals the next useful stop instead of an inert button, and both mobile pane directions are covered by the visibility retry and tab activation.
+The model tests cover route matching, language-specific practice matching, first-contact step adoption, no-backward-drag behavior, visited-state transitions, the one primary action's label transitions, completion after a contextual start that skips orientation, and state normalization. The ten browser scenarios cover: the contextual start and highlighted reading; advancing to the checkpoint with focus retained; the handoff to Two Sum; the rescue list; closing and reload persistence; a held step reopening on another route before it is visited; finishing the final stop without a prefilled orientation visit; off-trail recovery; and a narrow-screen reading handoff that keeps the collapsed guide's Open control focused. A failed target reveals the next useful stop instead of an inert button, and both mobile pane directions are covered by the visibility retry and tab activation.
 
 If no local Chrome/Edge is installed, the browser test is skipped with a setup message. Run it with `LAB_BROWSER_PATH` set to a browser executable on a machine where the browser integration is part of verification.

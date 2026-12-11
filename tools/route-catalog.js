@@ -35,6 +35,18 @@ export const uiCaptures = [
     alt: 'Official docs beside a runnable editor.'
   },
   {
+    id: 'delivery-board',
+    label: 'Delivery Board',
+    route: 'delivery-board.html',
+    alt: 'The weighted Delivery Pulse, category radar, critical path, and living card list.'
+  },
+  {
+    id: 'project-map',
+    label: 'Project Map',
+    route: 'project-map.html',
+    alt: 'The project tree, area canvas, and proof inspector built from the delivery data.'
+  },
+  {
     id: 'ui-history',
     label: 'UI History',
     route: 'ui-history.html',
@@ -47,6 +59,7 @@ export const routes = {
   'book-studio': ['unified-nav.js', 'book-studio.js'],
   'bug-hunt': ['unified-nav.js', 'bug-hunt.js'],
   'content-pack-maker': ['unified-nav.js', 'content-pack-maker.js'],
+  'delivery-board': ['delivery-board.js'],
   demo: ['demo.js', 'brain.js'],
   'documentation-lab': ['unified-nav.js', 'documentation-lab.js'],
   floating: ['floating.js', 'brain.js'],
@@ -59,6 +72,7 @@ export const routes = {
   'problem-maker': ['unified-nav.js', 'problem-maker.js'],
   'problem-trails': ['unified-nav.js', 'problem-trails.js'],
   'problems-v2': ['unified-nav.js', 'practice.js', 'appearance.js'],
+  'project-map': ['project-map.js'],
   projects: ['unified-nav.js', 'projects.js', 'section-coach.js'],
   'ruby-trail': ['unified-nav.js', 'ruby-trail.js', 'section-coach.js'],
   rustlings: ['unified-nav.js', 'rustlings.js'],

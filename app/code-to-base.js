@@ -207,6 +207,42 @@ function braceEvents(source, language) {
   return events;
 }
 
+// PRINT is the one output statement the plan supports. Only simple values are
+// read back, so a string literal still gives the usual expression error.
+function printValue(text, language) {
+  if (language === 'javascript') {
+    const call = /^console\.log\s*\((.*)\)$/.exec(text);
+    return call ? call[1].trim() : null;
+  }
+  if (language === 'python') {
+    const call = /^print\s*\((.*)\)$/.exec(text);
+    return call ? call[1].trim() : null;
+  }
+  if (rubyFamily.has(language)) {
+    const call = /^(?:puts|p)\s*\((.*)\)$/.exec(text);
+    if (call) return call[1].trim();
+    const bare = /^(?:puts|p)\s+(.+)$/.exec(text);
+    return bare ? bare[1].trim() : null;
+  }
+  if (language === 'cpp') {
+    const line = /^std::cout\s*<<\s*(.+?)\s*<<\s*std::endl$/.exec(text);
+    return line ? line[1].trim() : null;
+  }
+  if (language === 'java') {
+    const call = /^System\.out\.println\s*\((.*)\)$/.exec(text);
+    return call ? call[1].trim() : null;
+  }
+  if (language === 'csharp') {
+    const call = /^Console\.WriteLine\s*\((.*)\)$/.exec(text);
+    return call ? call[1].trim() : null;
+  }
+  if (language === 'rust') {
+    const call = /^println!\s*\(\s*"\{:?\}"\s*,\s*(.*)\)$/.exec(text);
+    return call ? call[1].trim() : null;
+  }
+  return null;
+}
+
 function headerFor(text, language) {
   const head = text.trim();
   if (/^else\s+if\b/i.test(head)) {
@@ -414,6 +450,12 @@ function eventsToBase(events, language) {
     if (mapCreated) {
       add(stack.length, 'CREATE empty map called ' + mapCreated, line);
       maps.add(mapCreated);
+      return;
+    }
+
+    const printed = printValue(cleaned, language);
+    if (printed !== null) {
+      add(stack.length, 'PRINT ' + normalizeExpression(printed), line);
       return;
     }
 

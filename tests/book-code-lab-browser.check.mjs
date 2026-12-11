@@ -5,7 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,13 +58,29 @@ function startBrowser(profile) {
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const ready = new Promise((resolve, reject) => {
     let buffered = '';
-    const timer = setTimeout(() => reject(new Error('Browser remote debugging did not start')), 15000);
+    let settled = false;
+    const finish = (error, url) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearInterval(poll);
+      if (error) reject(error); else resolve(url);
+    };
+    const timer = setTimeout(() => finish(new Error('Browser remote debugging did not start')), 15000);
+    // Edge 158 exits the launcher process at once and prints the DevTools
+    // line from a child process. The profile file is the reliable hand-off.
+    const poll = setInterval(async () => {
+      try {
+        const [port, path] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n');
+        if (port && path) finish(null, `ws://127.0.0.1:${port.trim()}${path.trim()}`);
+      } catch {}
+    }, 100);
     child.stderr.on('data', chunk => {
       buffered += String(chunk);
       const match = buffered.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (match) { clearTimeout(timer); resolve(match[1]); }
+      if (match) finish(null, match[1]);
     });
-    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.once('error', error => finish(error));
   });
   return { child, ready };
 }

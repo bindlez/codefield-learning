@@ -22,6 +22,49 @@ const literals={
 const printers={c:'p {1}',javascript:'console.log({1});',python:'print({1})',ruby:'p {1}',rust:'println!("{:?}", {1});',cpp:'std::cout << {1} << "\\n";',java:'System.out.println({1});',csharp:'Console.WriteLine({1});',crystal:'p {1}',go:'fmt.Println({1})',elixir:'IO.inspect({1})'};
 const lengths={c:'strlen({1})',javascript:'({1}).length',python:'len({1})',ruby:'({1}).length',rust:'({1}).len()',cpp:'({1}).size()',java:'({1}).length()',csharp:'({1}).Length',crystal:'({1}).size',go:'len({1})',elixir:'String.length({1})'};
 const declarations={c:'int {1} = {2};',javascript:'let {1} = {2};',rust:'let mut {1} = {2};',cpp:'auto {1} = {2};',java:'var {1} = {2};',csharp:'var {1} = {2};',go:'{1} := {2}'};
+// Structural blocks. These turn a block program into a real algorithm that
+// the Algorithm Studio can read back as a canonical plan.
+const functionBlocks={
+  javascript:'function {1}({2}) {\n  {3}\n}',
+  python:'def {1}({2}):\n  {3}',
+  ruby:'def {1}({2})\n  {3}\nend'
+};
+const loopBlocks={
+  javascript:'for (const {1} of {2}) {\n  {3}\n}',
+  python:'for {1} in {2}:\n  {3}',
+  ruby:'{2}.each do |{1}|\n  {3}\nend',
+  crystal:'{2}.each do |{1}|\n  {3}\nend',
+  rust:'for {1} in {2} {\n  {3}\n}',
+  cpp:'for (auto {1} : {2}) {\n  {3}\n}',
+  java:'for (var {1} : {2}) {\n  {3}\n}',
+  csharp:'foreach (var {1} in {2}) {\n  {3}\n}',
+  go:'for _, {1} := range {2} {\n  {3}\n}',
+  elixir:'Enum.each({2}, fn {1} ->\n  {3}\nend)'
+};
+const setBlocks={
+  javascript:'{1} = {2};',
+  python:'{1} = {2}',
+  ruby:'{1} = {2}',
+  crystal:'{1} = {2}',
+  elixir:'{1} = {2}',
+  rust:'{1} = {2};',
+  cpp:'{1} = {2};',
+  java:'{1} = {2};',
+  csharp:'{1} = {2};',
+  go:'{1} = {2}'
+};
+const returnBlocks={
+  javascript:'return {1};',
+  python:'return {1}',
+  ruby:'return {1}',
+  crystal:'return {1}',
+  elixir:'return {1}',
+  rust:'return {1};',
+  cpp:'return {1};',
+  java:'return {1};',
+  csharp:'return {1};',
+  go:'return {1}'
+};
 function block(group,name,pattern,inputs=[],tip=''){
   return {group,name,pattern,inputs,tip};
 }
@@ -31,7 +74,14 @@ export function blockLibrary(lang,rubyDocs={},runtime={}){
   add(block('Program','Print',printers[lang],['value']));
   add(block('Program','Variable',declarations[lang] || '{1} = {2}',['name','value']));
   const branch={python:'if {1}:\n  {2}',ruby:'if {1}\n  {2}\nend',crystal:'if {1}\n  {2}\nend',elixir:'if {1} do\n  {2}\nend',go:'if {1} {\n  {2}\n}',rust:'if {1} {\n  {2}\n}'};
-  add(block('Program','If',branch[lang] || 'if ({1}) {\n  {2}\n}',['condition','body']));
+  const branchElse={python:'if {1}:\n  {2}\nelse:\n  {3}',ruby:'if {1}\n  {2}\nelse\n  {3}\nend',crystal:'if {1}\n  {2}\nelse\n  {3}\nend',elixir:'if {1} do\n  {2}\nelse\n  {3}\nend',go:'if {1} {\n  {2}\n} else {\n  {3}\n}',rust:'if {1} {\n  {2}\n} else {\n  {3}\n}'};
+  const ifBlock=block('Program','If',branch[lang] || 'if ({1}) {\n  {2}\n}',['condition','body','otherwise'],'Optional otherwise steps run when the condition is false.');
+  ifBlock.elsePattern=branchElse[lang] || 'if ({1}) {\n  {2}\n} else {\n  {3}\n}';
+  add(ifBlock);
+  if(functionBlocks[lang])add(block('Program','Function',functionBlocks[lang],['name','parameters','body'],'Name a function and put its steps in the body socket.'));
+  if(loopBlocks[lang])add(block('Program','For each',loopBlocks[lang],['item','collection','body'],'Repeat the body once for every item.'));
+  if(returnBlocks[lang])add(block('Program','Return',returnBlocks[lang],['value'],'Return a value from the function.'));
+  if(setBlocks[lang])add(block('Program','Set variable',setBlocks[lang],['name','value'],'Change a variable that already exists.'));
   add(block('Transform','Compare','({1} > {2})',['left','right']));
   add(block('Transform','Length',lengths[lang],['value'],'Measure the length of a text value.'));
   add(block('Transform','Add','({1} + {2})',['left','right']));
@@ -89,26 +139,32 @@ export function blockLibrary(lang,rubyDocs={},runtime={}){
 }
 export function compileBlocks(nodes,lang){
   function expression(node){
-    return node.pattern.replace(/\{([1-9])\}/g,(marker,n,offset)=>{
+    const otherwise=node.slots?.[2];
+    const useElse=node.elsePattern && (Array.isArray(otherwise)?otherwise.length:String(otherwise ?? '').trim());
+    const pattern=useElse?node.elsePattern:node.pattern;
+    return pattern.replace(/\{([1-9])\}/g,(marker,n,offset)=>{
       const slot=node.slots[Number(n)-1];
-      const source=slot && typeof slot==='object'?expression(slot):slot ?? marker;
-      const padding=node.pattern.slice(0,offset).split('\n').at(-1);
+      const source=Array.isArray(slot)?slot.map(expression).join('\n'):slot && typeof slot==='object'?expression(slot):slot ?? marker;
+      const padding=pattern.slice(0,offset).split('\n').at(-1);
       return /^\s+$/.test(padding)?source.replace(/\n/g,'\n'+padding):source;
     });
   }
   const body=nodes.map(expression).join('\n');
-  if(lang==='c')return '#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\nint main(void) {\n'+indent(body)+'\n}';
-  if(lang==='rust')return 'fn main() {\n'+indent(body)+'\n}';
-  if(lang==='cpp')return '#include <iostream>\n#include <string>\n#include <vector>\n#include <map>\n#include <set>\nint main() {\n'+indent(body)+'\n}';
-  if(lang==='java')return 'import java.util.*;\nclass Main {\n  public static void main(String[] args) {\n'+indent(indent(body))+'\n  }\n}';
+  // Imported code from the Algorithm Studio is already a complete program.
+  if(nodes.some(node=>node.raw))return body;
+  const definesFunction=nodes.some(node=>node.name==='Function');
+  if(lang==='c')return '#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n'+(definesFunction?body:'int main(void) {\n'+indent(body)+'\n}');
+  if(lang==='rust')return definesFunction?body:'fn main() {\n'+indent(body)+'\n}';
+  if(lang==='cpp')return '#include <iostream>\n#include <string>\n#include <vector>\n#include <map>\n#include <set>\n'+(definesFunction?body:'int main() {\n'+indent(body)+'\n}');
+  if(lang==='java')return definesFunction?'import java.util.*;\n'+body:'import java.util.*;\nclass Main {\n  public static void main(String[] args) {\n'+indent(indent(body))+'\n  }\n}';
   if(lang==='csharp')return 'using System;\nusing System.Collections.Generic;\n'+body;
   if(lang==='go'){
     const libs=['fmt','strings','maps','slices','strconv'].filter(pkg=>new RegExp('\\b'+pkg+'\\.').test(body));
-    return 'package main\n'+(libs.length?'import ('+libs.map(x=>'"'+x+'"').join('; ')+')\n':'')+'func main() {\n'+indent(body)+'\n}';
+    return 'package main\n'+(libs.length?'import ('+libs.map(x=>'"'+x+'"').join('; ')+')\n':'')+(definesFunction?body:'func main() {\n'+indent(body)+'\n}');
   }
   return lang==='ruby' && /\bSet\b/.test(body) ? 'require "set"\n'+body : body;
 }
 function indent(body){return body.split('\n').map(line=>'  '+line).join('\n');}
 export function instantiate(spec){
-  return {...spec,slots:spec.inputs.map(label=>({'value':'2','receiver':'"hello"','left':'2','right':'3','name':'result'}[label] || ''))};
+      return {...spec,slots:spec.inputs.map(label=>({'value':'2','receiver':'"hello"','left':'2','right':'3','name':'result','parameters':'nums','collection':'nums','item':'number','body':[],'otherwise':[]}[label] || ''))};
 }

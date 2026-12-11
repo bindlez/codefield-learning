@@ -1,0 +1,43 @@
+/* Six equal Practice result tabs. This file loads after the rail is built so
+   its selector wins over the older flex rules in the route bundles. */
+html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links[data-result-tabs="six"][class] {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 3px !important;
+  overflow: visible !important;
+}
+html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links[data-result-tabs="six"][class] button {
+  min-width: 0 !important;
+  min-height: 26px !important;
+  padding: 3px 2px !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word;
+  text-align: center;
+  line-height: 1.15;
+  font-size: 10px !important;
+}
+@media (max-width: 600px) {
+  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links[data-result-tabs="six"][class] button { font-size: 9px !important; }
+}
+
+/* The practice dock is narrow and sits beside the terminal. Six equal tabs
+   there become 30px slivers, so give this copy a readable two-column map. */
+html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-dock .practice-result-links[data-result-tabs="six"][class] {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-flow: row !important;
+  gap: 3px !important;
+  overflow: visible !important;
+}
+html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-dock .practice-result-links[data-result-tabs="six"][class] button {
+  min-width: 0 !important;
+  min-height: 26px !important;
+  padding: 3px 4px !important;
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  text-align: center;
+  line-height: 1.15;
+  font-size: 10px !important;
+}

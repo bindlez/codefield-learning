@@ -1,0 +1,9 @@
+{
+  "stage": "canary",
+  "releaseState": "unreleased",
+  "defaultProvider": "browser",
+  "providerVersion": "1.1.0",
+  "contract": 1,
+  "realMicrophoneTested": false,
+  "realDeviceMatrix": []
+}

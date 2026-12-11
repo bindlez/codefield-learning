@@ -105,7 +105,7 @@ check('tab starts expanded', open.expanded === 'true', JSON.stringify(open));
 
 await clickTab();
 const collapsed = await evaluate(`(() => { const p=document.querySelector('.problem-list-panel').getBoundingClientRect(); const t=document.querySelector('#problem-rail-tab').getBoundingClientRect(); const hint=document.querySelector('.problem-rail-hint'); return {panel:Math.round(p.width), tab:[Math.round(t.width),Math.round(t.height)], expanded:document.querySelector('#problem-rail-tab').getAttribute('aria-expanded'), body:document.body.className, key:localStorage.getItem('codefield.practice.problem-rail.v1'), details:getComputedStyle(document.querySelector('#problem-browser')).display, inert:document.querySelector('#problem-browser').inert, hintOpacity:Number(getComputedStyle(hint).opacity), hintAnimations:hint.getAnimations().map(animation=>animation.animationName), hintText:hint.textContent.trim()}; })()`);
-check('real click collapses to 48px', Math.abs(collapsed.panel - 48) <= 1, JSON.stringify(collapsed));
+check('real click collapses to 44px', Math.abs(collapsed.panel - 44) <= 1, JSON.stringify(collapsed));
 check('collapsed state is saved', collapsed.key === '1' && collapsed.expanded === 'false', JSON.stringify(collapsed));
 check('panel content is inert and hidden', collapsed.details === 'none' && collapsed.inert === true, JSON.stringify(collapsed));
 check('return cue is active', /problem-rail-calling/.test(collapsed.body) && (collapsed.hintOpacity > 0.05 || collapsed.hintAnimations.includes('problem-rail-hint')), JSON.stringify(collapsed));
@@ -183,7 +183,7 @@ await waitFor(`document.readyState === 'complete' && !!document.querySelector('#
 await waitFor(`document.querySelectorAll('#problem-list .problem-item').length > 0`, 15000);
 await sleep(700);
 const restored = await evaluate(`(() => { const p=document.querySelector('.problem-list-panel').getBoundingClientRect(); return { panel:Math.round(p.width), body:document.body.className, key:localStorage.getItem('codefield.practice.problem-rail.v1'), expanded:document.querySelector('#problem-rail-tab').getAttribute('aria-expanded') }; })()`);
-check('reload restores the collapsed rail', ['problem-rail-collapsed'].every(cls => restored.body.split(/\s+/).includes(cls)) && Math.abs(restored.panel - 48) <= 1, JSON.stringify(restored));
+check('reload restores the collapsed rail', ['problem-rail-collapsed'].every(cls => restored.body.split(/\s+/).includes(cls)) && Math.abs(restored.panel - 44) <= 1, JSON.stringify(restored));
 
 await page('Emulation.setDeviceMetricsOverride', { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
 await sleep(700);

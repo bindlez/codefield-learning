@@ -431,16 +431,20 @@ function buildRecognition(){
       language:speechLocale,
       onstart:()=>{
         if(revision!==recognitionRevision)return;
+        if(!wantsListening){try{session?.stop();}catch{}return;}
         listening=true;
+        microphone.textContent='Stop microphone';
+        microphone.setAttribute('aria-pressed','true');
+        updateKeyboardMode();
         status.textContent='Listening. '+voiceProvider.label+' is handling speech recognition.';
       },
       onpartial:text=>{
-        if(revision!==recognitionRevision)return;
+        if(revision!==recognitionRevision || !wantsListening)return;
         const plan=commandPlan(text);
         $('#transcript').textContent=plan?.insert ? text+' → '+plan.insert.trim() : text;
       },
       onfinal:text=>{
-        if(revision!==recognitionRevision)return;
+        if(revision!==recognitionRevision || !wantsListening)return;
         const literal=/^(insert|comment|replace selection with)\s|\btext\s/i.test(text);
         dispatchCommand(literal ? text : text.replace(/[.!?]$/,''));
       },
@@ -462,10 +466,9 @@ function buildRecognition(){
           status.textContent='Reconnecting microphone…';
           restartTimer=setTimeout(()=>{
             if(revision!==recognitionRevision || !wantsListening)return;
+            status.textContent='Reconnecting '+voiceProvider.label+'…';
             try{
               const pending=session.start();
-              listening=true;
-              status.textContent='Listening. '+voiceProvider.label+' is handling speech recognition.';
               if(pending && typeof pending.then==='function')pending.catch(error=>failStart(error,revision));
             }catch(error){failStart(error,revision);}
           },500);
@@ -509,13 +512,13 @@ function startListening(){
     return;
   }
   wantsListening=true;
+  microphone.textContent='Stop microphone';
+  microphone.setAttribute('aria-pressed','true');
+  updateKeyboardMode();
+  status.textContent='Starting '+voiceProvider.label+'…';
   try{
     const pending=recognition.start();
-    listening=true;
-    updateKeyboardMode();
-    microphone.textContent='Stop microphone';
-    microphone.setAttribute('aria-pressed','true');
-    status.textContent='Listening. '+voiceProvider.label+' is handling speech recognition.';
+    // Listening is claimed only by onstart. A synchronous fatal error must win.
     if(pending && typeof pending.then==='function')pending.catch(error=>failStart(error,recognitionRevision));
   }catch(error){failStart(error,recognitionRevision);}
 }
@@ -523,7 +526,7 @@ function stopListening(){
   wantsListening=false;
   clearTimeout(restartTimer);
   const session=recognition;
-  if(session && listening){
+  if(session){
     try{session.stop();}catch(error){status.textContent='Could not stop the microphone: '+error.message;}
   }
   listening=false;

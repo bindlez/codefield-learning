@@ -1,6 +1,6 @@
 # Lyra voice SDK handoff
 
-Status: Codefield is ready for a recognition provider; Lyra is not bundled or claimed as working yet. The browser's own speech recognizer remains the default fallback. This document is the contract Lyra should target when it publishes and exposes its SDK.
+Status: Codefield has a `1.1.0` Lyra canary bundle and a versioned loader. It is opt-in: load `voice.html?lyra=1`, or choose Lyra once and the saved choice loads it again. The browser's own speech recognizer remains the fallback. Automated contract and fallback checks pass; real microphone and device checks are still open. The canary is unreleased until the real-device plan passes.
 
 ## What Codefield now provides
 
@@ -46,7 +46,7 @@ Registration is safe before Codefield's module loads because `voice.html` instal
 </script>
 ```
 
-`registerProvider` validates the object immediately. Invalid providers are rejected with a `TypeError`/`Error`; a queued invalid provider is ignored with a console warning and does not break the page.
+The live registry validates the object when the voice module drains the boot queue. A direct `registerProvider` call rejects an invalid provider with a `TypeError`/`Error`; a queued invalid provider is ignored with a console warning and does not break the page.
 
 ### Provider fields
 
@@ -135,7 +135,7 @@ Call `onerror` with an object shaped like:
 4. Codefield runs the acceptance checks below in a canary branch. Auto then prefers Lyra; Browser speech remains one menu choice away.
 5. If Lyra fails to load, the browser provider is unaffected. If Lyra registers but fails at runtime, the learner can switch back without reloading.
 
-There is deliberately no hard-coded Lyra URL, global name or package dependency in this repository. The registration contract is the integration point; the SDK's internal API is Lyra's choice.
+There is deliberately no hard-coded Lyra dependency in the app bundle. The canary loader (`app/lyra-canary.js`) imports the versioned file `app/lyra/1.1.0/lyra-codefield.js`; the provider registers through the public contract. Browser speech is still registered first, so a missing or blocked Lyra file leaves a working fallback.
 
 ## Privacy and security
 
@@ -150,7 +150,7 @@ There is deliberately no hard-coded Lyra URL, global name or package dependency 
 
 ## Acceptance tests for Lyra
 
-Run these against the real SDK in Codefield's voice page. Record browser, OS, microphone and result.
+Run the short real-device plan in `docs/lyra-real-device-test-plan.md` first. It covers permission, model download, stop/restart, a blocked bundle and saved-choice reset. Then run these against the real SDK in Codefield's voice page. Record browser, OS, microphone and result.
 
 ### Automated / adapter level
 
@@ -191,23 +191,32 @@ These are targets to measure, not claims about the current build.
 |---|---|
 | `src/voice-recognition.js` | Provider contract, browser adapter, registry, bridge, result/error normalizers. |
 | `app/voice.js` | Uses the registry for the mic, provider menu, source disclosure, restart and stop. |
-| `app/voice.html` | Boot queue for SDKs that register before the voice module. |
+| `app/voice.html` | Boot queue and the classic canary loader tag. |
+| `app/lyra-canary.js` | Opt-in loader for the versioned browser bundle; keeps Browser speech on failure. |
+| `app/lyra/1.1.0/` | Versioned provider bundle, SHA-256 file and manifest. |
 | `app/voice.css` | Recognition source bar styling. |
 | `tests/voice-recognition.test.js` | Contract, browser adapter, selection, queue and error tests. |
+| `tests/lyra-canary.test.js` | Loader flags, page-start loading, failure recovery and route-build guard. |
+| `tests/lyra-contract.test.js` | Artifact tree, checksum, registration, self-containment, recognition-only API, command ownership, version pin and public status. |
+| `tests/lyra-upstream.test.js` | Compares the vendored bundle and manifest with the Lyra build when `LYRA_SDK_ROOT` is set. |
+| `tools/check-lyra-upstream.mjs` | Required release wrapper; fails when `LYRA_SDK_ROOT` is missing. |
+| `docs/lyra-boundaries.md` | Ownership table, failure modes, update procedure and rollback. |
+| `docs/lyra-status.json` | Machine-readable canary/default/microphone gate. |
 | `docs/lyra-tasklist.md` | Lyra and Codefield work items with acceptance criteria. |
+| `docs/lyra-real-device-test-plan.md` | Short real-device checks for permission, model download, stop/restart, a blocked bundle and saved-choice reset. No results recorded. |
 
-## Decisions Lyra needs to confirm before the loader is added
+## Decisions recorded for the 1.1.0 canary
 
-1. Exact browser bundle URL, versioning scheme and integrity policy.
-2. Whether registration happens automatically on import or through an explicit `init()`.
-3. Support matrix: browsers, OSes, microphone permission behavior, secure-context requirements.
-4. On-device vs network audio path, and the exact privacy sentence to display.
-5. Supported speech languages. Codefield currently requests `en-US` because its command grammar is English.
-6. Whether Lyra emits punctuation/casing and how final-vs-interim boundaries are defined.
-7. Error code mapping and whether Lyra can provide stable codes for permission, device, network and unsupported language.
-8. Telemetry policy: none by default; if any, a separate opt-in and disclosure.
-9. License, bundle size and CSP requirements.
-10. Rollback plan if the SDK fails during canary.
+1. The browser bundle is `/app/lyra/1.1.0/lyra-codefield.js`, loaded by `app/lyra-canary.js`. The path is versioned; a SHA-256 file and manifest sit beside it.
+2. Registration happens automatically on import. The bundle also exports `registerCodefieldProvider()` for a host that installs the bridge later.
+3. Support matrix is not yet verified. The implementation needs Web Audio and `getUserMedia`; Codefield still defaults to Browser speech without the canary.
+4. Audio is transcribed on the device by Whisper and is never uploaded. The speech runtime and model download once from a public CDN; the displayed sentence says all three things.
+5. The canary is English-only (`whisper-base.en`). Codefield's `en-US` is normalized to `english`; a non-English request gets `language-not-supported`.
+6. Partials go to **Heard** only. Finals keep recognized casing and punctuation and reach the parser once. A repeated final in the same utterance is suppressed.
+7. Error codes and fatal flags are mapped as described above. A fatal error aborts the adapter and emits `onend` once.
+8. There is no telemetry and no API key in the browser bundle.
+9. MIT license. The built bundle is 16.2 KiB before compression. The CDN dynamic import needs `script-src`/`connect-src` permission. The first run also downloads the model from `https://huggingface.co` and its file CDN, so a strict CSP needs `connect-src` for those hosts.
+10. Rollback is Browser speech. An explicit Browser choice skips the loader; a blocked bundle leaves Browser speech available, and a saved Lyra choice resets to Auto.
 
 ## Definition of ready
 
@@ -216,6 +225,7 @@ Lyra is ready for default Auto selection when all of the following are true:
 - The provider registers through the public contract with no Codefield-specific imports.
 - The automated adapter checks pass in CI or a recorded local run.
 - At least one real microphone session passes on each supported platform, including stop/restart and a fatal error.
+- The real-device plan in `docs/lyra-real-device-test-plan.md` has a recorded pass for each supported platform.
 - Privacy and transport labels match observed network behavior.
 - Browser speech still works with Lyra absent, blocked, or failing.
 - Codefield's full test suite and `npm run build` pass with the loader added.

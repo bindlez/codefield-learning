@@ -2,21 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script>document.documentElement.classList.add('cf-booting');</script>
+  <style>html.cf-booting{overflow:hidden}html.cf-booting body>.top,html.cf-booting body>.battle-panel,html.cf-booting body>.practice-shell{visibility:hidden!important}html.cf-booting .cf-boot{display:flex}.cf-boot{display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;gap:10px;background:#0c101a;color:#e8ecf5;font:600 14px/1.4 Inter,system-ui,sans-serif;letter-spacing:.02em}.cf-boot-mark{color:#b7a0ff;font-size:20px}</style>
+  <script>window.__cfReady=function(){var root=document.documentElement;Promise.resolve(document.fonts&&document.fonts.ready).then(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){root.classList.remove('cf-booting');var boot=document.querySelector('.cf-boot');if(boot)boot.remove()})})})};setTimeout(function(){if(document.documentElement.classList.contains('cf-booting'))window.__cfReady()},3000)  </script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Practice LeetCode-style problems in the browser with published examples, instant results, and a local AI coach.">
   <title>Problems 2.0 — Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./route-problems-v2.C8F154D856.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,lesson-bench.css,./board-ui.css,./ui-system.css,./solution-compare.css,./space-workspace.css,./practice-workspace.css,./problem-visual.css">
+  <link rel="stylesheet" href="./route-problems-v2.646346C995.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,lesson-bench.css,./board-ui.css,./ui-system.css,./solution-compare.css,./space-workspace.css,./practice-workspace.css,./problem-visual.css">
   
   
-<script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script><script type="module" src="./route-problems-v2.2307B7FA1A.bundle.js" data-modules="unified-nav.js,practice.js,appearance.js"></script><script>if(parent!==window && new URLSearchParams(location.search).get("view")==="lesson")document.documentElement.classList.add("lesson-view")</script>
+<script type="module" src="./route-problems-v2.5001767219.bundle.js" data-modules="unified-nav.js,practice.js,appearance.js"></script><script>if(parent!==window && new URLSearchParams(location.search).get("view")==="lesson")document.documentElement.classList.add("lesson-view")</script>
 
 
 
 
 </head>
 <body class="practice-page">
+<div class="cf-boot" role="status" aria-live="polite"><span class="cf-boot-mark" aria-hidden="true">⌘</span> Loading Codefield…</div>
 <script>try{if(matchMedia('(min-width:1200px)').matches&&localStorage.getItem('codefield.practice.problem-rail.v1')==='1')document.body.classList.add('problem-rail-collapsed')}catch{}</script>
 <header class="top">
   <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
@@ -26,7 +30,77 @@
     <button id="library-toggle" class="coach-toggle library-toggle" type="button">▤ Library</button>
     <button id="coach-toggle" class="coach-toggle" type="button"><span class="dot" aria-hidden="true"></span> AI coach</button>
   </div>
-<a class="offline-link" href="./offline.html">Offline playground</a><button class="offline-link" type="button" onclick="document.getElementById('server-help').showModal()">Start server</button></header><details id="battle"><summary>Multiplayer rooms</summary><div data-controls><input aria-label="Player name" placeholder="Your name" maxlength="32"><select aria-label="Match mode"><option value="ffa">Free for all · 2–6</option><option value="duel">Duel · 1v1</option><option value="teams">Pair programming · 2v2</option><option value="coop">Work together · 2–6</option></select><select aria-label="Minutes"><option>15</option><option>5</option><option>30</option><option>60</option></select><button data-create>Create room</button><input aria-label="Room code" placeholder="Room code"><button data-join>Join</button></div><div data-match hidden><strong data-clock></strong><p data-standing></p><button data-start>Start match</button><button data-pen>Pass keyboard</button><button data-leave>Exit room view</button></div><p role="status"></p></details><dialog id="server-help"><h2>Start Codefield</h2><p><a href="codefield://start">Start local server</a> · Run <strong>Enable site launcher.ps1</strong> once on Windows to enable this link. You can also double-click <strong>Start Codefield.cmd</strong>. The launcher starts the server and opens your browser.</p><form method="dialog"><button class="run">Got it</button></form></dialog>
+<a class="offline-link" href="./offline.html">Offline playground</a><button class="offline-link" type="button" onclick="document.getElementById('server-help').showModal()">Start server</button></header><details id="battle" class="battle-panel">
+  <summary class="battle-summary">
+    <span class="battle-summary-icon" aria-hidden="true">⚔</span>
+    <span class="battle-summary-title">Multiplayer rooms</span>
+    <span class="battle-summary-state" data-battle-summary data-state="idle">Create or join</span>
+    <span class="battle-summary-chevron" aria-hidden="true">⌄</span>
+  </summary>
+  <div class="battle-body">
+    <div data-controls class="battle-controls">
+      <div class="battle-controls-head">
+        <p class="battle-kicker">Play with someone</p>
+        <p class="battle-copy">Create a room or join with a code. The problem and language come from this page.</p>
+      </div>
+      <div class="battle-form">
+        <label class="battle-field battle-field-name" for="battle-name">
+          <span>Your name</span>
+          <input id="battle-name" aria-label="Player name" placeholder="Your name" maxlength="32" autocomplete="nickname">
+        </label>
+        <label class="battle-field battle-field-mode" for="battle-mode">
+          <span>Mode</span>
+          <select id="battle-mode" aria-label="Match mode">
+            <option value="ffa">Free for all · 2–6</option>
+            <option value="duel">Duel · 1v1</option>
+            <option value="teams">Pair programming · 2v2</option>
+            <option value="coop">Work together · 2–6</option>
+          </select>
+        </label>
+        <label class="battle-field battle-field-minutes" for="battle-minutes">
+          <span>Minutes</span>
+          <select id="battle-minutes" aria-label="Minutes">
+            <option>15</option>
+            <option>5</option>
+            <option>30</option>
+            <option>60</option>
+          </select>
+        </label>
+        <button data-create class="battle-primary" type="button">Create room</button>
+      </div>
+      <div class="battle-join">
+        <span class="battle-join-label">Have a code?</span>
+        <input id="battle-code" aria-label="Room code" placeholder="Room code" maxlength="16" autocapitalize="characters" spellcheck="false">
+        <button data-join class="battle-secondary" type="button">Join</button>
+      </div>
+    </div>
+    <div data-match class="battle-match" hidden>
+      <div class="battle-match-head">
+        <div class="battle-room-id">
+          <span class="battle-kicker">Room code</span>
+          <strong data-room-code>—</strong>
+          <button data-copy class="battle-copy-code" type="button" aria-label="Copy room invite" disabled>Copy invite</button>
+        </div>
+        <div class="battle-room-meta">
+          <span data-room-mode>Free for all</span>
+          <span data-room-clock>Lobby</span>
+        </div>
+        <div class="battle-match-actions">
+          <button data-start class="battle-primary" type="button">Start match</button>
+          <button data-pen class="battle-secondary" type="button" hidden>Pass keyboard</button>
+          <button data-leave class="battle-ghost" type="button">Exit room</button>
+        </div>
+      </div>
+      <div class="battle-match-body">
+        <div class="battle-standings-wrap">
+          <p class="battle-kicker">Players</p>
+          <ol data-standing class="battle-standings" aria-label="Players and scores"></ol>
+        </div>
+      </div>
+    </div>
+    <p class="battle-status" role="status"></p>
+  </div>
+</details><dialog id="server-help"><h2>Start Codefield</h2><p><a href="codefield://start">Start local server</a> · Run <strong>Enable site launcher.ps1</strong> once on Windows to enable this link. You can also double-click <strong>Start Codefield.cmd</strong>. The launcher starts the server and opens your browser.</p><form method="dialog"><button class="run">Got it</button></form></dialog>
 
 <main class="practice-shell">
   <aside class="problem-list-panel" aria-label="Problem browser">
@@ -89,9 +163,16 @@
       </div>
       <span class="spacer"></span>
       <button id="problems-toggle" class="pill-button problems-toggle" type="button">▤ Browse problems</button>
+      <button id="focus-code" class="pill-button practice-focus-toggle" type="button" aria-pressed="false" title="Hide study panels and widen the editor">⤢ Focus code</button>
       <button id="briefing-back" class="pill-button" type="button" hidden>← Briefing</button>
       <a id="problem-link" class="pill-button" target="_blank" rel="noopener noreferrer" hidden>Open on LeetCode ↗</a>
     </header>
+
+    <div class="practice-status-strip" id="practice-status-strip" aria-live="polite">
+      <span class="practice-status-problem" id="practice-status-problem">Choose a problem</span>
+      <span class="practice-status-progress" id="practice-status-progress">Pick one from the list</span>
+      <span class="practice-status-run" id="practice-status-run" data-state="idle">Not run</span>
+    </div>
 
     <div id="source-banner" class="practice-banner" hidden></div>
 
@@ -157,7 +238,7 @@
         </div>
         <div class="approach-bar"><label for="approach-name">Approach</label><input id="approach-name" placeholder="e.g. Hash map" maxlength="80"><button id="save-approach" class="pill-button" type="button">Save solution</button><select id="saved-approaches" aria-label="Saved solutions"><option value="">Saved solutions</option></select><button id="open-approach" class="pill-button" type="button">Open</button></div>        <div class="workbench-actions">
           <button id="test-run" class="run" type="button">▶ &nbsp;Run examples</button>
-          <button id="beginner-toggle" class="pill-button beginner-toggle" type="button" aria-pressed="false">✦ Beginner mode</button><button id="practice-methods" class="text-button" type="button" title="Browse methods for the selected value">Methods</button><button id="test-hint" class="text-button" type="button">Hint</button><a id="voice-practice" class="pill-button" href="./voice.html">Voice coding</a><a id="playground-practice" class="pill-button" href="./index.html">Open in playground</a>
+          <button id="beginner-toggle" class="pill-button beginner-toggle" type="button" aria-pressed="false">✦ Beginner mode</button><button id="practice-methods" class="text-button" type="button" title="Browse methods for the selected value">Methods</button><button id="test-hint" class="text-button" type="button">Hint</button><details class="practice-more"><summary class="pill-button">More</summary><div class="practice-more-menu"><a id="voice-practice" href="./voice.html">Voice coding</a><a id="playground-practice" href="./index.html">Open in playground</a></div></details>
           <a id="trail-continue" class="pill-button" hidden>✓ Continue program →</a><button id="variant-start" class="pill-button" type="button" hidden>Try a harder version</button><button id="variant-exit" class="text-button" type="button" hidden>Return to original</button>
           <button id="test-reveal" class="text-button" type="button" hidden>Show a reference</button>
           <span class="run-hint" id="test-status">Runs in your browser · Ctrl + Enter</span>

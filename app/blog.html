@@ -2,13 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#120c1c">
   <meta name="description" content="The Codefield launch story: a local-first coding workspace that keeps the program visible while you learn, run, and practice.">
   <meta name="robots" content="index,follow">
   <title>See your code think — the Codefield launch story</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="application-name" content="Codefield">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Codefield">
+  <script defer src="./pwa.js"></script>
   <link rel="canonical" href="https://codefield-y3obq4.freebuff.site/app/blog">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Codefield">
@@ -30,7 +38,7 @@
       "headline": "See your code think: the Codefield launch story",
       "description": "A local-first coding workspace that keeps the program visible while you learn, run, and practice.",
       "datePublished": "2026-12-09",
-      "dateModified": "2026-12-09",
+      "dateModified": "2026-12-11",
       "mainEntityOfPage": "https://codefield-y3obq4.freebuff.site/app/blog",
       "image": "https://codefield-y3obq4.freebuff.site/app/og-codefield.png",
       "publisher": {
@@ -293,7 +301,7 @@
       <p class="kicker">Field notes / 01 · Launch story</p>
       <h1>See your code <span>think.</span></h1>
       <p class="dek">Most tools tell you what your program printed. Codefield shows how it got there: the values, the path, and the method you are about to use — while the code is still under your hands.</p>
-      <p class="byline"><span>December 9, 2026</span><span class="dot" aria-hidden="true"></span><span>8 min read</span><span class="dot" aria-hidden="true"></span><span>Alpha field notes</span></p>
+      <p class="byline"><span>December 11, 2026</span><span class="dot" aria-hidden="true"></span><span>8 min read</span><span class="dot" aria-hidden="true"></span><span>Alpha field notes</span></p>
     </header>
 
     <figure class="hero-shot shot">
@@ -323,7 +331,7 @@
       <p>The important word is <strong>recorded</strong>. The scene does not replay a hand-made animation or guess at a value. If a step has no locals, it says so. If the source changed, the trace is marked stale. The same rule runs through live previews, practice problems, and the full scene.</p>
 
       <figure class="shot" style="margin: 32px 0;">
-        <img src="./ui-history/2026-12-09/playground.png" alt="The Codefield playground: editor, method explorer, live result, and the Run Atlas beneath them." width="1440" height="900" loading="lazy" decoding="async">
+        <img src="./ui-history/2026-12-11/playground.png" alt="The Codefield playground: editor, method explorer, live result, and the Run Atlas beneath them." width="1440" height="900" loading="lazy" decoding="async">
         <figcaption>The cockpit: code, the method you are inspecting, the live result, and the Run Atlas on one screen.</figcaption>
       </figure>
 
@@ -334,7 +342,7 @@
       <div class="note"><strong>The principle</strong>Do not hide the method behind its result type. A learner needs to see where the transformation comes from.</div>
 
       <h2>The cockpit pass</h2>
-      <p>The last build was less about new surface area and more about removing the small lies that make a workspace feel unfinished:</p>
+      <p>The 11 December build was less about new surface area and more about removing the small lies that make a workspace feel unfinished:</p>
       <ul>
         <li><strong>Highlight what you are choosing.</strong> The completion list and the method explorer now agree, at desktop, medium, and phone widths.</li>
         <li><strong>Let the two run views agree.</strong> The Run Atlas follows the same step as the live result instead of restarting at step zero.</li>
@@ -361,6 +369,10 @@
       <h2>Honest by default</h2>
       <p>Codefield is alpha software. The core is local, but “local” is not the same as “unrestricted”: browser workers are not a security sandbox. Rust, C, C++, and Go can use a local compiler. Online compilers receive code only when you choose to run it. Hosted AI is optional; the free coach stays offline. Some docs need the local server, some sites block embedding, and some language coverage is still thin.</p>
       <p>The aim is not to hide those edges. It is to make every result, estimate, and suggestion clear enough that a learner can decide what to trust.</p>
+
+      <h2>The board is part of the product</h2>
+      <p>The last mile is not a feeling. The <a href="./delivery-board.html#wave">Delivery Pulse</a> makes it visible: 44 weighted release cards, a public Kanban for the current wave, and a ranked list of the next 22. The first wave moved five independent cards in parallel. Three are done, two are in verify, and the phone chain is queued in order because it shares layout and editor files.</p>
+      <p>The layout work has a score, not an opinion. The real browser probe covers 20 surfaces at five widths and four dimensions: complete, efficient, effective, and visible. The current Layout Quality Index is <strong>100</strong>, ready on three consecutive runs. That number only counts when the primary action is in the viewport, every pane has one scroll owner, touch targets are at least 24 px, and the reading surface is visible. The probe and its history ship with the source.</p>
 
       <h2>What comes next</h2>
       <p>The next work is practical: stronger mobile and screen-reader coverage, deeper trace support in more languages, clearer comparisons between approaches, and more ways to carry a lesson into a real project. The learning loop is already here. The work is to make it feel inevitable at every width and every step.</p>

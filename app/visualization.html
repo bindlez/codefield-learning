@@ -2,15 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="theme-color" content="#121826">
+  <meta name="application-name" content="Codefield">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Codefield">
+  <script defer src="./pwa.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark">
   <title>Visual Studio · Codefield</title>
-  <link rel="stylesheet" href="./route-visualization.69B0862E08.css" data-sources="./shell.css,./unified-nav.css,./studio-shell.css,./visualization.css,./board-ui.css,./ui-system.css">
+  <link rel="stylesheet" href="./route-visualization.268F6AF202.css" data-sources="./shell.css,./unified-nav.css,./studio-shell.css,./visualization.css,./board-ui.css,./ui-system.css">
   
   
   
-  <script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script>
-  <script type="module" src="./route-visualization.622ED1F246.bundle.js" data-modules="unified-nav.js,visualization.js,section-coach.js"></script>
+  
+  <script type="module" src="./route-visualization.EBD77B0C14.bundle.js" data-modules="unified-nav.js,visualization.js,section-coach.js"></script>
 
 
 </head>
@@ -19,6 +28,7 @@
   <a class="brand" href="./index.html"><span class="brand-icon">⌘</span> codefield <span class="badge">VISUAL STUDIO</span></a>
   <nav aria-label="Main navigation"><a href="./index.html">Playground</a><a href="./projects.html">Files</a></nav>
   <div class="studio-top-actions">
+    <button type="button" id="to-plan-top" class="studio-switch" title="Open this block program in Algorithm Studio">Plan view ↗</button>
     <span class="local">Saved in this browser</span>
     <button type="button" id="coach-toggle" class="coach-toggle">✦ AI coach</button>
   </div>
@@ -48,6 +58,12 @@
     </div>
   </header>
 
+  <div class="studio-bridge" id="bridge-note" hidden>
+    <span id="bridge-text"></span>
+    <a class="studio-bridge-link" id="bridge-note-open" href="./algorithm.html?from=blocks">Algorithm Studio ↗</a>
+    <button type="button" class="studio-bridge-close" id="bridge-dismiss" aria-label="Dismiss the handoff notice">×</button>
+  </div>
+
   <nav class="studio-page-tabs" aria-label="Visual Studio sections">
     <button type="button" id="show-blocks" aria-pressed="true">Block Studio</button>
     <button type="button" id="show-explorer" aria-pressed="false">Skills explorer</button>
@@ -70,6 +86,18 @@
             <select id="group" aria-label="Block category"></select>
           </div>
           <div id="palette"></div>
+          <details class="studio-help" id="program-library">
+            <summary>Saved programs</summary>
+            <form id="program-form">
+              <label>Program name<input name="programName" required placeholder="Sum of a list"></label>
+              <button class="studio-button" type="submit">Save program</button>
+            </form>
+            <label>Open<select id="program-list" aria-label="Saved programs"><option value="">Choose a saved program</option></select></label>
+            <div class="studio-program-actions">
+              <button class="studio-button" id="program-open" type="button">Open</button>
+              <button class="studio-button" id="program-delete" type="button">Delete</button>
+            </div>
+          </details>
           <details class="studio-help">
             <summary>Create a reusable block</summary>
             <form id="custom-form">
@@ -122,6 +150,7 @@
             <div class="studio-tab-actions">
               <button class="studio-button" id="copy-code" type="button">Copy</button>
               <button class="studio-button" id="open" type="button">Playground ↗</button>
+              <button class="studio-button" id="to-algorithm" type="button">Algorithm Studio ↗</button>
             </div>
           </div>
           <pre id="code" class="studio-code"></pre>

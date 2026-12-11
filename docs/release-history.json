@@ -1,0 +1,184 @@
+[
+  {
+    "at": "2026-12-10T16:02:44.934Z",
+    "total": 84.9,
+    "status": "blocked",
+    "fingerprint": "dfc697e50a895c05efa3014b71564a6a2b269b6a1c9c5b70cad306703b866bc0",
+    "blockers": 3
+  },
+  {
+    "at": "2026-12-10T16:12:32.663Z",
+    "total": 100,
+    "status": "blocked",
+    "fingerprint": "dfc697e50a895c05efa3014b71564a6a2b269b6a1c9c5b70cad306703b866bc0",
+    "blockers": 1
+  },
+  {
+    "at": "2026-12-10T16:20:12.499Z",
+    "total": 100,
+    "status": "ready",
+    "fingerprint": "dfc697e50a895c05efa3014b71564a6a2b269b6a1c9c5b70cad306703b866bc0",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-10T16:54:17.372Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "62a6f696b0869bc6a03c95a25e4b93898ffa8f0ec28e68fddcc35592d17d552a",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-10T17:25:55.740Z",
+    "total": 96,
+    "status": "blocked",
+    "fingerprint": "98a8cd7521114ff8768aab35d0d54d205d9678f27693ebcfae62e06328b72ef2",
+    "blockers": 1
+  },
+  {
+    "at": "2026-12-10T17:39:27.293Z",
+    "total": 84,
+    "status": "blocked",
+    "fingerprint": "98a8cd7521114ff8768aab35d0d54d205d9678f27693ebcfae62e06328b72ef2",
+    "blockers": 2
+  },
+  {
+    "at": "2026-12-10T18:01:35.423Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "b4ed9566ef12aa4e75c090748754262da875ecb26784621696135130fd10f1b7",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-10T18:15:04.037Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "5daaf83523dcfca7ad15d208f7fe335601bc8f7de95cdd3ef4c3fd0e7880e9a1",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-10T21:21:32.652Z",
+    "total": 84,
+    "status": "blocked",
+    "fingerprint": "b65224d12c1d9eeba5a14945571ec7afee2a30dde4219d7361dce56214b8a999",
+    "blockers": 2
+  },
+  {
+    "at": "2026-12-10T21:27:05.207Z",
+    "total": 84,
+    "status": "blocked",
+    "fingerprint": "b65224d12c1d9eeba5a14945571ec7afee2a30dde4219d7361dce56214b8a999",
+    "blockers": 2
+  },
+  {
+    "at": "2026-12-10T21:37:24.582Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "b65224d12c1d9eeba5a14945571ec7afee2a30dde4219d7361dce56214b8a999",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-10T21:49:43.653Z",
+    "total": 86,
+    "status": "blocked",
+    "fingerprint": "4efdca1bbe79b85090774e499d56833f6b99eae63cb17deb77ecb16d60486242",
+    "blockers": 1
+  },
+  {
+    "at": "2026-12-10T22:03:08.350Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "4efdca1bbe79b85090774e499d56833f6b99eae63cb17deb77ecb16d60486242",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-10T22:50:03.822Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "e3e46d74d5aeaf06f6838cddf3de2b11d8a738f680011382173a31578b681516",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-10T23:08:39.762Z",
+    "total": 97.9,
+    "status": "blocked",
+    "fingerprint": "34ee7b749eb62bdb7e416bebfd31c19674b4dfd7e38ffe41624b4ccf994d9a60",
+    "blockers": 1
+  },
+  {
+    "at": "2026-12-10T23:17:10.061Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "6f9bc59b6eb097d996e38ae2a7229e54f50e1ff55b2abba55d4867e42f9d5186",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-10T23:47:20.580Z",
+    "total": 89,
+    "status": "blocked",
+    "fingerprint": "01dbcbdb6ca6df9ef7fb12e3ded6617d5e211c8470a6d4f5ef156fb2d56db41e",
+    "blockers": 3
+  },
+  {
+    "at": "2026-12-10T23:54:52.482Z",
+    "total": 84,
+    "status": "blocked",
+    "fingerprint": "f8880862f1eee595ddc3981737600da9df5d77c892fb9033e74bd5ef86e3b83a",
+    "blockers": 2
+  },
+  {
+    "at": "2026-12-11T00:01:32.086Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "f8880862f1eee595ddc3981737600da9df5d77c892fb9033e74bd5ef86e3b83a",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-11T00:26:05.912Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "4105d83b1ce33aff50dd5c66fd2ec319fcef8c38863d42076998b8c94e2a91bf",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-11T05:45:48.422Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "72eb1eb35ecf5bf371912a457d580e8d9816b69dbfb2326d13271180f04e2e2d",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-11T06:01:18.165Z",
+    "total": 91,
+    "status": "blocked",
+    "fingerprint": "71323e807727957a04573d9ccc2af5bee7cc7a30daea8df46b59452edf0587b1",
+    "blockers": 3
+  },
+  {
+    "at": "2026-12-11T10:19:41.653Z",
+    "total": 83.3,
+    "status": "blocked",
+    "fingerprint": "9c4fec7fddab9616654c80a60a0159639211389adb6aba0f4a0e68f9a6484158",
+    "blockers": 3
+  },
+  {
+    "at": "2026-12-11T15:26:07.903Z",
+    "total": 84,
+    "status": "blocked",
+    "fingerprint": "45df2a22fdccbc218c902d28bc2d5e66c6cb6ba44271ac35491c671fb494965f",
+    "blockers": 2
+  },
+  {
+    "at": "2026-12-11T15:42:56.931Z",
+    "total": 98,
+    "status": "partial",
+    "fingerprint": "e6d95228c49eb05a5c4d98b7581ead109ea4ecd4009b043a4c7066c1f5792742",
+    "blockers": 0
+  },
+  {
+    "at": "2026-12-11T18:44:17.422Z",
+    "total": 97.9,
+    "status": "blocked",
+    "fingerprint": "4681f3708d186e493f726a06f8f4f870d7a2147fd9f50cccf850da4b65054cdf",
+    "blockers": 1
+  }
+]

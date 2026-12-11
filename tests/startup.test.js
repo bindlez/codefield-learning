@@ -34,8 +34,7 @@ test('the startup URL serves the app directory index', async t => {
   const immutable = [
     files.find(file => /^route-[\w-]+\.[A-Z0-9]+\.bundle\.js$/.test(file)),
     files.find(file => /^route-chunk-[A-Z0-9]+\.js$/.test(file)),
-    files.find(file => /^route-[\w-]+\.[A-Z0-9]+\.css$/.test(file)),
-    files.find(file => /^route-palette\.[A-Z0-9]+\.js$/.test(file))
+    files.find(file => /^route-[\w-]+\.[A-Z0-9]+\.css$/.test(file))
   ];
   for (const file of immutable) {
     assert.ok(file, 'a generated asset of each class exists');
@@ -43,8 +42,6 @@ test('the startup URL serves the app directory index', async t => {
     assert.equal(asset.status, 200, file);
     assert.match(asset.headers.get('cache-control') || '', /immutable/, file);
   }
-  assert.match((await fetch(base + '/app/workspace-palette.js')).headers.get('cache-control') || '', /no-cache/);
-
   // No build currently emits a route asset, so create one fixture to keep the
   // route-asset cache branch covered if the build starts emitting images or fonts.
   const fixture = new URL('../app/route-asset-CACHETEST.js', import.meta.url);

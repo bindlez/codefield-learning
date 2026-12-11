@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import {selectionContext} from '../src/completion.js';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
+import {runInNewContext } from 'node:vm';
+import {sortMethodNames} from '../app/shared-completion.js';
 const source = readFileSync(new URL('../app/javascript-worker.js', import.meta.url), 'utf8');
 function worker() {
   const messages=[];
@@ -23,6 +24,10 @@ test('method discovery reflects the receiver type without executing getters', ()
   self.onmessage({data:{type:'complete',id:3,receiver:'"hi"'}});
   assert.ok(messages.at(-1).methods.includes('toUpperCase'));
   assert.equal(messages.at(-1).methods.includes('map'),false);
+});
+
+test('method order puts chars before chomp and capitalize before capitalize!',()=>{
+  assert.deepEqual(sortMethodNames(['chomp','chars','chop','capitalize!','capitalize']),['capitalize','capitalize!','chars','chomp','chop']);
 });
 
 test('selection resolves simple print expressions without evaluating them',()=>{

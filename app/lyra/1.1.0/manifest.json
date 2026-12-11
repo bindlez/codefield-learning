@@ -1,0 +1,20 @@
+{
+  "name": "@lyra/voice",
+  "version": "1.1.0",
+  "provider": "codefield",
+  "contract": 1,
+  "entry": "lyra-codefield.js",
+  "format": "esm",
+  "privateImports": false,
+  "externalImports": [
+    "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6"
+  ],
+  "exports": [
+    "CODEFIELD_PROVIDER_ID",
+    "CODEFIELD_PROVIDER_PRIORITY",
+    "createCodefieldProvider",
+    "registerCodefieldProvider"
+  ],
+  "sha256": "fc9d6260860783f11930a642eec88681b211ff7e5133a647e23f0b31f04d7ced",
+  "bytes": 16591
+}

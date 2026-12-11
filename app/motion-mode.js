@@ -11,6 +11,7 @@ import {
   advanceMotionState,
   isTrailComplete,
   matchesStepRoute,
+  motionPrimaryLabel,
   normalizeMotionState,
   routeFacts,
   stepIsDone,
@@ -324,10 +325,7 @@ function createController(button) {
     }
 
     if (complete) element.append(completionCard());
-    else {
-      if (offTrail && started) element.append(offTrailCard(step));
-      if (step) element.append(stepCard(step, {onPage, offTrail, started}));
-    }
+    else if (step) element.append(stepCard(step, {onPage, offTrail, started}));
 
     if (rescueOpen) element.append(rescueCard(step, complete));
 
@@ -366,6 +364,12 @@ function createController(button) {
     return text || 'this page';
   }
 
+  function markVisited(step) {
+    if (!step || stepIsDone(state, step)) return;
+    setState({...state, done: [...state.done, step.id]});
+    render();
+  }
+
   function stepCard(step, {onPage, offTrail, started}) {
     const card = document.createElement('section');
     card.className = 'motion-step';
@@ -396,8 +400,8 @@ function createController(button) {
       const context = document.createElement('p');
       context.className = 'motion-step-context';
       context.textContent = started
-        ? 'Motion is holding your place. Continue when you are ready; nothing has been lost.'
-        : `You are at ${pageLabel()}. Start here when you are ready; nothing is locked.`;
+        ? `You are at ${pageLabel()}. The trail is still here, and Motion kept your place at “${step.title}”. Choose another direction above, or continue when you are ready.`
+        : `You are at ${pageLabel()}. The trail is still here; start here when you are ready. Choose another direction above, or continue; nothing is locked.`;
       card.append(context);
     }
 
@@ -405,40 +409,25 @@ function createController(button) {
     primary.type = 'button';
     primary.className = 'motion-primary';
     const isFinal = state.stepIndex === trail().steps.length - 1;
-    primary.textContent = isFinal
-      ? 'Finish trail'
-      : onPage && step.target
-        ? step.onPageCta || 'Show me'
-        : offTrail && started
-          ? `Continue to ${step.title.toLowerCase()}`
-          : step.cta;
+    const visited = stepIsDone(state, step);
+    primary.textContent = motionPrimaryLabel({step, isFinal, onPage, offTrail, started, visited});
     primary.addEventListener('click', () => {
       notice = '';
       if (isFinal) {
         advance();
       } else if (onPage) {
-        showStepTarget(step);
+        // One action does the current stop, then becomes the next stop. The
+        // visited mark makes the second phase explicit without a second CTA.
+        if (visited) advance();
+        else {
+          markVisited(step);
+          showStepTarget(step);
+        }
       } else {
         navigateToStep(step);
       }
     });
     card.append(primary);
-
-    const actions = document.createElement('div');
-    actions.className = 'motion-step-actions';
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'motion-secondary';
-    back.textContent = '← Back';
-    back.disabled = state.stepIndex === 0;
-    back.addEventListener('click', previous);
-    const next = document.createElement('button');
-    next.type = 'button';
-    next.className = 'motion-secondary';
-    next.textContent = isFinal && !isTrailComplete(state, trail()) ? 'Finish trail' : 'Next →';
-    next.addEventListener('click', advance);
-    actions.append(back, next);
-    card.append(actions);
 
     if (!rescueOpen) {
       const stuck = document.createElement('button');
@@ -453,27 +442,6 @@ function createController(button) {
       });
       card.append(stuck);
     }
-    return card;
-  }
-
-  function offTrailCard(step) {
-    const card = document.createElement('section');
-    card.className = 'motion-offtrail';
-    const label = document.createElement('p');
-    label.className = 'motion-offtrail-label';
-    label.textContent = 'OFF THE TRAIL';
-    const copy = document.createElement('p');
-    copy.textContent = `You are at ${pageLabel()}. The trail is still here, and Motion kept your place at “${step.title}”.`;
-    const browse = document.createElement('button');
-    browse.type = 'button';
-    browse.className = 'motion-link-button';
-    browse.textContent = 'Choose a different direction';
-    browse.addEventListener('click', () => {
-      const select = panel?.querySelector('.motion-direction select');
-      select?.focus();
-      select?.scrollIntoView({block: 'nearest'});
-    });
-    card.append(label, copy, browse);
     return card;
   }
 
@@ -560,16 +528,6 @@ function createController(button) {
     actions.append(practice, paths, free);
     card.append(label, title, copy, actions);
     return card;
-  }
-
-  function previous() {
-    rescueOpen = false;
-    notice = '';
-    const previousState = advanceMotionState(state, trail(), -1);
-    setState(previousState);
-    render();
-    const previousStep = currentStep();
-    if (previousStep?.href) showOrNavigate(previousStep);
   }
 
   function advance() {

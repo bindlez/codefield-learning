@@ -3,8 +3,19 @@ button.type = 'button';
 button.className = 'offline-link';
 button.textContent = 'Text size';
 button.setAttribute('aria-label', 'Change editor text size');
-let size = 14;
-try { size = Math.min(22, Math.max(12, Number(localStorage.getItem('codefield.editor.size')) || 14)); } catch {}
+const themeKey = 'codefield.editor.appearance';
+function readSize() {
+  try {
+    const legacy = Number(localStorage.getItem('codefield.editor.size'));
+    if (Number.isInteger(legacy) && legacy >= 12 && legacy <= 22) return legacy;
+  } catch {}
+  try {
+    const theme = JSON.parse(localStorage.getItem(themeKey) || 'null');
+    if (Number.isInteger(theme?.size) && theme.size >= 12 && theme.size <= 22) return theme.size;
+  } catch {}
+  return 14;
+}
+let size = readSize();
 const narrow = window.matchMedia('(max-width: 759px)');
 function apply() {
   // Phones keep code at 16px to avoid focus zoom, so report the size that is
@@ -16,9 +27,45 @@ function apply() {
 }
 button.onclick = () => {
   size = size >= 22 ? (narrow.matches ? 16 : 12) : size + 2;
+  try {
+    const saved = JSON.parse(localStorage.getItem(themeKey) || 'null');
+    const theme = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    localStorage.setItem(themeKey, JSON.stringify({...theme, size}));
+  } catch {}
   try { localStorage.setItem('codefield.editor.size', String(size)); } catch {}
   apply();
 };
 narrow.addEventListener('change', apply);
 document.querySelector('.top')?.append(button);
 apply();
+
+// Focus view is opt-in. It removes the secondary reading rails, leaving the
+// editor and the Focus control in place. The control is appended beside the
+// existing Text size button and the choice survives a reload.
+const focusKey = 'codefield.focus';
+const focusButton = document.createElement('button');
+focusButton.type = 'button';
+focusButton.className = 'offline-link focus-toggle';
+focusButton.setAttribute('aria-pressed', 'false');
+let focusOn = false;
+try { focusOn = localStorage.getItem(focusKey) === '1'; } catch {}
+
+function applyFocus(on, save = true) {
+  focusOn = Boolean(on);
+  document.documentElement.dataset.focus = focusOn ? 'on' : 'off';
+  focusButton.setAttribute('aria-pressed', String(focusOn));
+  focusButton.textContent = focusOn ? 'Focus on' : 'Focus';
+  focusButton.title = focusOn
+    ? 'Focus view is on. Show the secondary panels.'
+    : 'Focus view hides secondary panels. The editor stays.';
+  focusButton.setAttribute('aria-label', focusOn
+    ? 'Focus view, currently on. Click to show all panels.'
+    : 'Focus view, currently off. Click to hide secondary panels.');
+  if (save) {
+    try { localStorage.setItem(focusKey, focusOn ? '1' : '0'); } catch {}
+  }
+}
+
+focusButton.onclick = () => applyFocus(!focusOn);
+document.querySelector('.top')?.append(focusButton);
+applyFocus(focusOn, false);

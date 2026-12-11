@@ -46,6 +46,7 @@ import { briefingFor } from './briefings.js';
 import { loadLibrary, saveLibrary, saveProblemDraft, saveProblemCode, findProblemFolder, childFile, extensionFor } from './workspace-library.js';
 import { runOnce } from './run-js.js';
 import { typeForParam } from './js-methods.js';
+import { analyzeStrictLanguage } from './strict-language.js';
 
 const $ = selector => document.querySelector(selector);
 const roomId=new URLSearchParams(location.search).get('room');
@@ -97,6 +98,47 @@ let listController = null;
 let listToken = 0;
 let problemController = null;
 const runner = createJudgeRunner();
+
+const statusNodes = {
+  problem: $('#practice-status-problem'),
+  progress: $('#practice-status-progress'),
+  run: $('#practice-status-run')
+};
+let strictEnabled = false;
+try { strictEnabled = localStorage.getItem('codefield.practice.strict.v1') === '1'; } catch {}
+let strictToggle = null;
+function setPracticeRun(runState = 'idle', label = '') {
+  if (!statusNodes.run) return;
+  const labels = {idle: 'Not run', loading: 'Loading…', running: 'Running…', pass: 'PASS', fail: 'FAIL', error: 'Error'};
+  const value = label || labels[runState] || 'Not run';
+  statusNodes.run.dataset.state = runState;
+  statusNodes.run.textContent = value;
+  statusNodes.run.title = label || value;
+}
+function syncPracticeStatus(runState = null) {
+  const problem = state.problem;
+  if (statusNodes.problem) {
+    statusNodes.problem.textContent = problem
+      ? `${problem.number ? '#' + problem.number + ' ' : ''}${problem.title}`
+      : (runState === 'loading' ? 'Loading problem…' : 'Choose a problem');
+  }
+  if (statusNodes.progress) {
+    if (!problem) statusNodes.progress.textContent = runState === 'loading' ? 'Fetching the problem…' : 'Pick one from the list';
+    else {
+      const solved = Boolean(store.attempts?.[problem.slug]?.passed);
+      statusNodes.progress.textContent = [problem.difficulty || 'Practice', solved ? 'Solved' : 'Not solved'].filter(Boolean).join(' · ');
+    }
+  }
+  if (runState) setPracticeRun(runState);
+}
+function inferRunState(text = '') {
+  const ratio = text.match(/\b(\d+)\s*\/\s*(\d+)\s*pass/i);
+  if (ratio) return Number(ratio[1]) === Number(ratio[2]) ? ['pass', 'PASS'] : ['fail', 'FAIL'];
+  if (/running|preparing|fetching/i.test(text)) return ['running', 'Running…'];
+  if (/all examples passed|all available examples passed|all pass|\bPASS\b/i.test(text)) return ['pass', 'PASS'];
+  if (/could not run|execution failed|failed|could not load|error|review your results|keep going/i.test(text)) return ['fail', 'FAIL'];
+  return ['idle', 'Not run'];
+}
 let traceRunner, traceTimer, traceVersion = 0, traceController;
 const lastKey = 'codefield.practice.last.v1';
 function rememberProblem(stage) {
@@ -1024,6 +1066,13 @@ function renderBanner() {
   }
 }
 
+let practiceBootReady = false;
+function revealPracticeBoot() {
+  if (practiceBootReady) return;
+  practiceBootReady = true;
+  window.__cfReady?.();
+}
+
 async function openProblem(slug, preloaded = null) {
   // On a phone the problem browser is a modal dialog. Choosing a problem used
   // to update the page behind it and leave the list on top, so nothing looked
@@ -1058,6 +1107,7 @@ async function openProblem(slug, preloaded = null) {
   problemController?.abort();
   problemController = new AbortController();
   $('#practice-empty').hidden = true;
+  syncPracticeStatus('loading');
   showStage('learn');
   $('#briefing-title').textContent = 'Preparing the lesson…';
   $('#briefing-idea').textContent = '';
@@ -1090,11 +1140,13 @@ async function openProblem(slug, preloaded = null) {
       rememberProblem();
       state.plan = testsFromProblem(preloaded);
       renderProblem();
+      syncPracticeStatus('idle');
       mountEditor();
       renderVariantControl();
       if(new URLSearchParams(location.search).get('variant')==='harder')switchVariant(true);
       renderBriefing(preloaded);
       showStage((new URLSearchParams(location.search).get('mode') === 'problem' || (window.__resumeSlug === state.problem.slug && window.__resumeStage === 'code')) ? 'code' : 'learn');
+      revealPracticeBoot();
       refreshApproaches();
       return;
     }
@@ -1105,11 +1157,13 @@ async function openProblem(slug, preloaded = null) {
     rememberProblem();
     state.plan = testsFromProblem(data);
     renderProblem();
+    syncPracticeStatus('idle');
     mountEditor();
     renderVariantControl();
     if(new URLSearchParams(location.search).get('variant')==='harder')switchVariant(true);
     renderBriefing(data);
     showStage(new URLSearchParams(location.search).get('mode') === 'problem' ? 'code' : 'learn');
+    revealPracticeBoot();
     refreshApproaches();
   } catch (error) {
     if (error.name === 'AbortError') return;
@@ -1117,6 +1171,8 @@ async function openProblem(slug, preloaded = null) {
     $('#briefing-idea').textContent = error.message;
     $('#problem-title').textContent = 'Could not load this problem';
     $('#statement-body').innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+    syncPracticeStatus('error');
+    revealPracticeBoot();
     toast(error.message, true);
   }
 }
@@ -1140,6 +1196,18 @@ for (const button of document.querySelectorAll('[data-practice-tab]')) {
 }
 setPracticeTab('code');
 
+function applyPracticeDefaultLayout(){
+  if(document.body.classList.contains('practice-code-focus')||window.innerWidth<1200)return;
+  for(const [selector,prop,value] of [
+    // The rail and statement widths belong to the phase-1/phase-2 collapse
+    // contracts in CSS; inline columns would pin them here.
+    ['.practice-display','grid-template-columns','minmax(0, 1fr) 200px']
+  ]){
+    const element=document.querySelector(selector);
+    if(element)element.style.setProperty(prop,value,'important');
+  }
+}
+
 function showStage(stage, focus = false) {
   // A Start tap can land before the problem request resolves. Without this the
   // briefing closes onto a code stage that has nothing to show.
@@ -1147,6 +1215,11 @@ function showStage(stage, focus = false) {
   if (state.problem) rememberProblem(stage);
   $('#briefing').hidden = !learning;
   $('#problem-grid').hidden = learning;
+  // The wide grid can be 80px taller than its flex row. The route bundles set
+  // overflow:hidden with !important, so the only reliable fix at this layer is
+  // an inline important value; otherwise the last statement lines are
+  // unreachable. The grid only shows a scrollbar when it actually overflows.
+  $('#problem-grid').style.setProperty('overflow-y', 'auto', 'important');
   document.body.classList.toggle('practice-problem-open', !learning && Boolean(state.problem));
   const phone = window.matchMedia('(max-width: 760px), (max-width: 950px) and (max-height: 480px)').matches;
   if (learning && phone) {
@@ -1172,6 +1245,7 @@ function showStage(stage, focus = false) {
     window.scrollTo({top: 0, behavior: 'smooth'});
     setTimeout(() => editor?.focus(), 120);
   }
+  setTimeout(applyPracticeDefaultLayout, 80);
 }
 
 function renderBriefing(problem) {
@@ -1549,7 +1623,10 @@ function mountEditor() {
       mountEditor.saveTimer = setTimeout(() => { saveStore(); mirrorDraft(draftLanguage, value, draftProblem); }, 250);
       $('#draft-status').textContent = 'Draft saved';
     }
-  });
+    });
+  // A short phone window can leave the editor host smaller than its own
+  // chrome. Keep the overflow scrollable instead of clipping the code surface.
+  document.querySelector('#practice-editor .code-editor')?.style.setProperty('overflow-y', 'auto', 'important');
   v2Starter=starter(problem);
   const host = $('#practice-editor');
   const workbench = host.parentElement;
@@ -1590,20 +1667,28 @@ function renderResults(report, results) {
     error: report.loadError || failedRow?.error || ''
   };
   const compilerFailure = rustCompilerBaseline(failedResult, resultLanguage) !== null;
-  const head = document.createElement('div');
-  head.className = 'results-head';
   const known = results.filter(row => row.passed !== null).length;
   const passed = results.filter(row => row.passed === true).length;
+  const allKnownPass = results.length > 0 && results.every(row => row.passed === true);
+  const verdictState = report.loadError ? 'error' : !results.length ? 'idle' : known === 0 ? 'self' : allKnownPass ? 'pass' : 'fail';
+  const verdictLabelText = {error: 'DID NOT RUN', idle: 'NO TESTS', self: 'SELF-CHECK', pass: 'PASS', fail: 'FAIL'}[verdictState];
+  const head = document.createElement('div');
+  head.className = 'results-head results-verdict';
+  head.dataset.state = verdictState;
+  const verdictLabel = document.createElement('span');
+  verdictLabel.className = 'results-verdict-label';
+  verdictLabel.textContent = verdictLabelText;
   const summary = document.createElement('strong');
-  summary.textContent = results.length ? `${passed} / ${known || results.length} ${known ? (state.variant ? 'variant cases pass' : 'published examples pass') : 'examples ran'}` : (compilerFailure ? 'Compiler stopped the run' : 'No tests');
-  head.append(summary);
+  summary.textContent = results.length
+    ? `${passed} / ${known || results.length} ${known ? (state.variant ? 'variant cases pass' : 'published examples pass') : 'examples ran'}`
+    : (report.loadError ? 'The run stopped before examples' : 'No examples were checked');
+  head.append(verdictLabel, summary);
   if (results.length > known) {
     const note = document.createElement('span');
     note.textContent = `${results.length - known} self-check`;
     head.append(note);
   }
   const chip = document.createElement('span');
-  const allKnownPass = results.length > 0 && results.every(row => row.passed === true);
   state.lastReport = JSON.stringify({error:report.loadError || '',diagnostics:Array.isArray(report.diagnostics)?report.diagnostics:[],results});
   publishBrainState({kind:report.loadError?'error':results.some(row=>row.passed===false)?'mismatch':allKnownPass?'success':'start',code:editor?.getValue() || '',output:{error:report.loadError || '',results},title:state.problem?.title || 'Practice examples',compilerFailure,host:container});
   chip.className = `chip ${allKnownPass ? 'chip--easy' : 'chip--medium'}`;
@@ -1612,8 +1697,20 @@ function renderResults(report, results) {
       : allKnownPass ? 'all pass' : 'keep going';
   head.append(chip);
   container.append(head);
+  if (strictEnabled) renderStrictReview();
+  setTimeout(() => syncPracticeStatus(), 0);
+  let compilerDetails = null;
+  if (report.loadError || compilerFailure) {
+    compilerDetails = document.createElement('details');
+    compilerDetails.className = 'practice-compiler-details';
+    compilerDetails.open = false;
+    const compilerSummary = document.createElement('summary');
+    compilerSummary.textContent = report.loadError ? 'Compiler output' : 'Failure details';
+    compilerDetails.append(compilerSummary);
+    container.append(compilerDetails);
+  }
   const baseline = (report.loadError || failedRow)
-    ? showCompilerBaseline(container, failedResult, resultLanguage, {
+    ? showCompilerBaseline(compilerDetails || container, failedResult, resultLanguage, {
         className: 'practice-compiler-output',
         onShown: (_node, officialBaseline) => {
           container.scrollTop = 0;
@@ -1628,6 +1725,7 @@ function renderResults(report, results) {
         }
       })
     : null;
+  if (compilerDetails) compilerDetails.open = Boolean(baseline && (report.loadError || failedRow?.error));
   if (!baseline) editor?.clearErrorLine?.();
   if ((report.loadError || failedRow) && !baseline) {
     const move = renderNextMoveCard({
@@ -1660,7 +1758,7 @@ function renderResults(report, results) {
       const row = document.createElement('div');
       row.className = 'result-row fail';
       row.innerHTML = `<div class="line"><span class="badge">✕</span><span class="value bad">${escapeHtml(report.loadError)}</span></div>`;
-      container.append(row);
+      (compilerDetails || container).append(row);
     }
     return;
   }
@@ -1668,6 +1766,12 @@ function renderResults(report, results) {
     container.innerHTML += '<div class="results-empty">This problem has no published examples to run.</div>';
     return;
   }
+  const cases = document.createElement('details');
+  cases.className = 'practice-cases';
+  cases.open = !allKnownPass;
+  const casesSummary = document.createElement('summary');
+  casesSummary.textContent = `Case details · ${passed} of ${results.length} pass`;
+  cases.append(casesSummary);
   for (const result of results) {
     const row = document.createElement('div');
     const status = result.passed === null ? 'self' : result.passed ? 'pass' : 'fail';
@@ -1681,12 +1785,13 @@ function renderResults(report, results) {
     if (result.actual !== undefined) lines.push(`<div class="line"><span class="label">actual</span><span class="value ${result.passed === false ? 'bad' : 'good'}">${escapeHtml(JSON.stringify(result.actual))}</span></div>`);
     if (result.logs?.length) lines.push(`<div class="line"><span class="label">logs</span><span class="logs">${escapeHtml(result.logs.join('\n'))}</span></div>`);
     row.innerHTML = lines.join('');
-    container.append(row);
+    cases.append(row);
   }
   const footnote = document.createElement('div');
   footnote.className = 'results-empty';
   footnote.textContent = state.variant ? 'These are Codefield variant cases, not LeetCode submissions or a complexity check.' : 'These are the published examples, not LeetCode’s hidden judge. Passing here is evidence, not a verdict.';
-  container.append(footnote);
+  cases.append(footnote);
+  container.append(cases);
 }
 
 async function runTests() {
@@ -1909,7 +2014,16 @@ resultRail.className='practice-result-rail';
 resultRail.setAttribute('aria-label','Example results and output');
 const resultHeader=document.createElement('h2');
 resultHeader.textContent='Run results';
-const resultLinks=document.createElement('nav');resultLinks.className='practice-result-links';resultLinks.setAttribute('role','tablist');resultLinks.setAttribute('aria-label','Result sections');
+const resultLinks=document.createElement('nav');resultLinks.className='practice-result-links';resultLinks.setAttribute('role','tablist');resultLinks.setAttribute('aria-label','Result sections');resultLinks.dataset.resultTabs='six';
+// Six equal tabs. The final stylesheet loads after the rail exists so its
+// selector wins over the older flex rules in the route bundles.
+if(!document.querySelector('link[data-result-tabs]')){const tabsStyle=document.createElement('link');tabsStyle.rel='stylesheet';tabsStyle.href='./result-tabs.css';tabsStyle.dataset.resultTabs='six';document.head.append(tabsStyle)}
+// Keep the computed grid stable even before the stylesheet finishes loading.
+resultLinks.style.setProperty('display','grid','important');
+// The dock beside the terminal is too narrow for six equal tabs. Two
+// readable columns keep every result label visible and clickable.
+resultLinks.style.setProperty('grid-template-columns','repeat(2,minmax(0,1fr))','important');
+resultLinks.style.setProperty('gap','3px','important');
 const statusSlot=document.createElement('div');
 statusSlot.className='practice-result-status';
 const atlasPane=document.createElement('section');
@@ -1918,6 +2032,10 @@ atlasPane.setAttribute('aria-label','Live execution atlas');
 atlasPane.hidden=false;
 const outputPanel=document.createElement('section');
 outputPanel.className='practice-output-panel';
+const strictPanel=document.createElement('section');
+strictPanel.className='practice-strict-panel';
+strictPanel.setAttribute('aria-live','polite');
+strictPanel.hidden=true;
 const outputTitle=document.createElement('h3');
 outputTitle.textContent='Run results';
 const liveValues=document.createElement('section');
@@ -2024,11 +2142,12 @@ function showObservedValues(lines, source = '') {
 const tracePanel=document.querySelector('.trace-panel');
 tracePanel.before(practiceDisplay);
 statusSlot.append(document.querySelector('.practice-celebration'));
-outputPanel.append(outputTitle,$('#results'));
+outputPanel.append(outputTitle,$('#results'),strictPanel);
 followOutput(outputPanel.querySelector('#results'),outputTitle,{follow:false});
 followOutput($('#trace-output'),tracePanel.querySelector('.trace-head'));
 for(const [id,label] of [['atlas','Atlas'],['output','Output'],['values','Values'],['trace','Trace'],['tests','Tests'],['full','Complete output']]){
   const link=document.createElement('button');link.type='button';link.textContent=label;link.dataset.pane=id;
+  link.style.setProperty('min-width','0','important');link.style.setProperty('width','100%','important');
   link.setAttribute('role','tab');link.setAttribute('aria-selected',String(id==='atlas'));
   link.onclick=()=>{showResultPane(id);const focus=resultPanes[id].querySelector('button,select,pre,[tabindex]') || resultPanes[id];focus.setAttribute('tabindex','-1');focus.focus({preventScroll:true})};
   resultLinks.append(link);
@@ -2038,7 +2157,129 @@ valuesPane.className='practice-result-pane practice-values-pane';
 valuesPane.append(observedPanel,liveValues);
 const resultPanes={atlas:atlasPane,output:programOutput,values:valuesPane,trace:tracePanel,tests:outputPanel,full:fullOutput};
 for(const pane of Object.values(resultPanes))if(pane!==atlasPane){pane.classList.add('practice-result-pane');pane.hidden=true}
-resultRail.append(resultHeader,resultLinks,statusSlot,atlasPane,programOutput,valuesPane,tracePanel,outputPanel,fullOutput);
+const practiceDock=document.createElement('details');
+practiceDock.className='practice-dock';
+practiceDock.open=true;
+practiceDock.setAttribute('aria-label','Practice dock');
+const dockSummary=document.createElement('summary');
+dockSummary.innerHTML='<span>Practice dock</span><span>Results · tools</span>';
+const dockActions=document.createElement('div');
+dockActions.className='practice-dock-actions';
+function dockAction(label, onClick) {
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='practice-dock-action';
+  button.textContent=label;
+  button.onclick=onClick;
+  return button;
+}
+const briefingAction=dockAction('Briefing', () => {
+  setFocusCode(false);
+  showStage('learn', true);
+  requestAnimationFrame(() => $('#briefing')?.scrollIntoView({block:'start'}));
+});
+const hintsAction=dockAction('Hints', () => { showHints(); showResultPane('tests'); });
+strictToggle=dockAction(strictEnabled?'Strict on':'Strict review', () => setStrictReview(!strictEnabled));
+strictToggle.setAttribute('aria-pressed', String(strictEnabled));
+dockActions.append(briefingAction,hintsAction,strictToggle);
+practiceDock.append(dockSummary,resultLinks,dockActions);
+resultRail.append(resultHeader,practiceDock,statusSlot,atlasPane,programOutput,valuesPane,tracePanel,outputPanel,fullOutput);
+function renderStrictReview() {
+  if (!strictEnabled) { strictPanel.hidden=true; strictPanel.replaceChildren(); return; }
+  const review=analyzeStrictLanguage({code:editor?.getValue?.() || '',language:languageSelect.value});
+  const findings=Array.isArray(review.findings)?review.findings:[];
+  strictPanel.replaceChildren();
+  const head=document.createElement('div');
+  head.className='practice-strict-head';
+  const title=document.createElement('strong');
+  title.textContent='Strict review';
+  const meta=document.createElement('span');
+  const counts=review.summary || {errors:0,warnings:0,notes:0};
+  meta.textContent=`${languageSelect.value} · ${counts.errors || 0} error${counts.errors===1?'':'s'} · ${counts.warnings || 0} warning${counts.warnings===1?'':'s'}`;
+  head.append(title,meta);
+  const note=document.createElement('p');
+  note.className='practice-strict-note';
+  note.textContent='Optional local review. The run result is the source of truth.';
+  strictPanel.append(head,note);
+  if (!findings.length) {
+    const clear=document.createElement('p');
+    clear.className='practice-strict-clear';
+    clear.textContent='No strict findings for this draft.';
+    strictPanel.append(clear);
+  } else {
+    const list=document.createElement('div');
+    list.className='practice-strict-list';
+    for (const finding of findings.slice(0,8)) {
+      const row=document.createElement('button');
+      row.type='button';
+      row.className='practice-strict-finding';
+      row.dataset.severity=finding.severity || 'note';
+      const code=document.createElement('span');
+      code.className='practice-strict-code';
+      code.textContent=finding.code || 'STRICT';
+      const line=document.createElement('span');
+      line.className='practice-strict-line';
+      line.textContent=finding.line ? `line ${finding.line}` : 'draft';
+      const text=document.createElement('span');
+      text.className='practice-strict-text';
+      text.textContent=finding.title || finding.message || 'Review this draft.';
+      row.append(code,line,text);
+      row.title=finding.help || finding.message || finding.title || '';
+      row.onclick=()=>{ if(Number.isInteger(finding.line)){ editor?.revealLine?.(finding.line); editor?.focus?.(); } };
+      list.append(row);
+    }
+    strictPanel.append(list);
+  }
+  strictPanel.hidden=false;
+}
+function setStrictReview(on) {
+  strictEnabled=Boolean(on);
+  try { localStorage.setItem('codefield.practice.strict.v1', strictEnabled?'1':'0'); } catch {}
+  if (strictToggle) {
+    strictToggle.setAttribute('aria-pressed',String(strictEnabled));
+    strictToggle.textContent=strictEnabled?'Strict on':'Strict review';
+  }
+  if (!strictEnabled) {
+    strictPanel.hidden=true;
+    strictPanel.replaceChildren();
+    return;
+  }
+  renderStrictReview();
+  showResultPane('tests');
+}
+const practiceFocusStyles=new Map();
+function setPracticeFocusStyles(active){
+  if(active){
+    for(const target of ['.problem-list-panel','.statement','.practice-quick','.progress-card','#source-banner']){
+      const element=document.querySelector(target);
+      if(element&&!practiceFocusStyles.has(element)){
+        practiceFocusStyles.set(element,{prop:'display',value:element.style.getPropertyValue('display'),priority:element.style.getPropertyPriority('display')});
+        element.style.setProperty('display','none','important');
+      }
+    }
+    for(const [target,prop,value] of [['.practice-shell','grid-template-columns','minmax(0, 1fr)'],['.problem-main','grid-column','1 / -1'],['.problem-grid','grid-template-columns','minmax(0, 1fr)'],['.practice-pad-column','min-height','22rem'],['.editor-host','min-height','22rem'],['.code-editor','min-height','22rem']]){
+      const element=document.querySelector(target);
+      if(element&&!practiceFocusStyles.has(element)){
+        practiceFocusStyles.set(element,{prop,value:element.style.getPropertyValue(prop),priority:element.style.getPropertyPriority(prop)});
+        element.style.setProperty(prop,value,'important');
+      }
+    }
+    return;
+  }
+  for(const [element,saved] of practiceFocusStyles){
+    if(saved.value)element.style.setProperty(saved.prop,saved.value,saved.priority);
+    else element.style.removeProperty(saved.prop);
+  }
+  practiceFocusStyles.clear();
+}
+function setFocusCode(on) {
+  const active=Boolean(on);
+  document.body.classList.toggle('practice-code-focus',active);
+  const focusButton=$('#focus-code');
+  if(focusButton){focusButton.setAttribute('aria-pressed',String(active));focusButton.textContent=active?'⤢ Exit focus':'⤢ Focus code';}
+  if(active){if(state.problem)showStage('code');setPracticeTab('code');setPracticeFocusStyles(true);setTimeout(()=>editor?.focus?.(),60);}
+  else setPracticeFocusStyles(false);
+}
 function showResultPane(name='atlas'){
   const active=Object.hasOwn(resultPanes,name)?name:'atlas';
   for(const [key,pane] of Object.entries(resultPanes))pane.hidden=key!==active;
@@ -2656,4 +2897,12 @@ if(beginnerToggle&&beginnerGuide){
   beginnerToggle.addEventListener('click',()=>setBeginner(beginnerToggle.getAttribute('aria-pressed')!=='true'));
   document.querySelector('#beginner-hint').addEventListener('click',()=>{nextHint();document.querySelector('#practice-hints')?.scrollIntoView({block:'nearest'})});
 }
+const focusButton=document.querySelector('#focus-code');
+focusButton?.addEventListener('click',()=>setFocusCode(!document.body.classList.contains('practice-code-focus')));
+const testStatusNode=document.querySelector('#test-status');
+if(testStatusNode){
+  new MutationObserver(()=>{const [runState,label]=inferRunState(testStatusNode.textContent || '');setPracticeRun(runState,label);}).observe(testStatusNode,{childList:true,characterData:true,subtree:true});
+}
+languageSelect.addEventListener('change',()=>{if(strictEnabled)renderStrictReview();});
+syncPracticeStatus();
 practiceStage = mountPracticeStage();

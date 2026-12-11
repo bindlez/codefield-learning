@@ -1544,6 +1544,13 @@ function renderLesson() {
   languageBar.append(languagePicker);
   if (learningPath) main.append(top, title, summary, objectives);
   else main.append(top, title, summary, languageBar, objectives);
+  // The assist layer inserts a study-tools disclosure after the objectives.
+  // Reserve its row before that lazy layer mounts; hide the reserve as soon as
+  // the real disclosure exists.
+  const studyReserve = document.createElement('div');
+  studyReserve.className = 'core-study-tools-reserve';
+  studyReserve.setAttribute('aria-hidden', 'true');
+  main.append(studyReserve);
 
   // Learning to Learn is reading-first. Its authored notes should be the first
   // thing after the orientation, not a collapsed appendix below the practice
@@ -2140,7 +2147,19 @@ function setLearnTab(tab) {
   for (const button of document.querySelectorAll('button[data-learn-tab]')) {
     button.setAttribute('aria-selected', String(button.dataset.learnTab === next));
   }
-  if (next === 'code') retryDeferredMounts();
+  if (next === 'code') {
+    retryDeferredMounts();
+    const revealEditor = () => {
+      const body = $('#workbench-body');
+      const editor = body?.querySelector('.checkpoint-editor, #checkpoint-editor, .code-editor');
+      if (body && editor) {
+        const top = editor.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+        body.scrollTop = Math.max(0, top - 8);
+      }
+    };
+    requestAnimationFrame(revealEditor);
+    setTimeout(revealEditor, 250);
+  }
 }
 
 function openPathModal() {

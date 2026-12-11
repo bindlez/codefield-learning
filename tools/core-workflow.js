@@ -525,16 +525,16 @@ check('practice page has no horizontal overflow', layout?.overflowX === false, J
 
 // The column toggle is the only control that owns the statement on desktop, so
 // it has to work in both directions and remember the choice.
-const readBrief = () => ev(`(() => { const t = document.querySelector('.sig-brief-toggle'); return { present: !!t, hidden: !!document.querySelector('.statement')?.hidden, stored: (() => { try { return localStorage.getItem('codefield.brief-collapsed'); } catch { return null; } })(), w: Math.round(document.querySelector('.statement')?.getBoundingClientRect().width || 0) }; })()`);
+const readBrief = () => ev(`(() => { const t = document.querySelector('.sig-brief-toggle'); const s = document.querySelector('.statement'); return { present: !!t, collapsed: !!s && (s.classList.contains('is-collapsed') || s.getBoundingClientRect().width <= 60), stored: (() => { try { return localStorage.getItem('codefield.brief-collapsed'); } catch { return null; } })(), w: Math.round(s?.getBoundingClientRect().width || 0) }; })()`);
 const briefOpen = await readBrief();
 await ev(`document.querySelector('.sig-brief-toggle')?.click()`);
 await sleep(400);
 const briefClosed = await readBrief();
-check('the Problem toggle collapses the statement', briefOpen?.present === true && briefOpen?.hidden === false && briefClosed?.hidden === true && briefClosed?.stored === '1', JSON.stringify({ briefOpen, briefClosed }));
+check('the Problem toggle collapses the statement', briefOpen?.present === true && briefOpen?.collapsed === false && briefClosed?.collapsed === true && briefClosed?.stored === '1', JSON.stringify({ briefOpen, briefClosed }));
 await ev(`document.querySelector('.sig-brief-toggle')?.click()`);
 await sleep(400);
 const briefBack = await readBrief();
-check('the Problem toggle restores the statement', briefBack?.hidden === false && briefBack?.stored === '0' && briefBack?.w >= 300, JSON.stringify(briefBack));
+check('the Problem toggle restores the statement', briefBack?.collapsed === false && briefBack?.stored === '0' && briefBack?.w >= 300, JSON.stringify(briefBack));
 
 // The floating coach must not resize the problem canvas.
 if (await ev(`document.body.classList.contains('coach-open')`)) {
@@ -641,6 +641,7 @@ const probePractice = () => ev(`(() => {
     // cannot scroll, so everything below the window is gone.
     bodyClipped: getComputedStyle(document.body).overflowY === 'hidden' && document.body.scrollHeight > document.body.clientHeight + 4,
     statement: visible(document.querySelector('.statement')) ? size(document.querySelector('.statement')) : null,
+    statementCollapsed: !!document.querySelector('.statement')?.classList.contains('is-collapsed'),
     editor: visible(workbench) ? size(document.querySelector('#practice-editor')) : null,
     rail: size(document.querySelector('.practice-result-rail')),
     railMax: document.querySelector('.practice-result-rail') ? getComputedStyle(document.querySelector('.practice-result-rail')).maxHeight : null,
@@ -688,7 +689,7 @@ for (const [width, height] of [[430, 932], [700, 800], [900, 800], [1000, 800], 
     await ev(`document.querySelector('.sig-brief-toggle')?.click()`);
     await sleep(400);
     const restored = await probePractice();
-    check(`practice toggle works in the split at ${width}px`, collapsed.statement === null && Array.isArray(restored.statement) && restored.statement[0] > 220 && Array.isArray(restored.editor) && restored.editor[0] > 300, JSON.stringify({ collapsed, restored }));
+    check(`practice toggle works in the split at ${width}px`, collapsed.statementCollapsed === true && collapsed.statement?.[0] <= 60 && Array.isArray(restored.statement) && restored.statement[0] > 220 && Array.isArray(restored.editor) && restored.editor[0] > 300, JSON.stringify({ collapsed, restored }));
   }
 }
 

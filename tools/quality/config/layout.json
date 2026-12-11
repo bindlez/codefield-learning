@@ -1,0 +1,58 @@
+{
+  "domain": "layout",
+  "version": 1,
+  "target": 90,
+  "floor": 80,
+  "vector": {
+    "routes": ["playground", "practice", "learn", "leetcode"],
+    "viewports": ["320x568", "390x844", "780x800", "900x800", "1440x900"]
+  },
+  "dimensions": [
+    {
+      "id": "complete",
+      "label": "Complete",
+      "weight": 30,
+      "checks": [
+        { "id": "required-regions", "label": "Required regions exist", "weight": 10, "critical": true },
+        { "id": "primary-actions", "label": "Primary actions work", "weight": 6, "critical": true },
+        { "id": "method-pair", "label": "Method list and preview pair", "weight": 5 },
+        { "id": "empty-and-error", "label": "Empty and error states are readable", "weight": 5 },
+        { "id": "no-hidden-required-panel", "label": "No required panel is hidden", "weight": 4 }
+      ]
+    },
+    {
+      "id": "efficient",
+      "label": "Efficient",
+      "weight": 20,
+      "checks": [
+        { "id": "work-surface-share", "label": "Work surface keeps its share", "weight": 6 },
+        { "id": "no-empty-gap-over-48", "label": "No empty gap over 48 px", "weight": 5 },
+        { "id": "one-scroll-owner", "label": "One scroll owner per pane", "weight": 5 },
+        { "id": "no-duplicate-pane", "label": "No duplicate primary pane", "weight": 4 }
+      ]
+    },
+    {
+      "id": "effective",
+      "label": "Effective",
+      "weight": 30,
+      "checks": [
+        { "id": "method-select-preview", "label": "Method select shows a preview", "weight": 8, "critical": true },
+        { "id": "run-and-read", "label": "Run and read works", "weight": 6 },
+        { "id": "tabs-and-collapse", "label": "Tabs and collapse restore", "weight": 6 },
+        { "id": "no-overlap", "label": "No panel overlap", "weight": 6, "critical": true },
+        { "id": "state-restore", "label": "Reload restores state", "weight": 4 }
+      ]
+    },
+    {
+      "id": "visible",
+      "label": "Visible",
+      "weight": 20,
+      "checks": [
+        { "id": "primary-action-visible", "label": "Primary action is visible", "weight": 6, "critical": true },
+        { "id": "reading-surface", "label": "Reading surface is legible", "weight": 5 },
+        { "id": "touch-and-text", "label": "Touch targets and text pass", "weight": 5 },
+        { "id": "no-page-horizontal-scroll", "label": "No horizontal page scroll", "weight": 4, "critical": true }
+      ]
+    }
+  ]
+}

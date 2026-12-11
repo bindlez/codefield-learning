@@ -1,7 +1,8 @@
 import { nextLineIndent, closerLineEdit, indentUnit, indentStepFor } from './indent.js';
 import { completionContext } from './completion.js';
 import { functionSuggestions } from './function-calls.js';
-import { matchingBrackets, nextOccurrence, replaceAllRanges, similarWordRanges, wordOccurrences } from './brackets.js';
+import { matchingBrackets, nextOccurrence, wordOccurrences } from './brackets.js';
+import { findMatches, matchIndexAt, nextMatch, replaceMatches } from './find-replace.js';
 import { formatRange } from './format.js';
 import { duplicateLines, indentLines, insertLineBelow, outdentLines } from './editing.js';
 import {createEditJournal} from './edit-journal.js';
@@ -22,6 +23,8 @@ export function createEditor(target, options = {}) {
   const language = options.language || '';
   const root = document.createElement('div');
   root.className = 'code-editor';
+  const editorTheme = document.documentElement.dataset.editorTheme;
+  if (editorTheme) root.dataset.editorTheme = editorTheme;
   // Review markers are deliberately separate from the compiler/runtime error
   // line. A strict hint can sit on a line that runs fine, and a real error
   // still needs the stronger red treatment.
@@ -87,17 +90,52 @@ export function createEditor(target, options = {}) {
     if (options.completionOverlay !== false) { root.classList.add('code-editor--completion-overlay'); root.append(completion); }
     else container.append(completion);
   }
-  // Ctrl+D replace-all surface. It is intentionally part of the editor root so
-  // it can sit above the code without creating another floating page layer.
+  // Find and replace is one compact panel inside the editor. Ctrl+D does not
+  // open it; Ctrl+D only advances the selection, like VS Code and LeetCode.
   const replaceBar = document.createElement('div');
   replaceBar.className = 'code-replace-bar';
   replaceBar.hidden = true;
   replaceBar.setAttribute('role', 'dialog');
-  replaceBar.setAttribute('aria-label', 'Replace similar words');
-  const replaceLabel = document.createElement('span');
-  replaceLabel.className = 'code-replace-label';
+  replaceBar.setAttribute('aria-label', 'Find and replace');
+  const findRow = document.createElement('div');
+  findRow.className = 'code-replace-row';
+  const findInput = document.createElement('input');
+  findInput.className = 'code-replace-input code-replace-find';
+  findInput.type = 'search';
+  findInput.spellcheck = false;
+  findInput.setAttribute('aria-label', 'Find text');
+  findInput.placeholder = 'find…';
+  const replaceCount = document.createElement('span');
+  replaceCount.className = 'code-replace-count';
+  replaceCount.setAttribute('aria-live', 'polite');
+  const caseToggle = document.createElement('label');
+  caseToggle.className = 'code-replace-toggle';
+  caseToggle.title = 'Match case';
+  const caseBox = document.createElement('input');
+  caseBox.type = 'checkbox';
+  caseBox.setAttribute('aria-label', 'Match case');
+  const caseText = document.createElement('span');
+  caseText.textContent = 'Aa';
+  caseToggle.append(caseBox, caseText);
+  const wordToggle = document.createElement('label');
+  wordToggle.className = 'code-replace-toggle';
+  wordToggle.title = 'Whole word';
+  const wordBox = document.createElement('input');
+  wordBox.type = 'checkbox';
+  wordBox.setAttribute('aria-label', 'Whole word');
+  const wordText = document.createElement('span');
+  wordText.textContent = 'Word';
+  wordToggle.append(wordBox, wordText);
+  const replaceClose = document.createElement('button');
+  replaceClose.type = 'button';
+  replaceClose.className = 'code-replace-close';
+  replaceClose.setAttribute('aria-label', 'Close find and replace');
+  replaceClose.textContent = '×';
+  findRow.append(findInput, replaceCount, caseToggle, wordToggle, replaceClose);
+  const replaceRow = document.createElement('div');
+  replaceRow.className = 'code-replace-row';
   const replaceInput = document.createElement('input');
-  replaceInput.className = 'code-replace-input';
+  replaceInput.className = 'code-replace-input code-replace-value';
   replaceInput.type = 'text';
   replaceInput.spellcheck = false;
   replaceInput.setAttribute('aria-label', 'Replacement text');
@@ -105,13 +143,13 @@ export function createEditor(target, options = {}) {
   const replaceButton = document.createElement('button');
   replaceButton.type = 'button';
   replaceButton.className = 'code-replace-apply';
-  replaceButton.textContent = 'Replace all';
-  const replaceClose = document.createElement('button');
-  replaceClose.type = 'button';
-  replaceClose.className = 'code-replace-close';
-  replaceClose.setAttribute('aria-label', 'Close replace');
-  replaceClose.textContent = '×';
-  replaceBar.append(replaceLabel, replaceInput, replaceButton, replaceClose);
+  replaceButton.textContent = 'Replace';
+  const replaceAllButton = document.createElement('button');
+  replaceAllButton.type = 'button';
+  replaceAllButton.className = 'code-replace-all';
+  replaceAllButton.textContent = 'Replace all';
+  replaceRow.append(replaceInput, replaceButton, replaceAllButton);
+  replaceBar.append(findRow, replaceRow);
   root.append(replaceBar);
   let replaceRanges = [];
   const positionCompletion = () => {
@@ -254,7 +292,10 @@ export function createEditor(target, options = {}) {
     const selected = completion.children[completionIndex];
     if (selected.offsetTop < completion.scrollTop) completion.scrollTop = selected.offsetTop;
     else if (selected.offsetTop + selected.offsetHeight > completion.scrollTop + completion.clientHeight) completion.scrollTop = selected.offsetTop + selected.offsetHeight - completion.clientHeight;
-    options.onCompletionHighlight?.(completionItems[completionIndex]);
+    // Opening or arrowing the completion list must preview the highlighted
+    // method, not only recolor the row. The page decides whether the preview
+    // is transient; the editor still reports that this was keyboard-driven.
+    options.onCompletionHighlight?.(completionItems[completionIndex], {keyboard: true});
     positionCompletion();
   };
   const acceptCompletion = () => {
@@ -470,29 +511,79 @@ export function createEditor(target, options = {}) {
   const closeReplace = ({focus = true} = {}) => {
     replaceBar.hidden = true;
     replaceRanges = [];
+    replaceCount.textContent = '';
+    replaceButton.disabled = true;
+    replaceAllButton.disabled = true;
     if (focus) input.focus();
   };
-  const openReplaceAll = () => {
-    const ranges = similarWordRanges(input.value, input.selectionStart, input.selectionEnd, language);
-    if (!ranges.length) { closeReplace({focus: false}); return false; }
-    replaceRanges = ranges;
-    const first = ranges[0];
-    input.setSelectionRange(first.start, first.end);
-    replaceLabel.textContent = `${ranges.length} “${input.value.slice(first.start, first.end)}”`;
-    render();
+  const refreshMatches = ({select = false, from = input.selectionStart} = {}) => {
+    const query = findInput.value;
+    replaceRanges = query ? findMatches(input.value, query, {matchCase: caseBox.checked, wholeWord: wordBox.checked}) : [];
+    const count = replaceRanges.length;
+    replaceCount.textContent = !query ? '' : count ? `${count} match${count === 1 ? '' : 'es'}` : 'No matches';
+    replaceButton.disabled = !count;
+    replaceAllButton.disabled = !count;
+    if (select && count) {
+      const picked = nextMatch(replaceRanges, from, 1);
+      if (picked) input.setSelectionRange(picked.start, picked.end);
+    }
+    return replaceRanges;
+  };
+  const selectMatch = direction => {
+    if (!refreshMatches().length) return false;
+    const caret = direction < 0 ? input.selectionStart : input.selectionEnd;
+    const picked = nextMatch(replaceRanges, caret, direction);
+    if (!picked) return false;
+    input.focus();
+    input.setSelectionRange(picked.start, picked.end);
+    findInput.focus();
+    return true;
+  };
+  const openFindReplace = ({focusReplace = false} = {}) => {
+    const wasHidden = replaceBar.hidden;
     replaceBar.hidden = false;
-    replaceInput.value = '';
-    replaceInput.focus();
-    replaceInput.select();
-    scheduleHints();
+    if (wasHidden) {
+      const selected = input.value.slice(input.selectionStart, input.selectionEnd);
+      const occurrence = selected ? null : nextOccurrence(input.value, input.selectionStart);
+      findInput.value = selected || (occurrence ? input.value.slice(occurrence.start, occurrence.end) : '');
+      wordBox.checked = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(findInput.value);
+    }
+    refreshMatches();
+    if (replaceRanges.length) {
+      const picked = nextMatch(replaceRanges, input.selectionStart, 1);
+      if (picked) input.setSelectionRange(picked.start, picked.end);
+    }
+    const target = focusReplace ? replaceInput : findInput;
+    target.focus();
+    target.select();
+    return true;
+  };
+  // Compatibility for callers of the old similar-word command. The panel is
+  // now the one surface, and starts on the replacement field.
+  const openReplaceAll = () => openFindReplace({focusReplace: true});
+  const replaceOne = () => {
+    if (!refreshMatches().length) return false;
+    const selected = matchIndexAt(replaceRanges, input.selectionStart, input.selectionEnd);
+    const range = selected >= 0 ? replaceRanges[selected] : nextMatch(replaceRanges, input.selectionStart, 1);
+    if (!range) return false;
+    const before = input.value;
+    input.focus();
+    input.setSelectionRange(range.start, range.end);
+    insertText(replaceInput.value);
+    const caret = range.start + replaceInput.value.length;
+    input.setSelectionRange(caret, caret);
+    commandJournal.record(before, input.value);
+    typingCheckpoint = null;
+    announceValueChange();
+    findInput.focus();
+    refreshMatches({select: true, from: caret});
     return true;
   };
   const applyReplaceAll = () => {
-    if (!replaceRanges.length) { closeReplace(); return false; }
-    const replacement = replaceInput.value;
-    const result = replaceAllRanges(input.value, replaceRanges, replacement);
-    if (!result.changed) { closeReplace(); return false; }
+    if (!refreshMatches().length) return false;
     const before = input.value;
+    const result = replaceMatches(before, replaceRanges, replaceInput.value);
+    if (!result.changed) return false;
     input.focus();
     input.setSelectionRange(0, before.length);
     insertText(result.text);
@@ -567,10 +658,10 @@ export function createEditor(target, options = {}) {
     }
     if (event.key === 'Escape') { closeReplace({focus: false}); allowTabOut(); options.onEscape?.(); return; }
     const command = event.ctrlKey || event.metaKey;
-    if (command && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'd') {
-      event.preventDefault(); openReplaceAll(); return;
+    if (command && !event.altKey && event.key.toLowerCase() === 'h') {
+      event.preventDefault(); openFindReplace(); return;
     }
-    if (command && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'd') {
+    if (command && !event.altKey && event.key.toLowerCase() === 'd') {
       event.preventDefault(); selectNextOccurrence(); return;
     }
     if (event.altKey && event.shiftKey && event.key === 'ArrowDown') {
@@ -644,11 +735,28 @@ export function createEditor(target, options = {}) {
   input.addEventListener('mouseup', scheduleHints);
   input.addEventListener('focus', scheduleHints);
   document.addEventListener('selectionchange', onSelectionChange);
-  replaceInput.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { event.preventDefault(); closeReplace(); return; }
-    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); applyReplaceAll(); }
+  findInput.addEventListener('input', () => refreshMatches({select: true}));
+  caseBox.addEventListener('change', () => refreshMatches({select: true}));
+  wordBox.addEventListener('change', () => refreshMatches({select: true}));
+  findInput.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeReplace(); return; }
+    if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); selectMatch(event.shiftKey ? -1 : 1); }
   });
-  replaceButton.addEventListener('click', applyReplaceAll);
+  replaceInput.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeReplace(); return; }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.ctrlKey || event.metaKey) applyReplaceAll(); else replaceOne();
+    }
+  });
+  replaceBar.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'f') {
+      event.preventDefault(); event.stopPropagation(); findInput.focus(); findInput.select();
+    }
+  });
+  replaceButton.addEventListener('click', replaceOne);
+  replaceAllButton.addEventListener('click', applyReplaceAll);
   replaceClose.addEventListener('click', () => closeReplace());
   root.addEventListener('focusout', event => {
     if (!root.contains(event.relatedTarget)) closeReplace({focus: false});
@@ -798,6 +906,7 @@ export function createEditor(target, options = {}) {
     },
     duplicateLine: duplicateSelection,
     selectNextOccurrence,
+    openFindReplace,
     replaceAllSimilar: openReplaceAll,
     closeReplace,
     insertLineBelow: insertLineBelowSelection,

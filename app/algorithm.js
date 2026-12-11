@@ -8,6 +8,8 @@ import {algorithmExamples, exampleById, matchExample} from './algorithm-examples
 import {translateCode, translationSummary} from './algorithm-translate.js';
 import {algorithmSignature} from './algorithm-run.js';
 import {mountAlgorithmStage} from './run-stage-adapters.js';
+import {bridgeHeadline, clearStudioBridge, countBridgeBlocks, readStudioBridge, saveStudioBridge} from './studio-bridge.js';
+import {planToBlocks} from './blocks-to-plan.js';
 
 const $ = selector => document.querySelector(selector);
 const STORAGE_KEY = 'codefield.algorithm.v1';
@@ -45,7 +47,18 @@ const refs = {
   idea: $('#idea'),
   interpret: $('#interpret'),
   suggestion: $('#suggestion'),
-  approve: $('#approve')
+  approve: $('#approve'),
+  flowSteps: document.querySelectorAll('#flow-steps [data-step]'),
+  planPanel: document.querySelector('.algo-plan'),
+  bridge: $('#bridge'),
+  bridgeTitle: $('#bridge-title'),
+  bridgeMeta: $('#bridge-meta'),
+  bridgeRead: $('#bridge-read'),
+  bridgeBack: $('#bridge-back'),
+  bridgeDismiss: $('#bridge-dismiss'),
+  backToPlan: $('#back-to-plan'),
+  toVisual: $('#to-visual'),
+  toBlocks: $('#to-blocks')
 };
 
 function normalizeOutputs(value) {
@@ -94,9 +107,29 @@ let runStage = null;
 let suggestionExample = null;
 let panels = [];
 let suppressPaneChange = false;
+let bridge = null;
+let appliedSource = '';
 
 function setSaveState(text = 'Saved to this browser') {
   if (refs.saveState) refs.saveState.textContent = text;
+}
+
+// The three steps above the bench show where the current translation is. A
+// reader who came from the source felt lost after the plan changed off screen.
+function setFlow(states) {
+  for (const step of refs.flowSteps) {
+    const value = states[step.dataset.step] || 'empty';
+    step.dataset.state = value;
+    step.setAttribute('aria-current', value === 'current' ? 'step' : 'false');
+  }
+}
+
+function revealPlan() {
+  const panel = refs.planPanel;
+  if (!panel) return;
+  panel.scrollIntoView({behavior: 'smooth', block: 'start'});
+  panel.classList.add('is-flash');
+  setTimeout(() => panel.classList.remove('is-flash'), 1800);
 }
 
 function save() {
@@ -134,6 +167,7 @@ function analyze() {
   if (runStage) {
     runStage.setTitle(signature ? `${signature.name}(${signature.params.join(', ')})` : 'Algorithm');
   }
+  if (refs.toVisual) refs.toVisual.hidden = ast.errors.length > 0;
   document.querySelectorAll('[data-example]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.example === state.exampleId));
   });
@@ -433,6 +467,7 @@ function setTranslationStatus(message, stateName = '') {
 
 function resetTranslationPreview(message = 'Source changed. Read it as a plan to refresh the round-trip.') {
   translation = null;
+  setFlow({source: state.importSource.trim() ? 'ready' : 'empty', plan: 'empty', target: 'empty'});
   if (refs.translationBase) refs.translationBase.textContent = 'The canonical plan will appear here after a source is read.';
   if (refs.translationOutput) refs.translationOutput.textContent = 'The target implementation will appear here.';
   if (refs.translationRoundTrip) refs.translationRoundTrip.textContent = 'Waiting for a source';
@@ -440,11 +475,14 @@ function resetTranslationPreview(message = 'Source changed. Read it as a plan to
   if (refs.useTranslation) refs.useTranslation.hidden = true;
   if (refs.copyTranslation) refs.copyTranslation.disabled = true;
   if (refs.openTranslation) refs.openTranslation.hidden = true;
+  if (refs.backToPlan) refs.backToPlan.hidden = true;
   setTranslationStatus(message);
 }
 
-function applyTranslation(result) {
+function applyTranslation(result, {reveal = false} = {}) {
   if (!result?.ok) return;
+  // The change handler sees this as the previewed plan, not a manual edit.
+  appliedSource = result.input ?? importEditor?.getValue() ?? state.importSource;
   source?.setValue(result.base);
   state.source = result.base;
   state.exampleId = '';
@@ -456,19 +494,23 @@ function applyTranslation(result) {
   setImportStatus(edited
     ? `Plan replaced from ${languageName(result.from)}. Manual code edits were kept and remain marked as edited.`
     : `Plan replaced from ${languageName(result.from)}. The code panes are linked to the new plan.`, 'success');
-  setTranslationStatus('Plan updated. The target below was regenerated from the same canonical rows.', 'success');
+  setTranslationStatus('Plan updated from ' + languageName(result.from) + '. The plan panel above is now the source of truth.', 'success');
   if (refs.useTranslation) refs.useTranslation.hidden = true;
+  if (refs.backToPlan) refs.backToPlan.hidden = false;
+  setFlow({source: 'done', plan: 'done', target: 'current'});
+  if (reveal) revealPlan();
 }
 
-function runTranslation({apply = false} = {}) {
+function runTranslation({apply = false, reveal = false} = {}) {
   const code = importEditor?.getValue() || '';
   if (!code.trim()) {
     resetTranslationPreview('Paste an implementation first.');
     setImportStatus('Paste an implementation first.', 'error');
     return;
   }
+  setFlow({source: 'done', plan: 'ready', target: 'ready'});
   const result = translateCode(code, state.importLanguage, state.translateTarget);
-  translation = result;
+  translation = {...result, input: code};
   if (!result.ok) {
     if (refs.translationBase) refs.translationBase.textContent = result.base || 'No canonical plan could be read.';
     if (refs.translationOutput) refs.translationOutput.textContent = 'No target was generated.';
@@ -479,6 +521,8 @@ function runTranslation({apply = false} = {}) {
     if (refs.openTranslation) refs.openTranslation.hidden = true;
     setImportStatus(result.errors.join('\n'), 'error');
     setTranslationStatus('The source is outside the supported grammar. Nothing was generated.', 'error');
+    setFlow({source: 'error', plan: 'empty', target: 'empty'});
+    if (refs.backToPlan) refs.backToPlan.hidden = true;
     return;
   }
 
@@ -489,13 +533,15 @@ function runTranslation({apply = false} = {}) {
   if (refs.copyTranslation) refs.copyTranslation.disabled = false;
   if (refs.openTranslation) refs.openTranslation.hidden = false;
   if (refs.useTranslation) refs.useTranslation.hidden = false;
+  if (refs.backToPlan) refs.backToPlan.hidden = !apply;
   setImportStatus(`Read ${languageName(result.from)} as ${result.stats.instructions} canonical instructions.`, 'success');
   setTranslationStatus(
-    apply ? 'Plan updated. The target below was regenerated from the same canonical rows.'
+    apply ? 'Plan updated from ' + languageName(result.from) + '. The plan panel above is now the source of truth.'
       : `Preview ready: ${languageName(result.from)} → plan → ${languageName(result.to)}. Use this plan to replace the editor.`,
     'success'
   );
-  if (apply) applyTranslation(result);
+  setFlow({source: 'done', plan: apply ? 'done' : 'current', target: apply ? 'current' : 'ready'});
+  if (apply) applyTranslation(result, {reveal});
 }
 
 function loadTranslationSource(code, language, message) {
@@ -528,6 +574,83 @@ function mountImport() {
       setImportStatus('Source changed. Read it as a plan to refresh the canonical rows.');
     }
   });
+}
+
+function mountBridge() {
+  const from = new URLSearchParams(location.search).get('from');
+  const payload = readStudioBridge();
+  if (from !== 'blocks' || !payload || payload.origin !== 'blocks') return;
+  bridge = payload;
+  const language = validLanguage(payload.language) ? payload.language : 'javascript';
+  state.importSource = payload.code;
+  appliedSource = payload.code;
+  state.importLanguage = language;
+  // Keep source, plan and target on the language that came from the blocks so
+  // a trip back to Visual Studio cannot silently change language.
+  state.translateTarget = language;
+  state.translationSeeded = true;
+  save();
+  if (refs.importSelect) refs.importSelect.value = language;
+  if (refs.targetSelect) refs.targetSelect.value = language;
+  mountImport();
+  if (refs.bridge) refs.bridge.hidden = false;
+  if (refs.bridgeTitle) refs.bridgeTitle.textContent = 'From Visual Studio';
+  if (refs.bridgeMeta) refs.bridgeMeta.textContent = bridgeHeadline(payload) + ' · read the blocks as a plan, or edit the source below.';
+  runTranslation({apply: false});
+  if (!translation?.ok && refs.bridgeMeta) {
+    refs.bridgeMeta.textContent = bridgeHeadline(payload) + ' · only Function, Set variable, If, For each and Return steps read as a plan.';
+  }
+  document.querySelector('#translate')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+function bridgeError(message) {
+  setTranslationStatus(message, 'error');
+  document.querySelector('#translate')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+function sourceEditedSinceApply() {
+  if (!bridge) return false;
+  const code = importEditor?.getValue() || state.importSource || '';
+  if (!code.trim()) return false;
+  return code.trim() !== appliedSource.trim();
+}
+
+function holdForSource() {
+  if (!sourceEditedSinceApply()) return false;
+  bridgeError('You edited the source. Read it as a plan, then Use this plan before leaving, so your edit is not lost.');
+  return true;
+}
+
+function bridgeToVisual() {
+  if (holdForSource()) return;
+  const language = translation?.ok ? translation.to : state.translateTarget;
+  // The plan panel is the source of truth. The target card is only a preview
+  // until "Use this plan" replaces this plan.
+  const planSource = source?.getValue() || state.source;
+  const currentAst = parseAlgorithm(planSource);
+  let nodes = null;
+  let warnings = [];
+  if (bridge?.nodes?.length && bridge.language === language && bridge.plan && bridge.plan.trim() === planSource.trim()) {
+    // The plan did not change, so the original block tree comes back untouched.
+    nodes = bridge.nodes;
+  } else {
+    const converted = planToBlocks(currentAst, language);
+    if (!converted.ok) {
+      bridgeError(converted.warnings[0] || 'Fix the plan before sending it to Visual Studio.');
+      return;
+    }
+    nodes = converted.nodes;
+    warnings = converted.warnings;
+  }
+  const code = generateAlgorithm(currentAst, language).lines.join('\n');
+  try {
+    saveStudioBridge({origin: 'algorithm', language, code, plan: planSource, nodes, name: bridge?.name || ''});
+  } catch (error) {
+    bridgeError(error.message);
+    return;
+  }
+  if (warnings.length) setSaveState(warnings[0]);
+  location.assign('./visualization.html?from=algorithm');
 }
 
 function seedTranslation() {
@@ -568,7 +691,9 @@ function wire() {
     save();
     runTranslation({apply: false});
   });
-  refs.convertBase?.addEventListener('click', () => runTranslation({apply: true}));
+  // Reading a source is a preview. "Use this plan" is the one clear point
+  // where the plan at the top of the page changes.
+  refs.convertBase?.addEventListener('click', () => runTranslation({apply: false}));
   refs.clearImport?.addEventListener('click', () => {
     state.importSource = '';
     state.translationSeeded = true;
@@ -578,7 +703,62 @@ function wire() {
     setImportStatus('Paste an implementation to begin.');
   });
   refs.useTranslation?.addEventListener('click', () => {
-    if (translation?.ok) applyTranslation(translation);
+    if (translation?.ok) applyTranslation(translation, {reveal: true});
+  });
+  refs.backToPlan?.addEventListener('click', revealPlan);
+  refs.toVisual?.addEventListener('click', bridgeToVisual);
+  refs.toBlocks?.addEventListener('click', event => {
+    event.preventDefault();
+    bridgeToVisual();
+  });
+  refs.bridgeRead?.addEventListener('click', () => {
+    if (!(importEditor?.getValue() || '').trim()) return;
+    runTranslation({apply: true, reveal: true});
+    if (!translation?.ok && refs.bridgeMeta) {
+      refs.bridgeMeta.textContent = bridgeHeadline(bridge) + ' · only Function, Set variable, If, For each and Return steps read as a plan.';
+    }
+  });
+  refs.bridgeBack?.addEventListener('click', () => {
+    if (!bridge || holdForSource()) return;
+    // The plan panel is the source of truth. Rebuild blocks from it so edits
+    // made after reading the blocks are not lost.
+    const planSource = source?.getValue() || state.source;
+    const currentAst = parseAlgorithm(planSource);
+    if (currentAst.errors.length) {
+      setTranslationStatus('Fix the plan before returning to Visual Studio.', 'error');
+      return;
+    }
+    const unchanged = bridge.plan && bridge.plan.trim() === planSource.trim() && bridge.nodes?.length;
+    let nodes;
+    let warnings = [];
+    if (unchanged) {
+      nodes = bridge.nodes;
+    } else {
+      const converted = planToBlocks(currentAst, bridge.language);
+      if (!converted.ok) {
+        setTranslationStatus(converted.warnings[0] || 'Fix the plan before returning to Visual Studio.', 'error');
+        return;
+      }
+      nodes = converted.nodes;
+      warnings = converted.warnings;
+    }
+    const code = generateAlgorithm(currentAst, bridge.language).lines.join('\n');
+    try {
+      saveStudioBridge({origin: 'algorithm', language: bridge.language, code, plan: planSource, nodes, name: bridge.name});
+    } catch (error) {
+      setTranslationStatus(error.message, 'error');
+      return;
+    }
+    if (warnings.length) setSaveState(warnings[0]);
+    location.assign('./visualization.html?from=algorithm');
+  });
+  refs.bridgeDismiss?.addEventListener('click', () => {
+    if (refs.bridge) refs.bridge.hidden = true;
+    bridge = null;
+    clearStudioBridge();
+    const url = new URL(location.href);
+    url.searchParams.delete('from');
+    history.replaceState(null, '', url);
   });
   refs.copyTranslation?.addEventListener('click', () => {
     if (translation?.ok) copyText(translation.code, refs.copyTranslation, 'Target copied');
@@ -623,6 +803,11 @@ function init() {
       state.exampleId = '';
       save();
       analyze();
+      // A preview belongs to the plan it was read from. An edit makes it stale,
+      // so hide "Use this plan" instead of letting it revert the edit.
+      if (translation && value !== translation.base) {
+        resetTranslationPreview('Plan edited. Read the source as a plan to refresh the preview.');
+      }
     }
   });
   ast = parseAlgorithm(source.getValue());
@@ -652,6 +837,7 @@ function init() {
   runStage = mountAlgorithmStage(() => ast);
   analyze();
   runTranslation({apply: false});
+  mountBridge();
 
   if (state.exampleId) {
     const example = exampleById(state.exampleId);

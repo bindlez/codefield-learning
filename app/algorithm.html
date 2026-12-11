@@ -2,12 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Algorithm Studio: write a plan once, read it in multiple languages, and round-trip real code through a canonical pseudocode plan.">
   <title>Algorithm Studio · Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./route-algorithm.F0A9AA48A2.css" data-sources="../src/editor.css,./shell.css,./unified-nav.css,./board-ui.css,./ui-system.css,./algorithm-studio.css">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="theme-color" content="#121826">
+  <meta name="application-name" content="Codefield">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Codefield">
+  <script defer src="./pwa.js"></script>
+  <link rel="stylesheet" href="./route-algorithm.7EBFA45111.css" data-sources="../src/editor.css,./shell.css,./unified-nav.css,./board-ui.css,./ui-system.css,./algorithm-studio.css">
   
   
   
@@ -25,6 +34,7 @@
     <a href="./skill-explorer.html">Skills explorer</a>
   </nav>
   <div class="top-right">
+    <a class="algo-switch" id="to-blocks" href="./visualization.html" title="Open this plan in Visual Studio as blocks">Blocks view ↗</a>
     <span class="algo-save" id="save-state">Saved to this browser</span>
     <button type="button" id="coach-toggle" class="coach-toggle"><span class="dot" aria-hidden="true"></span> AI coach</button>
   </div>
@@ -106,10 +116,22 @@
         <h2 id="translate-title">Start from code. Return to the plan.</h2>
         <p>Paste a supported implementation. The deterministic parser reads it back into the canonical plan, then regenerates the target you choose.</p>
       </div>
-      <div class="algo-flow-chips" aria-hidden="true">
-        <span>SOURCE</span><i>→</i><span>PLAN</span><i>→</i><span>TARGET</span>
+      <div class="algo-flow-chips" id="flow-steps" aria-label="Translation flow">
+        <span data-step="source" data-state="empty"><b>01</b> SOURCE</span><i aria-hidden="true">→</i><span data-step="plan" data-state="empty"><b>02</b> PLAN</span><i aria-hidden="true">→</i><span data-step="target" data-state="empty"><b>03</b> TARGET</span>
       </div>
     </header>
+
+    <div class="algo-bridge" id="bridge" hidden>
+      <div class="algo-bridge-copy">
+        <strong id="bridge-title">From Visual Studio</strong>
+        <span id="bridge-meta"></span>
+      </div>
+      <div class="algo-bridge-actions">
+        <button type="button" id="bridge-read" class="algo-button primary">Read as plan</button>
+        <button type="button" id="bridge-back" class="algo-button ghost">Back to Visual Studio ↗</button>
+        <button type="button" id="bridge-dismiss" class="algo-button ghost" aria-label="Dismiss the Visual Studio handoff">×</button>
+      </div>
+    </div>
 
     <div class="algo-translate-grid">
       <article class="algo-translate-card">
@@ -137,8 +159,10 @@
         <pre class="algo-code-preview" id="translation-output" aria-live="polite">The target implementation will appear here.</pre>
         <div class="algo-card-actions">
           <button type="button" id="use-translation" class="algo-button primary" hidden>Use this plan</button>
+          <button type="button" id="back-to-plan" class="algo-button ghost" hidden>Plan ↑</button>
           <button type="button" id="copy-translation" class="algo-button ghost" disabled>Copy target</button>
           <button type="button" id="open-translation" class="algo-button ghost" hidden>Open in dual view</button>
+          <button type="button" id="to-visual" class="algo-button ghost" title="Send the plan above to Visual Studio as blocks" hidden>Plan → Visual Studio ↗</button>
         </div>
         <p class="algo-status-line" id="translation-status" role="status">Read a source to see the canonical plan and a regenerated target.</p>
       </article>
@@ -151,7 +175,7 @@
   </section>
 </main>
 
-<script type="module" src="./route-algorithm.E6C8104E64.bundle.js" data-modules="unified-nav.js,algorithm.js,section-coach.js"></script>
+<script type="module" src="./route-algorithm.E2686D3773.bundle.js" data-modules="unified-nav.js,algorithm.js,section-coach.js"></script>
 
 </body>
 </html>

@@ -5,6 +5,10 @@ import {
   buildSinatraHarness,
   defaultFiles,
   frameDocument,
+  matchPath,
+  matchRailsRoute,
+  parseRailsRoutes,
+  parseSinatraRoutes,
   projectFor,
   routeSummary
 } from './framework-preview.js';
@@ -16,7 +20,7 @@ const storageKey = framework => `codefield.weblab.${framework}.v1`;
 const projectVersion = 2;
 
 const state = {
-  framework: frameworkFromUrl === 'rails' ? 'rails' : 'sinatra',
+  framework: frameworkFromUrl === 'sinatra' ? 'sinatra' : 'rails',
   files: {},
   currentFile: '',
   books: null,
@@ -47,6 +51,8 @@ const fileDialogInput = $('#file-dialog-input');
 const fileDialogHelp = $('#file-dialog-help');
 const fileDialogError = $('#file-dialog-error');
 const fileDialogSubmit = $('#file-dialog-submit');
+const flowTrack = $('#flow-track');
+const flowSummary = $('#flow-summary');
 let fileDialogMode = 'create';
 
 function setStatus(label, kind = '') {
@@ -355,6 +361,93 @@ function renderRouteMap() {
   }
 }
 
+function requestFlow(method, path) {
+  const verb = String(method || 'GET').toUpperCase();
+  const target = normalizePath(path).path;
+  if (state.framework === 'rails') {
+    const routes = parseRailsRoutes(state.files['config/routes.rb'] || '');
+    const matched = matchRailsRoute(routes, verb, target);
+    if (!matched) {
+      return {verb, path: target, routeLabel: `No route for ${verb} ${target}`, controller: 'Not dispatched', viewLabel: 'Not rendered', viewReady: false, ok: false};
+    }
+    const controller = matched.route.controller || 'books';
+    const action = matched.route.action || 'index';
+    const candidates = [
+      `app/views/${controller}/${action}.html.erb`,
+      `app/views/${controller}/${action}.erb`,
+      `app/views/${controller}/${action}.html`
+    ];
+    const view = candidates.find(name => Object.hasOwn(state.files, name)) || candidates[0];
+    return {
+      verb,
+      path: target,
+      routeLabel: `${matched.route.method} ${matched.route.path}`,
+      controller: `${controller}#${action}`,
+      viewLabel: Object.hasOwn(state.files, view) ? view : `Missing view: ${view}`,
+      viewReady: Object.hasOwn(state.files, view),
+      ok: true
+    };
+  }
+  const routes = parseSinatraRoutes(state.files['app.rb'] || '');
+  const matched = routes.find(route => route.method === verb && matchPath(route.path, target));
+  if (!matched) {
+    return {verb, path: target, routeLabel: `No route for ${verb} ${target}`, controller: 'Not dispatched', viewLabel: 'Not rendered', viewReady: false, ok: false};
+  }
+  return {
+    verb,
+    path: target,
+    routeLabel: `${matched.method} ${matched.path}`,
+    controller: 'app.rb route block',
+    viewLabel: 'ERB template',
+    viewReady: true,
+    ok: true
+  };
+}
+
+function flowStages(flow, response = null, phase = 'done') {
+  const stages = [
+    {key: 'browser', label: 'Browser', value: `${flow.verb} ${flow.path}`},
+    {key: 'route', label: 'Route', value: flow.routeLabel},
+    {key: 'controller', label: 'Controller', value: flow.controller},
+    {key: 'view', label: 'View', value: flow.viewLabel}
+  ];
+  if (phase === 'running') {
+    return stages.map((stage, index) => ({...stage, state: index === 0 ? 'done' : index === 1 ? 'active' : 'idle'}));
+  }
+  if (!response) return stages.map(stage => ({...stage, state: 'idle'}));
+  const ok = Number(response.status) < 400;
+  const redirected = Boolean(response.redirect);
+  return stages.map((stage, index) => {
+    if (index === 0) return {...stage, state: 'done'};
+    if (!flow.ok) return {...stage, state: index === 1 ? 'miss' : 'skip'};
+    if (index === 1) return {...stage, state: 'done'};
+    if (index === 2) return {...stage, state: ok ? 'done' : 'miss'};
+    return {
+      ...stage,
+      value: redirected ? `Redirect → ${response.redirect}` : stage.value,
+      state: redirected ? 'done' : ok ? (flow.viewReady ? 'done' : 'miss') : 'skip'
+    };
+  });
+}
+
+function renderFlow(flow, response = null, phase = 'done') {
+  if (!flowTrack) return;
+  const stages = flowStages(flow, response, phase);
+  if (flowSummary) {
+    const suffix = response ? ` · ${response.status}` : phase === 'running' ? ' · running' : ' · waiting';
+    flowSummary.textContent = `${flow.verb} ${flow.path}${suffix}`;
+  }
+  for (const stage of stages) {
+    const row = flowTrack.querySelector(`[data-stage="${stage.key}"]`);
+    if (!row) continue;
+    row.dataset.state = stage.state;
+    const value = row.querySelector('small');
+    if (value) value.textContent = stage.value;
+    if (stage.state === 'active') row.setAttribute('aria-current', 'step');
+    else row.removeAttribute('aria-current');
+  }
+}
+
 function mountEditor() {
   state.editor?.destroy();
   editorHost.replaceChildren();
@@ -462,23 +555,39 @@ function pathWithQuery(path, query) {
   return search ? `${path}?${search}` : path;
 }
 
-function addLog(method, path, response) {
+function addLog(method, path, response, flow, duration = 0) {
   const empty = log.querySelector('.muted');
   if (empty) empty.remove();
+  const request = flow || requestFlow(method, path);
+  const entry = document.createElement('article');
+  entry.className = 'log-entry';
   const row = document.createElement('div');
-  row.className = 'log-row' + (response.status >= 500 ? ' is-error' : '');
+  row.className = 'log-row' + (response.status >= 500 || !response.status ? ' is-error' : '');
   const code = document.createElement('strong');
-  code.textContent = String(response.status);
+  code.textContent = String(response.status || 'ERR');
   const line = document.createElement('span');
-  line.textContent = `${method} ${path}${response.route ? ` · ${response.route}` : ''}`;
-  row.append(code, line);
-  log.append(row);
+  line.textContent = `${method} ${path} · ${request.routeLabel}`;
+  const time = document.createElement('time');
+  time.textContent = `${Math.max(1, Math.round(duration || 0))} ms`;
+  row.append(code, line, time);
+  const timeline = document.createElement('div');
+  timeline.className = 'log-timeline';
+  for (const stage of flowStages(request, response)) {
+    const step = document.createElement('span');
+    step.className = 'log-step';
+    step.dataset.state = stage.state;
+    step.textContent = `${stage.label}: ${stage.value}`;
+    step.title = step.textContent;
+    timeline.append(step);
+  }
+  entry.append(row, timeline);
   if (response.error) {
     const detail = document.createElement('div');
     detail.className = 'log-detail';
     detail.textContent = response.error;
-    log.append(detail);
+    entry.append(detail);
   }
+  log.append(entry);
   while (log.children.length > 18) log.firstElementChild.remove();
   log.scrollTop = log.scrollHeight;
 }
@@ -516,12 +625,15 @@ function escapeHtml(value) {
   }[character]));
 }
 
-function showResponse(response, path, method) {
+function showResponse(response, path, method, duration = 0) {
+  const flow = requestFlow(method, path);
   const started = performance.now();
   frame.srcdoc = frameDocument(response.body || '', path);
   address.value = path;
-  $('#preview-latency').textContent = `${Math.max(1, Math.round(performance.now() - started))}ms`;
-  addLog(method, path, response);
+  const latency = duration || Math.max(1, performance.now() - started);
+  $('#preview-latency').textContent = `${Math.max(1, Math.round(latency))}ms`;
+  addLog(method, path, response, flow, latency);
+  renderFlow(flow, response);
   const statusCode = Number(response.status);
   setStatus(
     statusCode ? String(statusCode) : 'ERROR',
@@ -540,9 +652,11 @@ async function preview({path = state.path, method = 'GET', body = {}, record = t
   const requestPath = target.path + target.search;
   markBusy(true);
   setStatus('RUNNING', 'running');
+  renderFlow(requestFlow(method, requestPath), null, 'running');
+  const startedAt = performance.now();
   try {
     const response = await request(requestPath, method, body);
-    showResponse(response, requestPath, method);
+    showResponse(response, requestPath, method, performance.now() - startedAt);
     if (response.redirect && redirects < 4) {
       const next = normalizePath(response.redirect);
       markBusy(false);
@@ -569,7 +683,7 @@ async function preview({path = state.path, method = 'GET', body = {}, record = t
       status: 0,
       body: `<h1>Preview error</h1><pre>${escapeHtml(error?.message || error)}</pre>`,
       error: String(error?.message || error)
-    }, requestPath, method);
+    }, requestPath, method, performance.now() - startedAt);
     setMobileTab('preview');
   } finally {
     markBusy(false);

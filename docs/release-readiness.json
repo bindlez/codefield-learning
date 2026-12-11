@@ -1,0 +1,428 @@
+{
+  "schema": 1,
+  "product": "Codefield",
+  "scope": "First testable demo: the desktop and tablet core loop",
+  "outOfScope": [
+    "PWA install, offline shell and native phone chrome",
+    "Real iPhone and Android device checks",
+    "Screen-reader sign-off",
+    "Long soak tests and worker memory",
+    "Throttled 3G/CPU and real-phone performance checks",
+    "780 px live Method explorer (known gap; gate starts at 900 px)",
+    "Security isolation for untrusted code",
+    "Hosted-network and production deploy checks"
+  ],
+  "generatedAt": "2026-12-11T18:44:17.422Z",
+  "fingerprint": "4681f3708d186e493f726a06f8f4f870d7a2147fd9f50cccf850da4b65054cdf",
+  "status": "blocked",
+  "total": 97.9,
+  "earned": 97.9,
+  "possible": 100,
+  "blockers": [
+    {
+      "id": "layout:matrix",
+      "label": "Responsive layout matrix passes",
+      "pointsLost": 0.1,
+      "detail": "1185/1187 checks · 2 failed · practice@320x568: control labels are not truncated"
+    }
+  ],
+  "gaps": [
+    {
+      "id": "layout:matrix",
+      "label": "Responsive layout matrix passes",
+      "pointsLost": 0.1,
+      "detail": "1185/1187 checks · 2 failed · practice@320x568: control labels are not truncated"
+    },
+    {
+      "id": "perf:cls",
+      "label": "Visual stability: CLS under 0.1",
+      "pointsLost": 2,
+      "detail": "CLS 0.355 · soft demo gap"
+    }
+  ],
+  "dimensions": [
+    {
+      "id": "correctness",
+      "label": "Correctness",
+      "points": 25,
+      "description": "The shipped code passes its tests, builds, opens its core routes, and runs code.",
+      "earned": 25,
+      "score": 100,
+      "checks": [
+        {
+          "id": "tests",
+          "label": "Full test suite has zero failures",
+          "points": 12,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 12,
+          "detail": "1019 pass · 0 fail · 4 skipped",
+          "dimension": "correctness"
+        },
+        {
+          "id": "build",
+          "label": "Production build passes",
+          "points": 5,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 5,
+          "detail": "3622 ms",
+          "dimension": "correctness"
+        },
+        {
+          "id": "routes",
+          "label": "Playground, Learn and Practice load without errors",
+          "points": 4,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 4,
+          "detail": "playground:ok · learn:ok · practice:ok",
+          "dimension": "correctness"
+        },
+        {
+          "id": "run",
+          "label": "A code run returns real output",
+          "points": 4,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 4,
+          "detail": "javascript · 1719 ms",
+          "dimension": "correctness"
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "label": "Core experience",
+      "points": 20,
+      "description": "The method card opens, explains, previews, closes and pins correctly.",
+      "earned": 20,
+      "score": 100,
+      "checks": [
+        {
+          "id": "core:completionHover",
+          "label": "Completion hover opens the method card",
+          "points": 2,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 2,
+          "detail": "closed → String#capitalize · \"hello\" → \"Hello\" · 14 ms",
+          "dimension": "core"
+        },
+        {
+          "id": "core:keyboardPreview",
+          "label": "Typing, arrows, Enter and Escape control the method preview",
+          "points": 2,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 2,
+          "detail": ".ca capitalize / String#capitalize \"hello\" → \"Hello\" flags=true,false,true · .ch chars (6) / String#chars \"hello\" → [\"h\",\"e\",\"l\",\"l\",\"o\"] flags=true,false,true · chars hover=true · arrow chomp/String#chomp flags=true,false,true · escape=true · enter=true (word.chomp) / String#chomp · split=true",
+          "dimension": "core"
+        },
+        {
+          "id": "core:transform",
+          "label": "Transform preview shows before → after",
+          "points": 4,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 4,
+          "detail": "\"hello\" → \"Hello\"",
+          "dimension": "core"
+        },
+        {
+          "id": "core:order",
+          "label": "Transform sits below the signature",
+          "points": 3,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 3,
+          "detail": "transform → signature → description",
+          "dimension": "core"
+        },
+        {
+          "id": "core:leaveCloses",
+          "label": "Leaving the card closes a hover preview",
+          "points": 3,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 3,
+          "detail": "closed",
+          "dimension": "core"
+        },
+        {
+          "id": "core:clickPins",
+          "label": "A click keeps the card open",
+          "points": 3,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 3,
+          "detail": "card stayed open",
+          "dimension": "core"
+        },
+        {
+          "id": "core:noPreviewNote",
+          "label": "A method without a value shows a clear note",
+          "points": 3,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 3,
+          "detail": "No value preview for this call. Run the completed call to see its result.",
+          "dimension": "core"
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "label": "Layout and UI",
+      "points": 20,
+      "description": "Every checked viewport is reachable, legible and free of clipped content.",
+      "earned": 19.9,
+      "score": 99.5,
+      "checks": [
+        {
+          "id": "layout:matrix",
+          "label": "Responsive layout matrix passes",
+          "points": 16,
+          "hard": true,
+          "pass": false,
+          "unknown": false,
+          "earned": 15.9,
+          "detail": "1185/1187 checks · 2 failed · practice@320x568: control labels are not truncated",
+          "dimension": "layout"
+        },
+        {
+          "id": "layout:labels",
+          "label": "Visible controls and images have names",
+          "points": 2,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 2,
+          "detail": "All visible controls and images named.",
+          "dimension": "layout"
+        },
+        {
+          "id": "layout:ids",
+          "label": "No duplicate visible element IDs",
+          "points": 2,
+          "hard": false,
+          "pass": true,
+          "unknown": false,
+          "earned": 2,
+          "detail": "No duplicate visible IDs.",
+          "dimension": "layout"
+        }
+      ]
+    },
+    {
+      "id": "performance",
+      "label": "Performance",
+      "points": 15,
+      "description": "Loads and the method-card interaction stay inside the demo budgets.",
+      "earned": 13,
+      "score": 86.7,
+      "checks": [
+        {
+          "id": "perf:phone",
+          "label": "Core routes load in 3.0 s or less at 390 px (local)",
+          "points": 4,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 4,
+          "detail": "slowest 407 ms across 4 routes",
+          "dimension": "performance"
+        },
+        {
+          "id": "perf:desktop",
+          "label": "Desktop workspace is ready in 2.5 s or less",
+          "points": 4,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 4,
+          "detail": "235 ms",
+          "dimension": "performance"
+        },
+        {
+          "id": "perf:longTasks",
+          "label": "Cold load has no long task over 750 ms",
+          "points": 2,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 2,
+          "detail": "max 218 ms · polish target 200 ms",
+          "dimension": "performance"
+        },
+        {
+          "id": "perf:cls",
+          "label": "Visual stability: CLS under 0.1",
+          "points": 2,
+          "hard": false,
+          "pass": false,
+          "unknown": false,
+          "earned": 0,
+          "detail": "CLS 0.355 · soft demo gap",
+          "dimension": "performance"
+        },
+        {
+          "id": "perf:interaction",
+          "label": "Method card hover p95 is 150 ms or less",
+          "points": 3,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 3,
+          "detail": "p95 16 ms · 6 samples",
+          "dimension": "performance"
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "label": "Memory",
+      "points": 10,
+      "description": "The page heap and listener count stay bounded after repeated use.",
+      "earned": 10,
+      "score": 100,
+      "checks": [
+        {
+          "id": "memory:heap",
+          "label": "Page heap stays under 96 MB",
+          "points": 4,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 4,
+          "detail": "8.6 MB after use",
+          "dimension": "memory"
+        },
+        {
+          "id": "memory:growth",
+          "label": "Heap growth stays under 10% after repeated use",
+          "points": 4,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 4,
+          "detail": "0.0% after 14 cycles",
+          "dimension": "memory"
+        },
+        {
+          "id": "memory:counts",
+          "label": "DOM nodes and listeners stay bounded",
+          "points": 2,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 2,
+          "detail": "+0 nodes · +0 listeners",
+          "dimension": "memory"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "label": "Release integrity",
+      "points": 10,
+      "description": "No errors, no failed requests, and the deployable tree matches the source.",
+      "earned": 10,
+      "score": 100,
+      "checks": [
+        {
+          "id": "release:console",
+          "label": "No console errors on the demo path",
+          "points": 3,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 3,
+          "detail": "No console errors.",
+          "dimension": "release"
+        },
+        {
+          "id": "release:requests",
+          "label": "No failed same-origin requests",
+          "points": 2,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 2,
+          "detail": "No failed requests.",
+          "dimension": "release"
+        },
+        {
+          "id": "release:sites",
+          "label": "Deployable static tree matches the checkout",
+          "points": 3,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 3,
+          "detail": "Stage and Worker check passed.",
+          "dimension": "release"
+        },
+        {
+          "id": "release:ui",
+          "label": "Visual history belongs to this source",
+          "points": 2,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 2,
+          "detail": "8/8 current visual frames",
+          "dimension": "release"
+        }
+      ]
+    }
+  ],
+  "metrics": {
+    "tests": {
+      "total": 1023,
+      "pass": 1019,
+      "fail": 0,
+      "skipped": 4
+    },
+    "layout": {
+      "passed": 1185,
+      "total": 1187,
+      "failed": 2,
+      "failures": [
+        "practice@320x568: control labels are not truncated",
+        "leetcode@320x568: control labels are not truncated"
+      ]
+    },
+    "phoneSlowestLoadMs": 407,
+    "desktopReadyMs": 235,
+    "longTaskMaxMs": 218,
+    "lcpWorstMs": 636,
+    "clsWorst": 0.355,
+    "hoverP95Ms": 16,
+    "heapMb": 8.6,
+    "heapGrowthPct": 0,
+    "nodeGrowth": 0,
+    "listenerGrowth": 0,
+    "consoleErrors": 0,
+    "failedRequests": 0
+  },
+  "evidence": {
+    "runId": "2026-12-11T18-33-34-901Z",
+    "base": "http://127.0.0.1:8765",
+    "quick": false,
+    "durationMs": 642518,
+    "logs": "C:\\Users\\B1NDL\\OneDrive\\Documents\\ChatGPT\\Codepg\\Codefield-Current\\.cache\\release\\2026-12-11T18-33-34-901Z"
+  },
+  "durationMs": 642518
+}

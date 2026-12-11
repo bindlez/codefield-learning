@@ -11,7 +11,7 @@ equivalent for that surface).
 | Desktop | 1200–1439px | 3 columns, compact | current item · editor · method explorer / runner |
 | Medium | 900–1199px | 3 columns, secondary browser becomes a drawer | current item · editor · method explorer / runner |
 | Small | 600–899px | 2 columns | current item · editor + runner (runner stacked under the editor) |
-| Phone | <600px | 2 rows | editor · method explorer / runner; current item is a drawer/tab |
+| Phone | <600px | 1 column, stacked | editor · active insight or runner; methods below; current item is a drawer/tab |
 
 ## Surface mapping
 
@@ -20,9 +20,11 @@ equivalent for that surface).
 - Medium: editor | methods | live result / Atlas. Code map is a 42px strip.
 - Small: editor | methods over live result. Code map and insights are hidden
   so the working surfaces keep their height.
-- Phone: editor on top; methods and live result side by side underneath. Code
-  map and insights are hidden. The editor and the method/live pair never leave
-  the viewport.
+- Phone: editor on top; Code Insights (X-Ray, Terminal, and the other views)
+  underneath; methods and live result below that. Code map is hidden. The
+  editor and the active insight view stay together on the first screen.
+  Phone acceptance and native-feel work are governed by
+  [phone-polish-spec.md](./phone-polish-spec.md).
 
 ### Practice / LeetCode
 - Cinema / Desktop: problem browser | statement | editor + result rail.

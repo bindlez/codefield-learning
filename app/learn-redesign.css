@@ -16,6 +16,17 @@ body.learn-page {
 
 body.learn-page .top { flex: 0 0 auto; }
 
+/* The assist layer is mounted after idle. Reserve its two rows in the static
+   workbench so the checkpoint does not jump when the expand control and tool
+   strip arrive. */
+body.learn-page .workbench-expand-reserve { height: 45px; flex: none !important; }
+body.learn-page .workbench-tools-reserve { height: 60px; flex: none !important; }
+body.learn-page .learn-workbench .workbench-head { min-height: 82px !important; }
+body.learn-page .learn-workbench:has(.core-expand) .workbench-expand-reserve { display: none; }
+body.learn-page .learn-workbench:has(.core-tools) .workbench-tools-reserve { display: none; }
+body.learn-page .core-study-tools-reserve { height: 50px; }
+body.learn-page .lesson-main:has(.core-study-tools) .core-study-tools-reserve { display: none; }
+
 body.learn-page .learn-shell {
   flex: 1 1 auto;
   min-height: 0;
@@ -198,6 +209,40 @@ body.learn-page .learn-workbench {
 .weblab-callout b { color: #d8fff0; font-size: 15px; }
 
 body.learn-page .learn-workbench .checkpoint { margin: 0; border-color: #3a2b52; border-radius: 11px; }
+/* The checkpoint action is the reason the workbench exists. Keep it pinned to
+   the workbench scrollport instead of below a 245 px editor and 158 px output. */
+body.learn-page .learn-workbench .checkpoint-actions {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px -14px -14px;
+  padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid #3a2b52;
+  background: #171025f2;
+  box-shadow: 0 -8px 18px #0b0714cc;
+}
+/* One scroll owner per pane: the lesson and workbench scroll, not the cards
+   inside them. Nested scrollers hid the bottom of long values and results. */
+body.learn-page .lesson-main :is(.study-script-lines, .type-actions, .method-peek, .editor-values-list, .insights-body, .xray-map),
+body.learn-page .workbench-scroll .checkpoint-result {
+  overflow: visible !important;
+  max-height: none !important;
+}
+/* The checkpoint insights panel is its own pane. It gets one scrollbar so the
+   last 13–172 px of a narrow desktop run are reachable. The editor host sits
+   outside .learn-workbench in the lesson surface, so match the page. */
+body.learn-page .insights-panel {
+  overflow-y: auto !important;
+  max-height: none !important;
+}
+body.learn-page .insights-panel .insights-body {
+  overflow: visible !important;
+  max-height: none !important;
+}
 body.learn-page .learn-workbench .checkpoint-head { padding: 13px 14px 9px; }
 body.learn-page .learn-workbench .checkpoint-head h2 { font-size: 16px; }
 body.learn-page .learn-workbench .checkpoint-body { padding: 0 14px 14px; }
@@ -657,3 +702,72 @@ body.learn-page .learn-workbench .learning-output.has-replay .checkpoint-result 
   .lesson-callout th,
   .lesson-callout td { padding: 7px 8px; }
 }
+
+/* Phone: keep the Lesson/Code switch outside the scroll area. The shell gets
+   the remaining height instead of growing behind the tab bar. */
+@media (max-height: 480px) and (max-width: 950px) {
+  body.learn-page .learn-shell {
+    display: block !important;
+    flex: 1 1 0 !important;
+    height: calc(100dvh - 56px - 58px) !important;
+    max-height: calc(100dvh - 56px - 58px) !important;
+    min-height: 0 !important;
+    padding: 6px !important;
+    overflow: hidden !important;
+  }
+  body.learn-page .learn-workbench,
+  body.learn-page .lesson-pane {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+  body.learn-page[data-learn-tab="lesson"] .learn-workbench,
+  body.learn-page[data-learn-tab="code"] .lesson-pane {
+    display: none !important;
+  }
+  body.learn-page[data-learn-tab="lesson"] .lesson-pane,
+  body.learn-page[data-learn-tab="code"] .learn-workbench {
+    display: flex !important;
+  }
+  body.learn-page .mobile-learn-tabs {
+    display: flex !important;
+    flex: 0 0 58px !important;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.learn-page .learn-workbench .checkpoint-editor .code-editor {
+    height: 180px !important;
+    min-height: 180px !important;
+    max-height: 180px !important;
+  }
+  body.learn-page .workbench-scroll {
+    overflow: auto !important;
+    overscroll-behavior: contain !important;
+  }
+}
+@media (max-width: 820px) {
+  body.learn-page .learn-shell {
+    flex: 1 1 0 !important;
+    height: auto !important;
+    max-height: calc(100dvh - 128px - env(safe-area-inset-top, 0px)) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  body.learn-page .learn-workbench,
+  body.learn-page .lesson-pane {
+    min-height: 0 !important;
+  }
+  body.learn-page .mobile-learn-tabs {
+    position: relative !important;
+    z-index: 5 !important;
+    flex: 0 0 58px !important;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.learn-page .workbench-scroll,
+  body.learn-page .lesson-main {
+    min-height: 0 !important;
+    overflow: auto !important;
+    overscroll-behavior: contain !important;
+  }
+}
+

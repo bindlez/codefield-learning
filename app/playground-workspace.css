@@ -6,8 +6,21 @@ body.playground-page .shell { min-height: calc(100dvh - 56px); }
 body.playground-page .workspace {
   width: 100%;
   max-width: none;
-  padding: 18px clamp(10px, 1.8vw, 30px) 40px;
+  padding: 8px clamp(10px, 1.8vw, 30px) 40px;
 }
+
+/* The title and repeating workspace label left with the old heading. Keep the
+   useful Learn/Practice row as a slim strip instead of a second hero. */
+body.playground-page .learning-shortcuts {
+  margin: 0 0 8px;
+  padding: 7px 11px;
+  gap: 8px;
+  border-radius: 8px;
+}
+body.playground-page .learning-shortcuts strong { font-size: 12px; }
+body.playground-page .learning-shortcuts span { margin-top: 1px; font-size: 11px; }
+body.playground-page .learning-shortcuts a { padding: 6px 9px; font-size: 12px; }
+body.playground-page .panel-bar .editor-language select:hover { border-color: #5d7f82; }
 
 body.playground-page .layout {
   grid-template-columns: minmax(0, 1fr);
@@ -16,9 +29,13 @@ body.playground-page .layout {
 
 body.playground-page .main-column { min-width: 0; }
 body.playground-page .editor-area { min-width: 0; }
-/* The live iteration card carries the focused expression and result. Keep the
-   old side history from competing with the auto-run rail and the editor. */
-body.playground-page .editor-preview-layout > .value-history-panel { display: none !important; }
+/* Reserve the editor's settled height before the editor mounts. Without this
+   the panel grows after first paint and pushes Practice down the page. */
+body.playground-page .editor-panel { min-height: 460px; }
+@media (max-width: 600px) {
+  body.playground-page .editor-panel { min-height: 512px; }
+}
+
 body.playground-page .method-rail {
   display: flex;
   flex-direction: column;
@@ -70,26 +87,10 @@ body.playground-page .method-reader {
     #141021;
 }
 body.playground-page .method-reader[hidden] { display: none !important; }
-body.playground-page .method-reader-back {
-  flex: none;
-  padding: 3px 6px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: #b7aacb;
-  font: 600 10px/1.2 system-ui, sans-serif;
-  cursor: pointer;
-}
-body.playground-page .method-reader-back:hover,
-body.playground-page .method-reader-back:focus-visible {
-  border-color: #5a4975;
-  background: #241737;
-  color: #f8f3ff;
-}
 body.playground-page .method-reader-head {
   display: grid;
   flex: none;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 8px;
   min-height: 38px;
@@ -97,11 +98,10 @@ body.playground-page .method-reader-head {
   border-bottom: 1px solid rgba(201, 182, 255, .14);
   background: rgba(15, 29, 33, .86);
 }
-body.playground-page .method-reader-back { grid-column: 1; grid-row: 1; }
-body.playground-page .method-reader-title { grid-column: 2; grid-row: 1; }
+body.playground-page .method-reader-title { grid-column: 1; grid-row: 1; }
 body.playground-page .method-reader-nav {
   display: flex;
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 1;
   gap: 2px;
 }
@@ -1018,6 +1018,11 @@ body.playground-page .execution-rail > .method-rail .method-dock-body {
   min-height: 0;
 }
 @media (max-width: 760px) {
+  /* Keep the full-list entry reachable when the short method pane is clipped
+     by the phone sheet; it must stay above the scroll edge. */
+  body.playground-page .method-browse-all { position: sticky; bottom: 0; z-index: 6; }
+  body.playground-page .method-dock-body { overflow: visible !important; }
+  body.playground-page .method-dock { overflow: visible !important; }
   body.playground-page .workspace .editor-area {
     grid-template-columns: minmax(0, 1fr) clamp(160px, 42vw, 230px) !important;
     gap: 6px !important;

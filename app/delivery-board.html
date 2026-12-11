@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="The Codefield Delivery Pulse: a weighted, living board of what is done, what needs proof, and what is left.">
+  <title>Delivery Pulse · Codefield</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./route-delivery-board.D9E543DF97.css" data-sources="./delivery-board.css">
+  <script type="module" src="./route-delivery-board.C944F29EF1.bundle.js" data-modules="delivery-board.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="board-head">
+    <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
+    <nav aria-label="Delivery board links">
+      <a href="./index.html">Playground</a>
+      <a href="./learn.html">Learn</a>
+      <a href="./problems-v2.html?mode=problem">Practice</a>
+      <a href="./project-map.html">Project map</a>
+      <a href="#wave">Wave board</a>
+      <a href="./delivery-board.html" aria-current="page">Delivery board</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="board-title">
+      <p class="kicker">LIVE DELIVERY BOARD <span>/</span> <span id="board-count">44</span> CARDS</p>
+      <h1 id="board-title">What is left,<br><em>weighted.</em></h1>
+      <p class="hero-copy">A card is not done because it looks better. It is done when its proof passes on this tree. This board turns that rule into one score, one proof signal, and a ranked path to the next useful work.</p>
+      <div class="hero-actions">
+        <a class="button primary" href="#wave">Open the wave board</a>
+        <a class="button" href="#cards">See every card</a>
+        <a class="button" href="#method">How the score works</a>
+      </div>
+      <p class="freshness">Last refreshed <strong id="updated">—</strong> · Source: <span>docs/codefield-1.0-delivery-spec.md</span></p>
+    </section>
+
+    <section class="panel wave-panel" id="wave" aria-labelledby="wave-title">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">PARALLEL DELIVERY / WAVE 1</p>
+          <h2 id="wave-title">Four done. One in verify. Three waiting in line.</h2>
+        </div>
+        <p class="panel-note">The first wave owned different files and is now integrated. A card moves to Verify only when its named proof passes. The phone chain waits for the layout card to land. V is value; S, M, and L are effort.</p>
+      </div>
+      <div class="wave-board">
+        <section class="wave-column ready" aria-labelledby="wave-ready">
+          <header class="wave-column-head">
+            <i class="wave-dot" aria-hidden="true"></i>
+            <h3 id="wave-ready">Ready</h3>
+            <span class="wave-count">3</span>
+          </header>
+          <article class="wave-card" data-card="W2-PHONE-02">
+            <div class="wave-card-top"><span class="wave-id">W2-PHONE-02</span><span class="wave-score">V5 · L</span></div>
+            <h4>Phone layout floor</h4>
+            <p class="wave-meta">Waits for W1-LAYOUT</p>
+            <p class="wave-proof">Proof: the smallest phone layout keeps every primary action reachable.</p>
+            <div class="wave-tags"><span class="status-chip queued">Queued</span><span class="wave-effort">Effort L</span></div>
+          </article>
+          <article class="wave-card" data-card="W2-PHONE-02C">
+            <div class="wave-card-top"><span class="wave-id">W2-PHONE-02C</span><span class="wave-score">V5 · M</span></div>
+            <h4>Phone method split</h4>
+            <p class="wave-meta">Waits for W2-PHONE-02</p>
+            <p class="wave-proof">Proof: the statement and the method card are both usable on a phone.</p>
+            <div class="wave-tags"><span class="status-chip queued">Queued</span><span class="wave-effort">Effort M</span></div>
+          </article>
+          <article class="wave-card" data-card="W2-EDITOR-02">
+            <div class="wave-card-top"><span class="wave-id">W2-EDITOR-02</span><span class="wave-score">V5 · L</span></div>
+            <h4>Editor at 780 px</h4>
+            <p class="wave-meta">Waits for W2-PHONE-02C</p>
+            <p class="wave-proof">Proof: the method split works at 780 px with one preview owner.</p>
+            <div class="wave-tags"><span class="status-chip queued">Queued</span><span class="wave-effort">Effort L</span></div>
+          </article>
+        </section>
+
+        <section class="wave-column running" aria-labelledby="wave-running">
+          <header class="wave-column-head">
+            <i class="wave-dot" aria-hidden="true"></i>
+            <h3 id="wave-running">Running</h3>
+            <span class="wave-count">0</span>
+          </header>
+          <div class="wave-empty">
+            <strong>No card is running.</strong>
+            <p>The first wave is done or verifying. The next batch starts after the phone chain.</p>
+          </div>
+        </section>
+
+        <section class="wave-column verify" aria-labelledby="wave-verify">
+          <header class="wave-column-head">
+            <i class="wave-dot" aria-hidden="true"></i>
+            <h3 id="wave-verify">Verify</h3>
+            <span class="wave-count">1</span>
+          </header>
+          <article class="wave-card" data-card="W1-COMPILER">
+            <div class="wave-card-top"><span class="wave-id">W1-COMPILER</span><span class="wave-score">V5 · L</span></div>
+            <h4>Human compiler messages</h4>
+            <p class="wave-meta">Owner: Compiler agent</p>
+            <p class="wave-proof">Proof: 24 focused tests pass. The browser smoke is still to run.</p>
+            <div class="wave-tags"><span class="status-chip verify">Verify</span><span class="wave-effort">Effort L</span></div>
+          </article>
+        </section>
+
+        <section class="wave-column done" aria-labelledby="wave-done">
+          <header class="wave-column-head">
+            <i class="wave-dot" aria-hidden="true"></i>
+            <h3 id="wave-done">Done</h3>
+            <span class="wave-count">4</span>
+          </header>
+          <article class="wave-card" data-card="W1-REPLACE">
+            <div class="wave-card-top"><span class="wave-id">W1-REPLACE</span><span class="wave-score">V4 · M</span></div>
+            <h4>Find, replace, and Replace All</h4>
+            <p class="wave-meta">Owner: Replace agent</p>
+            <p class="wave-proof">Proof: 7/7 focused tests and a 6/6 browser smoke. Ctrl+H opens the panel; Ctrl+D selects the next occurrence.</p>
+            <div class="wave-tags"><span class="status-chip done">Done</span><span class="wave-effort">Effort M</span></div>
+          </article>
+          <article class="wave-card" data-card="W1-LAYOUT">
+            <div class="wave-card-top"><span class="wave-id">W1-LAYOUT</span><span class="wave-score">V5 · L</span></div>
+            <h4>Three columns longer, two compact</h4>
+            <p class="wave-meta">Owner: Layout agent</p>
+            <p class="wave-proof">Proof: three columns hold to 900 px, two below it; layout audit 0 failures; practice rail 27/27.</p>
+            <div class="wave-tags"><span class="status-chip done">Done</span><span class="wave-effort">Effort L</span></div>
+          </article>
+          <article class="wave-card" data-card="W1-QUALITY">
+            <div class="wave-card-top"><span class="wave-id">W1-QUALITY</span><span class="wave-score">V4 · M</span></div>
+            <h4>Measured layout quality</h4>
+            <p class="wave-meta">Owner: Quality agent</p>
+            <p class="wave-proof">Proof: 20 real surfaces, all four dimensions 100, and 3 consecutive ready runs at 100.</p>
+            <div class="wave-tags"><span class="status-chip done">Done</span><span class="wave-effort">Effort M</span></div>
+          </article>
+          <article class="wave-card" data-card="W1-BOARD">
+            <div class="wave-card-top"><span class="wave-id">W1-BOARD</span><span class="wave-score">V3 · M</span></div>
+            <h4>This wave board</h4>
+            <p class="wave-meta">Owner: Board agent</p>
+            <p class="wave-proof">Proof: the board, README link, 22 ranked cards, and a 1440 px visual review.</p>
+            <div class="wave-tags"><span class="status-chip done">Done</span><span class="wave-effort">Effort M</span></div>
+          </article>
+        </section>
+      </div>
+      <p class="wave-note">The first wave is integrated. Four cards are done and one is in verify. The phone chain is serial because it shares layout and editor files. Read the <a href="https://github.com/bindlez/codefield-learning/blob/main/docs/parallel-delivery-wave.md">card contract</a> or jump to the <a href="#wave-rank">ranked 22</a>.</p>
+    </section>
+
+    <section class="pulse-grid" aria-label="Delivery Pulse summary">
+      <article class="score-card">
+        <div class="score-ring" id="score-ring" role="img" aria-label="Weighted completion score">
+          <div class="score-inner">
+            <strong id="pulse-score">0.0</strong>
+            <span>/ 100</span>
+          </div>
+        </div>
+        <div class="score-copy">
+          <p class="eyebrow">DELIVERY PULSE</p>
+          <h2>Weighted completion</h2>
+          <p id="pulse-summary">Loading the board…</p>
+          <div class="score-legend">
+            <span><i class="dot done"></i>Done</span>
+            <span><i class="dot verify"></i>Verify</span>
+            <span><i class="dot open"></i>Open</span>
+          </div>
+        </div>
+      </article>
+      <div class="stat-grid">
+        <article class="stat-card"><span class="stat-label">Cards done</span><strong id="stat-done">0</strong><small id="stat-done-note">of 44</small></article>
+        <article class="stat-card"><span class="stat-label">Proof debt</span><strong id="stat-verify">0</strong><small id="stat-verify-note">cards in verify</small></article>
+        <article class="stat-card"><span class="stat-label">Weighted score left</span><strong id="stat-left">0</strong><small>of 100</small></article>
+        <article class="stat-card"><span class="stat-label">Open cards</span><strong id="stat-open">0</strong><small id="stat-open-note">not done or verified</small></article>
+      </div>
+    </section>
+
+    <section class="panel radar-panel" aria-labelledby="radar-title">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">NINE SPOKES</p>
+          <h2 id="radar-title">Where the work is strong</h2>
+        </div>
+        <p class="panel-note">Each spoke is a category score. The outer ring is 100.</p>
+      </div>
+      <div class="radar-layout">
+        <svg id="radar" viewBox="0 0 380 340" role="img" aria-labelledby="radar-title radar-desc">
+          <desc id="radar-desc">A radar chart of the nine delivery categories.</desc>
+        </svg>
+        <div id="category-list" class="category-list"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="wave-rank" aria-labelledby="wave-rank-title">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">RANKED WORK</p>
+          <h2 id="wave-rank-title">The top 22 open and verify cards</h2>
+        </div>
+        <p class="panel-note">Rank starts with value, then readiness and the release chain. Effort is S, M, or L so a smaller card can win when the value is equal. A blocked card stays below a ready card with the same value.</p>
+      </div>
+      <div class="rank-wrap">
+        <table class="rank-table">
+          <thead><tr><th scope="col">#</th><th scope="col">Card</th><th scope="col">Value</th><th scope="col">Effort</th><th scope="col">State</th><th scope="col">Why it ranks here</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td class="rank-id">PHONE-02</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>Starts the release chain at the smallest layouts.</td></tr>
+            <tr><td>2</td><td class="rank-id">PHONE-02C</td><td class="rank-value">5</td><td>M</td><td><span class="status-chip queued">Queued</span></td><td>Adds the phone method split after PHONE-02.</td></tr>
+            <tr><td>3</td><td class="rank-id">EDITOR-02</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>Brings the method split to 780 px.</td></tr>
+            <tr><td>4</td><td class="rank-id">CLS-01</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip verify">Verify</span></td><td>Stable first paint closes the editor chain.</td></tr>
+            <tr><td>5</td><td class="rank-id">EDITOR-01</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>One preview owner unblocks the chain.</td></tr>
+            <tr><td>6</td><td class="rank-id">PERF-01</td><td class="rank-value">4</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>Three times speed and 2.5 times memory.</td></tr>
+            <tr><td>7</td><td class="rank-id">PHONE-01</td><td class="rank-value">4</td><td>M</td><td><span class="status-chip queued">Queued</span></td><td>Phone tabs and compact collapsibles.</td></tr>
+            <tr><td>8</td><td class="rank-id">QUALITY-01</td><td class="rank-value">3</td><td>M</td><td><span class="status-chip queued">Queued</span></td><td>Turns the quality system up to 90.</td></tr>
+            <tr><td>9</td><td class="rank-id">PHONE-03</td><td class="rank-value">3</td><td>M</td><td><span class="status-chip queued">Queued</span></td><td>Safe areas and the soft keyboard.</td></tr>
+            <tr><td>10</td><td class="rank-id">PHONE-04</td><td class="rank-value">3</td><td>M</td><td><span class="status-chip queued">Queued</span></td><td>Touch targets that are safe to tap.</td></tr>
+            <tr><td>11</td><td class="rank-id">PHONE-06</td><td class="rank-value">3</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>Phone surface polish.</td></tr>
+            <tr><td>12</td><td class="rank-id">METHOD-01</td><td class="rank-value">4</td><td>S</td><td><span class="status-chip verify">Verify</span></td><td>Keyboard-only method proof.</td></tr>
+            <tr><td>13</td><td class="rank-id">METHOD-02</td><td class="rank-value">4</td><td>S</td><td><span class="status-chip verify">Verify</span></td><td>Keyboard transform proof.</td></tr>
+            <tr><td>14</td><td class="rank-id">METHOD-04</td><td class="rank-value">4</td><td>M</td><td><span class="status-chip verify">Verify</span></td><td>Long-description method audit.</td></tr>
+            <tr><td>15</td><td class="rank-id">A11Y-01</td><td class="rank-value">3</td><td>S</td><td><span class="status-chip verify">Verify</span></td><td>Screen-reader smoke test.</td></tr>
+            <tr><td>16</td><td class="rank-id">PHONE-09</td><td class="rank-value">3</td><td>S</td><td><span class="status-chip verify">Verify</span></td><td>Touch proof on the phone.</td></tr>
+            <tr><td>17</td><td class="rank-id">VISUAL-01</td><td class="rank-value">2</td><td>S</td><td><span class="status-chip verify">Verify</span></td><td>Long-description frame proof.</td></tr>
+            <tr><td>18</td><td class="rank-id">ERROR-01</td><td class="rank-value">2</td><td>S</td><td><span class="status-chip verify">Verify</span></td><td>Real loader error event proof.</td></tr>
+            <tr><td>19</td><td class="rank-id">MEAS-01</td><td class="rank-value">2</td><td>M</td><td><span class="status-chip queued">Queued</span></td><td>Phone audit profiles.</td></tr>
+            <tr><td>20</td><td class="rank-id">PHONE-07</td><td class="rank-value">2</td><td>L</td><td><span class="status-chip verify">Verify</span></td><td>Real-device install proof.</td></tr>
+            <tr><td>21</td><td class="rank-id">PHONE-08</td><td class="rank-value">2</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>Device matrix coverage.</td></tr>
+            <tr><td>22</td><td class="rank-id">GATE-01</td><td class="rank-value">2</td><td>S</td><td><span class="status-chip queued">Queued</span></td><td>Final gate after CLS-01 lands.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="critical-title">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">CRITICAL PATH</p>
+          <h2 id="critical-title">The next moves</h2>
+        </div>
+        <p class="panel-note">The release chain comes first, then ready work by card weight × category weight × missing proof.</p>
+      </div>
+      <ol id="critical-list" class="critical-list"></ol>
+    </section>
+
+    <section class="panel cards-panel" id="cards" aria-labelledby="cards-title">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">THE LIVING LIST</p>
+          <h2 id="cards-title">Every card, every state</h2>
+        </div>
+        <p class="panel-note" id="card-count" role="status">Loading cards…</p>
+      </div>
+      <div class="filters">
+        <div class="status-tabs" role="group" aria-label="Filter by status">
+          <button type="button" data-status="all" aria-pressed="true">All <span>44</span></button>
+          <button type="button" data-status="done" aria-pressed="false">Done <span>0</span></button>
+          <button type="button" data-status="verify" aria-pressed="false">Verify <span>0</span></button>
+          <button type="button" data-status="open" aria-pressed="false">Open <span>0</span></button>
+        </div>
+        <label class="field">Search
+          <input id="card-search" type="search" placeholder="ID, title, or proof" autocomplete="off">
+        </label>
+        <label class="field">Category
+          <select id="category-filter"><option value="all">All categories</option></select>
+        </label>
+        <label class="field">Sort
+          <select id="card-sort">
+            <option value="weight">Weight first</option>
+            <option value="status">Status first</option>
+            <option value="id">Card ID</option>
+          </select>
+        </label>
+      </div>
+      <div id="card-list" class="card-list"></div>
+    </section>
+
+    <section class="panel method-panel" id="method" aria-labelledby="method-title">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">THE MEASURE</p>
+          <h2 id="method-title">How the score works</h2>
+        </div>
+        <p class="panel-note">No hidden multipliers. Every number is visible.</p>
+      </div>
+      <div class="method-grid">
+        <div>
+          <h3>1. Weight the card</h3>
+          <p>Each card has an impact from 1 to 5. A release-critical card weighs more than a cleanup card. Each card belongs to one category.</p>
+          <h3>2. Weight the category</h3>
+          <p>The nine categories add up to 100. Layout and tutoring carry the most weight because they shape the core loop.</p>
+          <h3>3. Apply the proof state</h3>
+          <p><strong>Done</strong> earns full card weight. <strong>Verify</strong> earns 60% because the implementation exists but a named proof is missing. <strong>Open</strong> earns nothing.</p>
+          <h3>4. Read the two signals</h3>
+          <p><strong>Delivery Pulse</strong> is weighted completion out of 100. <strong>Proof debt</strong> is the impact weight still in verify. A high pulse with high proof debt means “built, not proven.”</p>
+        </div>
+        <div class="formula-card">
+          <p class="eyebrow">THE FORMULA</p>
+          <pre><code>category = Σ(card weight × state) / Σ(card weight)
+pulse    = Σ(category weight × category) / 100
+left     = 100 − pulse
+proof    = Σ(card weight of verify cards)</code></pre>
+          <p class="formula-note">State: done 1.0 · verify 0.6 · open 0.</p>
+        </div>
+      </div>
+      <div class="weights-wrap">
+        <h3>Category weights</h3>
+        <div id="weights" class="weights"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="board-foot">
+    <span>Codefield · Delivery Pulse</span>
+    <span><a href="./index.html">Playground</a> · <a href="#wave">Wave board</a> · <a href="./ui-history.html">UI history</a> · <a href="./delivery-board.html">Refresh board</a></span>
+  </footer>
+</body>
+</html>

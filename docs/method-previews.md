@@ -4,6 +4,8 @@ The playground explorer and shared editor show a before/after value when highlig
 
 The implementation never evaluates user code. It handles small straight-line literal assignments and supported method chains. It rejects unknown statements, branching, calls with arguments, interpolation, oversized input, and unsupported operations. Non-ASCII string transformations are deferred because runtime encoding and locale semantics differ.
 
+In the Playground, the transform preview is pinned above the signature while the method reader scrolls. The inline method list shows six rows; **Browse all methods** opens the complete list in a dialog. The dialog uses the full description from the documentation source, not the short inline summary. It never truncates the description with an ellipsis or a line clamp.
+
 Current operations:
 
 | Language | Supported methods |

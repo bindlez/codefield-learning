@@ -12,7 +12,11 @@ const purgeSafelist = {
   standard: [
     // State classes assembled at runtime. Everything else must appear literally
     // in the route's HTML or its module graph, or it is genuinely unused.
-    /^is-/, /^has-/, /^theme-/, /^chip--/, /^code-token-/, /^dot--/
+    /^is-/, /^has-/, /^theme-/, /^chip--/, /^code-token-/, /^dot--/,
+    // Runtime state and theme attributes/classes. These never appear in the
+    // static HTML, so PurgeCSS would otherwise remove Focus view and the
+    // semantic editor-colour map from every route.
+    /data-focus/, /focus-toggle/, /data-editor-theme/, /tok-/, /code-color/, /p-(?:keyword|string|number|symbol|comment|type|function|property|constant|identifier|operator|punctuation|method)/
   ]
 };
 async function routeSources(modules) {
@@ -29,6 +33,9 @@ async function routeSources(modules) {
     if (!source) return;
     seen.add(file);
     seen.add(resolved);
+    // The palette is a colour index, not markup. Its labels contain class
+    // names, so feeding it to PurgeCSS would keep styles no page uses.
+    if (resolved.endsWith('workspace-palette.js')) return;
     contents.push({ raw: source, extension: 'js' });
     for (const match of source.matchAll(importPattern)) {
       const specifier = match[1];
@@ -47,8 +54,6 @@ const stylePattern = /<link\b[^>]*\brel\s*=\s*["']stylesheet["'][^>]*>/gi;
 const hrefPattern = /\bhref\s*=\s*["']([^"']+)["']/i;
 const sourceStylesPattern = /\bdata-sources\s*=\s*["']([^"']*)["']/i;
 const dataModulesPattern = /\bdata-modules\s*=\s*["']([^"']*)["']/i;
-const palettePattern = /<script\b[^>]*\bsrc\s*=\s*["'](?:\.\/)?workspace-palette\.js["'][^>]*><\/script>|<script\b[^>]*\bdata-source\s*=\s*["']workspace-palette\.js["'][^>]*><\/script>/gi;
-
 function sourceOf(tag) {
   return tag.match(sourcePattern)?.[1]?.replace(/^\.\//, '') || null;
 }
@@ -103,21 +108,6 @@ async function syncStyles(route, modules) {
   });
   if (next !== markup) await writeFile(htmlPath, next);
   return { changed: next !== markup, name, bytes: output.code.length };
-}
-
-async function syncPalette(route, name) {
-  const htmlPath = join(appDirectory, route + '.html');
-  const markup = await readFile(htmlPath, 'utf8');
-  const next = markup.replace(palettePattern, tag => {
-    let rewritten = tag.replace(/\bsrc\s*=\s*["'][^"']*["']/i, `src="./${name}"`);
-    rewritten = /\bdata-source\s*=/i.test(rewritten)
-      ? rewritten.replace(/\bdata-source\s*=\s*["'][^"']*["']/i, 'data-source="workspace-palette.js"')
-      : rewritten.replace(/^<script/i, '<script data-source="workspace-palette.js"');
-    return rewritten;
-  });
-  if (next === markup) return false;
-  await writeFile(htmlPath, next);
-  return true;
 }
 
 async function syncMarkup(route, modules, bundle) {
@@ -177,6 +167,9 @@ async function main() {
       assetNames: 'route-asset-[hash]',
       bundle: true,
       splitting: true,
+      // Keep the palette at its stable URL. The service worker precaches this
+      // file, so a saved light or custom theme still works offline.
+      external: ['./workspace-palette.js'],
       format: 'esm',
       platform: 'browser',
       target: ['es2022'],
@@ -212,21 +205,12 @@ async function main() {
     await writeFile(output.path, output.contents);
   }
 
-  // The command palette ships on most pages as a classic deferred script.
-  // Minify it once and give it a content hash like the route bundles.
-  const paletteSource = await readFile(join(appDirectory, 'workspace-palette.js'), 'utf8');
-  const paletteOutput = await transform(paletteSource, { loader: 'js', minify: true, target: 'es2022', legalComments: 'none' });
-  const paletteDigest = createHash('sha256').update(paletteOutput.code).digest('hex').slice(0, 10).toUpperCase();
-  const paletteName = `route-palette.${paletteDigest}.js`;
-  await writeFile(join(appDirectory, paletteName), paletteOutput.code);
-
   const changedMarkup = new Set();
   const styleNames = [];
   for (const [route, modules] of Object.entries(routes)) {
     const styles = await syncStyles(route, modules);
     if (styles.name) styleNames.push(styles.name);
     if (styles.changed) changedMarkup.add(route + '.html');
-    if (await syncPalette(route, paletteName)) changedMarkup.add(route + '.html');
     const bundle = bundleByRoute.get(route);
     if (!bundle) throw new Error(`No bundle was produced for ${route}.html`);
     if (await syncMarkup(route, modules, bundle)) changedMarkup.add(route + '.html');
@@ -234,12 +218,10 @@ async function main() {
 
   const generated = new Set(outputs.map(output => output.path.slice(appDirectory.length + 1)));
   for (const name of styleNames) generated.add(name);
-  generated.add(paletteName);
   const stale = (await readdir(appDirectory)).filter(file =>
     /^route-[\w.-]+\.bundle\.js$/.test(file) ||
     /^route-chunk-[A-Z0-9]+\.js$/.test(file) ||
     /^route-asset-[A-Z0-9]+\./.test(file) ||
-    /^route-palette\.[A-Z0-9]+\.js$/.test(file) ||
     /^route-[\w.-]+\.css$/.test(file)
   ).filter(file => !generated.has(file));
   await Promise.all(stale.map(file => rm(join(appDirectory, file), { force: true })));

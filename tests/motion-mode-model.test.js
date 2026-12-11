@@ -7,6 +7,7 @@ import {
   isTrailComplete,
   matchesStepRoute,
   matchingStepIndices,
+  motionPrimaryLabel,
   normalizeMotionState,
   routeFacts,
   syncStepIndex,
@@ -115,6 +116,17 @@ test('back never moves before the first stop and preserves visited steps', () =>
   assert.equal(back.stepIndex, 0);
   assert.deepEqual(back.done, ['map']);
   assert.equal(advanceMotionState(back, trail, -1).stepIndex, 0);
+});
+
+test('one primary action changes from doing the stop to moving on', () => {
+  const trail = trailById('foundations');
+  const read = trail.steps[1];
+  assert.equal(motionPrimaryLabel({step: read, isFinal: false, onPage: true, offTrail: false, started: false, visited: false}), 'Find the reading');
+  assert.equal(motionPrimaryLabel({step: read, isFinal: false, onPage: true, offTrail: false, started: false, visited: true}), 'Next stop →');
+  assert.equal(motionPrimaryLabel({step: read, isFinal: false, onPage: false, offTrail: true, started: true, visited: false}), 'Continue to read the values lesson');
+  assert.equal(motionPrimaryLabel({step: read, isFinal: false, onPage: false, offTrail: false, started: false, visited: false}), 'Open the lesson');
+  assert.equal(motionPrimaryLabel({step: trail.steps.at(-1), isFinal: true, onPage: true, offTrail: false, started: true, visited: false}), 'Finish trail');
+  assert.equal(motionPrimaryLabel({step: null, isFinal: false, onPage: false, offTrail: false, started: false, visited: false}), 'Next stop →');
 });
 
 test('normalization rejects unavailable trails, bad steps, duplicate done ids and pins', () => {

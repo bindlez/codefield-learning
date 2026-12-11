@@ -349,6 +349,17 @@ body {
 
 .code-gutter { font-size: var(--editor-font-size, 14px); }
 
+/* The route build drops [data-editor-theme] selectors from this small sheet,
+   so map the saved token colours here. */
+.code-editor .code-token-keyword{color:var(--editor-keyword,var(--cf-c7a4ff,#c7a4ff))}
+.code-editor .code-token-string{color:var(--editor-string,var(--cf-a7d9a4,#a7d9a4))}
+.code-editor :is(.code-token-symbol,.code-token-number){color:var(--editor-number,var(--cf-f4c481,#f4c481))}
+.code-editor .code-token-comment{color:var(--editor-comment,var(--cf-91a2b9,#91a2b9))}
+.code-editor [class*="code-token-method-"]{color:var(--editor-method,var(--cf-75d8c1,#75d8c1))}
+.code-editor .code-gutter{background:var(--editor-gutter,var(--cf-0e171a,#0e171a));color:var(--editor-lineNumbers,var(--cf-91a2b9,#91a2b9))}
+.code-editor .code-input{caret-color:var(--editor-caret,var(--cf-ffffff,#fff))}
+.code-editor .code-input::selection{background:color-mix(in srgb,var(--editor-selection,var(--cf-45649a99,#45649a99)) 65%,transparent)}
+
 /* ---------- live result ---------- */
 
 #result {

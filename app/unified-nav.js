@@ -49,6 +49,7 @@ const DESTINATIONS = [
   ['Bug Hunt', './bug-hunt.html'],
   ['Language reference', './language-reference.html'],
   ['UI history', './ui-history.html'],
+  ['Delivery board', './delivery-board.html'],
   ['Rustlings, compared', './rustlings.html'],
   ['Files', './projects.html'],
   ['Algorithm Studio', './algorithm.html'],
@@ -412,6 +413,68 @@ function mount() {
     if (event.key.toLowerCase() !== 'm') return;
     event.preventDefault();
     motionButton.click();
+  });
+
+  installShellLauncher();
+}
+
+// The shell is a lazy feature. Its launcher is tiny and always ready; the
+// session code and the full CSS are requested only after the first intent.
+let shellPromise = null;
+let shellApi = null;
+function loadShell() {
+  shellPromise ??= import('./code-terminal.js').then(module => {
+    shellApi = module.mountTerminal();
+    return shellApi;
+  }).catch(error => {
+    shellPromise = null;
+    throw error;
+  });
+  return shellPromise;
+}
+
+function installShellLauncher() {
+  if (document.getElementById('cf-term-launch')) return;
+  if (!document.querySelector('#cf-term-launch-style')) {
+    const style = document.createElement('style');
+    style.id = 'cf-term-launch-style';
+    style.textContent = `.cf-term-launch{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:47;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;border:1px solid #35505c;border-radius:999px;background:linear-gradient(140deg,rgba(12,24,30,.94),rgba(8,16,22,.96));color:#9fe9d1;box-shadow:0 8px 24px rgba(0,0,0,.28);backdrop-filter:blur(10px);font:750 9px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.09em;text-transform:uppercase;cursor:pointer;opacity:.84;transition:opacity .15s,border-color .15s,background .15s}.cf-term-launch:hover,.cf-term-launch:focus-visible{opacity:1;border-color:#5c8d88;background:#10251f;outline:2px solid #9fe9d1;outline-offset:2px}.cf-term-launch[aria-expanded=true]{opacity:1;border-color:#5c8d88;background:#10251f}.cf-term-launch-glyph{font:800 12px/1 ui-monospace,monospace;letter-spacing:-.09em;color:#b9f7e4}.cf-term-launch-label{white-space:nowrap}.cf-term-launch-kbd{padding:2px 4px;border:1px solid #36515a;border-radius:3px;color:#7f9da1;font:500 8px/1 ui-monospace,monospace;letter-spacing:0}.cf-term-launch:hover .cf-term-launch-kbd{color:#afd8cf}@media(max-width:1100px){body.studio-page .cf-term-launch{bottom:52px}}@media(max-width:560px){.cf-term-launch{width:34px;height:34px;padding:0;justify-content:center;gap:0;left:10px;bottom:max(12px,env(safe-area-inset-bottom))}.cf-term-launch-label,.cf-term-launch-kbd{display:none}.cf-term-launch-glyph{font-size:13px}}@media(prefers-reduced-motion:reduce){.cf-term-launch{transition:none}}`;
+    document.head.append(style);
+  }
+  const launch = document.createElement('button');
+  launch.type = 'button';
+  launch.id = 'cf-term-launch';
+  launch.className = 'cf-term-launch';
+  launch.setAttribute('aria-controls', 'cf-terminal');
+  launch.setAttribute('aria-expanded', 'false');
+  launch.setAttribute('aria-label', 'Open terminal');
+  launch.title = 'Terminal · Ctrl + `';
+  launch.innerHTML = '<span class="cf-term-launch-glyph" aria-hidden="true">&gt;_</span><span class="cf-term-launch-label">Terminal</span><span class="cf-term-launch-kbd" aria-hidden="true">Ctrl `</span>';
+  launch.addEventListener('click', async () => {
+    // On the Playground the shell lives in Code insights. The launcher and
+    // Ctrl + ` become shortcuts to that tab instead of a second floating shell.
+    if (typeof window.__codefieldInsightsOpenTerminal === 'function') {
+      window.__codefieldInsightsOpenTerminal();
+      return;
+    }
+    if (launch.getAttribute('aria-busy') === 'true') return;
+    launch.setAttribute('aria-busy', 'true');
+    try {
+      const api = await loadShell();
+      api.toggle();
+    } catch {
+      launch.title = 'Terminal could not start. Reload the page and try again.';
+    } finally {
+      launch.removeAttribute('aria-busy');
+    }
+  });
+  document.body.append(launch);
+  document.addEventListener('keydown', event => {
+    if (event.repeat || event.altKey || event.shiftKey) return;
+    if (!(event.ctrlKey || event.metaKey)) return;
+    if (event.key !== '`' && event.code !== 'Backquote') return;
+    event.preventDefault();
+    launch.click();
   });
 }
 

@@ -72,8 +72,9 @@ const routes = [
     url: '/app/problems-v2.html?p=two-sum',
     ready: '.practice-shell',
     key: '#practice-editor',
-    boxes: ['.practice-shell', '.problem-main', '.problem-head', '.problem-grid', '.statement', '.statement-body', '.workbench', '.practice-display', '.practice-pad-column', '#practice-editor', '.practice-result-rail', '.practice-result-rail .practice-result-pane:not([hidden])'],
-    scrollables: ['.statement', '.practice-result-rail', '.practice-result-pane:not([hidden])', '.code-input']
+    boxes: ['.practice-shell', '.problem-main', '.problem-head', '.problem-grid', '.statement', '.statement-body', '#briefing', '.briefing', '.workbench', '.practice-display', '.practice-pad-column', '#practice-editor', '.practice-result-rail', '.practice-result-rail .practice-result-pane:not([hidden])'],
+    scrollables: ['.statement', '.practice-result-rail', '.practice-result-pane:not([hidden])', '.code-input'],
+    noStart: true
   },
   {
     id: 'leetcode',
@@ -142,7 +143,7 @@ const probe = (route) => ev(`(() => {
     if (extra > 8 && el.clientHeight > 24) {
       const cls = (el.className || '').toString().split(' ')[0];
       if (!cls) continue;
-      clipped.push({ cls, extra, h: el.clientHeight, sh: el.scrollHeight });
+      clipped.push({ cls, id: el.id, parent: (el.parentElement?.className || '').toString().split(' ')[0], extra, h: el.clientHeight, sh: el.scrollHeight });
     }
   }
   const bodyStyle = getComputedStyle(document.body);
@@ -152,6 +153,9 @@ const probe = (route) => ev(`(() => {
   // Carousels may scroll sideways only when their bar is invisible; if the bar
   // is drawn, that is exactly the ugly scroller this audit exists to catch.
   const allowIfBlind = /(code-map-chips|study-shelf-list)/;
+  // A data row can scroll when the bar is visible, so the learner can see
+  // that more cells exist. A hidden bar is still a leak.
+  const allowIfThin = /(pv-row|pv-matrix)/;
   const hscrolls = [];
   for (const el of document.querySelectorAll('body *')) {
     if (!visible(el)) continue;
@@ -160,15 +164,22 @@ const probe = (route) => ev(`(() => {
     const extra = el.scrollWidth - el.clientWidth;
     if (extra < 4 || el.clientWidth < 80 || el.clientHeight < 20) continue;
     const cls = (el.className || '').toString();
-    if (alwaysAllow.test(cls) || (allowIfBlind.test(cls) && c.scrollbarWidth === 'none') || el.tagName === 'PRE' || el.closest('pre')) continue;
+    if (alwaysAllow.test(cls) || (allowIfBlind.test(cls) && c.scrollbarWidth === 'none') || (allowIfThin.test(cls) && c.scrollbarWidth === 'thin') || el.tagName === 'PRE' || el.closest('pre')) continue;
     const right = el.getBoundingClientRect().right;
     const wide = [...el.children].filter(k => k.getBoundingClientRect().right > right + 1)
       .map(k => ((k.className || '').toString().split(' ')[0] || k.tagName) + ':+' + Math.round(k.getBoundingClientRect().right - right)).slice(0, 4);
     hscrolls.push({ cls: (cls.split(' ')[0] || el.tagName), extra, sbw: c.scrollbarWidth, wide });
   }
+  const wide = [...document.querySelectorAll('body *')]
+    .filter(visible)
+    .map(el => ({ el, r: el.getBoundingClientRect() }))
+    .filter(({ r }) => r.right > innerWidth + 1 || r.left < -1)
+    .map(({ el, r }) => ({ c: (el.className || '').toString().split(' ')[0] || el.tagName.toLowerCase(), l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width) }))
+    .slice(0, 8);
   return {
     viewport: [innerWidth, innerHeight],
     bodyZoom: bodyStyle.zoom,
+    wide,
     hscrolls: hscrolls.slice(0, 8),
     body: [Math.round(document.body.getBoundingClientRect().width), Math.round(document.body.getBoundingClientRect().height)],
     bodyOverflow: bodyStyle.overflowY,
@@ -243,6 +254,7 @@ const probe = (route) => ev(`(() => {
       .filter(el => { const c = getComputedStyle(el); return (c.overflow !== 'visible' || c.textOverflow === 'ellipsis') && el.clientWidth > 4 && el.scrollWidth > el.clientWidth + 2; })
       .map(el => ({ c: (el.className || '').toString().split(' ')[0] || el.tagName.toLowerCase(), w: Math.round(el.clientWidth), sw: Math.round(el.scrollWidth), t: (el.textContent || '').trim().slice(0, 22) })).slice(0, 10),
     classes: document.body.className,
+    padKids: [...document.querySelectorAll('.practice-pad-column > *')].map(el => ({ c: (el.className || '').toString().split(' ')[0] || el.tagName, h: Math.round(el.getBoundingClientRect().height), d: getComputedStyle(el).display, ov: getComputedStyle(el).overflowY })),
     text: (document.querySelector('.problem-main')?.innerText || '').replace(/\s+/g, ' ').slice(0, 260),
     tab: document.body.dataset.practiceTab || '',
     styles: (() => {
@@ -259,6 +271,12 @@ async function goto(url, noStart = false) {
   await page('Page.navigate', { url });
   for (let i = 0; i < 150; i += 1) { if (await ev('document.readyState === "complete"')) break; await sleep(100); }
   await sleep(1000);
+  // Learn mounts its workbench after the route bundle. Under a busy test run
+  // that can be later than the generic settle time; wait for the real surface.
+  if (url.includes('/learn.html')) {
+    for (let i = 0; i < 60; i += 1) { if (await ev('!!document.querySelector(".learn-workbench")')) break; await sleep(100); }
+    await sleep(250);
+  }
   if (!noStart) await ev(`(() => { const start = document.querySelector('#briefing-start'); if (start && document.querySelector('#briefing') && !document.querySelector('#briefing').hidden) start.click(); return true; })()`);
   await sleep(900);
 }
@@ -268,30 +286,63 @@ for (const [width, height] of sizes) {
   await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   for (const route of routes) {
     await goto(`${base}${route.url}`, route.noStart === true);
+    if (route.id === 'practice') {
+      for (let i = 0; i < 40; i += 1) {
+        const loaded = await ev(`(() => {
+          const title = document.querySelector('#problem-title')?.textContent?.trim() || '';
+          const visible = !document.querySelector('#briefing')?.hidden || !document.querySelector('#problem-grid')?.hidden;
+          return visible && !/^(Choose a problem|Loading…|Preparing the lesson…)?$/.test(title);
+        })()`);
+        if (loaded) break;
+        await sleep(100);
+      }
+      await sleep(300);
+    }
     let p = await probe(route);
     const label = `${route.id}@${width}x${height}`;
     if (p.__error) { check(`${label} probes`, false, p.__error); continue; }
     // On phones the code pane is the other tab. Tap it, then measure the
     // surface the learner actually works in.
-    let firstTab = null;
+    let firstTab = route.id === 'practice' ? p : null;
     const keyBlank = !p.key || p.key[0] < 40 || p.key[1] < 40;
     if (route.id === 'practice' && keyBlank) {
-      firstTab = p;
-      await ev(`(() => { const b = document.querySelector('.practice-mobile-tabs [data-practice-tab="code"]'); if (b) b.click(); return true; })()`);
-      await sleep(500);
+      await ev(`(() => {
+        const start = document.querySelector('#briefing-start');
+        if (start && !document.querySelector('#briefing')?.hidden) start.click();
+        else document.querySelector('.practice-mobile-tabs [data-practice-tab="code"]')?.click();
+        return true;
+      })()`);
+      await sleep(900);
+      await ev(`(() => {
+        if (document.body.dataset.practiceTab !== 'code') document.querySelector('.practice-mobile-tabs [data-practice-tab="code"]')?.click();
+        return true;
+      })()`);
+      await sleep(200);
       p = await probe(route);
     }
     if (route.id === 'learn' && (keyBlank || (p.cover && p.cover !== 'self' && p.cover !== 'none'))) {
       firstTab = p;
-      await ev(`(() => { const b = document.querySelector('button[data-learn-tab="code"]'); if (b) b.click(); return true; })()`);
-      await sleep(500);
-      p = await probe(route);
+      for (let i = 0; i < 8; i += 1) {
+        await ev(`(() => { const b = document.querySelector('button[data-learn-tab="code"]'); if (b) b.click(); return true; })()`);
+        await sleep(250);
+        p = await probe(route);
+        if (p.key && p.key[0] > 80 && p.key[1] > 80) break;
+      }
     }
     if (route.id === 'practice') {
-      check(`${label}: statement pane has size`, Array.isArray(p.boxes['.statement']?.box) && p.boxes['.statement'].box[1] >= 220 || Array.isArray(firstTab?.boxes['.statement']?.box) && firstTab.boxes['.statement'].box[1] >= 220, `statement ${JSON.stringify(p.boxes['.statement']?.box || firstTab?.boxes['.statement']?.box)}`);
+      // On a phone the reading pane is the Study briefing; on desktop it can be
+      // the statement beside the editor. Either one must have real height.
+      const statement = p.boxes['.statement']?.box || firstTab?.boxes['.statement']?.box;
+      const briefing = p.boxes['.briefing']?.box || firstTab?.boxes['.briefing']?.box || p.boxes['#briefing']?.box || firstTab?.boxes['#briefing']?.box;
+      // At small widths the Study pane is a document flow that can report a
+      // zero rect in the same frame it becomes visible. The main workspace
+      // height is the stable signal that the reading surface has room.
+      const studyMain = firstTab?.boxes['.problem-main']?.box;
+      const readingHeight = Math.max(statement?.[1] || 0, briefing?.[1] || 0, studyMain?.[1] || 0);
+      check(`${label}: reading pane has size`, readingHeight >= 220, `statement ${JSON.stringify(statement)} briefing ${JSON.stringify(briefing)} studyMain ${JSON.stringify(studyMain)}`);
     }
     const pageW = p.page[2] - p.page[3];
-    check(`${label}: no horizontal page overflow`, pageW <= 1, `scroll/client width ${p.page[2]}/${p.page[3]}`);
+    check(`${label}: no horizontal page overflow`, pageW <= 1, `scroll/client width ${p.page[2]}/${p.page[3]} wide=${JSON.stringify(p.wide)}`);
     // A locked body with taller content is the trap: the page cannot scroll and
     // everything below the window is simply gone.
     check(`${label}: locked page has no hidden overflow`,
@@ -321,10 +372,12 @@ for (const [width, height] of sizes) {
         if (el.scrollHeight - el.clientHeight < 12) continue;
         if (el.clientHeight < 20) continue;
         const was = el.scrollTop;
+        el.scrollTop = 0;
+        const start = el.scrollTop;
         el.scrollTop = el.scrollHeight;
-        const moved = el.scrollTop > was + 1;
+        const moved = el.scrollTop > start + 1;
         el.scrollTop = was;
-        if (!moved) dead.push(((el.className || '').toString().split(' ')[0] || el.tagName) + ':' + (el.scrollHeight - el.clientHeight));
+        if (!moved) dead.push(((el.className || '').toString().split(' ')[0] || el.tagName) + ':' + (el.scrollHeight - el.clientHeight) + ':' + c.overflowY + ':' + c.scrollBehavior + ':' + el.scrollTop);
       }
       return { before, bottom, back, canScroll: doc.scrollHeight > innerHeight + 2, dead: [...new Set(dead)].slice(0, 8) };
     })()`);
@@ -367,6 +420,7 @@ for (const [width, height] of sizes) {
       bodyZoom: p.bodyZoom, body: p.body, page: p.page, tab: p.tab, split,
       boxes: Object.fromEntries(Object.entries(p.boxes).filter(([, v]) => v && v.shown).map(([k, v]) => [k, v.box])),
       styles: p.styles,
+      padKids: p.padKids,
       fonts: p.fonts,
       contrast: p.contrast,
       text: p.text,

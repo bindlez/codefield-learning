@@ -2,15 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Guided programming lessons with runnable examples, checkpoints and an AI coach that runs locally.">
   <title>Learn — Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./route-learn.FCAAC4364B.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./learning-board.css,./recall-deck.css,./learning-loop.css,./book-lab.css,./trace-walkthrough.css,./ui-system.css,./learn-redesign.css">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="theme-color" content="#121826">
+  <meta name="application-name" content="Codefield">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Codefield">
+  <script defer src="./pwa.js"></script>
+  <link rel="stylesheet" href="./route-learn.CE43B3EC17.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,./board-ui.css,./learning-board.css,./recall-deck.css,./learning-loop.css,./book-lab.css,./trace-walkthrough.css,./ui-system.css,./learn-redesign.css,./signature.css,./lyra.css,./core-foundation.css,./playground-cockpit.css">
   
   
-<script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script><script type="module" src="./route-learn.3D4C78196B.bundle.js" data-modules="unified-nav.js,learn.js,appearance.js"></script>
+<script type="module" src="./route-learn.3ED867969C.bundle.js" data-modules="unified-nav.js,learn.js,appearance.js"></script>
 
 
 
@@ -49,6 +58,7 @@
   </section>
 
   <aside class="learn-workbench" id="learn-workbench" aria-label="Code workbench">
+    <div class="workbench-expand-reserve" aria-hidden="true"></div>
     <div class="workbench-head">
       <div>
         <p class="eyebrow">WORKBENCH</p>
@@ -56,6 +66,7 @@
       </div>
       <span class="workbench-badge">LIVE</span>
     </div>
+    <div class="workbench-tools-reserve" aria-hidden="true"></div>
     <div class="workbench-scroll" id="workbench-body">
       <div class="workbench-empty"><span aria-hidden="true">⌘</span><strong>Your checkpoint lands here</strong><p>Read on the left, then build on the right without losing the lesson.</p></div>
     </div>

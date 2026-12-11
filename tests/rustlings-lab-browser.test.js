@@ -5,7 +5,7 @@
 import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp, rm} from 'node:fs/promises';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -102,24 +102,31 @@ function startBrowser(profile) {
   const child = spawn(browserPath, args, {stdio: ['ignore', 'ignore', 'pipe']});
   const ready = new Promise((resolve, reject) => {
     let buffered = '';
-    const timer = setTimeout(() => reject(new Error('Browser remote debugging did not start')), 15000);
+    let settled = false;
+    const finish = (error, url) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearInterval(poll);
+      if (error) reject(error); else resolve(url);
+    };
+    const timer = setTimeout(() => finish(new Error('Browser remote debugging did not start')), 15000);
+    // Edge 158 exits the launcher process at once and prints the DevTools
+    // line from a child process. The profile file is the reliable hand-off.
+    const poll = setInterval(async () => {
+      try {
+        const [port, path] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n');
+        if (port && path) finish(null, `ws://127.0.0.1:${port.trim()}${path.trim()}`);
+      } catch {}
+    }, 100);
     child.stderr.on('data', chunk => {
       buffered += String(chunk);
       const match = buffered.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (match) {
-        clearTimeout(timer);
-        resolve(match[1]);
-      }
+      if (match) finish(null, match[1]);
     });
-    child.once('error', error => {
-      clearTimeout(timer);
-      reject(error);
-    });
+    child.once('error', error => finish(error));
     child.once('exit', code => {
-      if (code && !buffered.includes('DevTools listening')) {
-        clearTimeout(timer);
-        reject(new Error(`Browser exited with ${code}`));
-      }
+      if (code && !buffered.includes('DevTools listening')) finish(new Error(`Browser exited with ${code}`));
     });
   });
   return {child, ready};
@@ -403,18 +410,17 @@ browserTest('Motion mode starts contextually, guides the next step, and persists
 
   await evaluate(cdp, `document.querySelector('.motion-panel .motion-primary').click(); true`);
   assert.equal(await evaluate(cdp, `document.querySelector('.motion-target')?.classList.contains('lesson-main')`), true);
+  await waitFor(cdp, `document.querySelector('.motion-panel .motion-primary')?.textContent.includes('Next stop')`, 3000);
 
-  await evaluate(cdp, `(() => {
-    const button = [...document.querySelectorAll('.motion-panel .motion-secondary')].find(item => item.textContent.includes('Next'));
-    button.focus();
-    button.click();
-    return true;
-  })()`);
+  await evaluate(cdp, `document.querySelector('.motion-panel .motion-primary').click(); true`);
   await waitFor(cdp, `document.querySelector('.motion-panel .motion-step h3')?.textContent.includes('Try the checkpoint')`, 15000);
   await waitFor(cdp, `!!document.activeElement?.closest('.motion-panel, .checkpoint, .book-lab')`, 3000);
   await waitFor(cdp, `!!document.querySelector('.motion-target.checkpoint')`, 3000);
 
-  await evaluate(cdp, `[...document.querySelectorAll('.motion-panel .motion-secondary')].find(button => button.textContent.includes('Next')).click(); true`);
+  // One primary action does the stop, then becomes the next stop.
+  await evaluate(cdp, `document.querySelector('.motion-panel .motion-primary').click(); true`);
+  await waitFor(cdp, `document.querySelector('.motion-panel .motion-primary')?.textContent.includes('Next stop')`, 3000);
+  await evaluate(cdp, `document.querySelector('.motion-panel .motion-primary').click(); true`);
   await waitFor(cdp, `location.pathname.endsWith('/problems-v2.html') && document.querySelector('.motion-panel .motion-step h3')?.textContent.includes('Apply it')`, 20000);
   assert.equal(await evaluate(cdp, `JSON.parse(localStorage.getItem('codefield.motion.v1') || '{}').stepIndex`), 3);
 
@@ -451,12 +457,19 @@ browserTest('Motion finishes from a contextual start without a prefilled orienta
   await evaluate(cdp, `document.querySelector('.motion-toggle').click(); true`);
   await waitFor(cdp, `document.querySelector('.motion-panel .motion-step h3')?.textContent.includes('values lesson')`, 15000);
 
-  const next = `[...document.querySelectorAll('.motion-panel .motion-secondary')].find(button => button.textContent.includes('Next')).click()`;
-  await evaluate(cdp, `${next}; true`);
+  const primary = `document.querySelector('.motion-panel .motion-primary').click()`;
+  const next = `document.querySelector('.motion-panel .motion-primary')?.textContent.includes('Next stop')`;
+  await evaluate(cdp, `${primary}; true`);
+  await waitFor(cdp, next, 3000);
+  await evaluate(cdp, `${primary}; true`);
   await waitFor(cdp, `document.querySelector('.motion-panel .motion-step h3')?.textContent.includes('Try the checkpoint')`, 15000);
-  await evaluate(cdp, `${next}; true`);
+  await evaluate(cdp, `${primary}; true`);
+  await waitFor(cdp, next, 3000);
+  await evaluate(cdp, `${primary}; true`);
   await waitFor(cdp, `location.pathname.endsWith('/problems-v2.html') && document.querySelector('.motion-panel .motion-step h3')?.textContent.includes('Apply it')`, 20000);
-  await evaluate(cdp, `${next}; true`);
+  await evaluate(cdp, `${primary}; true`);
+  await waitFor(cdp, next, 3000);
+  await evaluate(cdp, `${primary}; true`);
   await waitFor(cdp, `document.querySelector('.motion-panel .motion-primary')?.textContent.includes('Finish trail')`, 20000);
   await evaluate(cdp, `document.querySelector('.motion-panel .motion-primary').click(); true`);
   await waitFor(cdp, `!!document.querySelector('.motion-panel .motion-complete')`, 5000);
@@ -472,13 +485,15 @@ browserTest('Motion keeps an off-trail page recoverable instead of dead-ending',
   await waitFor(cdp, `document.readyState === 'complete' && !!document.querySelector('.motion-toggle')`, 20000);
   await evaluate(cdp, `document.querySelector('.motion-toggle').click(); true`);
   await waitFor(cdp, `!!document.querySelector('.motion-panel .motion-step')`, 15000);
-  await evaluate(cdp, `[...document.querySelectorAll('.motion-panel .motion-secondary')].find(button => button.textContent.includes('Next')).click(); true`);
+  await evaluate(cdp, `document.querySelector('.motion-panel .motion-primary').click(); true`);
+  await waitFor(cdp, `document.querySelector('.motion-panel .motion-primary')?.textContent.includes('Next stop')`, 3000);
+  await evaluate(cdp, `document.querySelector('.motion-panel .motion-primary').click(); true`);
   await waitFor(cdp, `document.querySelector('.motion-panel .motion-step h3')?.textContent.includes('Try the checkpoint')`, 15000);
 
   await evaluate(cdp, `location.href = '/app/projects.html'; true`);
-  await waitFor(cdp, `!!document.querySelector('.motion-panel .motion-offtrail')`, 20000);
-  assert.match(await evaluate(cdp, `document.querySelector('.motion-offtrail')?.innerText`), /The trail is still here[\s\S]*Motion kept your place/i);
-  assert.match(await evaluate(cdp, `document.querySelector('.motion-offtrail')?.innerText`), /Choose a different direction/i);
+  await waitFor(cdp, `!!document.querySelector('.motion-panel .motion-step-context')`, 20000);
+  assert.match(await evaluate(cdp, `document.querySelector('.motion-step-context')?.innerText`), /The trail is still here[\s\S]*Motion kept your place/i);
+  assert.match(await evaluate(cdp, `document.querySelector('.motion-step-context')?.innerText`), /Choose another direction/i);
   assert.match(await evaluate(cdp, `document.querySelector('.motion-step .motion-primary')?.textContent`), /Continue to/i);
   await evaluate(cdp, `document.querySelector('.motion-close').click(); true`);
   await waitFor(cdp, `!document.querySelector('.motion-panel')`);
@@ -495,7 +510,10 @@ browserTest('Motion keeps focus when a phone reading handoff collapses the guide
     await evaluate(cdp, `document.querySelector('.motion-toggle').click(); true`);
     await waitFor(cdp, `document.querySelector('.motion-panel .motion-step h3')?.textContent.includes('values lesson')`, 15000);
     await evaluate(cdp, `document.querySelector('button[data-learn-tab="code"]').click(); true`);
-    await waitFor(cdp, `document.body.dataset.learnTab === 'code'`);
+    // Wait for the hidden pane, not only the data flag: the guide checks
+    // whether the target is visible, and a style pass that lands after the
+    // click would spotlight the reading pane while it is still on screen.
+    await waitFor(cdp, `document.body.dataset.learnTab === 'code' && getComputedStyle(document.querySelector('.lesson-pane')).display === 'none'`);
     await evaluate(cdp, `(() => {
       const button = document.querySelector('.motion-panel .motion-primary');
       button.focus();

@@ -7,6 +7,11 @@
   "scripts": {
     "start": "node server.js",
     "start:lan": "node server.js --lan",
+    "release:check": "node tools/release-readiness.js",
+    "release:quick": "node tools/release-readiness.js --quick",
+    "release:probe": "node tools/release-probe.js",
+    "release:perf": "node tools/perf-benchmark.js --mode browser --out .cache/release/perf-raw.json",
+    "perf:cold": "node tools/cold-load-benchmark.mjs --samples 7 --out .cache/perf/cold-load.json",
     "build": "node tools/copy-book-assets.js && node tools/build-ui-history.js && node tools/build-routes.js",
     "ui:capture": "node tools/capture-ui-history.js",
     "sites:stage": "node tools/stage-sites.js",
@@ -15,6 +20,11 @@
     "test:unit": "node --test tests/*.test.js",
     "test:browser": "node --test tests/rustlings-lab-browser.test.js",
     "test:book-lab": "node --test tests/book-code-lab-browser.check.mjs",
+    "test:lyra": "node --test tests/lyra-contract.test.js tests/lyra-canary.test.js",
+    "test:lyra:upstream": "node tools/check-lyra-upstream.mjs",
+    "check:lyra:release": "npm run test:lyra && npm run test:lyra:upstream",
+    "check:rail": "node tools/practice-rail-check.mjs",
+    "check:room": "node tools/battle-room-check.mjs",
     "validate:content": "node tools/validate-content.js",
     "validate:rustlings": "node tools/validate-rustlings.js"
   },
