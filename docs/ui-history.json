@@ -183,6 +183,60 @@
         }
       ],
       "visualFingerprint": "cb6fed6c4602d41ef2526459a1931b75706462e24bc28029ebf2d8de0773a1eb"
+    },
+    {
+      "id": "42d6c40aadb0",
+      "capturedAt": "2026-12-11",
+      "routes": 25,
+      "surfaces": 11,
+      "sourceFiles": 339,
+      "bytes": 5535445,
+      "fingerprint": "42d6c40aadb0032ace86853b3d2773a6abcb6add8cfab4233ce56c0da614d3ae",
+      "images": [
+        {
+          "id": "playground",
+          "label": "Playground",
+          "src": "./ui-history/2026-12-11/playground.png",
+          "alt": "The editor, live run rail, and reference shelf.",
+          "bytes": 524563
+        },
+        {
+          "id": "practice",
+          "label": "Practice",
+          "src": "./ui-history/2026-12-11/practice.png",
+          "alt": "A problem, examples, and the run rail.",
+          "bytes": 548849
+        },
+        {
+          "id": "learn",
+          "label": "Learn",
+          "src": "./ui-history/2026-12-11/learn.png",
+          "alt": "A lesson with its workbench and study tools.",
+          "bytes": 402980
+        },
+        {
+          "id": "book-studio",
+          "label": "Book Studio",
+          "src": "./ui-history/2026-12-11/book-studio.png",
+          "alt": "The Book Studio shelf, with import and a private local library.",
+          "bytes": 420697
+        },
+        {
+          "id": "reference",
+          "label": "Language Reference",
+          "src": "./ui-history/2026-12-11/reference.png",
+          "alt": "Official docs beside a runnable editor.",
+          "bytes": 313641
+        },
+        {
+          "id": "ui-history",
+          "label": "UI History",
+          "src": "./ui-history/2026-12-11/ui-history.png",
+          "alt": "The living map itself.",
+          "bytes": 440464
+        }
+      ],
+      "visualFingerprint": "42d6c40aadb0032ace86853b3d2773a6abcb6add8cfab4233ce56c0da614d3ae"
     }
   ]
 }

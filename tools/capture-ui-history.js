@@ -84,10 +84,12 @@ async function main() {
   snapshot.capturedAt = captureDate;
   const directory = join(appDirectory, 'ui-history', captureDate);
   await mkdir(directory, {recursive: true});
-  const profile = await mkdtemp(join(tmpdir(), 'codefield-ui-capture-'));
   const images = [];
-  try {
-    for (const {id, label, route, alt} of uiCaptures) {
+  for (const {id, label, route, alt} of uiCaptures) {
+    // Give each frame its own profile. Reusing one profile can make Edge hand
+    // the URL to a still-exiting instance and skip the screenshot entirely.
+    const profile = await mkdtemp(join(tmpdir(), 'codefield-ui-capture-'));
+    try {
       const target = join(directory, `${id}.png`);
       const url = `${base}/app/${route}`;
       await assertRoute(url, label);
@@ -106,7 +108,13 @@ async function main() {
         `--screenshot=${target}`,
         url
       ]);
-      const size = (await stat(target)).size;
+      // Edge can finish the process just before the PNG is flushed to disk.
+      // Wait briefly for a non-empty file instead of failing a good capture.
+      let size = 0;
+      for (let attempt = 0; attempt < 60 && size < 1000; attempt += 1) {
+        try { size = (await stat(target)).size; } catch {}
+        if (size < 1000) await new Promise(resolve => setTimeout(resolve, 100));
+      }
       if (size < 1000) throw new Error(`${label} screenshot was empty (${size} bytes).`);
       images.push({
         id,
@@ -115,12 +123,12 @@ async function main() {
         alt,
         bytes: size
       });
+    } finally {
+      // Chrome/Edge can hold the profile lockfile for a moment after the
+      // screenshot process exits on Windows. The image is already written; a
+      // cleanup race must not turn a complete capture into a failed build.
+      await rm(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 250}).catch(() => {});
     }
-  } finally {
-    // Chrome/Edge can hold the profile lockfile for a moment after the last
-    // screenshot process exits on Windows. The images are already written; a
-    // cleanup race must not turn a complete capture into a failed build.
-    await rm(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 250}).catch(() => {});
   }
   snapshot.images = images;
   snapshot.visualFingerprint = snapshot.fingerprint;

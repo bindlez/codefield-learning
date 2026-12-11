@@ -109,6 +109,8 @@ function rememberProblem(stage) {
 const languageSelect = $('#practice-language');
 const browserPanel = $('#problem-browser');
 const problemPanel = document.querySelector('.problem-list-panel');
+const PROBLEM_RAIL_KEY = 'codefield.practice.problem-rail.v1';
+const RECENT_SEARCH_KEY = 'codefield.practice.recent-searches.v1';
 const progressCard = document.querySelector('.progress-card');
 browserPanel.querySelector('.path-controls').append(progressCard);
 const approachBar = document.querySelector('.approach-bar');
@@ -467,7 +469,72 @@ function syncProblemDrawer() {
 syncProblemDrawer();
 window.addEventListener('resize', syncProblemDrawer);
 problemPanel?.addEventListener('click', event => {
-  if (event.target.closest('.problem-item')) problemDrawer?.close({restoreFocus: false});
+  const item = event.target.closest('.problem-item');
+  if (!item) return;
+  if (state.query) rememberSearch(state.query);
+  problemDrawer?.close({restoreFocus: false});
+});
+
+// Phase 1 collapsible UI: one tab owns the wide problem rail. The rail is a
+// normal grid column, so collapsing it gives the canvas the space back without
+// covering the page. The tab is the only handle: open it sits at the panel's
+// top right; collapsed it becomes the slim left rail.
+const problemRailWide = window.matchMedia('(min-width: 1200px)');
+const problemRailTab = $('#problem-rail-tab');
+const problemRailList = $('#problem-list');
+let problemRailScroll = 0;
+let problemRailCallTimer = 0;
+function storedRailCollapsed() {
+  try { return localStorage.getItem(PROBLEM_RAIL_KEY) === '1'; } catch { return false; }
+}
+function saveRailCollapsed(collapsed) {
+  try { localStorage.setItem(PROBLEM_RAIL_KEY, collapsed ? '1' : '0'); } catch {}
+}
+function railCollapsed() {
+  return document.body.classList.contains('problem-rail-collapsed');
+}
+function setProblemRail(collapsed, { pulse = false, focusSearch = false, save = true } = {}) {
+  const active = Boolean(collapsed && problemRailWide.matches);
+  if (active && !railCollapsed()) problemRailScroll = problemRailList?.scrollTop || 0;
+  document.body.classList.toggle('problem-rail-collapsed', active);
+  document.body.classList.toggle('problem-rail-calling', Boolean(active && pulse));
+  if (browserPanel) {
+    browserPanel.inert = active;
+    browserPanel.toggleAttribute('aria-hidden', active);
+  }
+  if (problemRailTab) {
+    problemRailTab.setAttribute('aria-expanded', String(!active));
+    problemRailTab.setAttribute('aria-label', active ? 'Open problem search' : 'Hide problem search');
+    problemRailTab.title = active ? 'Open the problem search' : 'Collapse the problem search';
+  }
+  clearTimeout(problemRailCallTimer);
+  if (active && pulse) {
+    problemRailCallTimer = window.setTimeout(() => document.body.classList.remove('problem-rail-calling'), 4300);
+  }
+  if (!active) {
+    if (problemRailList) problemRailList.scrollTop = problemRailScroll;
+    if (focusSearch) {
+      const input = $('#problem-search');
+      input?.focus({ preventScroll: true });
+      syncRecentSearches();
+    }
+  }
+  if (save) saveRailCollapsed(active);
+}
+function syncProblemRail() {
+  setProblemRail(storedRailCollapsed(), { pulse: false, focusSearch: false, save: false });
+}
+problemRailTab?.addEventListener('click', () => {
+  const collapse = !railCollapsed();
+  setProblemRail(collapse, { pulse: collapse, focusSearch: !collapse, save: true });
+});
+problemRailWide.addEventListener('change', syncProblemRail);
+syncProblemRail();
+$('#problems-toggle')?.addEventListener('click', event => {
+  if (!problemRailWide.matches) return;
+  event.preventDefault();
+  if (railCollapsed()) setProblemRail(false, { focusSearch: true, save: true });
+  else { $('#problem-search')?.focus(); $('#problem-search')?.select(); }
 });
 const tokenizers = languageTokenizers;
 const snippetKeys = {javascript:'javascript', ruby:'ruby', python:'python', python3:'python3', rust:'rust', c:'c',cpp:'cpp', csharp:'csharp',java:'java',crystal:'crystal',go:'go'};
@@ -869,6 +936,29 @@ async function loadProblems({ append = false, refresh = false } = {}) {
   }
 }
 
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+function highlightedTitle(value, query) {
+  const text = String(value || '');
+  const clean = String(query || '').trim();
+  if (!clean || /^#?\d+$/.test(clean) || /leetcode\.com/i.test(clean)) return document.createTextNode(text);
+  const terms = [...new Set(clean.split(/[^A-Za-z0-9#]+/).map(term => term.replace(/^#/, '')).filter(term => term.length > 1))].slice(0, 4);
+  if (!terms.length) return document.createTextNode(text);
+  const pattern = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
+  const fragment = document.createDocumentFragment();
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index > last) fragment.append(text.slice(last, match.index));
+    const mark = document.createElement('mark');
+    mark.textContent = match[0];
+    fragment.append(mark);
+    last = match.index + match[0].length;
+  }
+  if (!last) return document.createTextNode(text);
+  if (last < text.length) fragment.append(text.slice(last));
+  return fragment;
+}
 function renderList() {
   const list = $('#problem-list');
   list.replaceChildren();
@@ -890,7 +980,7 @@ function renderList() {
     number.className = 'num';
     number.textContent = item.number ?? '·';
     const title = document.createElement('strong');
-    title.textContent = item.title;
+    title.append(highlightedTitle(item.title, state.query));
     const meta = document.createElement('span');
     meta.className = 'meta';
     const dot = document.createElement('i');
@@ -1058,16 +1148,19 @@ function showStage(stage, focus = false) {
   $('#briefing').hidden = !learning;
   $('#problem-grid').hidden = learning;
   document.body.classList.toggle('practice-problem-open', !learning && Boolean(state.problem));
-  if (!learning && state.problem) {
-    // On a phone the statement should be visible when a problem first opens.
-    // Once the reader chooses Code, keep that choice while moving between
-    // problems instead of snapping back to Study on every open.
-    // The Study/Code switch owns the statement up to the same 1050px breakpoint
-    // the layout band uses; a narrower test left 981–1049 opening on Code.
-    // The editor is the guaranteed surface on phones; Study remains a tap
-    // away, but opening a problem lands on Code so the editor and result rail
-    // are both visible immediately.
-    setPracticeTab('code', focus);
+  const phone = window.matchMedia('(max-width: 760px), (max-width: 950px) and (max-height: 480px)').matches;
+  if (learning && phone) {
+    // The briefing is the Study pane. Keep the visible tab in step with it.
+    setPracticeTab('study', focus);
+  } else if (!learning && state.problem) {
+    // On a phone the statement opens first. Once the reader chooses Code,
+    // keep that choice while moving between problems instead of snapping back
+    // to Study on every open. Wider layouts open on the editor.
+    // A mode=problem deep link is an explicit request for the editor on every
+    // screen. Other phone links still open on Study so the learner reads first.
+    if (stage === 'code') setPracticeTab('code', focus);
+    else if (!practiceTabPinned) setPracticeTab(phone ? 'study' : 'code', focus);
+    else setPracticeTab(document.body.dataset.practiceTab || (phone ? 'study' : 'code'), focus);
   }
   $('#briefing-back').hidden = learning;
   $('#quick-code').setAttribute('aria-pressed', String(!learning));
@@ -2257,6 +2350,60 @@ $('#open-approach').onclick=()=>{
 };
 renderProgress();
 lazyTagOptions();
+let recentSearches = readRecentSearches();
+function readRecentSearches() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RECENT_SEARCH_KEY) || '[]');
+    return Array.isArray(saved) ? saved.filter(value => typeof value === 'string' && value.trim()).slice(0, 5) : [];
+  } catch { return []; }
+}
+function writeRecentSearches() {
+  try { localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(recentSearches)); } catch {}
+}
+function renderRecentSearches() {
+  const chips = $('#problem-search-recent-chips');
+  if (!chips) return;
+  chips.replaceChildren();
+  for (const value of recentSearches) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'problem-search-recent-chip';
+    chip.textContent = value;
+    chip.title = `Search ${value}`;
+    chip.onclick = () => {
+      const input = $('#problem-search');
+      if (!input) return;
+      input.value = value;
+      setSearchQuery(value);
+      rememberSearch(value);
+      $('#problem-search-recent').hidden = true;
+      loadProblems();
+      input.focus({ preventScroll: true });
+    };
+    chips.append(chip);
+  }
+}
+function syncRecentSearches() {
+  const host = $('#problem-search-recent');
+  const input = $('#problem-search');
+  if (!host || !input) return;
+  renderRecentSearches();
+  host.hidden = !(recentSearches.length && document.activeElement === input && !input.value.trim());
+}
+function rememberSearch(value) {
+  const clean = String(value || '').trim();
+  if (clean.length < 2) return;
+  recentSearches = [clean, ...recentSearches.filter(entry => entry.toLowerCase() !== clean.toLowerCase())].slice(0, 5);
+  writeRecentSearches();
+  renderRecentSearches();
+}
+$('#problem-search-recent-clear')?.addEventListener('click', () => {
+  recentSearches = [];
+  writeRecentSearches();
+  renderRecentSearches();
+  $('#problem-search-recent').hidden = true;
+  $('#problem-search')?.focus();
+});
 function setSearchQuery(value) {
   const raw = String(value || '').trim();
   const urlSlug = raw.match(/leetcode\.com\/problems\/([a-z0-9-]+)/i)?.[1] || '';
@@ -2267,9 +2414,16 @@ function runSearchSoon() {
   clearTimeout(window.__searchTimer);
   window.__searchTimer = setTimeout(() => loadProblems(), 320);
 }
+$('#problem-search').addEventListener('focus', () => syncRecentSearches());
 $('#problem-search').addEventListener('input', event => {
   setSearchQuery(event.target.value);
+  syncRecentSearches();
   runSearchSoon();
+});
+$('#problem-search-form').addEventListener('focusout', () => {
+  window.setTimeout(() => {
+    if (!document.activeElement?.closest?.('#problem-search-form')) $('#problem-search-recent').hidden = true;
+  }, 0);
 });
 $('#problem-search').addEventListener('search', event => {
   setSearchQuery(event.target.value);
@@ -2280,6 +2434,7 @@ function submitProblemSearch() {
   clearTimeout(window.__searchTimer);
   const raw = $('#problem-search').value.trim();
   if (!raw) return;
+  rememberSearch(raw);
   const clean = raw.replace(/^#/, '');
   const exact = state.items.find(item => item.slug === clean || String(item.number) === clean);
   if (exact) { openProblem(exact.slug); return; }
@@ -2289,6 +2444,15 @@ function submitProblemSearch() {
   loadProblems();
 }
 $('#problem-search').addEventListener('keydown', event => {
+  if (event.key === 'ArrowDown') {
+    const first = $('#problem-list .problem-item');
+    if (!first) return;
+    event.preventDefault();
+    $('#problem-search-recent').hidden = true;
+    first.focus({ preventScroll: true });
+    first.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   if (event.key !== 'Enter') return;
   event.preventDefault();
   submitProblemSearch();
@@ -2303,6 +2467,7 @@ $('#problem-search-clear').addEventListener('click', () => {
   updateSearchChrome();
   loadProblems();
   $('#problem-search').focus();
+  syncRecentSearches();
 });
 $('#problem-tag').addEventListener('change', event => {
   state.tag = event.target.value;
@@ -2330,6 +2495,26 @@ $('#problem-list').addEventListener('click', event => {
   if (start) { openPathProblem(start.dataset.startPath); return; }
   if (event.target.closest('[data-clear-filters]')) clearProblemFilters();
 });
+$('#problem-list').addEventListener('keydown', event => {
+  const item = event.target.closest('.problem-item');
+  if (!item) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    $('#problem-search')?.focus();
+    return;
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const items = [...$('#problem-list').querySelectorAll('.problem-item')];
+  const index = items.indexOf(item);
+  if (index < 0 || !items.length) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0
+    : event.key === 'End' ? items.length - 1
+    : event.key === 'ArrowDown' ? Math.min(items.length - 1, index + 1)
+    : Math.max(0, index - 1);
+  items[next].focus({ preventScroll: true });
+  items[next].scrollIntoView({ block: 'nearest' });
+});
 for (const button of document.querySelectorAll('.difficulty-tabs button')) {
   button.addEventListener('click', () => {
     state.difficulty = button.dataset.difficulty || '';
@@ -2346,6 +2531,23 @@ document.addEventListener('keydown', event => {
   if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
   if (!document.body.classList.contains('practice-page')) return;
   event.preventDefault();
+  if (!problemRailWide.matches) {
+    if (problemDrawer) {
+      problemDrawer.open();
+      requestAnimationFrame(() => {
+        const input = $('#problem-search');
+        input?.focus({ preventScroll: true });
+        input?.select();
+      });
+    } else {
+      $('#problems-toggle')?.click();
+    }
+    return;
+  }
+  if (railCollapsed()) {
+    setProblemRail(false, { focusSearch: true, save: true });
+    return;
+  }
   $('#problem-search')?.focus();
   $('#problem-search')?.select();
 });

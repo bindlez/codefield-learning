@@ -2,21 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Practice LeetCode-style problems in the browser with published examples, instant results, and a local AI coach.">
   <title>Problems 2.0 — Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./route-problems-v2.0ECB9206C5.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,lesson-bench.css,./board-ui.css,./ui-system.css,./solution-compare.css,./space-workspace.css,./practice-workspace.css,./problem-visual.css">
+  <link rel="stylesheet" href="./route-problems-v2.C8F154D856.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,lesson-bench.css,./board-ui.css,./ui-system.css,./solution-compare.css,./space-workspace.css,./practice-workspace.css,./problem-visual.css">
   
   
-<script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script><script type="module" src="./route-problems-v2.68C360E577.bundle.js" data-modules="unified-nav.js,practice.js,appearance.js"></script><script>if(parent!==window && new URLSearchParams(location.search).get("view")==="lesson")document.documentElement.classList.add("lesson-view")</script>
+<script data-source="workspace-palette.js" defer src="./route-palette.14BFAA37AC.js"></script><script type="module" src="./route-problems-v2.2307B7FA1A.bundle.js" data-modules="unified-nav.js,practice.js,appearance.js"></script><script>if(parent!==window && new URLSearchParams(location.search).get("view")==="lesson")document.documentElement.classList.add("lesson-view")</script>
 
 
 
 
 </head>
 <body class="practice-page">
+<script>try{if(matchMedia('(min-width:1200px)').matches&&localStorage.getItem('codefield.practice.problem-rail.v1')==='1')document.body.classList.add('problem-rail-collapsed')}catch{}</script>
 <header class="top">
   <a class="brand" href="./index.html" aria-label="Codefield home"><span class="brand-icon" aria-hidden="true">⌘</span> codefield</a>
   <nav class="modes" aria-label="Workspace modes"></nav>
@@ -28,17 +29,29 @@
 <a class="offline-link" href="./offline.html">Offline playground</a><button class="offline-link" type="button" onclick="document.getElementById('server-help').showModal()">Start server</button></header><details id="battle"><summary>Multiplayer rooms</summary><div data-controls><input aria-label="Player name" placeholder="Your name" maxlength="32"><select aria-label="Match mode"><option value="ffa">Free for all · 2–6</option><option value="duel">Duel · 1v1</option><option value="teams">Pair programming · 2v2</option><option value="coop">Work together · 2–6</option></select><select aria-label="Minutes"><option>15</option><option>5</option><option>30</option><option>60</option></select><button data-create>Create room</button><input aria-label="Room code" placeholder="Room code"><button data-join>Join</button></div><div data-match hidden><strong data-clock></strong><p data-standing></p><button data-start>Start match</button><button data-pen>Pass keyboard</button><button data-leave>Exit room view</button></div><p role="status"></p></details><dialog id="server-help"><h2>Start Codefield</h2><p><a href="codefield://start">Start local server</a> · Run <strong>Enable site launcher.ps1</strong> once on Windows to enable this link. You can also double-click <strong>Start Codefield.cmd</strong>. The launcher starts the server and opens your browser.</p><form method="dialog"><button class="run">Got it</button></form></dialog>
 
 <main class="practice-shell">
-  <aside class="problem-list-panel" aria-label="Problem browser"><details id="problem-browser" open><summary class="browser-summary">Browse or search problems</summary>
+  <aside class="problem-list-panel" aria-label="Problem browser">
+    <button id="problem-rail-tab" class="problem-rail-tab" type="button" aria-controls="problem-browser" aria-expanded="true" aria-label="Hide problem search" title="Collapse the problem search">
+      <span class="problem-rail-tab-icon" aria-hidden="true">⌕</span>
+      <span class="problem-rail-tab-label" aria-hidden="true"><span class="rail-label-open">Hide search</span><span class="rail-label-closed">Open search</span></span>
+      <span class="problem-rail-tab-chevron" aria-hidden="true">‹</span>
+      <span class="problem-rail-hint" aria-hidden="true">Open search</span>
+    </button>
+    <details id="problem-browser" open><summary class="browser-summary">Browse or search problems</summary>
     <div class="problem-filters">
       <details class="path-disclosure"><summary>Learning path &amp; timed practice</summary><section class="path-controls" aria-label="Practice paths and timed session"><strong>Guided path</strong><label for="path-topic">Track</label><select id="path-topic"><option value="foundations">Start here: coding foundations</option></select><div class="open-any"><button id="path-next" class="pill-button" type="button">Next in path</button><button id="path-random" class="pill-button" type="button">Random</button><button id="path-open" class="pill-button" type="button">All paths</button></div><p id="path-status" role="status"></p><strong>Timed practice</strong><div class="open-any"><label for="sprint-minutes">Minutes</label><select id="sprint-minutes"><option>15</option><option>25</option><option>45</option></select><button id="sprint-start" class="pill-button" type="button">Start timer</button></div><p id="sprint-status" role="timer">Ready when you are.</p><button id="sprint-next" class="pill-button" type="button" hidden>Next problem →</button></section></details>
       <form class="problem-search" id="problem-search-form" role="search" autocomplete="off">
         <div class="problem-search-field">
           <svg class="problem-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.4 15.4 4.1 4.1"></path></svg>
           <label class="sr-only" for="problem-search">Search problems</label>
-          <input id="problem-search" type="search" placeholder="Search title, #, URL, topic" spellcheck="false" aria-keyshortcuts="/" aria-describedby="problem-search-help" title="Type a title or topic to filter. Press Enter to open an exact #, slug, or LeetCode URL.">
-          <span id="problem-search-help" class="sr-only">Press Enter to open an exact problem number, slug, or LeetCode URL.</span>
+          <input id="problem-search" type="search" placeholder="Search title, #, URL, topic" spellcheck="false" aria-keyshortcuts="/ ArrowDown" aria-describedby="problem-search-help" title="Type a title or topic to filter. Press ↓ to walk the results, Enter to open an exact #, slug, or LeetCode URL.">
+          <span id="problem-search-help" class="sr-only">Press Enter to open an exact problem number, slug, or LeetCode URL. Press the down arrow to move through the results.</span>
           <kbd class="problem-search-key" aria-hidden="true">/</kbd>
           <button id="problem-search-clear" class="problem-search-clear" type="button" aria-label="Clear search" hidden>×</button>
+        </div>
+        <div class="problem-search-recent" id="problem-search-recent" aria-label="Recent searches" hidden>
+          <span class="problem-search-recent-label">Recent</span>
+          <div class="problem-search-recent-chips" id="problem-search-recent-chips"></div>
+          <button id="problem-search-recent-clear" class="problem-search-recent-clear" type="button" aria-label="Clear recent searches">Clear</button>
         </div>
         <div class="difficulty-tabs" role="group" aria-label="Difficulty">
           <button type="button" data-difficulty="" aria-pressed="true">All</button>

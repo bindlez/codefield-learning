@@ -96,7 +96,8 @@ export function mountPanelDrawer({
     onClose?.();
   };
 
-  triggerElement.addEventListener('click', open);
+  const onTriggerClick = () => open();
+  triggerElement.addEventListener('click', onTriggerClick);
   close.addEventListener('click', () => closeDrawer());
   drawer.addEventListener('close', () => {
     triggerElement.setAttribute('aria-expanded', 'false');
@@ -126,6 +127,7 @@ export function mountPanelDrawer({
     isModal: () => drawer.dataset.modal === 'true',
     destroy: () => {
       closeDrawer({restoreFocus: false});
+      triggerElement.removeEventListener('click', onTriggerClick);
       document.removeEventListener('keydown', onKeydown);
       drawer.remove();
       panelElement.classList.remove('space-drawer-panel');
