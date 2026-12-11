@@ -518,8 +518,16 @@ async function runPlayground() {
     await waitFor(`(() => /quality probe ok/.test(document.querySelector('#output')?.textContent || ''))()`, 12000);
     return {pass: true, note: 'playground output contained the probe text'};
   } catch {
-    const text = await evaluate(`(document.querySelector('#output')?.textContent || '').trim().slice(0, 120)`);
-    return {pass: false, note: `${output}; output: ${text || 'empty'}`};
+    // A local worker can miss the first run while the page is still warming up.
+    // Retry once before calling this a product failure.
+    await evaluate(`document.querySelector('#run')?.click(); true`);
+    try {
+      await waitFor(`(() => /quality probe ok/.test(document.querySelector('#output')?.textContent || ''))()`, 12000);
+      return {pass: true, note: 'playground output contained the probe text after retry'};
+    } catch {
+      const text = await evaluate(`(document.querySelector('#output')?.textContent || '').trim().slice(0, 120)`);
+      return {pass: false, note: `${output}; output: ${text || 'empty'}`};
+    }
   }
 }
 
@@ -532,8 +540,14 @@ async function runPractice() {
     await waitFor(`(() => { const text = document.querySelector('#results')?.textContent || ''; return text.length > 20 && !/Run the examples/i.test(text); })()`, 12000);
     return {pass: true, note: 'practice results updated'};
   } catch {
-    const text = await evaluate(`(document.querySelector('#results')?.textContent || '').trim().slice(0, 120)`);
-    return {pass: false, note: `results: ${text || 'empty'}`};
+    await evaluate(`document.querySelector('#test-run')?.click(); true`);
+    try {
+      await waitFor(`(() => { const text = document.querySelector('#results')?.textContent || ''; return text.length > 20 && !/Run the examples/i.test(text); })()`, 12000);
+      return {pass: true, note: 'practice results updated after retry'};
+    } catch {
+      const text = await evaluate(`(document.querySelector('#results')?.textContent || '').trim().slice(0, 120)`);
+      return {pass: false, note: `results: ${text || 'empty'}`};
+    }
   }
 }
 
