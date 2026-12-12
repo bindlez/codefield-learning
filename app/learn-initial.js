@@ -2,11 +2,6 @@
 // preload in learn.html reads the generated languageStarts map, so keep that
 // map derived from the same ordered list as this selector.
 
-export function firstLessonForLanguage(ordered, language) {
-  if (!language) return null;
-  return ordered.find(lesson => lesson.language === language) || null;
-}
-
 export function initialLessonId({
   requested = '',
   language = '',
@@ -15,7 +10,7 @@ export function initialLessonId({
   hasLesson = () => false
 } = {}) {
   if (requested && hasLesson(requested)) return requested;
-  const languageStart = firstLessonForLanguage(ordered, language);
+  const languageStart = language ? ordered.find(lesson => lesson.language === language) : null;
   if (languageStart) return languageStart.id;
   if (saved && hasLesson(saved)) return saved;
   return ordered[0]?.id || '';

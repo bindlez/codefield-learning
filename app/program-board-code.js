@@ -53,13 +53,7 @@ export function buildStepView(component, script, step = null) {
     filename: script.id + '.step.js',
     name: script.name,
     lines,
-    fields,
-    bindings: fields.map(field => ({
-      key: field.key,
-      label: field.label,
-      display: field.display,
-      effect: field.effect
-    }))
+    bindings: fields.map(({key, label, display, effect}) => ({key, label, display, effect}))
   };
 }
 
@@ -80,12 +74,11 @@ export function buildPipelineSource(board, result = null) {
   if (parsed.error) {
     lines.push(`// source error: ${parsed.error}`);
     lines.push('let value = null; // fix the source value before running');
-  } else if (sourceType === 'json') {
-    lines.push(`let value = JSON.parse(${JSON.stringify(String(source))});`);
-  } else if (sourceType === 'number') {
-    lines.push(`let value = ${String(parsed.value)};`);
   } else {
-    lines.push(`let value = ${JSON.stringify(String(source))};`);
+    const value = sourceType === 'json'
+      ? `JSON.parse(${JSON.stringify(String(source))})`
+      : sourceType === 'number' ? String(parsed.value) : JSON.stringify(String(source));
+    lines.push(`let value = ${value};`);
   }
   const steps = new Map((result?.steps || []).map(step => [step.componentId, step]));
   const blocked = new Set((result?.blocked || []).map(step => step.componentId));

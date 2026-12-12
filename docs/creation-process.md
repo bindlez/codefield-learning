@@ -98,7 +98,7 @@ The 12 December work was about the path into the workspace and the work that sho
 - **Put the local store first.** Account sync has a pure core (`account-sync-core.js`) and a thin UI (`account-sync.js`). Each draft or version has its own timestamp; a durable queue holds items that have not reached the server. Pull, push, and reconciliation all keep a newer local edit. The owner check stops local work from one account being uploaded to another. The server adds email-code sign-in and stores accounts under `.cache/account-sync/`; the public static site has no account service.
 - **Give the pipeline a model.** The Program Board separates a pure script library and pipeline runner (`program-board-model.js`) from its source renderer (`program-board-code.js`) and its DOM. A guard can stop later steps, the trace keeps the before and after value, and the tests run the model without a browser.
 - **Keep one error contract.** `compact-error.js` turns mapped compiler or runtime diagnostics into one card. It accepts a line only when that line exists in the current source, so an error inside a generated wrapper cannot highlight an unrelated line.
-- **Prove the phone layout.** The phone, editor-split, and first-paint cards in the delivery wave passed at their target widths. The full layout matrix now records 1,261 checks. These are headless browser results; a real phone is still a separate check.
+- **Prove the phone layout.** The phone and editor-split layout cards passed at their target widths. First-paint verification and safe-area work remain open. The full layout matrix now records 1,261 checks. These are headless browser results; a real phone is still a separate check.
 
 ## The quality loop
 

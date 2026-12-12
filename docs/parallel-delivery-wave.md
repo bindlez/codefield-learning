@@ -36,7 +36,7 @@ All five cards start together. They have no shared source file.
 - **Owns:** `app/app.js`, `app/compiler-toast.js`, `app/compiler-toast-model.js`,
   `app/compiler-baseline-view.js`, `src/compiler-baseline.js`,
   `src/official-error.js`, `tests/compiler-message.test.js` (new).
-- **Reads:** `app/run-pipeline.js`, `app/ruby-error-card.js`, `docs/compiler-messages.md`
+- **Reads:** `app/run-pipeline.js`, `app/compact-error.js`, `docs/compiler-messages.md`
   if it exists, `tools/release-probe.js`.
 - **Deliverable:** A failed Run opens the Run tab and shows one short message:
   what failed, where, why, and the next fix. Boilerplate is removed. The same

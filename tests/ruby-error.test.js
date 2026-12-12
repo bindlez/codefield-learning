@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeRubyError, rubyErrorHint, rubyErrorKind, rubyPreviewHint} from '../app/ruby-error.js';
+import {normalizeRubyError, rubyErrorHint, rubyErrorKind} from '../app/ruby-error.js';
 
 test('a Ruby NoMethodError keeps its class, message, line and user frames', () => {
   const error = normalizeRubyError({
@@ -18,11 +18,6 @@ test('a Ruby NoMethodError keeps its class, message, line and user frames', () =
   assert.equal(error.message, "undefined method 'even?' for an instance of String");
   assert.equal(error.line, 3);
   assert.equal(error.kind, 'no-method');
-  assert.deepEqual(error.frames, [
-    {line: 3, label: '<main>', path: '(playground)'},
-    {line: 2, label: 'each', path: '(playground)'},
-    {line: 2, label: '<main>', path: '(playground)'}
-  ]);
   assert.match(error.hint, /String/);
   assert.match(error.hint, /even\?/);
 });
@@ -84,15 +79,6 @@ test('Ruby hints cover the errors learners hit most often', () => {
     kind: 'no-method'
   });
   assert.match(nilTarget, /called on nil/);
-  const previewName = rubyPreviewHint({
-    className: 'NameError',
-    message: "undefined local variable or method 'x' for main",
-    line: 1,
-    kind: 'name'
-  });
-  assert.match(previewName, /fresh preview/);
-  assert.match(previewName, /Run in session/);
-  assert.match(previewName, /`x`/);
 });
 
 test('a malformed Ruby payload is ignored instead of reaching the UI', () => {

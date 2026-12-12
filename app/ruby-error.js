@@ -5,7 +5,6 @@
 
 export const RUBY_MESSAGE_LIMIT = 4_000;
 export const RUBY_DETAIL_LIMIT = 12_000;
-export const RUBY_BACKTRACE_LIMIT = 16;
 
 const ANSI = /\u001b\[[0-9;]*m/g;
 
@@ -52,23 +51,13 @@ function syntaxColumn(detail) {
   return null;
 }
 
-function framesFrom(raw) {
-  if (!Array.isArray(raw)) return [];
-  const frames = [];
-  const seen = new Set();
+function firstFrameLine(raw) {
+  if (!Array.isArray(raw)) return null;
   for (const entry of raw) {
-    if (!entry || typeof entry !== 'object') continue;
-    const line = positiveInteger(entry.line);
-    if (!line) continue;
-    const label = boundedText(entry.label || entry.name, 160) || 'Ruby frame';
-    const path = boundedText(entry.path, 120) || '(playground)';
-    const key = line + ':' + label;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    frames.push({line, label, path});
-    if (frames.length >= RUBY_BACKTRACE_LIMIT) break;
+    const line = positiveInteger(entry?.line);
+    if (line) return line;
   }
-  return frames;
+  return null;
 }
 
 export function rubyErrorKind(className, message = '') {
@@ -87,26 +76,6 @@ export function rubyErrorKind(className, message = '') {
   if (/LocalJumpError/.test(name)) return 'local-jump';
   if (/LoadError/.test(name)) return 'load';
   return 'runtime';
-}
-
-export function rubyErrorKindLabel(kind) {
-  return ({
-    syntax: 'SYNTAX',
-    'no-method': 'METHOD',
-    name: 'NAME',
-    constant: 'CONSTANT',
-    type: 'TYPE',
-    argument: 'ARGUMENTS',
-    'zero-division': 'DIVISION',
-    index: 'INDEX',
-    key: 'KEY',
-    frozen: 'FROZEN',
-    stack: 'RECURSION',
-    range: 'RANGE',
-    'local-jump': 'CONTROL FLOW',
-    load: 'LOAD',
-    runtime: 'RUNTIME'
-  })[kind] || 'RUNTIME';
 }
 
 function quote(value) {
@@ -208,19 +177,6 @@ export function rubyErrorHint(error = {}) {
   return `Ruby raised at ${where}. Start with the class and message, then use Go to line and the innermost stack frame to find the value that caused it.`;
 }
 
-// Auto-run uses a clean VM, so a missing name there may exist in the persistent
-// session. Keep the hint from telling the learner to define a value that Run
-// can already see.
-export function rubyPreviewHint(error = {}) {
-  const base = error.hint || rubyErrorHint(error);
-  const kind = error.kind || rubyErrorKind(error.className, error.message);
-  if (kind !== 'name' && kind !== 'constant') return base;
-  const message = String(error.message || '');
-  const name = message.match(/(?:local variable or method|uninitialized constant)\s*[`']?([A-Za-z_][\w:!?=]*)/)?.[1] || '';
-  const where = positiveInteger(error.line) ? `line ${error.line}` : 'this line';
-  return `This is a fresh preview, so values from Run are not here. Press Run in session to test your current values; otherwise define ${quote(name || 'that name')} before ${where}.`;
-}
-
 export function normalizeRubyError(input) {
   let raw = input;
   if (typeof raw === 'string') {
@@ -250,16 +206,11 @@ export function normalizeRubyError(input) {
   }
   if (!message) message = className;
 
-  const frames = framesFrom(raw.frames || raw.backtrace);
-  let line = positiveInteger(raw.line) || frames[0]?.line || null;
+  let line = positiveInteger(raw.line) || firstFrameLine(raw.frames || raw.backtrace);
   if (!line) line = Number(detail.match(/^\(playground\):(\d+):/m)?.[1]) || null;
   const kind = rubyErrorKind(className, message);
   const column = positiveInteger(raw.column) || (kind === 'syntax' ? syntaxColumn(detail) : null);
   const hint = rubyErrorHint({className, message, detail, line, kind});
-  return {className, message, detail, line, column, kind, hint, frames};
+  return {className, message, detail, line, column, kind, hint};
 }
 
-export function rubyErrorSummary(error) {
-  if (!error) return '';
-  return `${error.className || 'RubyError'}: ${error.message || ''}`.trim();
-}

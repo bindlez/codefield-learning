@@ -8,7 +8,7 @@ This release is about the moment after the code runs. The workspace had the feat
 - **Local account sync.** On the local server, a one-time email code signs in and syncs Playground drafts and named versions. Saves always write to the browser first; a per-item queue retries after an offline session. Signing out keeps the local copy, and a browser with another account's sync data pauses instead of uploading it. The public site is static and has no account service.
 - **Program Board.** `app/program-board.html` attaches up to eight pure scripts to one source value, runs each step on every edit, stops on a failed guard, and copies the pipeline as pseudocode. Four presets cover request, order state, number branch, and retry. The model and code renderer are tested without a browser.
 - **Compact errors.** Run failures render as one card with the code, a line and column that jump to the editor, the source line, and one short help line. The full diagnostic stays under a disclosure.
-- **Phone layout.** The phone, editor-split, and first-paint cards in the delivery wave passed at their target widths.
+- **Phone layout.** The phone and editor-split layout cards passed at their target widths. First-paint verification is still in progress; safe-area and keyboard work remains queued.
 
 ## Playground
 

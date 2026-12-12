@@ -654,7 +654,6 @@ body.playground-page .live-preview pre {
 }
 body.playground-page .live-preview .live-note { display: none !important; }
 body.playground-page .live-preview.has-error .live-preview-body { overflow: auto; }
-body.playground-page .live-preview .ruby-error-card { margin: 0; border-radius: 10px; }
 body.playground-page .live-diagnostic { max-height: none; overflow: visible; }
 body.playground-page .output-panel .compact-runner {
   flex: 1 1 auto;

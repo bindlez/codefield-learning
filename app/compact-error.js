@@ -24,7 +24,7 @@ export function diagnostic(result, language, source='') {
   const column=Number(info.column || elixir?.[3] || issue?.column || baseline?.column || 0);
   const valid=Number.isInteger(line) && line>0 && line<=lines.length;
   const snippet=valid?lines[line-1]:'';
-  const help=firstLine(issue?.help || baseline?.help || raw.match(/^\s*(?:=\s*)?(?:help|did you mean\??):?\s+(.+)$/im)?.[1]);
+  const help=firstLine(issue?.help || baseline?.help || info.hint || raw.match(/^\s*(?:=\s*)?(?:help|did you mean\??):?\s+(.+)$/im)?.[1]);
   return {code,message:message||'Execution failed',line:valid?line:null,
     column:valid && column>0 && column<=snippet.length+1?column:null,
     snippet,help,raw:raw||baseline?.text||message,reference:baseline?.reference};
