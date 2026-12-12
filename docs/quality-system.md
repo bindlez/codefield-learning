@@ -85,6 +85,54 @@ a fixture.
   390 px, and state restore after a practice reload.
 - A check that does not apply to a surface is `notApplicable`. It is not a
   silent pass. A check with no evidence at all stays `missing`.
+- The probe stops every Chrome or Edge process that uses its temporary profile.
+  Cleanup runs on normal exit, failure, SIGINT, and SIGTERM. It never targets a
+  browser outside that profile.
+
+### Nested-scroll exclusions
+
+The probe allows only these four split-pane edges to own a scrollbar:
+
+1. `.statement` or `.workbench` inside `.problem-grid`.
+2. `.problem-list` inside `.practice-page`.
+3. `.insights-panel` inside `.lesson-main`. This is the Learn checkpoint
+   insights pane. `app/learn-redesign.css` gives it one scrollbar so the last
+   part of a narrow desktop run stays reachable.
+4. `.battle-body` inside `.practice-page`. The mobile multiplayer room strip
+   is a bounded form with a 46dvh maximum height and its own scrollbar.
+
+No other names are excused. A `<details>` disclosure, an `.insights-panel` in
+any other parent, or any other scroller fails when it has a scrolling ancestor.
+A top-level `<details>` has no scrolling ancestor, so it does not need an
+exception. The older probe excused every `<details>` and every `.insights-panel`
+in the editor host, workbench, or lesson. That was wider than the design and
+could hide a real second scrollbar.
+
+An allowed edge does not stop the parent walk. If the named parent sits inside
+another scroller, `one-scroll-owner` fails. The probe records allowed pairs in
+`metrics.paneScrolls` and real failures in `metrics.nestedScrolls`, so the
+exception is visible in the evidence.
+
+### Run retries
+
+`run-and-read` must pass on the first attempt. If it times out, the probe clicks
+Run once more only to collect a stable output or error. A second attempt that
+succeeds stays a failure: it records `firstAttemptPass: false`,
+`attempts: 2`, `retried: true`, and `retryPassed: true`. This keeps an
+intermittent product failure from becoming a clean score.
+
+In the latest 20-surface run, these allowed pairs appeared:
+
+- `statement > problem-grid` on practice at 1440×900.
+- `problem-list > practice-page` on leetcode at 1440×900.
+- `insights-panel > lesson-main` on learn at 900×800.
+
+The `battle-body > practice-page` allowance appears only when the mobile
+multiplayer disclosure has a visible scroll box; a closed panel has none. All
+allowed pairs are written to `metrics.paneScrolls`. No nested-scroll failures
+remain. Before the Learn exception was narrowed to `.lesson-main`, that same
+surface failed `one-scroll-owner` as `insights-panel > lesson-main`. The
+detector still finds the real pair; only the named pane edge is allowed.
 
 ```bash
 # Generate real evidence, then score it. The second command writes
@@ -101,7 +149,7 @@ node tools/quality/cli.js --watch --probe \
 
 ### Measured baseline
 
-Run on 11 December 2026 at 1440×900 and the four phone/tablet widths in the
+Run on 12 December 2026 at 1440×900 and the four phone/tablet widths in the
 config. Headless Edge 158.0.4370.61, local server `127.0.0.1:8765`. The probe
 used the current worktree. This is a measurement, not a target.
 
@@ -127,8 +175,10 @@ The fixes that moved the score were:
   13×13 px.
 - The Learn result, method preview, and value panes no longer scroll inside the
   lesson or workbench scroller. The remaining separate panes keep their own
-  scrollbar: the statement, the workbench, the problem list, and a `<details>`
-  disclosure.
+  scrollbar: the statement, the workbench, the problem list, the Learn
+  checkpoint insights panel, and the mobile multiplayer room strip. A
+  `<details>` at the top level has no second scroll owner and needs no
+  exception.
 - `primary-action-visible` now requires the action rectangle to intersect the
   viewport, not only to have a non-zero rectangle.
 - The empty-state check accepts the playground's real empty surface,

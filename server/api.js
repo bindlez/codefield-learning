@@ -13,6 +13,16 @@ import { ambientStatus, assist } from './ai-orchestrator.js';
 import { LeetCodeError, getProblem, resolveProblem, searchProblems, getPublicProgress } from './leetcode.js';
 import { publicProviders } from './providers.js';
 import { docsErrorPage, isAllowedDocsUrl, readDocsPage } from './docs.js';
+import {
+  AccountError,
+  accountForRequest,
+  clearedSessionCookie,
+  pullSync,
+  pushSync,
+  signOut,
+  startSignIn,
+  verifySignIn
+} from './account.js';
 import { executionCapabilities, runLocal } from './execution.js';
 import {
   bootstrapDisplaySession,
@@ -142,6 +152,35 @@ async function chat(req, res) {
 export async function handleApi(req, res, url) {
   const path = url.pathname;
   try {
+    if (path === '/api/account/code' && req.method === 'POST') {
+      const body = await readBody(req);
+      const result = await startSignIn(body.email, {
+        isLoopback: isLoopbackRequest(req),
+        ip: req.socket?.remoteAddress || ''
+      });
+      return json(res, 200, result);
+    }
+    if (path === '/api/account/session' && req.method === 'POST') {
+      const body = await readBody(req);
+      const result = verifySignIn(body.email, body.code, req);
+      res.setHeader('Set-Cookie', result.cookie);
+      return json(res, 200, {ok: true, account: result.account});
+    }
+    if (path === '/api/account/session' && req.method === 'DELETE') {
+      signOut(req);
+      res.setHeader('Set-Cookie', clearedSessionCookie(req));
+      return json(res, 200, {ok: true});
+    }
+    if (path === '/api/account' && req.method === 'GET') {
+      return json(res, 200, {account: accountForRequest(req)});
+    }
+    if (path === '/api/sync' && req.method === 'GET') {
+      return json(res, 200, pullSync(req, url.searchParams.get('accountId')));
+    }
+    if (path === '/api/sync' && req.method === 'POST') {
+      const body = await readBody(req);
+      return json(res, 200, pushSync(req, body.items, body.accountId));
+    }
     if(path==='/api/rooms' && req.method==='POST')return json(res,200,roomAction(await readBody(req)));
     if (path === '/api/display-sessions' && req.method === 'POST') {
       const result = await createDisplaySession(req, await readBody(req));
@@ -298,7 +337,7 @@ export async function handleApi(req, res, url) {
     }
     return json(res, 404, { error: 'Unknown API route.' });
   } catch (error) {
-    const status = error instanceof AiError || error instanceof LeetCodeError ? error.status : 500;
+    const status = error instanceof AiError || error instanceof LeetCodeError || error instanceof AccountError ? error.status : 500;
     if (status === 500) console.error(error);
     if (res.destroyed || res.writableEnded) return;
     if (!res.headersSent) return json(res, status, { error: error.message || 'Server error.' });

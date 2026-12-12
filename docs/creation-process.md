@@ -90,21 +90,32 @@ A fourth change was quieter: the desktop toolbar stays on one row. The full Down
 
 These are small changes. Together they remove the feeling that the cockpit is still a prototype.
 
+## The December pass
+
+The 12 December work was about the path into the workspace and the work that should survive leaving it.
+
+- **Preload with a selected lesson.** The build writes a conditional `modulepreload` map into `learn.html` for the saved path, the Rust entry point, and every lesson track. The inline preload script chooses the track, and `learn-initial.js` uses the same rule for the first lesson. The test does not check an internal timing mark: it opens the real page at desktop and phone widths and requires the visible shell and lesson title within 1,000 ms.
+- **Put the local store first.** Account sync has a pure core (`account-sync-core.js`) and a thin UI (`account-sync.js`). Each draft or version has its own timestamp; a durable queue holds items that have not reached the server. Pull, push, and reconciliation all keep a newer local edit. The owner check stops local work from one account being uploaded to another. The server adds email-code sign-in and stores accounts under `.cache/account-sync/`; the public static site has no account service.
+- **Give the pipeline a model.** The Program Board separates a pure script library and pipeline runner (`program-board-model.js`) from its source renderer (`program-board-code.js`) and its DOM. A guard can stop later steps, the trace keeps the before and after value, and the tests run the model without a browser.
+- **Keep one error contract.** `compact-error.js` turns mapped compiler or runtime diagnostics into one card. It accepts a line only when that line exists in the current source, so an error inside a generated wrapper cannot highlight an unrelated line.
+- **Prove the phone layout.** The phone, editor-split, and first-paint cards in the delivery wave passed at their target widths. The full layout matrix now records 1,261 checks. These are headless browser results; a real phone is still a separate check.
+
 ## The quality loop
 
 The project uses checks that match the way the UI can break:
 
 - **Unit tests** for inference, completion, trace normalization, content packs, execution results, and learning state.
 - **Route build checks** for the generated HTML, content-hashed bundles, styles, and palette.
-- **Layout audits** across viewport sizes. The playground layout audit checks 330 conditions across its desktop, medium, and phone frames.
+- **Layout audits** across viewport sizes. The full matrix checks 1,261 conditions across 20 surfaces and five widths; the playground audit alone still checks 330 conditions across its desktop, medium, and phone frames.
+- **A first-paint check** for Learn at 1440×900 and 320×568, with a hard 1,000 ms limit and the real lesson text.
 - **UI history** snapshots recorded by the build and clean browser captures of the shipped routes.
 - **Browser smoke checks** for the coach and Brain on a running server.
 
-Generated route bundles are content-hashed. The build only writes files whose bytes changed, so a clean rebuild does not invalidate every cache. The UI history tool records a structural snapshot only when the UI source changes.
+Generated route bundles are content-hashed. The build only writes files whose bytes changed, so a clean rebuild does not invalidate every cache. The UI history tool records a structural snapshot only when the UI source changes. The 12 December gate reported 100/100, 1,261/1,261 layout checks, and 1,067 passing tests with 4 skipped.
 
 ## Hosting and performance
 
-The public site is static. `sites/codefield/worker.js` serves the prebuilt `app/` and `src/` assets and adds the parts a production origin needs:
+The public site is static. `sites/codefield/worker.js` serves the prebuilt `app/` and `src/` assets and adds the parts a production origin needs. Account sync is not part of this static surface; it needs the local Node server.
 
 - `/` and `/app` redirect to `/app/`.
 - `/robots.txt` and `/sitemap.xml` describe the public app.

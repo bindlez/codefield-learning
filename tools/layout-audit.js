@@ -275,6 +275,9 @@ async function goto(url, noStart = false) {
   // that can be later than the generic settle time; wait for the real surface.
   if (url.includes('/learn.html')) {
     for (let i = 0; i < 60; i += 1) { if (await ev('!!document.querySelector(".learn-workbench")')) break; await sleep(100); }
+    // The Learn loader hides the shell until the content pack and first
+    // sections settle. Measure the visible page, not the loader.
+    for (let i = 0; i < 40; i += 1) { if (await ev('!document.documentElement.classList.contains("cf-learn-booting")')) break; await sleep(100); }
     await sleep(250);
   }
   if (!noStart) await ev(`(() => { const start = document.querySelector('#briefing-start'); if (start && document.querySelector('#briefing') && !document.querySelector('#briefing').hidden) start.click(); return true; })()`);

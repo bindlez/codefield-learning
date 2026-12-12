@@ -13,6 +13,22 @@
   "background_color": "#0c101a",
   "theme_color": "#121826",
   "categories": ["education", "developer", "productivity"],
+  "screenshots": [
+    {
+      "src": "./screenshots/playground-phone.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Playground: write code and see the result on a phone"
+    },
+    {
+      "src": "./screenshots/practice-phone.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Practice: solve a problem and check the tests"
+    }
+  ],
   "icons": [
     {
       "src": "./icon-192.png",

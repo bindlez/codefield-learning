@@ -8,38 +8,17 @@
     "Screen-reader sign-off",
     "Long soak tests and worker memory",
     "Throttled 3G/CPU and real-phone performance checks",
-    "780 px live Method explorer (known gap; gate starts at 900 px)",
     "Security isolation for untrusted code",
     "Hosted-network and production deploy checks"
   ],
-  "generatedAt": "2026-12-11T18:44:17.422Z",
-  "fingerprint": "4681f3708d186e493f726a06f8f4f870d7a2147fd9f50cccf850da4b65054cdf",
-  "status": "blocked",
-  "total": 97.9,
-  "earned": 97.9,
+  "generatedAt": "2026-12-12T13:00:46.771Z",
+  "fingerprint": "88dae13066bf50dd32ba64f07b9f0d045132b61e9119d025f9481dee3ef3fcfb",
+  "status": "ready",
+  "total": 100,
+  "earned": 100,
   "possible": 100,
-  "blockers": [
-    {
-      "id": "layout:matrix",
-      "label": "Responsive layout matrix passes",
-      "pointsLost": 0.1,
-      "detail": "1185/1187 checks · 2 failed · practice@320x568: control labels are not truncated"
-    }
-  ],
-  "gaps": [
-    {
-      "id": "layout:matrix",
-      "label": "Responsive layout matrix passes",
-      "pointsLost": 0.1,
-      "detail": "1185/1187 checks · 2 failed · practice@320x568: control labels are not truncated"
-    },
-    {
-      "id": "perf:cls",
-      "label": "Visual stability: CLS under 0.1",
-      "pointsLost": 2,
-      "detail": "CLS 0.355 · soft demo gap"
-    }
-  ],
+  "blockers": [],
+  "gaps": [],
   "dimensions": [
     {
       "id": "correctness",
@@ -57,7 +36,7 @@
           "pass": true,
           "unknown": false,
           "earned": 12,
-          "detail": "1019 pass · 0 fail · 4 skipped",
+          "detail": "1067 pass · 0 fail · 4 skipped",
           "dimension": "correctness"
         },
         {
@@ -68,7 +47,7 @@
           "pass": true,
           "unknown": false,
           "earned": 5,
-          "detail": "3622 ms",
+          "detail": "2559 ms",
           "dimension": "correctness"
         },
         {
@@ -90,7 +69,7 @@
           "pass": true,
           "unknown": false,
           "earned": 4,
-          "detail": "javascript · 1719 ms",
+          "detail": "javascript · 1769 ms",
           "dimension": "correctness"
         }
       ]
@@ -111,7 +90,7 @@
           "pass": true,
           "unknown": false,
           "earned": 2,
-          "detail": "closed → String#capitalize · \"hello\" → \"Hello\" · 14 ms",
+          "detail": "closed → String#capitalize · \"hello\" → \"Hello\" · 25 ms",
           "dimension": "core"
         },
         {
@@ -187,18 +166,18 @@
       "label": "Layout and UI",
       "points": 20,
       "description": "Every checked viewport is reachable, legible and free of clipped content.",
-      "earned": 19.9,
-      "score": 99.5,
+      "earned": 20,
+      "score": 100,
       "checks": [
         {
           "id": "layout:matrix",
           "label": "Responsive layout matrix passes",
           "points": 16,
           "hard": true,
-          "pass": false,
+          "pass": true,
           "unknown": false,
-          "earned": 15.9,
-          "detail": "1185/1187 checks · 2 failed · practice@320x568: control labels are not truncated",
+          "earned": 16,
+          "detail": "1261/1261 checks · 0 failed",
           "dimension": "layout"
         },
         {
@@ -222,6 +201,17 @@
           "earned": 2,
           "detail": "No duplicate visible IDs.",
           "dimension": "layout"
+        },
+        {
+          "id": "layout:method780",
+          "label": "780 px Method explorer split passes",
+          "points": 0,
+          "hard": true,
+          "pass": true,
+          "unknown": false,
+          "earned": 0,
+          "detail": "98/98 checks · 780 split pass",
+          "dimension": "layout"
         }
       ]
     },
@@ -230,8 +220,8 @@
       "label": "Performance",
       "points": 15,
       "description": "Loads and the method-card interaction stay inside the demo budgets.",
-      "earned": 13,
-      "score": 86.7,
+      "earned": 15,
+      "score": 100,
       "checks": [
         {
           "id": "perf:phone",
@@ -241,7 +231,7 @@
           "pass": true,
           "unknown": false,
           "earned": 4,
-          "detail": "slowest 407 ms across 4 routes",
+          "detail": "slowest 462 ms across 4 routes",
           "dimension": "performance"
         },
         {
@@ -252,7 +242,7 @@
           "pass": true,
           "unknown": false,
           "earned": 4,
-          "detail": "235 ms",
+          "detail": "195 ms",
           "dimension": "performance"
         },
         {
@@ -263,7 +253,7 @@
           "pass": true,
           "unknown": false,
           "earned": 2,
-          "detail": "max 218 ms · polish target 200 ms",
+          "detail": "max 347 ms · polish target 200 ms",
           "dimension": "performance"
         },
         {
@@ -271,10 +261,10 @@
           "label": "Visual stability: CLS under 0.1",
           "points": 2,
           "hard": false,
-          "pass": false,
+          "pass": true,
           "unknown": false,
-          "earned": 0,
-          "detail": "CLS 0.355 · soft demo gap",
+          "earned": 2,
+          "detail": "CLS 0.053 · soft demo gap",
           "dimension": "performance"
         },
         {
@@ -285,7 +275,7 @@
           "pass": true,
           "unknown": false,
           "earned": 3,
-          "detail": "p95 16 ms · 6 samples",
+          "detail": "p95 10 ms · 6 samples",
           "dimension": "performance"
         }
       ]
@@ -306,7 +296,7 @@
           "pass": true,
           "unknown": false,
           "earned": 4,
-          "detail": "8.6 MB after use",
+          "detail": "8.7 MB after use",
           "dimension": "memory"
         },
         {
@@ -317,7 +307,7 @@
           "pass": true,
           "unknown": false,
           "earned": 4,
-          "detail": "0.0% after 14 cycles",
+          "detail": "+0.1% after 14 cycles",
           "dimension": "memory"
         },
         {
@@ -390,39 +380,36 @@
   ],
   "metrics": {
     "tests": {
-      "total": 1023,
-      "pass": 1019,
+      "total": 1071,
+      "pass": 1067,
       "fail": 0,
       "skipped": 4
     },
     "layout": {
-      "passed": 1185,
-      "total": 1187,
-      "failed": 2,
-      "failures": [
-        "practice@320x568: control labels are not truncated",
-        "leetcode@320x568: control labels are not truncated"
-      ]
+      "passed": 1261,
+      "total": 1261,
+      "failed": 0,
+      "failures": []
     },
-    "phoneSlowestLoadMs": 407,
-    "desktopReadyMs": 235,
-    "longTaskMaxMs": 218,
-    "lcpWorstMs": 636,
-    "clsWorst": 0.355,
-    "hoverP95Ms": 16,
-    "heapMb": 8.6,
-    "heapGrowthPct": 0,
+    "phoneSlowestLoadMs": 462,
+    "desktopReadyMs": 195,
+    "longTaskMaxMs": 347,
+    "lcpWorstMs": 500,
+    "clsWorst": 0.053,
+    "hoverP95Ms": 10,
+    "heapMb": 8.7,
+    "heapGrowthPct": 0.1,
     "nodeGrowth": 0,
     "listenerGrowth": 0,
     "consoleErrors": 0,
     "failedRequests": 0
   },
   "evidence": {
-    "runId": "2026-12-11T18-33-34-901Z",
+    "runId": "2026-12-12T12-53-02-581Z",
     "base": "http://127.0.0.1:8765",
     "quick": false,
-    "durationMs": 642518,
-    "logs": "C:\\Users\\B1NDL\\OneDrive\\Documents\\ChatGPT\\Codepg\\Codefield-Current\\.cache\\release\\2026-12-11T18-33-34-901Z"
+    "durationMs": 464189,
+    "logs": "C:\\Users\\B1NDL\\OneDrive\\Documents\\ChatGPT\\Codepg\\Codefield-Current\\.cache\\release\\2026-12-12T12-53-02-581Z"
   },
-  "durationMs": 642518
+  "durationMs": 464189
 }

@@ -1,0 +1,188 @@
+/* The two library toggles live together in the problem status bar. Closing
+   either frees the entire track, including its gutter. */
+.practice-status-strip {
+  position:fixed!important;z-index:45!important;inset:auto 0 0!important;
+  height:calc(36px + env(safe-area-inset-bottom))!important;
+  padding:3px 10px calc(3px + env(safe-area-inset-bottom)) 158px!important;
+  display:flex!important;align-items:center!important;gap:6px!important;overflow:auto hidden!important;
+  margin:0!important;border-radius:0!important;background:var(--panel,#15111f)!important;box-sizing:border-box!important;
+}
+/* The bottom problem toolbar belongs to an open problem. On the library and
+   study briefing it covers the page and offers controls with no target. */
+html body.practice-page:not(.practice-problem-open) .practice-status-strip,
+html body.practice-page:not(.practice-problem-open) #cf-term-launch {display:none!important}
+.practice-page #cf-term-launch {bottom:calc(3px + env(safe-area-inset-bottom))!important;left:8px!important;height:30px!important}
+.practice-page #practice-status-problem {min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+@media(max-width:560px){
+  .practice-status-strip {padding-left:49px!important}
+  .practice-status-strip #practice-status-progress {display:none!important}
+}
+.practice-status-strip :is(#statement-rail-tab,#problem-rail-tab,.practice-insight-toggle) {
+  display:inline-flex!important;position:static!important;inset:auto!important;order:-1!important;
+  flex:none!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+  writing-mode:horizontal-tb!important;transform:none!important;animation:none!important;
+  min-width:0!important;width:auto!important;max-width:none!important;min-height:28px!important;
+  height:28px!important;max-height:none!important;border-radius:6px!important;padding:0 9px!important;
+  margin:0!important;font:600 12px/1 system-ui!important;white-space:nowrap!important;
+  background:#aba1de18!important;color:inherit!important;border:1px solid #ab9ade55!important;
+}
+.practice-status-strip :is(#statement-rail-tab,#problem-rail-tab) > * {display:none!important}
+.practice-status-strip #problem-rail-tab::before {content:"⌕  Search"!important}
+.practice-status-strip #statement-rail-tab::before {content:"▤  Statement"!important}
+.practice-status-strip button[aria-expanded=false]::after {content:"+"!important}
+.practice-status-strip button[aria-expanded=true]::after {content:"−"!important}
+.practice-status-strip button[aria-expanded=true] {background:#9a8af136!important}
+.practice-status-strip #practice-status-run {margin-left:auto!important;flex:none!important;font-size:12px!important}
+.practice-page #brain-launch {display:none!important}
+.practice-page .practice-shell {gap:7px!important;padding:6px 8px calc(41px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important}
+.practice-problem-open .problem-main {gap:4px!important;min-width:0!important;overflow:auto!important}
+.practice-problem-open .problem-head {min-height:0!important;padding:4px 8px!important;margin:0!important}
+.practice-problem-open .problem-grid:not([hidden]) {
+  min-height:0!important;min-width:0!important;gap:7px!important;align-items:stretch!important;
+  grid-template-columns:clamp(238px,27%,450px) minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;flex:1 1 0!important;margin:0!important
+}
+.practice-problem-open .problem-grid > :is(.statement,.workbench) {
+  position:relative!important;inset:auto!important;margin:0!important;grid-row:1!important;
+  height:100%!important;min-height:0!important;max-height:none!important;width:100%!important;
+  min-width:0!important;max-width:none!important;overflow:auto!important;box-sizing:border-box!important;
+}
+.practice-problem-open .statement-body {min-height:0!important;flex:1!important;max-height:none!important;overflow:auto!important}
+.practice-problem-open .statement-tabs {position:static!important;inset:auto!important;flex:none!important;display:flex!important;overflow:auto hidden!important}
+@media(min-width:1200px) {
+  .practice-problem-open .practice-shell {grid-template-columns:clamp(241px,15.4vw,319px) minmax(0,1fr)!important}
+  .practice-problem-open .problem-list-panel {width:100%!important;max-width:none!important;min-width:0!important}
+  .problem-search-field {position:relative!important}
+  .problem-search-field #problem-search {padding-right:57px!important}
+  .problem-search-field :is(.problem-search-key,.problem-search-clear){right:33px!important}
+  .search-minimize {display:grid!important;place-items:center!important;position:absolute!important;right:3px!important;top:50%!important;transform:translateY(-50%)!important;width:26px!important;min-height:26px!important;padding:0!important;background:#ab97ed22!important;border:1px solid #ab97ed44!important;border-radius:6px!important;color:inherit!important;font:600 17px/1 system-ui!important}
+  .practice-problem-open.problem-rail-collapsed .practice-shell {grid-template-columns:minmax(0,1fr)!important}
+  .practice-problem-open.problem-rail-collapsed .problem-list-panel {display:none!important}
+  .practice-problem-open.problem-rail-collapsed .problem-main {grid-column:1!important}
+}
+@media(max-width:1199px) {
+  .search-minimize,.practice-status-strip #problem-rail-tab::after {display:none!important}
+  .practice-problem-open #problems-toggle {display:none!important}
+}
+@media(min-width:761px) {
+  .practice-problem-open .practice-mobile-tabs {display:none!important}
+  .practice-problem-open .problem-grid:not([hidden]) {display:grid!important;min-height:510px!important}
+  .practice-problem-open .problem-grid > :is(.statement,.workbench) {display:flex!important;flex-flow:column nowrap!important}
+  .practice-problem-open .statement {grid-column:1!important}
+  .practice-problem-open .workbench {grid-column:2!important}
+  .practice-problem-open.sig-brief-collapsed .problem-grid:not([hidden]) {grid-template-columns:minmax(0,1fr)!important}
+  .practice-problem-open.sig-brief-collapsed .statement {display:none!important}
+  .practice-problem-open:is(.sig-brief-collapsed,.practice-code-focus) .workbench {grid-column:1!important}
+}
+.practice-display {
+  display:grid!important;grid-template-columns:minmax(0,1fr) clamp(248px,27%,460px)!important;
+  grid-template-rows:minmax(0,1fr)!important;flex:1 1 0!important;padding:5px!important;gap:6px!important;
+  min-width:0!important;min-height:390px!important;height:auto!important;max-height:none!important;overflow:auto!important;
+}
+.practice-display > :is(.practice-pad-column,.practice-result-rail) {
+  display:flex!important;flex-direction:column!important;position:relative!important;inset:auto!important;
+  min-width:0!important;max-width:none!important;width:100%!important;height:100%!important;
+  min-height:0!important;max-height:none!important;overflow:auto!important;box-sizing:border-box!important;
+}
+.practice-pad-column .panel-bar,.workbench-actions {
+  display:flex!important;flex:none!important;align-items:center!important;white-space:nowrap!important;
+  flex-flow:row nowrap!important;gap:5px!important;padding:3px 6px!important;height:38px!important;
+  min-height:38px!important;overflow:auto hidden!important;scrollbar-width:thin;position:static!important;
+}
+.practice-pad-column .panel-bar :is(.panel-title,.actions),.workbench-actions > * {flex:none!important;white-space:nowrap!important}
+.practice-pad-column .panel-bar :is(.saved,.ruby-dot),.practice-pad-column .practice-output-jump,.practice-pad-column > .run-stage {display:none!important}
+.practice-pad-column .panel-bar .actions {display:flex!important;flex-flow:row nowrap!important;gap:4px!important;align-items:center!important}
+.practice-pad-column #test-run {display:inline-flex!important;width:auto!important;padding:5px 11px!important;min-height:30px!important;white-space:nowrap!important;align-items:center!important;font-size:12px!important}
+.practice-pad-column .panel-bar .panel-title strong {font-size:12px!important}
+.practice-pad-column #practice-language {font-size:13px!important;min-height:30px!important;width:114px!important}
+.practice-display #practice-editor {min-width:0!important;width:100%!important;max-height:none!important;height:auto!important;min-height:180px!important;flex:1 1 0!important;overflow:auto!important;padding:0!important}
+#practice-editor > .editor-preview-layout {display:flex!important;flex-direction:column!important;gap:5px!important;flex:1 1 auto!important;width:100%!important;max-height:none!important;min-height:0!important;padding:0!important;height:auto!important}
+#practice-editor .editor-current-value {width:100%!important;min-width:0!important;min-height:28px!important;overflow:auto!important;flex:none!important;box-sizing:border-box!important}
+#practice-editor .editor-current-value code {flex:1!important;min-width:0!important;white-space:nowrap!important;overflow:auto!important}
+#practice-editor .editor-current-value small {display:none!important}
+#practice-editor .editor-preview-layout > .code-editor {flex:1 0 154px!important;width:100%!important;min-height:154px!important;max-height:none!important;height:auto!important}
+.practice-result-rail > .method-peek:not([hidden]) {position:relative!important;inset:auto!important;width:100%!important;max-width:none!important;max-height:34%!important;min-height:76px!important;height:auto!important;flex:0 1 auto!important;overflow:auto!important;order:3!important;display:flex!important;flex-flow:column nowrap!important;gap:5px!important;padding:8px!important;box-sizing:border-box!important}
+.practice-result-rail > .method-peek > * {flex:none!important;min-width:0!important;overflow-wrap:anywhere!important}
+.practice-result-rail .method-peek-values:not(:empty) {display:grid!important;grid-template-columns:minmax(0,1fr)!important;order:-1!important;font-size:13px!important}
+.practice-result-rail .method-peek-values code {white-space:pre-wrap!important;overflow-wrap:anywhere!important}
+.practice-result-rail .method-peek:has(.method-peek-values:not(:empty)) > strong {order:-2!important;padding-right:27px!important}
+.practice-result-rail .method-peek > [aria-label="Close method explorer"] {position:absolute!important;inset:3px 3px auto auto!important;display:grid!important;place-items:center!important;min-width:28px!important;min-height:28px!important;padding:0!important}
+.practice-result-rail .method-peek .editor-all-values {padding-right:24px!important}
+.practice-result-rail .method-peek:has(.doc-peek-open[hidden]) > :is(strong,p,small) {display:none!important}
+.practice-result-rail {padding:6px!important;gap:5px!important}
+.practice-result-rail > h2 {display:flex!important;flex:none!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:4px!important;padding:5px!important;margin:0!important;font:650 13px/1.4 system-ui!important;letter-spacing:0!important;text-transform:none!important}
+.practice-auto {display:inline-flex!important;align-items:center;gap:5px;font:500 12px system-ui!important}
+.practice-auto input {min-height:0!important;width:16px!important;height:16px!important}
+.practice-result-rail:has([data-verdict=error]) > h2 {background:#eb445627!important;color:#ff9baf!important}
+.practice-result-rail:has([data-verdict=pass]) > h2 {background:#28ca8733!important;color:#83f1c9!important}
+.practice-result-links {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important;position:static!important;flex:none!important;height:auto!important;max-height:none!important;padding:0!important}
+.practice-result-links button {min-height:28px!important;font:550 12px/1.2 system-ui!important;white-space:nowrap!important;word-break:normal!important;padding:3px!important}
+.practice-result-rail .practice-dock {order:5;flex:none!important;position:static!important;padding:4px!important;margin:0!important;max-height:58%!important;overflow:auto!important}
+.practice-dock:not([open]) > :not(summary),.practice-result-rail > [hidden] {display:none!important}
+.practice-dock > summary {cursor:pointer;font-size:12px!important}
+.practice-result-rail > .practice-result-pane:not([hidden]) {position:relative!important;inset:auto!important;min-height:140px!important;flex:1 1 0!important;height:auto!important;max-height:none!important;overflow:auto!important;margin:0!important}
+.practice-result-rail :is(#results,.practice-program-output > pre,#trace-output) {min-height:0!important;max-height:none!important;overflow:auto!important;font-size:13px!important;line-height:1.55!important;overflow-wrap:anywhere!important}
+.practice-result-status {flex:0 1 auto!important;max-height:30%!important;overflow:auto!important}
+.practice-exploration {flex:none!important;max-height:42%!important;overflow:auto!important;margin:0!important;padding:4px 9px!important}
+.practice-exploration > summary {min-height:28px!important;cursor:pointer}
+.practice-exploration:not([open]) > :not(summary) {display:none!important}
+.practice-problem-open .checkpoint-progress {flex:none!important;order:0!important}
+.practice-more-menu[popover]:not(:popover-open){display:none!important}
+.practice-more-menu:popover-open{position:fixed!important;margin:0!important;right:auto!important;bottom:auto!important;display:grid!important;gap:8px!important;width:205px!important;padding:12px!important;background:var(--panel,#151321)!important;border:1px solid #bda6ff55!important;border-radius:9px!important;color:inherit!important}
+.practice-status-strip .practice-insight-toggle {order:0!important}
+body:not(.practice-problem-open) .practice-insight-toggle,body:not(.practice-insights-open) #practice-insights,body:not(.practice-problem-open) #practice-insights {display:none!important}
+.practice-insights-open {--insight-height:clamp(165px,23dvh,280px)}
+.practice-insights-open:has(#practice-insights.insights-expanded) {--insight-height:clamp(300px,47dvh,620px)}
+.practice-problem-open.practice-insights-open .practice-shell {padding-bottom:calc(46px + env(safe-area-inset-bottom) + var(--insight-height))!important}
+#practice-insights {position:fixed!important;inset:auto 8px calc(40px + env(safe-area-inset-bottom))!important;width:auto!important;height:var(--insight-height)!important;z-index:39!important;}
+@media(max-width:760px){
+  .practice-insights-open {--insight-height:clamp(200px,32dvh,300px)}
+  .practice-insights-open:focus-within:has(.code-input:focus) #practice-insights {position:static!important;margin:0 5px 43px!important}
+  .practice-problem-open.practice-insights-open:has(.code-input:focus) .practice-shell {padding-bottom:5px!important}
+  .practice-status-strip #practice-status-problem {display:none!important}
+}
+@media(max-width:999px) {
+  .practice-problem-open .practice-display {grid-template-columns:minmax(0,1fr)!important;grid-template-rows:clamp(350px,49dvh,540px) clamp(355px,46dvh,510px)!important;flex:none!important;overflow:visible!important}
+  .practice-display > :is(.practice-pad-column,.practice-result-rail) {grid-area:auto!important}
+  .practice-pad-column .panel-title strong {display:none!important}
+  .practice-result-links {grid-template-columns:repeat(6,minmax(0,1fr))!important}
+  .practice-display #practice-editor .code-input,.practice-display #practice-editor .code-highlight {font-size:16px!important}
+  .practice-result-rail > h2 {order:-2!important}
+  .practice-result-links {order:-1!important}
+}
+@media(max-width:760px) {
+  .practice-status-strip #statement-rail-tab {display:none!important}
+  .practice-problem-open .practice-shell,.practice-problem-open .problem-main,.practice-problem-open .problem-grid:not([hidden]),.practice-problem-open .problem-grid > :is(.workbench,.statement) {
+    height:auto!important;max-height:none!important;flex:none!important;min-height:0!important;overflow:visible!important
+  }
+  .practice-problem-open,.practice-problem-open .practice-shell {height:auto!important;overflow-y:auto!important;padding:0!important}
+  .practice-problem-open .practice-shell {padding:4px 4px calc(48px + env(safe-area-inset-bottom))!important;display:block!important}
+  .practice-problem-open .practice-mobile-tabs {display:flex!important;position:static!important}
+  .practice-problem-open .practice-mobile-tabs button {flex:1!important}
+  .practice-problem-open .problem-grid:not([hidden]) {display:block!important}
+  .practice-problem-open[data-practice-tab=study] .workbench,.practice-problem-open[data-practice-tab=code] .statement {display:none!important}
+  .practice-problem-open[data-practice-tab=code] .workbench,.practice-problem-open[data-practice-tab=study] .statement {display:flex!important;flex-direction:column!important}
+  .practice-problem-open .practice-display {order:1!important;padding:3px!important}
+  .practice-exploration {order:2!important;max-height:65dvh!important}
+  .practice-problem-open .checkpoint-progress {max-height:29px!important;overflow:auto!important}
+  .practice-problem-open .workbench-actions {order:0!important}
+  .practice-result-links {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .practice-result-rail > .practice-result-pane:not([hidden]) {order:1!important}
+  .practice-pad-column .panel-title strong,.practice-pad-column #practice-reset {display:none!important}
+  .practice-problem-open .problem-head {gap:3px!important;flex-wrap:nowrap!important;overflow-x:auto!important}
+  .practice-problem-open .problem-head > :first-child {flex:1 0 120px!important;min-width:0!important}
+  .practice-problem-open .problem-head :is(#focus-code,.sig-docs-button) {display:none!important}
+}
+@media(max-width:1399px) {
+  .practice-pad-column .panel-title strong {display:none!important}
+}
+@media(max-width:760px) {
+  .practice-pad-column #practice-language {width:108px!important;min-width:108px!important}
+  .practice-pad-column .panel-bar {justify-content:space-between!important}
+  .practice-pad-column #test-run {padding:4px 7px!important}
+  .practice-problem-open .workbench-actions > :is(#practice-methods,#test-hint,#beginner-toggle) {display:inline-flex!important;align-items:center!important;flex:none!important}
+}
+@media(min-width:761px) and (max-width:999px) {
+  .practice-problem-open.sig-brief-collapsed .practice-display {grid-template-columns:minmax(0,1fr) 260px!important;grid-template-rows:minmax(0,1fr)!important;flex:1 1 0!important}
+  .practice-result-links {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}

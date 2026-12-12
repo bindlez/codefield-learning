@@ -30,9 +30,8 @@ let traceArmed = false;
 import { createEditor } from './workspace-editor.js';
 import { tokenizeJavaScript } from '../src/languages/javascript.js';
 import { createJudgeRunner, testsFromProblem } from './judge.js';
-import { renderNextMoveCard } from './error-guidance.js';
-import { rustCompilerBaseline } from '../src/compiler-baseline.js';
-import { applyCompilerBaseline, clearCompilerBaseline, showCompilerBaseline } from './compiler-baseline-view.js';
+import {diagnostic,errorCard} from './compact-error.js';
+import {compilerBaseline} from '../src/compiler-baseline.js';
 import { runOutputParts, runOutputText } from './run-output.js';
 import {mountPracticeStage} from './run-stage-adapters.js';
 import {mountPanelDrawer} from './panel-drawer.js';
@@ -523,6 +522,47 @@ problemPanel?.addEventListener('click', event => {
 // top right; collapsed it becomes the slim left rail.
 const problemRailWide = window.matchMedia('(min-width: 1200px)');
 const problemRailTab = $('#problem-rail-tab');
+const practiceBar=document.querySelector('.practice-status-strip');
+practiceBar.prepend(problemRailTab);
+document.body.append(practiceBar);
+const insightToggle=document.createElement('button');
+insightToggle.type='button';
+insightToggle.className='practice-insight-toggle';
+insightToggle.textContent='Insights';
+insightToggle.setAttribute('aria-controls','practice-insights');
+insightToggle.setAttribute('aria-expanded','false');
+practiceBar.insertBefore(insightToggle,$('#practice-status-problem'));
+function setInsights(open){
+  document.body.classList.toggle('practice-insights-open',open);
+  insightToggle.setAttribute('aria-expanded',String(open));
+  insightToggle.title=open?'Collapse Code insights':'Open Code insights';
+  try{localStorage.setItem('codefield.practice.insights',open?'1':'0');}catch{}
+}
+insightToggle.onclick=()=>setInsights(insightToggle.getAttribute('aria-expanded')!=='true');
+try{setInsights(localStorage.getItem('codefield.practice.insights')==='1');}catch{}
+const minimizeSearch=document.createElement('button');
+minimizeSearch.type='button';
+minimizeSearch.className='search-minimize';
+minimizeSearch.title='Move Search to the bottom bar';
+minimizeSearch.setAttribute('aria-label',minimizeSearch.title);
+minimizeSearch.textContent='−';
+minimizeSearch.onclick=()=>{setProblemRail(true);problemRailTab.focus({preventScroll:true});};
+browserPanel.querySelector('.problem-search-field').append(minimizeSearch);
+const moreMenu=document.querySelector('.practice-more-menu');
+const more=moreMenu.parentElement;
+const moreButton=document.createElement('button');
+moreButton.type='button';
+moreButton.className='pill-button';
+moreButton.textContent='More';
+moreMenu.popover='auto';
+moreButton.popoverTargetElement=moreMenu;
+more.replaceWith(moreButton,moreMenu);
+moreMenu.addEventListener('beforetoggle',event=>{
+  if(event.newState!=='open')return;
+  const rect=moreButton.getBoundingClientRect();
+  moreMenu.style.top=Math.max(4,Math.min(innerHeight-116,rect.bottom+5))+'px';
+  moreMenu.style.left=Math.max(4,Math.min(innerWidth-216,rect.left))+'px';
+});
 const problemRailList = $('#problem-list');
 let problemRailScroll = 0;
 let problemRailCallTimer = 0;
@@ -567,6 +607,7 @@ function syncProblemRail() {
   setProblemRail(storedRailCollapsed(), { pulse: false, focusSearch: false, save: false });
 }
 problemRailTab?.addEventListener('click', () => {
+  if(!problemRailWide.matches){$('#problems-toggle').click();return;}
   const collapse = !railCollapsed();
   setProblemRail(collapse, { pulse: collapse, focusSearch: !collapse, save: true });
 });
@@ -1196,18 +1237,6 @@ for (const button of document.querySelectorAll('[data-practice-tab]')) {
 }
 setPracticeTab('code');
 
-function applyPracticeDefaultLayout(){
-  if(document.body.classList.contains('practice-code-focus')||window.innerWidth<1200)return;
-  for(const [selector,prop,value] of [
-    // The rail and statement widths belong to the phase-1/phase-2 collapse
-    // contracts in CSS; inline columns would pin them here.
-    ['.practice-display','grid-template-columns','minmax(0, 1fr) 200px']
-  ]){
-    const element=document.querySelector(selector);
-    if(element)element.style.setProperty(prop,value,'important');
-  }
-}
-
 function showStage(stage, focus = false) {
   // A Start tap can land before the problem request resolves. Without this the
   // briefing closes onto a code stage that has nothing to show.
@@ -1245,7 +1274,6 @@ function showStage(stage, focus = false) {
     window.scrollTo({top: 0, behavior: 'smooth'});
     setTimeout(() => editor?.focus(), 120);
   }
-  setTimeout(applyPracticeDefaultLayout, 80);
 }
 
 function renderBriefing(problem) {
@@ -1614,6 +1642,8 @@ function mountEditor() {
     getBindings: () => bindings,
     onChange: value => {
       celebration.clear();
+      editor?.clearErrorLine?.();
+      $('#test-status').textContent=$('#trace-toggle').checked?'Checking…':'Edited';
       traceArmed=true;
       progressV2?.update({edited:value!==v2Starter,detail:value===v2Starter?'Problem opened':'Draft edited · checks update after you pause'});
       if (!state.problem) return;
@@ -1630,6 +1660,9 @@ function mountEditor() {
   v2Starter=starter(problem);
   const host = $('#practice-editor');
   const workbench = host.parentElement;
+  resultRail.querySelector(':scope > .method-peek')?.remove();
+  const methods=host.querySelector('.method-peek');
+  if(methods)resultRail.append(methods);
   solutionName.textContent = content[languageSelect.value].filename.replace(/^playground/, 'solution');
   const files = workbench.querySelector('.file-manager-trigger');
   if (files) solutionBar.querySelector('.actions').prepend(files);
@@ -1643,7 +1676,20 @@ function mountEditor() {
   // around a top-layer dialog makes it open with zero size.
   const actions = host.querySelector('.type-actions');
   if (actions) host.querySelector('.insights-panel')?.after(actions);
-  document.querySelector('.practice-display').after(tools);
+  const insights=host.querySelector('.insights-panel');
+  if(insights){
+    insights.id='practice-insights';
+    const close=document.createElement('button');
+    close.className='collapse-insights';
+    close.type='button';
+    close.textContent='−';
+    close.title='Collapse Code insights';
+    close.setAttribute('aria-label',close.title);
+    close.onclick=()=>{setInsights(false);insightToggle.focus({preventScroll:true});};
+    insights.querySelector('.insights-heading').append(close);
+    practiceBar.before(insights);
+  }
+  practiceDock.append(tools);
   $('#draft-status').textContent = store.drafts[problem.slug] ? 'Draft restored' : 'New draft';
   publishBrainState({kind:'start',code:editor.getValue(),title:problem.title+' · prepare a solution',output:{statement:textOf(problem.content || '').slice(0,5000),examples:problem.examples || []},host:document.querySelector('.problem-head')});
 }
@@ -1666,7 +1712,7 @@ function renderResults(report, results) {
     language: resultLanguage,
     error: report.loadError || failedRow?.error || ''
   };
-  const compilerFailure = rustCompilerBaseline(failedResult, resultLanguage) !== null;
+  const compilerFailure = compilerBaseline(failedResult, resultLanguage) !== null;
   const known = results.filter(row => row.passed !== null).length;
   const passed = results.filter(row => row.passed === true).length;
   const allKnownPass = results.length > 0 && results.every(row => row.passed === true);
@@ -1699,68 +1745,11 @@ function renderResults(report, results) {
   container.append(head);
   if (strictEnabled) renderStrictReview();
   setTimeout(() => syncPracticeStatus(), 0);
-  let compilerDetails = null;
-  if (report.loadError || compilerFailure) {
-    compilerDetails = document.createElement('details');
-    compilerDetails.className = 'practice-compiler-details';
-    compilerDetails.open = false;
-    const compilerSummary = document.createElement('summary');
-    compilerSummary.textContent = report.loadError ? 'Compiler output' : 'Failure details';
-    compilerDetails.append(compilerSummary);
-    container.append(compilerDetails);
-  }
-  const baseline = (report.loadError || failedRow)
-    ? showCompilerBaseline(compilerDetails || container, failedResult, resultLanguage, {
-        className: 'practice-compiler-output',
-        onShown: (_node, officialBaseline) => {
-          container.scrollTop = 0;
-          showResultPane('tests');
-          if (officialBaseline?.line) editor?.showErrorLine?.(officialBaseline.line);
-          // On a narrow screen the Tests pane is below the editor. Reveal the
-          // compiler block once, rather than leaving it selected but off-screen.
-          const top = container.getBoundingClientRect().top;
-          if (top < 0 || top > window.innerHeight * 0.5) {
-            container.scrollIntoView?.({block: 'start'});
-          }
-        }
-      })
-    : null;
-  if (compilerDetails) compilerDetails.open = Boolean(baseline && (report.loadError || failedRow?.error));
-  if (!baseline) editor?.clearErrorLine?.();
-  if ((report.loadError || failedRow) && !baseline) {
-    const move = renderNextMoveCard({
-      error: report.loadError || failedRow?.error || '',
-      expected: failedRow?.expected,
-      actual: failedRow?.actual,
-      code: editor?.getValue?.() || '',
-      language: languageSelect.value,
-      unordered: state.plan?.unordered === true,
-      phase: report.phase || report.official?.phase || (report.loadError ? 'compile' : 'run'),
-      diagnostics: report.diagnostics,
-      errorInfo: report.errorInfo
-    }, {
-      onGoToLine: line => { editor?.revealLine?.(line); editor?.focus?.(); },
-      onHint: () => { showResultPane('tests'); showHints(); },
-      onTrace: () => showResultPane('trace'),
-      onAskAi: item => window.codefieldCoach?.ask?.(`${item.code}: ${item.title}. Ask me questions about it first.`),
-      onStrictReview: () => window.codefieldStrictReview?.open?.()
-    });
-    container.append(move);
-    // The explanation is only useful if it is in front of the learner. Put
-    // the failing output first instead of leaving the atlas on top.
-    container.scrollTop = 0;
+  editor?.clearErrorLine?.();
+  if(failedResult.error || compilerFailure){
+    showPracticeError(container,failedResult);
     showResultPane('tests');
-  }
-  if (report.loadError) {
-    // A rustc diagnostic is shown above as the baseline. Do not repeat the
-    // runner's generic “Compilation failed.” line underneath it.
-    if (!baseline) {
-      const row = document.createElement('div');
-      row.className = 'result-row fail';
-      row.innerHTML = `<div class="line"><span class="badge">✕</span><span class="value bad">${escapeHtml(report.loadError)}</span></div>`;
-      (compilerDetails || container).append(row);
-    }
-    return;
+    if(report.loadError)return;
   }
   if (!results.length) {
     container.innerHTML += '<div class="results-empty">This problem has no published examples to run.</div>';
@@ -1780,7 +1769,7 @@ function renderResults(report, results) {
     const lines = [
       `<div class="line"><span class="badge">${badge}</span><span class="label">case ${result.index + 1}</span><span class="value">${escapeHtml(result.input || '')}</span></div>`
     ];
-    if (result.error) lines.push(`<div class="line"><span class="label">error</span><span class="value bad">${escapeHtml(result.error)}</span></div>`);
+    if (result.error && result.error!==failedResult.error) lines.push(`<div class="line"><span class="label">error</span><span class="value bad">${escapeHtml(result.error)}</span></div>`);
     if (result.expected !== undefined && result.expected !== null) lines.push(`<div class="line"><span class="label">expected</span><span class="value">${escapeHtml(JSON.stringify(result.expected))}</span></div>`);
     if (result.actual !== undefined) lines.push(`<div class="line"><span class="label">actual</span><span class="value ${result.passed === false ? 'bad' : 'good'}">${escapeHtml(JSON.stringify(result.actual))}</span></div>`);
     if (result.logs?.length) lines.push(`<div class="line"><span class="label">logs</span><span class="logs">${escapeHtml(result.logs.join('\n'))}</span></div>`);
@@ -1840,21 +1829,11 @@ async function runTests() {
         }
         const container = $('#results');
         container.replaceChildren();
-        const baseline = showCompilerBaseline(container, result, language, {
-          className: 'practice-compiler-output',
-          onShown: (_node, officialBaseline) => {
-            showResultPane('tests');
-            if (officialBaseline?.line) editor?.showErrorLine?.(officialBaseline.line);
-            const top = container.getBoundingClientRect().top;
-            if (top < 0 || top > window.innerHeight * 0.5) container.scrollIntoView?.({block: 'start'});
-          }
-        });
-        // The fallback runner must not be a second output policy: when rustc
-        // failed, show its exact block instead of flattening it into plain text.
-        if (!baseline) {
-          container.textContent = runOutputText(result);
+        if(result.ok){
+          container.textContent=runOutputText(result);
           editor?.clearErrorLine?.();
-        }
+        }else showPracticeError(container,result);
+        showResultPane('tests');
         showFullOutput('Manual run · '+language,runOutputParts(result));
         $('#test-status').textContent = result.ok ? 'Program finished · check output against examples' : 'Execution failed';
         practiceStage?.settle(result.ok ? 'done' : 'fail', result.ok ? 'Program finished · check output' : 'Execution failed');
@@ -2015,15 +1994,9 @@ resultRail.setAttribute('aria-label','Example results and output');
 const resultHeader=document.createElement('h2');
 resultHeader.textContent='Run results';
 const resultLinks=document.createElement('nav');resultLinks.className='practice-result-links';resultLinks.setAttribute('role','tablist');resultLinks.setAttribute('aria-label','Result sections');resultLinks.dataset.resultTabs='six';
-// Six equal tabs. The final stylesheet loads after the rail exists so its
-// selector wins over the older flex rules in the route bundles.
+// result-tabs.css is loaded at runtime so the route bundler does not fold it
+// into the older Practice CSS, where its six-track rule loses by source order.
 if(!document.querySelector('link[data-result-tabs]')){const tabsStyle=document.createElement('link');tabsStyle.rel='stylesheet';tabsStyle.href='./result-tabs.css';tabsStyle.dataset.resultTabs='six';document.head.append(tabsStyle)}
-// Keep the computed grid stable even before the stylesheet finishes loading.
-resultLinks.style.setProperty('display','grid','important');
-// The dock beside the terminal is too narrow for six equal tabs. Two
-// readable columns keep every result label visible and clickable.
-resultLinks.style.setProperty('grid-template-columns','repeat(2,minmax(0,1fr))','important');
-resultLinks.style.setProperty('gap','3px','important');
 const statusSlot=document.createElement('div');
 statusSlot.className='practice-result-status';
 const atlasPane=document.createElement('section');
@@ -2079,25 +2052,54 @@ function showFullOutput(label,parts){
 function resultText(results){return results.map((row,index)=>'Example '+(index+1)+' · '+(row.passed===true?'passed':row.passed===false?'needs work':'self-check')+'\nInput '+(typeof row.input==='string'?row.input:JSON.stringify(row.input))+'\n'+(row.logs?.length?'Printed / observed\n'+row.logs.join('\n')+'\n':'')+(row.error?'Error '+row.error:'Returned '+(JSON.stringify(row.actual)??'no value'))+(row.expected===undefined?'':'\nExpected '+JSON.stringify(row.expected))).join('\n\n')}
 const programOutput=document.createElement('section');
 programOutput.className='practice-program-output';
-const programTitle=document.createElement('h3');programTitle.textContent='Live output';
+const programTitle=document.createElement('h3');
+const programLabel=document.createElement('span');
+programLabel.textContent='Live output';
+programTitle.append(programLabel);
 const programText=document.createElement('pre');programText.setAttribute('aria-label','Live program output');programText.textContent='Printed output appears here.';
 programOutput.append(programTitle,programText);
+function showPracticeError(container,result){
+  const source=editor?.getValue()||'';
+  const data=diagnostic(result,languageSelect.value,source);
+  const card=errorCard(data,line=>{
+    if(editor.getValue()!==source)return;
+    editor.revealLine?.(line);
+    editor.focus();
+  });
+  if(container===programOutput)programText.before(card);
+  else container.append(card);
+  if(data.line)editor?.showErrorLine?.(data.line);
+  container.scrollTop=0;
+}
 function showProgramOutput(lines,error,results=[],baselineResult=null){
   const text=lines.filter(line=>!/^\[(?:line|step)(?:\s|\])/.test(line) && !line.startsWith('__CODEFIELD_CASE__')).join('\n');
   const returned=results.map((row,index)=>row.error?'':('Example '+(index+1)+' ⇒ '+(JSON.stringify(row.actual) ?? 'no returned value'))).filter(Boolean).join('\n');
-  clearCompilerBaseline(programText);
-  const baseline=baselineResult?applyCompilerBaseline(programText,baselineResult,languageSelect.value):null;
-  if(baseline){
-    // Live Trace can leave the rail on Atlas. A compiler failure belongs in
-    // the Output pane, and on a narrow screen that pane must be brought into
-    // view instead of staying selected but below the fold.
+  const failure=error || results.find(row=>row.error)?.error;
+  const total=state.plan?.tests?.length || results.length;
+  const passed=results.filter(row=>row.passed===true).length;
+  const all=total>0 && passed===total && results.length===total && !failure && baselineResult?.ok!==false;
+  programOutput.querySelector('.compact-error')?.remove();
+  editor?.clearErrorLine?.();
+  programText.textContent=[text,returned].filter(Boolean).join('\n');
+  if(failure || baselineResult?.ok===false){
+    programLabel.textContent='Error';
+    programOutput.dataset.verdict='error';
     showResultPane('output');
-    const top=programOutput.getBoundingClientRect().top;
-    if(top<0 || top>innerHeight*.5)programOutput.scrollIntoView?.({block:'start'});
-    if(baseline.line)editor?.showErrorLine?.(baseline.line);
+    showPracticeError(programOutput,{...baselineResult,ok:false,error:failure || baselineResult?.error});
+    $('#test-status').textContent='Execution failed';
   }else{
-    programText.textContent=[text,returned,error].filter(Boolean).join('\n')||'(no printed output)';
-    if(baselineResult)editor?.clearErrorLine?.();
+    if(!programText.textContent)programText.textContent='No output';
+    const label=all?'✓ '+passed+'/'+total+' examples passed':results.length && results.some(row=>row.passed!==null)?passed+'/'+total+' passed':'Live output';
+    programLabel.textContent=label;
+    programOutput.dataset.verdict=all?'pass':'ready';
+    const firstMiss=results.find(row=>row.passed===false && row.expected!==undefined);
+    if(firstMiss && !all){
+      const example=results.indexOf(firstMiss)+1;
+      const actual=JSON.stringify(firstMiss.actual) ?? 'no return';
+      programText.textContent='Example '+example+'\nExpected  '+JSON.stringify(firstMiss.expected)+'\nReceived  '+actual+'\n\n'+programText.textContent;
+    }
+    $('#test-status').textContent=all?'All examples passed ✓':label;
+    if(all || firstMiss)showResultPane('output');
   }
   programOutput.dataset.stale='false';
 }
@@ -2145,10 +2147,10 @@ statusSlot.append(document.querySelector('.practice-celebration'));
 outputPanel.append(outputTitle,$('#results'),strictPanel);
 followOutput(outputPanel.querySelector('#results'),outputTitle,{follow:false});
 followOutput($('#trace-output'),tracePanel.querySelector('.trace-head'));
-for(const [id,label] of [['atlas','Atlas'],['output','Output'],['values','Values'],['trace','Trace'],['tests','Tests'],['full','Complete output']]){
+for(const [id,label] of [['atlas','Atlas'],['output','Output'],['values','Values'],['trace','Trace'],['tests','Tests'],['full','Full']]){
   const link=document.createElement('button');link.type='button';link.textContent=label;link.dataset.pane=id;
-  link.style.setProperty('min-width','0','important');link.style.setProperty('width','100%','important');
   link.setAttribute('role','tab');link.setAttribute('aria-selected',String(id==='atlas'));
+  if(id==='full')link.setAttribute('aria-label','Complete output');
   link.onclick=()=>{showResultPane(id);const focus=resultPanes[id].querySelector('button,select,pre,[tabindex]') || resultPanes[id];focus.setAttribute('tabindex','-1');focus.focus({preventScroll:true})};
   resultLinks.append(link);
 }
@@ -2159,10 +2161,10 @@ const resultPanes={atlas:atlasPane,output:programOutput,values:valuesPane,trace:
 for(const pane of Object.values(resultPanes))if(pane!==atlasPane){pane.classList.add('practice-result-pane');pane.hidden=true}
 const practiceDock=document.createElement('details');
 practiceDock.className='practice-dock';
-practiceDock.open=true;
+practiceDock.open=false;
 practiceDock.setAttribute('aria-label','Practice dock');
 const dockSummary=document.createElement('summary');
-dockSummary.innerHTML='<span>Practice dock</span><span>Results · tools</span>';
+dockSummary.textContent='Tools';
 const dockActions=document.createElement('div');
 dockActions.className='practice-dock-actions';
 function dockAction(label, onClick) {
@@ -2182,8 +2184,14 @@ const hintsAction=dockAction('Hints', () => { showHints(); showResultPane('tests
 strictToggle=dockAction(strictEnabled?'Strict on':'Strict review', () => setStrictReview(!strictEnabled));
 strictToggle.setAttribute('aria-pressed', String(strictEnabled));
 dockActions.append(briefingAction,hintsAction,strictToggle);
-practiceDock.append(dockSummary,resultLinks,dockActions);
-resultRail.append(resultHeader,practiceDock,statusSlot,atlasPane,programOutput,valuesPane,tracePanel,outputPanel,fullOutput);
+practiceDock.append(dockSummary,dockActions);
+resultRail.append(resultHeader,resultLinks,practiceDock,statusSlot,atlasPane,programOutput,valuesPane,tracePanel,outputPanel,fullOutput);
+const autoControl=tracePanel.querySelector('#trace-toggle').closest('label');
+autoControl.classList.add('practice-auto');
+resultHeader.replaceChildren(programLabel,autoControl);
+programTitle.prepend('Output');
+resultHeader.setAttribute('aria-live','polite');
+showResultPane('output');
 function renderStrictReview() {
   if (!strictEnabled) { strictPanel.hidden=true; strictPanel.replaceChildren(); return; }
   const review=analyzeStrictLanguage({code:editor?.getValue?.() || '',language:languageSelect.value});
@@ -2394,6 +2402,9 @@ async function queueTrace(autoplay = false) {
   cancelTrace();
   observed.pending($('#trace-toggle').checked);
   programOutput.dataset.stale = 'true';
+  programOutput.querySelector('.compact-error')?.remove();
+  programLabel.textContent=$('#trace-toggle').checked && traceArmed?'Checking…':'Live output';
+  delete programOutput.dataset.verdict;
   traceNavigation.hidden=true;
   const status = $('#trace-status'), output = $('#trace-output');
   if (!$('#trace-toggle').checked) {
@@ -2453,8 +2464,7 @@ async function queueTrace(autoplay = false) {
       traceController = null;
       const preview=describeExamplesTrace(result,plan.tests,plan.returns?.type,plan.unordered===true);
       renderLiveValues(preview.results);
-      const liveFailure = rustCompilerBaseline(result, language);
-      showProgramOutput((result.output||'').split(/\r?\n/),liveFailure?.text || result.error,preview.results||[],result);
+      showProgramOutput((result.output||'').split(/\r?\n/),result.error,preview.results||[],result);
       showObservedValues((result.output||'').split(/\r?\n/), code);
       setTraceText(preview.text);
       setCanonicalTrace((result.output||'').split(/\r?\n/), code, autoplay);
@@ -2495,6 +2505,7 @@ async function queueTrace(autoplay = false) {
     showFullOutput('Live run · JavaScript',[report.loadError,resultText(results)]);
     const row = results[0];
     if (report.loadError || !row) {
+      if(report.loadError)showResultPane('output');
       status.textContent = 'Waiting for runnable code.';
       output.textContent = report.loadError || 'No example result yet.';
       practiceScene?.clear(report.loadError || 'No example result yet.', code);
@@ -2815,7 +2826,7 @@ $('#practice-methods').addEventListener('click', () => {
   }
   if (!name) { toast('Select a value name, or run an example first.'); return; }
   editor.exploreValue?.(name);
-  const peek = $('#practice-editor .method-peek');
+  const peek = resultRail.querySelector('.method-peek');
   peek?.scrollIntoView({block:'center',behavior:'smooth'});
   peek?.querySelector('select')?.focus({preventScroll:true});
 });
@@ -2906,3 +2917,6 @@ if(testStatusNode){
 languageSelect.addEventListener('change',()=>{if(strictEnabled)renderStrictReview();});
 syncPracticeStatus();
 practiceStage = mountPracticeStage();
+// Use the existing run action in the same header as the language and files.
+solutionBar.querySelector('.actions').append($('#test-run'));
+outputPanel.append($('#results'));

@@ -49,11 +49,12 @@
   }
   body.playground-page .code-editor .code-input,
   body.playground-page .code-editor .code-highlight {
-    padding: 10px 8px 10px 4.25rem;
+    padding: 10px 8px 10px 3rem;
     line-height: 1.6;
   }
   body.playground-page .code-editor .code-gutter {
-    padding: 10px 6px 10px 0;
+    width: 2.3rem;
+    padding: 10px 5px 10px 0;
     line-height: 1.6;
   }
   body.playground-page .editor-preview-layout {
@@ -116,11 +117,22 @@ html body.playground-page .writing-focus #editor.editor-host .editor-preview-lay
   body.playground-page .workspace .heading h1 { margin: 0; font-size: 21px; }
   body.playground-page .editor-panel > .panel-bar { min-height: 38px; height: 38px; }
   body.playground-page .workspace .editor-area .code-editor { height: clamp(420px, 60dvh, 760px); }
-  body.playground-page .code-editor .code-input,
-  body.playground-page .code-editor .code-highlight { padding: 10px 8px 10px 4.25rem; line-height: 1.6; }
-  body.playground-page .code-editor .code-gutter { padding: 10px 6px 10px 0; line-height: 1.6; }
+  body.playground-page .code-input,
+  body.playground-page .code-highlight { padding: 10px 8px 10px 3rem; line-height: 1.6; }
+  body.playground-page .code-gutter { width: 2.3rem; padding: 10px 5px 10px 0; line-height: 1.6; }
   body.playground-page .editor-preview-layout { grid-template-rows: 28px minmax(0, 1fr); gap: 4px; }
   body.playground-page .editor-current-value { height: 28px; }
+}
+
+/* Keep the run highlight neutral. The old mint wash tinted the code surface
+   green, and the eye read it as an editor background colour. */
+body.playground-page .code-editor :is(.code-trace-line, .code-error-line, .code-review-line) {
+  left: 3rem;
+}
+body.playground-page .code-editor .code-trace-line {
+  border-left-color: #7aa2ff;
+  background: linear-gradient(90deg, #7aa2ff2e, #c9b6ff12 55%, #7aa2ff05);
+  box-shadow: inset 0 1px #7aa2ff2e, inset 0 -1px #7aa2ff1f;
 }
 
 /* Find and replace: two compact rows above the code, never a page layer. */
@@ -196,4 +208,43 @@ html body.playground-page .writing-focus #editor.editor-host .editor-preview-lay
 .compiler-toast-close:hover { background: #ffffff14; }
 @media (max-width: 600px) {
   .compiler-toast { top: auto; right: 8px; bottom: 10px; left: 8px; width: auto; }
+}
+/* The narrow layout uses the same compact gutter as the desktop one; the old
+   rules only tightened it above 1100px. */
+body.playground-page .code-editor .code-gutter {
+  width: 2.3rem;
+  padding-top: 10px;
+  padding-right: 5px;
+}
+body.playground-page .code-editor .code-input,
+body.playground-page .code-editor .code-highlight { padding-left: 3rem; padding-top: 10px; }
+body.playground-page .code-editor :is(.code-trace-line, .code-error-line, .code-review-line) { left: 3rem; }
+
+/* Phone and tablet result views: show the same two tabs as desktop. Run gets
+   one full surface instead of a short pane beneath a second live panel. */
+@media (max-width: 1199px) {
+  html body.playground-page .playground-visualizer > .live-preview-tabs {
+    display: flex !important;
+    grid-row: 1 !important;
+    min-height: 36px !important;
+    height: auto !important;
+  }
+  html body.playground-page .playground-visualizer {
+    display: grid !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    align-content: stretch !important;
+    gap: 6px !important;
+    min-height: 0 !important;
+  }
+  html body.playground-page .playground-visualizer > :is(.live-preview, .output-panel) {
+    grid-row: 2 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+  html body.playground-page .execution-rail.is-run-view .output-panel {
+    min-height: 260px !important;
+  }
+  html body.playground-page .execution-rail.is-run-view .output-panel #output {
+    min-height: 120px !important;
+  }
 }

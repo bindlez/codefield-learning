@@ -8,7 +8,7 @@
   <title>Delivery Pulse · Codefield</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./route-delivery-board.D9E543DF97.css" data-sources="./delivery-board.css">
-  <script type="module" src="./route-delivery-board.C944F29EF1.bundle.js" data-modules="delivery-board.js"></script>
+  <script type="module" src="./route-delivery-board.0514C2967C.bundle.js" data-modules="delivery-board.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -41,38 +41,21 @@
       <div class="panel-head">
         <div>
           <p class="eyebrow">PARALLEL DELIVERY / WAVE 1</p>
-          <h2 id="wave-title">Four done. One in verify. Three waiting in line.</h2>
+          <h2 id="wave-title">Seven done. One in verify. No card waits in line.</h2>
         </div>
-        <p class="panel-note">The first wave owned different files and is now integrated. A card moves to Verify only when its named proof passes. The phone chain waits for the layout card to land. V is value; S, M, and L are effort.</p>
+        <p class="panel-note">The first wave owned different files and is now integrated. A card moves to Verify only when its named proof passes. The phone chain is complete. V is value; S, M, and L are effort.</p>
       </div>
       <div class="wave-board">
         <section class="wave-column ready" aria-labelledby="wave-ready">
           <header class="wave-column-head">
             <i class="wave-dot" aria-hidden="true"></i>
             <h3 id="wave-ready">Ready</h3>
-            <span class="wave-count">3</span>
+            <span class="wave-count">0</span>
           </header>
-          <article class="wave-card" data-card="W2-PHONE-02">
-            <div class="wave-card-top"><span class="wave-id">W2-PHONE-02</span><span class="wave-score">V5 · L</span></div>
-            <h4>Phone layout floor</h4>
-            <p class="wave-meta">Waits for W1-LAYOUT</p>
-            <p class="wave-proof">Proof: the smallest phone layout keeps every primary action reachable.</p>
-            <div class="wave-tags"><span class="status-chip queued">Queued</span><span class="wave-effort">Effort L</span></div>
-          </article>
-          <article class="wave-card" data-card="W2-PHONE-02C">
-            <div class="wave-card-top"><span class="wave-id">W2-PHONE-02C</span><span class="wave-score">V5 · M</span></div>
-            <h4>Phone method split</h4>
-            <p class="wave-meta">Waits for W2-PHONE-02</p>
-            <p class="wave-proof">Proof: the statement and the method card are both usable on a phone.</p>
-            <div class="wave-tags"><span class="status-chip queued">Queued</span><span class="wave-effort">Effort M</span></div>
-          </article>
-          <article class="wave-card" data-card="W2-EDITOR-02">
-            <div class="wave-card-top"><span class="wave-id">W2-EDITOR-02</span><span class="wave-score">V5 · L</span></div>
-            <h4>Editor at 780 px</h4>
-            <p class="wave-meta">Waits for W2-PHONE-02C</p>
-            <p class="wave-proof">Proof: the method split works at 780 px with one preview owner.</p>
-            <div class="wave-tags"><span class="status-chip queued">Queued</span><span class="wave-effort">Effort L</span></div>
-          </article>
+          <div class="wave-empty">
+            <strong>No card is ready.</strong>
+            <p>The phone chain is done. The next batch starts after review.</p>
+          </div>
         </section>
 
         <section class="wave-column running" aria-labelledby="wave-running">
@@ -83,7 +66,7 @@
           </header>
           <div class="wave-empty">
             <strong>No card is running.</strong>
-            <p>The first wave is done or verifying. The next batch starts after the phone chain.</p>
+            <p>The first wave is done or verifying. The phone chain is complete; the next batch starts after review.</p>
           </div>
         </section>
 
@@ -106,8 +89,29 @@
           <header class="wave-column-head">
             <i class="wave-dot" aria-hidden="true"></i>
             <h3 id="wave-done">Done</h3>
-            <span class="wave-count">4</span>
+            <span class="wave-count">7</span>
           </header>
+          <article class="wave-card" data-card="W2-PHONE-02">
+            <div class="wave-card-top"><span class="wave-id">W2-PHONE-02</span><span class="wave-score">V5 · L</span></div>
+            <h4>Phone layout floor</h4>
+            <p class="wave-meta">Owner: Phone layout</p>
+            <p class="wave-proof">Proof: 29/29 browser checks at 320, 360, and 844×390; editor floors, sticky Run, one-row context.</p>
+            <div class="wave-tags"><span class="status-chip done">Done</span><span class="wave-effort">Effort L</span></div>
+          </article>
+          <article class="wave-card" data-card="W2-PHONE-02C">
+            <div class="wave-card-top"><span class="wave-id">W2-PHONE-02C</span><span class="wave-score">V5 · M</span></div>
+            <h4>Phone method split</h4>
+            <p class="wave-meta">Owner: Phone editor</p>
+            <p class="wave-proof">Proof: 28/28 browser checks at 320–430; list scroller and 96–140 px preview stay visible.</p>
+            <div class="wave-tags"><span class="status-chip done">Done</span><span class="wave-effort">Effort M</span></div>
+          </article>
+          <article class="wave-card" data-card="W2-EDITOR-02">
+            <div class="wave-card-top"><span class="wave-id">W2-EDITOR-02</span><span class="wave-score">V5 · L</span></div>
+            <h4>Editor at 780 px</h4>
+            <p class="wave-meta">Owner: Editor layout</p>
+            <p class="wave-proof">Proof: 41/41 browser checks at 760–1440; 780 split, 900 unchanged, release gate wired.</p>
+            <div class="wave-tags"><span class="status-chip done">Done</span><span class="wave-effort">Effort L</span></div>
+          </article>
           <article class="wave-card" data-card="W1-REPLACE">
             <div class="wave-card-top"><span class="wave-id">W1-REPLACE</span><span class="wave-score">V4 · M</span></div>
             <h4>Find, replace, and Replace All</h4>
@@ -138,7 +142,7 @@
           </article>
         </section>
       </div>
-      <p class="wave-note">The first wave is integrated. Four cards are done and one is in verify. The phone chain is serial because it shares layout and editor files. Read the <a href="https://github.com/bindlez/codefield-learning/blob/main/docs/parallel-delivery-wave.md">card contract</a> or jump to the <a href="#wave-rank">ranked 22</a>.</p>
+      <p class="wave-note">The first wave is integrated. Seven cards are done and one is in verify. The phone chain and the 780 px editor are done. Read the <a href="https://github.com/bindlez/codefield-learning/blob/main/docs/parallel-delivery-wave.md">card contract</a> or jump to the <a href="#wave-rank">ranked 22</a>.</p>
     </section>
 
     <section class="pulse-grid" aria-label="Delivery Pulse summary">
@@ -188,17 +192,17 @@
       <div class="panel-head">
         <div>
           <p class="eyebrow">RANKED WORK</p>
-          <h2 id="wave-rank-title">The top 22 open and verify cards</h2>
+          <h2 id="wave-rank-title">The top 22 cards, ranked</h2>
         </div>
-        <p class="panel-note">Rank starts with value, then readiness and the release chain. Effort is S, M, or L so a smaller card can win when the value is equal. A blocked card stays below a ready card with the same value.</p>
+        <p class="panel-note">Rank starts with value, then readiness and the release chain. Effort is S, M, or L so a smaller card can win when the value is equal. A blocked card stays below a ready card with the same value. Done cards stay on the list until the next rank refresh.</p>
       </div>
       <div class="rank-wrap">
         <table class="rank-table">
           <thead><tr><th scope="col">#</th><th scope="col">Card</th><th scope="col">Value</th><th scope="col">Effort</th><th scope="col">State</th><th scope="col">Why it ranks here</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td class="rank-id">PHONE-02</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>Starts the release chain at the smallest layouts.</td></tr>
-            <tr><td>2</td><td class="rank-id">PHONE-02C</td><td class="rank-value">5</td><td>M</td><td><span class="status-chip queued">Queued</span></td><td>Adds the phone method split after PHONE-02.</td></tr>
-            <tr><td>3</td><td class="rank-id">EDITOR-02</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>Brings the method split to 780 px.</td></tr>
+            <tr><td>1</td><td class="rank-id">PHONE-02</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip done">Done</span></td><td>Done: 29/29 at 320, 360, and 844×390.</td></tr>
+            <tr><td>2</td><td class="rank-id">PHONE-02C</td><td class="rank-value">5</td><td>M</td><td><span class="status-chip done">Done</span></td><td>Done: 28/28 at 320, 360, 390, and 430.</td></tr>
+            <tr><td>3</td><td class="rank-id">EDITOR-02</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip done">Done</span></td><td>Done: 41/41 at 760, 780, 899, 900, and 1440.</td></tr>
             <tr><td>4</td><td class="rank-id">CLS-01</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip verify">Verify</span></td><td>Stable first paint closes the editor chain.</td></tr>
             <tr><td>5</td><td class="rank-id">EDITOR-01</td><td class="rank-value">5</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>One preview owner unblocks the chain.</td></tr>
             <tr><td>6</td><td class="rank-id">PERF-01</td><td class="rank-value">4</td><td>L</td><td><span class="status-chip queued">Queued</span></td><td>Three times speed and 2.5 times memory.</td></tr>

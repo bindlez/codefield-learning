@@ -124,14 +124,14 @@ All five cards start together. They have no shared source file.
 
 ## Serial chain after wave 1
 
-These cards share files with wave 1 and must wait. They run in this order, with
-the board updated after each.
+These cards share files with wave 1 and ran in this order, with the board
+updated after each. The first three are done.
 
 | Card | Value | Effort | Why serial |
 | --- | ---: | --- | --- |
-| W2-PHONE-02 | 5 | L | Needs the layout CSS after W1-LAYOUT |
-| W2-PHONE-02C | 5 | M | Needs W2-PHONE-02 and the editor lock |
-| W2-EDITOR-02 | 5 | L | Needs W2-PHONE-02C |
+| W2-PHONE-02 | 5 | L | Done: 29/29 at 320, 360, and 844×390 |
+| W2-PHONE-02C | 5 | M | Done: 28/28 at 320–430 |
+| W2-EDITOR-02 | 5 | L | Done: 41/41 at 760–1440; release gate wired |
 | W2-CLS-01 | 5 | L | Needs W2-EDITOR-02 |
 | W2-SIMPLIFY | 3 | M | Needs the compiler and editor cards merged |
 | W2-PUBLISH | 2 | S | Needs the final build and evidence |
@@ -144,10 +144,10 @@ below a ready card with the same value.
 
 | Rank | Card | Value | Effort | State | Note |
 | ---: | --- | ---: | --- | --- | --- |
-| 1 | PHONE-02 | 5 | L | queued | Smallest layouts; release chain start |
-| 2 | PHONE-02C | 5 | M | queued | Phone method split; needs PHONE-02 |
-| 3 | EDITOR-02 | 5 | L | queued | 780 px method split; needs PHONE-02C |
-| 4 | CLS-01 | 5 | L | verify | Stable first paint; needs EDITOR-02 |
+| 1 | PHONE-02 | 5 | L | done | Smallest layouts; release chain start |
+| 2 | PHONE-02C | 5 | M | done | Phone method split; list and preview stay split |
+| 3 | EDITOR-02 | 5 | L | done | 780 px method split; release gate wired |
+| 4 | CLS-01 | 5 | L | verify | Stable first paint; unblocked by EDITOR-02 |
 | 5 | EDITOR-01 | 5 | L | queued | One preview owner; unblocks the chain |
 | 6 | PERF-01 | 4 | L | queued | 3× speed and 2.5× memory target |
 | 7 | PHONE-01 | 4 | M | queued | Tabs and compact collapsibles |

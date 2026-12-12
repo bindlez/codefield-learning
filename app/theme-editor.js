@@ -11,7 +11,7 @@ const midnight = {
   lineNumbers:'#99a9c2', caret:'#ffffff', selection:'#45649a', size:14
 };
 const presets = {
-  midnight, forest:{...midnight, background:'#10221d', foreground:'#e1f5e9', gutter:'#152d25', keyword:'#dfa9ea',
+  midnight, forest:{...midnight, background:'#131a24', foreground:'#e2eef0', gutter:'#182130', keyword:'#dfa9ea',
     type:'#8ce0bc', function:'#a9d9ff', property:'#cfe9dd', constant:'#f0b7ff', identifier:'#e1f5e9', operator:'#c3b4ea', punctuation:'#89a99c'},
   light:{...midnight,background:'#f7f8fa',foreground:'#172133',keyword:'#6434a6',string:'#236b36',
     number:'#915300',symbol:'#8a3b62',comment:'#546679',method:'#20558a',type:'#0f6f66',function:'#1d4fa8',
@@ -77,6 +77,16 @@ function savedSetting(){
   // Prefer it until a theme edit updates both keys.
   const legacy=read('codefield.editor.size',null);
   if(saved && typeof saved==='object' && Number.isInteger(legacy) && legacy>=12 && legacy<=22)saved.size=legacy;
+  // A saved palette stores every colour, so changing the Forest preset alone
+  // cannot reach someone who already picked it. Move the old green surface to
+  // the neutral one, but leave every other saved colour untouched.
+  if(saved && typeof saved==='object'){
+    const oldGreen=(saved.background||'').toLowerCase()==='#10221d' && (saved.gutter||'').toLowerCase()==='#152d25';
+    if(saved.theme==='forest' || oldGreen){
+      if((saved.background||'').toLowerCase()==='#10221d')saved.background='#131a24';
+      if((saved.gutter||'').toLowerCase()==='#152d25')saved.gutter='#182130';
+    }
+  }
   return saved;
 }
 // Paint the saved editor colours immediately. Workspace surfaces need the

@@ -72,6 +72,7 @@ export const routes = {
   'problem-maker': ['unified-nav.js', 'problem-maker.js'],
   'problem-trails': ['unified-nav.js', 'problem-trails.js'],
   'problems-v2': ['unified-nav.js', 'practice.js', 'appearance.js'],
+  'program-board': ['unified-nav.js', 'program-board.js'],
   'project-map': ['project-map.js'],
   projects: ['unified-nav.js', 'projects.js', 'section-coach.js'],
   'ruby-trail': ['unified-nav.js', 'ruby-trail.js', 'section-coach.js'],

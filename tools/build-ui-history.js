@@ -88,7 +88,7 @@ const SURFACES = [
     kicker: 'COMPOSE · CONNECT · ARRANGE',
     accent: '#8ef0c3',
     blurb: 'The spatial board for scripts, scenes, and connections.',
-    routes: [['script-board.html', 'Script Board']]
+    routes: [['script-board.html', 'Script Board'], ['program-board.html', 'Program Board']]
   },
   {
     id: 'voice',

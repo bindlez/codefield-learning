@@ -6,6 +6,7 @@ import { curriculum as coreCurriculum } from './curriculum.js';
 import { curriculumIndex } from './content/curriculum-index.js';
 import { hasContentPack, loadTrackCurriculum } from './content/pack-loaders.js';
 import { isLearningTrack, pathExit } from './learn-navigation.js';
+import { initialLessonId } from './learn-initial.js';
 import { readLearnProgress, writeLearnProgress } from './learn-progress.js';
 import { sanitizeHtml } from './sanitize.js';
 import { lazyCoach } from './lazy-coach.js';
@@ -1852,8 +1853,11 @@ function checkpointNode(lesson) {
   checkpointReplay=mountCheckpointReplay(replayHost);
   resultPanel.append(resultTitle,result,replayHost);
   workspace.append(editorHost,resultPanel);
-  body.append(languageNote, workspace, guideHost, actions, hints, solutionBox);
+  workspace.style.gridTemplateColumns='minmax(0, 1fr)';
+  // Attach the parts that mount the editor and the replay first. Their own
+  // sizes then land in the first layout instead of moving the card later.
   card.append(head, body);
+  body.append(languageNote, workspace, guideHost, actions, hints, solutionBox);
 
   async function mountCheckpoint() {
     if (!editorHost.isConnected) return;
@@ -2273,6 +2277,13 @@ async function openLesson(id) {
   const main = $('#lesson-main');
   if (main) main.scrollTop = 0;
   main?.focus?.({preventScroll: true});
+  // Let the freshly inserted sections settle behind the loader. The page is
+  // visible well before the 2.5 s failure guard, and the editor is not a
+  // prerequisite for reading.
+  const revealLesson = activeLesson;
+  setTimeout(() => {
+    if (activeLesson === revealLesson) window.__cfLearnReveal?.();
+  }, 200);
 }
 
 const coach = lazyCoach({
@@ -2340,6 +2351,11 @@ renderSidebar();
 renderProgress();
 const initialParams = new URLSearchParams(location.search);
 const requested = initialParams.get('lesson');
-const languageStart = requestedLanguage ? ordered.find(id => byId.get(id)?.language === requestedLanguage) : '';
-const initial = byId.has(requested) ? requested : languageStart || (byId.has(progress.lastId) ? progress.lastId : ordered[0]?.id);
+const initial = initialLessonId({
+  requested,
+  language: requestedLanguage,
+  saved: progress.lastId,
+  ordered,
+  hasLesson: id => byId.has(id)
+});
 if (initial) openLesson(initial);

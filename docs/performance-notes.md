@@ -1,4 +1,4 @@
-# Performance pass — 11 December 2026
+# Performance notes
 
 Local Windows run. The phone samples below use headless Chrome at 390×844; the cold-load baseline uses headless Edge at 1440×900. The local server is `127.0.0.1:8765`. The numbers are one cold sample per route unless noted. Treat LCP and heap as directional, not universal.
 
@@ -17,6 +17,62 @@ Method: `tools/cold-load-benchmark.mjs` starts a new browser profile for each sa
 | JS heap after forced GC | 3.23 MB | 3.23–3.24 MB |
 
 The median uses every sample and is not a trimmed mean. Use the same command, viewport, sample count, browser, build, and local machine for comparisons. The local server removes wide-area network latency, so these numbers compare app work, not hosting.
+
+## Clean-machine remeasurement (11 December 2026, later)
+
+Earlier quality and phone checks had left about 2,000 headless Edge processes
+running. They made the first seven-sample runs slow and noisy. After stopping
+only the temporary `codefield-*` profiles, the unchanged build measured:
+
+| Measure | Median | Range |
+| --- | ---: | --- |
+| Load | 287 ms | 274–302 ms |
+| LCP | 396 ms | 372–420 ms |
+| JS heap after GC | 3.27 MB | 3.27 MB |
+| Long tasks | 114–139 ms | — |
+
+This is the current comparison point. The older 569 ms / 288 ms table above
+belongs to an earlier build and a different machine state; do not mix them.
+
+## Learn pack preload — 12 December 2026
+
+`app/learn.html` now carries a generated conditional `modulepreload` map for
+the saved path, the Rust entry point, and every lesson track. The early inline
+script chooses the track, and `learn-initial.js` uses the same rule for the first
+lesson. A focused browser test
+opens the real Rust lesson at 1440×900 and 320×568 and fails above 1,000 ms;
+it checks the visible shell and the title "The first Rust program", not a
+synthetic timing mark.
+
+Normal 1440×900 samples, local headless Chrome on this machine:
+
+| Lesson | Loader clear | LCP | CLS |
+| --- | ---: | ---: | ---: |
+| Default | 359 ms | 388 ms | 0.053 |
+| Arrays and loops | 388 ms | 424 ms | 0.053 |
+| Rust | 420 ms | 444 ms | 0.053 |
+
+These are single local samples, not a hosting or real-phone claim.
+
+Under a 150 ms / 1.2 Mbps profile, the selected pack started at **174 ms with
+the preload** against **1,298 ms without it**. The loader cleared at **1,491 ms
+against 1,934 ms** with a saved Rust lesson, and at **1,519 ms against
+1,944 ms** on the Rust URL. The pack is not smaller; its request starts earlier
+and the first lesson no longer waits for the page module to choose it.
+
+Tested against the clean baseline:
+
+| Idea | Load | LCP | Result |
+| --- | ---: | ---: | --- |
+| `content-visibility` on below-fold panels | 295 ms | 404 ms | No gain; reverted |
+| Delay the body-wide watcher until load | 324 ms | 460 ms | Worse; reverted |
+| Lazy method list (no 180 ms first-binding pass) | — | — | Heap 3.27 → 2.88 MB, but the tablet code map failed 3 layout checks; reverted |
+| Remove board CSS from the Playground bundle | — | — | Failed 3 code-map layout checks; reverted |
+| Static live-preview markup | — | — | No clean gain; reverted |
+
+No application performance change was kept. The only kept change is in
+`tools/cold-load-benchmark.mjs`: it now kills the full browser process tree
+per sample on Windows, so later runs do not leak thousands of Edge processes.
 
 ## Changes
 

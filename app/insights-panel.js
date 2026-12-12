@@ -10,13 +10,13 @@ import {createTraceView} from '../src/trace-view.js';
 // This panel never evaluates the learner's code. Trace data is supplied by its host.
 export function mountInsights(host,language,getEditor,getObservation){
   const root=document.createElement('section');root.className='insights-panel';root.setAttribute('aria-label','Code insights');
-  root.innerHTML='<div class="insights-heading"><strong>Code insights</strong><span class="insights-health" data-tone="good">—</span><span class="insights-position"></span></div><div class="insights-tabbar"><button type="button" class="insights-tab-scroll insights-tab-prev" aria-label="Previous insight views" hidden>‹</button><div class="insights-tabs" role="tablist" aria-label="Insight views"></div><button type="button" class="insights-tab-scroll insights-tab-next" aria-label="More insight views" hidden>›</button></div><div class="insights-body" role="tabpanel"></div>';
+  root.innerHTML='<div class="insights-heading"><strong>Code insights</strong><span class="insights-health" data-tone="good">—</span><span class="insights-summary"></span><span class="insights-position"></span></div><div class="insights-tabbar"><button type="button" class="insights-tab-scroll insights-tab-prev" aria-label="Previous insight views" hidden>‹</button><div class="insights-tabs" role="tablist" aria-label="Insight views"></div><button type="button" class="insights-tab-scroll insights-tab-next" aria-label="More insight views" hidden>›</button></div><div class="insights-body" role="tabpanel"></div>';
   const pad = host.querySelector('.editor-preview-layout') || host.querySelector('.code-editor');
   if (pad) pad.after(root);
   else host.append(root);
   const tabs=root.querySelector('.insights-tabs'),body=root.querySelector('.insights-body'),tabPrev=root.querySelector('.insights-tab-prev'),tabNext=root.querySelector('.insights-tab-next');
-  const names=['X-Ray','Overview','Terminal','Signals','Execution','Code structure','Dissect','Chains','Trace','Skills','Edit','Appearance'];
-  let active='X-Ray',steps=[],index=0,onStep=null,marker=0,timer,renderRevision=0,traceView=null,disposeView=()=>{},pinnedFlow=null,focusFlow=null;
+  const names=['Overview','X-Ray','Terminal','Signals','Execution','Code structure','Dissect','Chains','Trace','Skills','Edit','Appearance'];
+  let active=names[0],steps=[],index=0,onStep=null,marker=0,timer,renderRevision=0,traceView=null,disposeView=()=>{},pinnedFlow=null,focusFlow=null;
   const terminalHost=document.createElement('div');terminalHost.className='insights-terminal';terminalHost.hidden=true;
   let terminalApi=null,terminalLoading=false,terminalFailed=false,focusTerminal=false,refocusTab=false;
   const slug=name=>name.toLowerCase().replace(/\s+/g,'-');
@@ -91,6 +91,8 @@ export function mountInsights(host,language,getEditor,getObservation){
     const overview=analyzeOverview(source,language,inferred);
     const health=root.querySelector('.insights-health');
     if(health){health.textContent=overview.score+' · '+overview.grade.label;health.dataset.tone=overview.grade.tone;}
+    const summary=root.querySelector('.insights-summary');
+    if(summary){const count=(n,word)=>n+' '+word+(n===1?'':'s');summary.textContent=count(overview.lines,'line')+' · '+count(overview.bindings,'name')+' · '+count(overview.functions,'def');summary.title=overview.codeLines+' code · '+overview.commentLines+' comments · '+overview.blankLines+' blank · '+overview.loops+' loops · '+overview.branches+' branches · '+overview.returns+' returns';}
     const caret=editor.getCaret();
     const before=source.slice(0,caret);
     root.querySelector('.insights-position').textContent='Ln '+before.split('\n').length+' · Col '+(caret-before.lastIndexOf('\n'));

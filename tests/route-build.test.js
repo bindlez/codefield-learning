@@ -4,6 +4,10 @@ import { access, readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { curriculum } from '../app/curriculum.js';
+import { curriculumIndex } from '../app/content/curriculum-index.js';
+import { CODE_LANGUAGES } from '../app/code-languages.js';
+import { languageStarts } from '../app/learn-initial.js';
 
 const appDirectory = fileURLToPath(new URL('../app/', import.meta.url));
 const digest = contents => createHash('sha256').update(contents).digest('hex').slice(0, 10).toUpperCase();
@@ -41,5 +45,30 @@ test('generated route HTML points at content-hashed, existing assets', async () 
 
     assert.doesNotMatch(markup, /workspace-palette\.js/, `${page} does not load the palette eagerly`);
   }
-  assert.equal(routed, 27, 'every routed page was checked');
+  assert.equal(routed, 28, 'every routed page was checked');
+});
+
+test('Learn pack preload covers every lesson and points at existing packs', async () => {
+  const markup = await readFile(resolve(appDirectory, 'learn.html'), 'utf8');
+  const match = markup.match(/window\.__cfLearnPackPreload=(\{[\s\S]*?\});<\/script>/);
+  assert.ok(match, 'Learn embeds a generated pack preload map');
+  const data = JSON.parse(match[1]);
+  const lessons = [...curriculum.lessons, ...curriculumIndex.lessons];
+  for (const lesson of lessons) {
+    assert.equal(data.lessons[lesson.id], lesson.track, `${lesson.id} maps to its track`);
+  }
+  assert.equal(data.lessons['arrays-loops'], 'core');
+  assert.equal(data.lessons['rust-first-steps'], 'rust');
+  assert.equal(data.key, 'codefield.learn.v1');
+  assert.ok(!data.urls[data.lessons['arrays-loops']], 'a core lesson starts no content pack');
+  assert.ok(data.urls.rust.length > 1, 'the Rust pack graph is preloaded from its entry');
+
+  for (const urls of Object.values(data.urls)) {
+    for (const href of urls) await access(resolve(appDirectory, href.replace(/^\.\//, '')));
+  }
+
+  const byId = new Map(lessons.map(lesson => [lesson.id, lesson]));
+  const ordered = [...curriculum.tracks, ...curriculumIndex.tracks]
+    .flatMap(track => track.lessonIds.map(id => byId.get(id)).filter(Boolean));
+  assert.deepEqual(data.languageStart, languageStarts(ordered, CODE_LANGUAGES), 'language starts match the Learn order');
 });

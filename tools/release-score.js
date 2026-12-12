@@ -12,7 +12,6 @@ export const OUT_OF_SCOPE = [
   'Screen-reader sign-off',
   'Long soak tests and worker memory',
   'Throttled 3G/CPU and real-phone performance checks',
-  '780 px live Method explorer (known gap; gate starts at 900 px)',
   'Security isolation for untrusted code',
   'Hosted-network and production deploy checks'
 ];
@@ -84,6 +83,7 @@ export function scoreEvidence(evidence = {}) {
   const build = evidence.build || {};
   const tests = evidence.tests || {};
   const layout = evidence.layout || {};
+  const methodExplorer = evidence.methodExplorer || {};
   const probe = evidence.probe || {};
   const perf = evidence.perf || {};
   const sites = evidence.sites || {};
@@ -180,6 +180,17 @@ export function scoreEvidence(evidence = {}) {
   checks.push(check('layout:ids', 'No duplicate visible element IDs', 2, duplicateIds.length === 0,
     !duplicateKnown ? 'No duplicate-ID evidence.' : duplicateIds.length ? duplicateIds.slice(0, 4).join(', ') : 'No duplicate visible IDs.',
     false, { unknown: !duplicateKnown }));
+  const methodChecks = list(methodExplorer.checks);
+  const methodCheck780 = methodChecks.find(item => String(item.name).startsWith('780x800'));
+  const methodKnown = methodChecks.length > 0;
+  const methodOk = methodExplorer.ok === true && Boolean(methodCheck780?.ok);
+  // EDITOR-02: zero points, but a hard gate. A broken 780 px method split
+  // cannot be hidden by a green point total.
+  checks.push(check('layout:method780', '780 px Method explorer split passes', 0, methodOk,
+    methodKnown
+      ? `${methodExplorer.passed}/${methodExplorer.total} checks · ${methodCheck780 ? '780 split pass' : '780 split missing'}`
+      : 'No method-explorer evidence.',
+    true, { unknown: !methodKnown }));
 
   // Performance
   const perfLoads = perfPages.map(page => num(page.loadMs)).filter(value => value !== null);

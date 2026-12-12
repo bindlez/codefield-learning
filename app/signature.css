@@ -1071,14 +1071,11 @@ body.practice-page .practice-result-links {
   position: sticky;
   top: 24px;
   z-index: 2;
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px !important;
   padding: 4px 8px 6px !important;
   border-bottom: 1px solid rgba(255, 255, 255, .06);
   background: rgba(20, 14, 34, .92);
 }
-body.practice-page .practice-result-links button { min-height: 40px; min-width: 0; padding: 7px 4px !important; border-radius: 5px !important; color: #b9a9d0 !important; font-size: 11px !important; line-height: 1.15; }
+body.practice-page .practice-result-links button { border-radius: 5px !important; color: #b9a9d0 !important; }
 body.practice-page .practice-result-links button[aria-selected="true"] { color: #241833 !important; background: linear-gradient(135deg, #ffe8b5, #c9e9ff) !important; }
 body.practice-page .practice-result-status { padding: 7px 9px !important; font-size: 10px !important; }
 body.practice-page .practice-result-pane { padding: 0 10px 10px !important; }
@@ -1212,7 +1209,6 @@ body.practice-page .practice-mobile-tabs button[aria-selected="true"] { border-c
   body.practice-page .problem-head h1 { font-size: 17px !important; }
   body.practice-page .practice-display { grid-template-columns: minmax(0, 1fr) clamp(165px, 42%, 220px) !important; padding: 5px !important; gap: 5px !important; }
   body.practice-page #practice-editor .code-editor { min-height: 160px; }
-  body.practice-page .practice-result-links button { padding: 3px 4px !important; }
   body.practice-page .workbench-actions .text-button:not(.run) { display: none !important; }
   body.practice-page .workbench-actions .sig-docs-button { display: inline-flex !important; }
 }
@@ -1627,25 +1623,6 @@ html[data-sig-tier="compact"] body.playground-page .editor-panel .actions .run {
   body.practice-page .practice-result-pane { padding: 0 6px 5px !important; }
   body.practice-page .practice-result-rail { gap: 4px !important; }
   body.practice-page .practice-result-rail > h2 { display: none !important; }
-  body.practice-page .practice-result-links {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    height: auto !important;
-    overflow: visible !important;
-    gap: 3px !important;
-    padding: 4px 6px 6px !important;
-    scrollbar-width: none;
-  }
-  body.practice-page .practice-result-links::-webkit-scrollbar { display: none; }
-  body.practice-page .practice-result-links button {
-    min-width: 0 !important;
-    height: auto !important;
-    min-height: 40px !important;
-    padding: 4px 5px !important;
-    font-size: 10px !important;
-    line-height: 1.25 !important;
-    white-space: nowrap !important;
-  }
   body.practice-page .practice-result-status .practice-celebration { gap: 1px !important; padding: 3px 6px !important; }
   body.practice-page .practice-result-status strong { font-size: 10px !important; }
   body.practice-page .practice-result-status span { display: none !important; }

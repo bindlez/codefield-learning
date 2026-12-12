@@ -2,8 +2,10 @@
    Static shell only. Navigation is network-first with an offline fallback;
    hashed build assets are cache-first; API and event-stream responses are
    never intercepted or stored. */
-const CACHE = 'codefield-shell-v5';
+const CACHE = 'codefield-shell-v7';
 const OFFLINE_URL = './offline.html';
+const RUNTIME_HOSTS = new Set(['cdn.jsdelivr.net']);
+const RUNTIME_PREFIXES = ['/npm/@ruby/', '/pyodide/'];
 const SHELL = [
   './',
   './index.html?source=pwa',
@@ -11,7 +13,12 @@ const SHELL = [
   './manifest.webmanifest',
   './pwa.js',
   './workspace-palette.js',
+  './javascript-worker.js',
+  './ruby-worker.js',
+  './ruby-value-history.js',
+  './python-worker.js',
   './favicon.svg',
+  './icon-180.png',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
@@ -28,8 +35,12 @@ const isHashedAsset = pathname =>
 
 const cacheable = response =>
   response.ok
-  && response.type === 'basic'
+  && (response.type === 'basic' || response.type === 'cors')
   && !/no-store/i.test(response.headers.get('cache-control') || '');
+
+const isRuntimeAsset = url =>
+  RUNTIME_HOSTS.has(url.hostname)
+  && RUNTIME_PREFIXES.some(prefix => url.pathname.startsWith(prefix));
 
 async function store(cache, request, response) {
   if (cacheable(response)) await cache.put(request, response.clone());
@@ -47,6 +58,21 @@ async function navigationResponse(request) {
         status: 503,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       });
+  }
+}
+
+async function runtimeResponse(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request, {ignoreVary: true});
+  if (cached) return cached;
+  try {
+    return await store(cache, request, await fetch(request));
+  } catch {
+    return new Response('Codefield runtime is not cached yet. Connect once to download it.', {
+      status: 504,
+      statusText: 'Offline runtime',
+      headers: {'Content-Type': 'text/plain; charset=utf-8'},
+    });
   }
 }
 
@@ -95,6 +121,12 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  // Ruby and Pyodide load small glue files and large WASM from jsDelivr. Cache
+  // only those runtime paths, never arbitrary third-party requests.
+  if (isRuntimeAsset(url)) {
+    event.respondWith(runtimeResponse(request));
+    return;
+  }
   if (url.origin !== self.location.origin || url.pathname.endsWith('/sw.js')) return;
   if (isPrivate(url) || request.headers.get('accept')?.includes('text/event-stream')) return;
   event.respondWith(request.mode === 'navigate' ? navigationResponse(request) : assetResponse(request));

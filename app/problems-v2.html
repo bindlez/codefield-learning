@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <style>@layer phone-polish;</style>
   <script>document.documentElement.classList.add('cf-booting');</script>
   <style>html.cf-booting{overflow:hidden}html.cf-booting body>.top,html.cf-booting body>.battle-panel,html.cf-booting body>.practice-shell{visibility:hidden!important}html.cf-booting .cf-boot{display:flex}.cf-boot{display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;gap:10px;background:#0c101a;color:#e8ecf5;font:600 14px/1.4 Inter,system-ui,sans-serif;letter-spacing:.02em}.cf-boot-mark{color:#b7a0ff;font-size:20px}</style>
   <script>window.__cfReady=function(){var root=document.documentElement;Promise.resolve(document.fonts&&document.fonts.ready).then(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){root.classList.remove('cf-booting');var boot=document.querySelector('.cf-boot');if(boot)boot.remove()})})})};setTimeout(function(){if(document.documentElement.classList.contains('cf-booting'))window.__cfReady()},3000)  </script>
@@ -9,11 +10,19 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Practice LeetCode-style problems in the browser with published examples, instant results, and a local AI coach.">
   <title>Problems 2.0 — Codefield</title>
+  <style>@import url("./practice-frame.css") layer(practiceFrame);</style>
+  <link rel="stylesheet" href="./route-problems-v2.F4FC5F1AD0.css" data-sources="./compact-error.css,../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,lesson-bench.css,./board-ui.css,./ui-system.css,./solution-compare.css,./space-workspace.css,./practice-workspace.css,./problem-visual.css">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./route-problems-v2.646346C995.css" data-sources="../src/editor.css,./style.css,./shell.css,./modern.css,./unified-nav.css,lesson-bench.css,./board-ui.css,./ui-system.css,./solution-compare.css,./space-workspace.css,./practice-workspace.css,./problem-visual.css">
-  
-  
-<script type="module" src="./route-problems-v2.5001767219.bundle.js" data-modules="unified-nav.js,practice.js,appearance.js"></script><script>if(parent!==window && new URLSearchParams(location.search).get("view")==="lesson")document.documentElement.classList.add("lesson-view")</script>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+  <meta name="theme-color" content="#121826">
+  <meta name="application-name" content="Codefield">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Codefield">
+  <script defer src="./pwa.js"></script>
+<script type="module" src="./route-problems-v2.5A18AFBE8B.bundle.js" data-modules="unified-nav.js,practice.js,appearance.js"></script><script>if(parent!==window && new URLSearchParams(location.search).get("view")==="lesson")document.documentElement.classList.add("lesson-view")</script>
 
 
 
@@ -292,5 +301,117 @@
   </div>
 </dialog>
 
+<style id="practice-phone-polish">
+@layer phone-polish {
+/* First-declared layer: layered !important rules in the route CSS would win
+   over unlayered important overrides. */
+body.practice-page .top .focus-toggle::before { content: none !important; }
+/* Keep the six result tabs equal on every width. practice-frame.css owns a
+   three-column !important rule, so this earlier layer must own the grid. */
+body.practice-page .practice-result-links {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 3px !important;
+  overflow: visible !important;
+}
+body.practice-page .practice-result-links button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  min-height: 30px !important;
+  padding: 3px 2px !important;
+  font-size: 9px !important;
+  line-height: 1.1 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  text-align: center !important;
+}
+@media (max-width: 760px) {
+  body.practice-page .practice-shell { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important; }
+  body.practice-page .workbench-actions { min-height: 46px !important; }
+  body.practice-page .practice-pad-column > .panel-bar {
+    min-height: 46px !important;
+    height: 46px !important;
+    padding: 0 4px !important;
+    gap: 2px !important;
+    overflow: visible !important;
+  }
+  body.practice-page .practice-pad-column > .panel-bar .panel-title {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  body.practice-page .practice-pad-column > .panel-bar .panel-title strong {
+    display: block !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  body.practice-page .practice-pad-column > .panel-bar .actions {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    gap: 2px !important;
+  }
+  body.practice-page #test-run {
+    min-height: 38px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+  }
+  body.practice-page #practice-language {
+    min-height: 38px !important;
+    width: 86px !important;
+    min-width: 86px !important;
+    max-width: 86px !important;
+  }
+  body.practice-page .practice-mobile-tabs button { min-height: 44px !important; }
+  body.practice-page .practice-result-links {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    flex-wrap: nowrap !important;
+    gap: 3px !important;
+    overflow: visible !important;
+  }
+  body.practice-page .practice-result-links button {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    padding: 2px 1px !important;
+    font-size: 9px !important;
+    line-height: 1.05 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    text-align: center !important;
+  }
+  body.practice-page .practice-display {
+    grid-template-rows: clamp(280px, 40dvh, 360px) minmax(180px, 1fr) !important;
+  }
+  body.practice-page .practice-status-strip {
+    height: auto !important;
+    min-height: 36px !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+}
+
+@media (max-width: 1099px) {
+  body.practice-page #test-run { min-height: 40px !important; padding: 0 14px !important; }
+  body.practice-page #practice-language { min-height: 38px !important; }
+}
+@media (max-width: 359px) {
+  body.practice-page #practice-editor,
+  body.practice-page #practice-editor .editor-host { min-height: 240px !important; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  body.practice-page .practice-status-strip { position: static !important; bottom: auto !important; }
+}
+}
+</style>
 </body>
 </html>

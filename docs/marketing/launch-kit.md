@@ -8,7 +8,7 @@ This is the copy layer for the public launch. It keeps one voice across the READ
 
 ## Boilerplate
 
-**Codefield** is a local-first coding workspace for learning, experimenting, and practicing problems. It keeps the program visible: live values beside the code, a run atlas built from real trace steps, method previews at the cursor, and guided practice in 11 languages. The core works in the browser without an account. The optional Node server adds live imports, local model connections, and documentation proxying.
+**Codefield** is a local-first coding workspace for learning, experimenting, and practicing problems. It keeps the program visible: live values beside the code, a run atlas built from real trace steps, method previews at the cursor, and guided practice in 11 languages. The core works in the browser without an account. The optional Node server adds live imports, local model connections, documentation proxying, and account sync for Playground drafts and versions.
 
 **Live:** <https://codefield-y3obq4.freebuff.site/app/>  
 **Blog:** <https://codefield-y3obq4.freebuff.site/app/blog>  
@@ -36,7 +36,10 @@ Codefield keeps the program in view while you write, run, and practice.
 - One editor across Playground, Learn, Practice, Books, and the LeetCode panel.
 - A canonical trace that drives the live result, the Run Atlas, and the full scene.
 - Method completion that stays on the receiver you are browsing.
+- A Program Board that runs a pure value pipeline and explains each step.
 - 11 languages, 12 guided paths, hundreds of tutorials, and a local recall system.
+- Optional local account sync for Playground drafts and named versions.
+- Learn first paint within a 1,000 ms budget at desktop and phone widths.
 - A free offline coach and optional hosted models.
 
 ### The boundary
@@ -74,7 +77,7 @@ Title: **See your code think: the Codefield launch story**
 
 Dek: *Most tools tell you what your program printed. Codefield shows how it got there: the values, the path, and the method you are about to use — while the code is still under your hands.*
 
-The published post lives at `/app/blog`. The source is `app/blog.html`. Its article covers the problem, the three design principles, the canonical trace, receiver-first method browsing, the cockpit pass, the honest limits, and the next work.
+The published post lives at `/app/blog`. The source is `app/blog.html`. Its article covers the problem, the three design principles, the canonical trace, receiver-first method browsing, the cockpit pass, the 12 December pass, the honest limits, and the next work. The update covers Learn first paint, local account sync, the Program Board, and compact errors.
 
 ## Social copy
 
@@ -162,9 +165,10 @@ Use this for a 60–90 second screen recording.
 ## Assets
 
 - `app/og-codefield.png` — 1000×900 social and blog image.
-- `app/ui-history/2026-12-09/playground.png` — current cockpit capture.
-- `app/ui-history/2026-12-09/learn.png` — learning surface capture.
-- `app/ui-history/2026-12-09/practice.png` — practice capture.
+- `app/ui-history/2026-12-12/playground.png` — current cockpit capture.
+- `app/ui-history/2026-12-12/learn.png` — learning surface capture.
+- `app/ui-history/2026-12-12/practice.png` — practice capture.
+- `app/ui-history/2026-12-12/delivery-board.png` — current delivery board capture.
 
 ## Launch checklist
 

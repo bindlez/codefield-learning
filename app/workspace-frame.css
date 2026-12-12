@@ -1,0 +1,570 @@
+@import url("./compact-error.css");
+/* First cascade layer owns the geometry, independent of theme, errors and active tabs. */
+.editor-area {
+  display:grid!important;
+  grid-template-areas:"map methods runner" "pad methods runner" "info info info"!important;
+  grid-template-columns:minmax(0,1fr) clamp(244px,20vw,384px) clamp(286px,25vw,550px)!important;
+  grid-template-rows:40px minmax(0,1fr) clamp(144px,20dvh,250px)!important;
+  height:max(600px,calc(100dvh - var(--ui-header-height,56px) - 24px))!important;
+  gap:8px!important;
+  align-items:stretch!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+}
+.editor-area > .execution-rail {display:contents!important}
+.editor-area :is(.sig-rail-tabs,.result-links) {display:none!important}
+.editor-area > .editor-panel {grid-area:pad!important;display:flex!important;flex-direction:column!important;overflow:auto!important}
+.editor-area > .code-map {grid-area:map!important;display:flex!important;align-items:center!important;flex-flow:row nowrap!important;overflow:auto!important;padding:4px 9px!important}
+.code-map-body,.code-map-group,.code-map-chips {display:flex!important;flex-flow:row nowrap!important;align-items:center!important;gap:5px!important}
+.code-map-body {min-width:max-content!important}
+.code-map :is(.map-chip,.code-map-head) {flex:none!important;white-space:nowrap!important}
+.editor-area > .insights-panel {grid-area:info!important;overflow:hidden!important}
+.editor-area .insights-body {min-height:0!important;max-height:none!important;flex:1!important;overflow:auto!important}
+.editor-area > :is(.editor-panel,.insights-panel,.code-map),.execution-rail > :is(.method-rail,.playground-visualizer) {
+  position:relative!important; inset:auto!important; width:100%!important; height:100%!important;
+  min-width:0!important; max-width:none!important; min-height:0!important; max-height:none!important;
+  margin:0!important;box-sizing:border-box!important;resize:none!important;
+}
+.execution-rail > .playground-visualizer {
+  grid-area:runner!important;display:grid!important;grid-template:38px minmax(0,1fr) / minmax(0,1fr)!important;
+  gap:6px!important;overflow:hidden!important;
+}
+.playground-visualizer > .live-preview-tabs {display:flex!important;grid-area:1/1!important;height:100%!important;padding:3px!important}
+.live-preview-tabs button {flex:1!important;font-size:12px!important;min-width:0!important}
+.playground-visualizer > :is(.live-preview,.output-panel):not([hidden]) {
+  grid-area:2/1!important;display:flex!important;flex-direction:column!important;
+  height:100%!important; min-height:0!important; max-height:none!important;
+  position:relative!important;inset:auto!important;overflow:hidden!important;border-radius:10px!important;
+}
+.playground-visualizer > [hidden] {display:none!important}
+.playground-visualizer .core-expand {position:absolute!important;top:8px!important;right:8px!important;width:30px!important;height:30px!important;min-height:0!important}
+.playground-visualizer .panel > .panel-bar {padding:6px 46px 6px 12px!important;min-height:48px!important;height:auto!important;flex:none!important}
+.playground-visualizer .live-preview-body {display:grid!important;grid-template: minmax(0, 46fr) minmax(0,54fr) / minmax(0,1fr)!important;flex:1!important;min-height:0!important;gap:10px!important;padding:8px 10px 10px!important}
+.live-preview-body > :is(.live-visualizer,.live-output-wrap) {min-height:0!important;max-height:none!important;height:100%!important;overflow:auto!important;display:flex!important;flex-direction:column!important}
+.live-output-wrap #live-preview-output {font: 500 14px/1.65 ui-monospace,monospace!important; overflow:auto!important;overflow-wrap:anywhere!important;white-space:pre-wrap!important;max-height:none!important;min-height:0!important;flex:1!important;padding:10px!important}
+.live-preview-body:has(.live-insight[hidden]):not(:has(.flow-sample)) {grid-template-rows:auto minmax(0,1fr)!important}
+.live-visualizer:has(.live-insight[hidden]):not(:has(.flow-sample)){display:none!important}
+.live-output-wrap {grid-row:2!important}
+.live-visualizer:has(.flow-sample) .live-visualizer-empty,.live-visualizer:has(.flow-sample) .live-visualizer-head {display:none!important}
+.live-visualizer:has(.live-insight:not([hidden])) .flow-sample {display:none!important}
+.live-preview.has-error .live-output-wrap {overflow:auto!important}
+.live-preview.has-error #live-preview-output {flex:none!important;height:auto!important}
+.execution-rail > .method-rail {
+  grid-area:methods!important;display:flex!important;flex-direction:column!important;gap:5px!important;overflow:hidden!important;
+}
+.method-rail .method-explorer-head {flex:none!important;min-height:36px!important;align-items:center!important;padding:6px 11px!important}
+.method-explorer-head p {display:none!important}
+.method-rail > .method-dock {flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:auto!important}
+.method-rail.is-reading:not(.is-card-collapsed) > .method-reader:not([hidden]) {flex:0 0 32%!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:auto!important;position:relative!important;inset:auto!important}
+.method-rail :is(.learning-panel,#selected-panel,#selected-methods,.selected-filter,.method-dock-body,.method-dock-pane,.selected-method) {min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+.method-rail .selected-method-description {min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.playground-visualizer .compact-runner-head {padding-right:46px!important;min-height:48px!important;flex-wrap:wrap!important}
+.method-rail :is(.method-dock-body,.method-dock-pane,.learning-panel,#selected-panel,#selected-methods) {min-height:0!important;max-height:none!important;overflow:auto!important}
+.method-rail #selected-methods {flex:1 1 auto!important}
+.method-rail .selected-method {min-height:30px!important;font-size:12px!important}
+.method-rail .selected-method-description {font-size:11px!important}
+.editor-panel > .editor-tools {display:flex!important;align-items:center!important;flex-flow:row nowrap!important;flex:0 0 36px!important;overflow:auto hidden!important;gap:5px!important;padding:0 7px!important;scrollbar-width:thin}
+.editor-tools > * {flex-shrink:0!important;white-space:nowrap!important}
+.editor-panel > #editor {display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:160px!important;height:auto!important;max-height:none!important}
+#editor > .editor-preview-layout {flex:1 1 auto!important;display:grid!important;grid-template:32px minmax(0,1fr) / minmax(0,1fr)!important;min-height:0!important;height:auto!important;max-height:none!important}
+.editor-preview-layout > .editor-current-value {grid-area:1/1!important;min-width:0!important;overflow:auto!important}
+.editor-preview-layout > .code-editor {grid-area:2/1!important;height:100%!important;min-height:0!important;max-height:none!important;width:100%!important}
+.editor-preview-layout > :is(.method-peek,.value-history-panel) {display:none!important}
+#editor-assistance {margin:0!important;width:min(270px,95vw)!important;height:auto!important;max-height:80dvh!important;overflow:auto!important;padding:8px!important;position:fixed!important;inset:auto;background:var(--panel,#181627)!important;border:1px solid #988aba66;border-radius:10px;box-shadow:0 10px 40px #0006}
+#editor-assistance:not(:popover-open) {display:none!important}
+#editor-assistance:popover-open {display:grid!important;grid-template-columns:1fr!important;gap:5px!important}
+#editor-assistance button {min-height:32px!important;text-align:left!important;font-size:13px!important}
+.editor-tools .assist-toggle {display:inline-flex!important;color:inherit!important}
+@media(min-width:1100px) {
+  .writing-focus-layout .editor-area {grid-template-areas:"map runner" "pad runner" "info info"!important;grid-template-columns:minmax(0,1fr) 28%!important}
+  .writing-focus-layout .method-rail {display:none!important}
+}
+@media(min-width:740px) and (max-width:1099px) {
+  .editor-area {
+    grid-template-columns:minmax(0,1fr) minmax(288px,36%)!important;
+    grid-template-areas:"map runner" "pad runner" "pad methods" "info info"!important;
+    grid-template-rows:40px 265px 365px 230px!important;height:auto!important}
+}
+@media(max-width:739px) {
+  .editor-area {grid-template-areas:"map" "pad" "runner" "methods" "info"!important;grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:38px clamp(315px,49dvh,520px) clamp(305px,41dvh,430px) 545px 320px!important;height:auto!important}
+  .editor-panel .panel-bar {display:flex!important;flex-flow:row nowrap!important;min-height:40px!important;padding:3px 5px!important;gap:4px!important;overflow:auto!important}
+  .editor-panel .panel-title {min-width:0!important;overflow:hidden!important}
+  .editor-panel :is(.saved,.pad-position,#reset) {display:none!important}
+  .editor-panel .actions {flex:none!important}
+  .editor-panel #language {width:98px!important}
+  .editor-panel #run {min-height:32px!important;padding:4px 9px!important}
+  .editor-panel .editor-tools button {min-height:32px!important}
+  .editor-panel .code-input,.editor-panel .code-highlight {font-size:16px!important}
+  .code-map-head,.code-map-body .map-label {display:none!important}
+  .playground-visualizer .live-preview-body {gap:5px!important;padding:4px 7px!important}
+  .method-rail .selected-method {min-height:36px!important}
+}
+.live-preview.has-error .live-preview-body {grid-template-rows:0 minmax(0,1fr)!important}
+.live-preview.has-error .live-visualizer,.value-flow[hidden] {display:none!important}
+.value-flow,.flow-sample {overflow:auto;min-height:0;padding:10px 12px;scrollbar-width:thin}
+.value-flow {order:-1;flex:0 0 25%;border:1px solid #a695cd40;border-radius:10px;background:color-mix(in srgb,currentColor 3%,transparent);padding:4px 10px 8px}
+.flow-head,.flow-caption {display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.flow-head {position:sticky;top:-4px;padding:6px 0;background:var(--panel,#181627);z-index:1}
+.flow-head small,.flow-note {display:block;font-size:11px;font-weight:500;opacity:.78}
+.flow-step {display:flex!important;flex-wrap:wrap;position:relative;gap:4px 9px;width:100%;text-align:left;padding:5px 4px 5px 20px!important;white-space:normal!important;overflow-wrap:anywhere;border:0!important;background:transparent!important;color:inherit!important;font:12px/1.45 ui-monospace,monospace!important}
+.flow-step::before {content:"";position:absolute;left:5px;top:12px;width:7px;height:7px;border-radius:50%;background:#aa9def}
+.flow-step:not(:last-child)::after {content:"";position:absolute;left:8px;top:21px;height:calc(100% - 11px);border-left:1px solid #aa9def80}
+.flow-step:last-child::before {background:#74debe}
+.flow-step:hover,.flow-step:focus-visible {background:#ad8de922!important}
+.flow-step code,.flow-bar code {color:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.flow-step strong {color:color-mix(in srgb,currentColor 40%,#ab8efb)}
+.flow-sample {display:grid;align-content:start;gap:8px;flex:1;padding:14px}
+.flow-bar {display:grid;grid-template-columns:minmax(38px,20%) minmax(0,1fr) minmax(24px,20%);gap:8px;align-items:center;font-size:13px}
+.flow-bar i {height:9px;border-radius:4px;background:linear-gradient(90deg,#9c88f1,#edb7da)}
+.flow-number {font-size:24px;overflow-wrap:anywhere}
+.editor-panel > .panel-bar {position:static!important;inset:auto!important;flex-flow:row nowrap!important}
+.editor-panel > .panel-bar .actions {flex:none!important;flex-flow:row nowrap!important}
+.editor-panel .editor-tools > .pad-more {display:inline-flex!important;order:-1;margin-left:auto}
+.editor-panel .editor-tools > :is(.file-manager-trigger,.assist-toggle,.methods-toggle) {order:-2}
+.editor-panel .editor-tools > :is(.tool-spacer,.key-help) {display:none!important}
+.pad-menu {position:fixed;inset:auto;margin:0;width:min(246px,94vw);max-height:min(396px,85dvh);overflow:auto;padding:8px;color:inherit;background:var(--panel,#181627);border:1px solid #9382a880;border-radius:12px;box-shadow:0 16px 50px #0006}
+.pad-menu:popover-open {display:grid!important;gap:3px}
+.pad-menu > :is(button,label):not([hidden]) {display:flex!important;align-items:center!important;gap:7px!important;padding:6px 9px!important;min-height:32px!important;font:500 13px/1.4 system-ui!important;color:inherit!important;white-space:normal!important}
+.pad-menu > button {background:transparent!important;border:0!important;justify-content:start!important;cursor:pointer}
+.pad-menu > button:hover {background:#b29dde24!important}
+.pad-menu > [hidden],.pad-menu .atlas-launch small {display:none!important}
+.playground-visualizer .preview-toggle input,.pad-menu input {width:16px!important;height:16px!important;min-height:0!important;min-width:0!important}
+.insights-panel .insights-tabbar {flex-wrap:nowrap!important;overflow:auto hidden!important;scrollbar-width:thin;flex:none!important}
+.insights-panel .insights-tabbar button {flex:none!important}
+.editor-area .method-dock-body,.editor-area #method-pane-methods:not([hidden]),#method-pane-methods .learning-panel,#method-pane-methods #selected-panel:not([hidden]) {
+  display:flex!important;flex-direction:column!important;flex:1 1 0!important;min-height:0!important;overflow:hidden!important;height:100%!important
+}
+.method-dock #selected-methods {overflow:auto!important;overscroll-behavior:contain}
+.method-dock #parent-path {flex:none!important;flex-wrap:nowrap!important;overflow-x:auto!important;max-height:36px!important}
+.method-dock #parent-path button {flex:none!important}
+.method-dock #selected-panel > :not(#selected-methods) {flex:none!important}
+.method-dock :is(.selected-method,.method-browse-all) {cursor:pointer}
+.playground-page #brain-launch {display:none!important}
+@media(max-width:1099px) {
+  .editor-panel > .panel-bar :is(.saved,.pad-position) {display:none!important}
+  .editor-tools .pad-more {margin-left:0}
+  .method-rail .method-dock #method-pane-methods:not([hidden]) {overflow:auto!important}
+  .method-rail .method-dock .learning-panel {flex:none!important;min-height:205px!important}
+  .editor-panel .editor-tools > .editor-view-switch {display:none!important}
+  .live-preview-tabs button {font-size:11px!important;white-space:nowrap!important;padding:0 3px!important}
+}
+@media(max-width:739px) {
+  .editor-panel > .editor-tools {padding:0 4px!important;gap:2px!important}
+  .editor-panel > .editor-tools > button {padding:3px 6px!important;font-size:12px!important}
+  .editor-panel .panel-bar #reset {display:inline-flex!important;font-size:0!important}
+  .editor-panel .panel-bar #reset:after {content:"↻";font-size:18px}
+  .editor-panel .editor-current-value :last-child {display:none!important}
+  .editor-panel .editor-current-value code {white-space:nowrap!important;flex:1!important;overflow:auto!important;min-width:0!important;text-overflow:clip!important}
+  .editor-panel .editor-current-value span {font-size:0!important}
+  .editor-panel .editor-current-value span::before {content:"Value";font-size:11px}
+  .editor-panel .mobile-pad-controls {display:block!important;min-height:34px!important;flex:none!important;padding:0 4px!important}
+  .editor-panel .mobile-pad-row {display:flex!important;height:34px!important;gap:2px!important}
+  .editor-panel .mobile-pad-row button {font-size:12px!important;min-height:32px!important;padding:2px 6px!important}
+  .editor-panel .mobile-pad-row [data-method] {display:none!important}
+  .editor-panel .panel-title {white-space:nowrap!important;flex-flow:row nowrap!important}
+  .editor-panel #lang-dot {display:none!important}
+  .editor-panel > #editor {min-height:200px!important}
+  .editor-panel #editor:has(.mobile-pad-controls [aria-expanded=true]) {flex:none!important;height:auto!important}
+  .editor-panel #editor:has(.mobile-pad-controls [aria-expanded=true]) .editor-preview-layout {min-height:180px!important}
+  .method-rail {scroll-margin-top:70px}
+}
+@media(min-width:740px) and (max-width:1099px) {
+  .editor-area {grid-template-rows:40px clamp(390px,54dvh,640px) 560px!important}
+}
+.live-output-wrap.has-error {display:block!important;scrollbar-width:thin}
+.live-output-wrap.has-error .live-output-label,.live-output-wrap.has-error #live-preview-output[hidden] {display:none!important}
+.live-output-wrap.has-error #live-preview-diagnostic {display:block!important;max-height:none!important;overflow:visible!important;position:static!important}
+.live-preview.has-error {border-color:#fa758c!important}
+.live-preview.has-error #live-preview-status {color:#ff9baf!important}
+.live-preview.has-error .live-preview-body {gap:0!important}
+.method-rail .method-transform-preview {display:grid!important;gap:4px!important;overflow-wrap:anywhere!important}
+.method-rail .method-value-preview {font-size:14px!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}
+.method-rail .method-reader[hidden] {display:none!important}
+.method-rail .method-reader:not([hidden]) {display:flex!important;flex-direction:column!important;order:3!important;min-width:0!important;width:100%!important}
+.method-rail .method-reader:not(.is-collapsed) .method-reader-body {display:block!important;min-height:0!important;max-height:none!important;flex:1!important;overflow:auto!important}
+.method-rail .method-reader #selected-detail:not([hidden]) {display:block!important;max-height:none!important;overflow:visible!important;padding:3px!important}
+.method-reader .method-kicker,.method-reader .method-reader-meta {display:none!important}
+.method-rail .method-reader-head {flex:none!important}
+.method-rail .method-reader .method-value-preview {display:block!important;max-height:none!important;overflow:visible!important}
+.method-rail .method-reader .method-transform-preview {padding:7px!important;margin:0 0 6px!important}
+.method-rail .method-reader #parent-path {display:none!important}
+.method-rail .method-reader .method-transform-label {font-size:10px!important}
+.method-rail .method-reader.is-collapsed {flex:none!important}
+.method-rail .method-reader:not([hidden]) {scroll-margin-top:64px}
+.method-rail .value-flow {flex:0 1 auto;max-height:25%;min-height:72px}
+.method-rail .method-reader .method-reader-actions {position:static!important}
+.code-completion.selected {background:color-mix(in srgb,#ab8af1 34%,var(--panel,#1b132c))!important;box-shadow:inset 3px 0 #b997f4}
+.editor-area:has(.insights-expanded) {height:auto!important}
+@media(min-width:1100px){
+  .editor-area:has(.insights-expanded){grid-template-rows:40px max(420px,53dvh) auto!important}
+}
+@media(min-width:740px) and (max-width:1099px){
+  .editor-area:has(.insights-expanded){grid-template-rows:40px 265px 365px auto!important}
+}
+@media(max-width:739px){
+  .editor-area:has(.insights-expanded){grid-template-rows:38px clamp(315px,49dvh,520px) clamp(305px,41dvh,430px) 545px auto!important}
+}
+#output:not(.show-history) > .history-entry:not(:last-child),.run-history-toggle[hidden] {display:none!important}
+.compact-runner-output-head {display:flex!important;align-items:center!important;gap:4px!important;flex-wrap:wrap!important}
+.compact-runner-output-head > button:not([hidden]) {display:inline-flex!important;white-space:nowrap!important;font-size:12px!important}
+.compact-runner-output-head > span {display:none!important}
+.compact-runner-output #output {overflow:auto!important;flex:1!important;min-height:0!important;max-height:none!important}
+.compact-runner-output #output pre {overflow-wrap:anywhere!important;font-size:14px!important;white-space:pre-wrap!important}
+.compact-runner-output #output .error-line {white-space:pre!important}
+.compact-runner-output #execution-note {display:none!important}
+
+/* The selected completion is the place where the learner checks the method's
+   actual result. Wrap the row and give the transform its own full-width line,
+   instead of squeezing it beside the description or hiding it below a scroll. */
+.code-completion.selected[data-transform] {flex-wrap:wrap!important;align-items:flex-start!important;row-gap:1px!important}
+.code-completion.selected[data-transform] small {display:none!important}
+.code-completion.selected[data-transform]::after {content:attr(data-transform);display:block;flex:1 1 100%;min-width:0;color:#ffe2ae;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:normal;overflow-wrap:anywhere}
+
+/* The method explorer is core. Its old 180 px grid row made the Methods list a
+   two-row peephole on tablets. Give that row a real card height, then put the
+   same explorer before the live result on phones. */
+@media (min-width:760px) and (max-width:1199px) and (min-height:521px) {
+  html body.playground-page .workspace .layout .editor-area[class]:not(#cf-method-fit):not(:has(.insights-expanded)) {
+    grid-template-rows:40px minmax(180px,1fr) clamp(320px,42dvh,400px) auto!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail .method-dock {
+    min-height:160px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail .method-reader {
+    min-height:160px!important;
+  }
+}
+@media (max-width:759px) and (min-height:521px) {
+  html body.playground-page .workspace .layout .editor-area[class]:not(#cf-method-fit-phone):not(:has(.insights-expanded)) {
+    grid-template-areas:"map" "pad" "methods" "runner" "info"!important;
+    grid-template-rows:auto clamp(300px,46dvh,480px) clamp(360px,46dvh,420px) clamp(260px,36dvh,400px) auto!important;
+  }
+}
+
+/* Keep both halves of the 780 px explorer inside its 336 px card: a compact
+   head, a short list and a visible preview, all scrolling locally. */
+@media (min-width:760px) and (max-width:899px) {
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail > .method-explorer-head {
+    min-height:30px!important;
+    padding:4px 6px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail > .method-explorer-head .eyebrow,
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail > .method-explorer-head p:last-child {
+    display:none!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail > .method-explorer-head h2 {
+    margin:0!important;
+    font-size:12px!important;
+    white-space:nowrap!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .method-dock {
+    min-height:200px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .method-reader {
+    min-height:100px!important;
+  }
+}
+.method-rail .method-dock-pane {overflow-y:auto!important}
+
+/* Keep the code map on phones, but wrap its chips inside the strip. A local
+   horizontal scroller still reads as a stray page scrollbar; a two-row map is
+   fully reachable and does not. The mobile keypad gets the same containment. */
+@media (max-width:759px) {
+  html body.playground-page .workspace .editor-area > .code-map {
+    display:flex!important;
+    flex-wrap:wrap!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    min-height:38px!important;
+    overflow:visible!important;
+  }
+  html body.playground-page .workspace .editor-area > .code-map .code-map-body {
+    flex-wrap:wrap!important;
+    max-width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    overflow:visible!important;
+  }
+  html body.playground-page .workspace .editor-area > .editor-panel .mobile-pad-row {
+    max-width:100%!important;
+    min-width:0!important;
+    overflow-x:auto!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail > .method-explorer-head {
+    min-height:30px!important;
+    padding:4px 6px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail > .method-explorer-head .eyebrow,
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail > .method-explorer-head p:last-child {
+    display:none!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail > .method-explorer-head h2 {
+    margin:0!important;
+    font-size:12px!important;
+    white-space:nowrap!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .method-dock {
+    min-height:183px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .method-reader {
+    min-height:126px!important;
+  }
+  /* The value-flow preview becomes one compact chain on a phone: labels stay
+     visible, the last value is clipped only if it cannot fit. */
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow {
+    display:flex!important;
+    flex:0 0 34px!important;
+    min-height:34px!important;
+    max-height:34px!important;
+    align-items:center!important;
+    gap:3px!important;
+    padding:2px 8px!important;
+    overflow:hidden!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-head {display:none!important}
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step {
+    display:flex!important;
+    flex:0 0 auto!important;
+    width:auto!important;
+    min-width:0!important;
+    padding:2px 4px!important;
+    gap:2px!important;
+    white-space:nowrap!important;
+    font-size:10.5px!important;
+    line-height:1.1!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step::before,
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step::after {display:none!important}
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step:not(:last-child) code {display:none!important}
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step:not(:last-child) strong::after {content:" →";opacity:.6;font-weight:400}
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step:last-child code {
+    display:block!important;
+    max-width:170px!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    font-size:10px!important;
+  }
+  html body.playground-page .workspace {padding-bottom:calc(56px + env(safe-area-inset-bottom))!important}
+  html body.playground-page .workspace .editor-area > .editor-panel .mobile-pad-row [data-result]:not([hidden]) {
+    position:fixed!important;
+    left:8px!important;
+    bottom:calc(8px + env(safe-area-inset-bottom))!important;
+    z-index:60!important;
+    min-height:40px!important;
+    padding:0 12px!important;
+    margin:0!important;
+    box-shadow:0 6px 22px #0008!important;
+  }
+  /* Keep a real reading floor for the code on every phone. */
+  html body.playground-page .workspace .editor-area > .editor-panel #editor {
+    height:280px!important;
+    min-height:280px!important;
+    max-height:none!important;
+  }
+  html body.playground-page .workspace .editor-area > .editor-panel .code-editor {
+    height:280px!important;
+    min-height:280px!important;
+    max-height:280px!important;
+  }
+  /* Run stays reachable while the learner reads methods or output. */
+  html body.playground-page .workspace .editor-area > .editor-panel #run {
+    position:fixed!important;
+    right:8px!important;
+    bottom:calc(8px + env(safe-area-inset-bottom))!important;
+    z-index:60!important;
+    margin:0!important;
+    box-shadow:0 6px 22px #0008!important;
+  }
+}
+@media (max-width:379px) {
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .method-dock {
+    min-height:155px!important;
+  }
+}
+
+@media (min-width:760px) and (max-width:899px) {
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .method-dock {
+    min-height:130px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow {
+    display:flex!important;
+    flex:0 0 34px!important;
+    min-height:34px!important;
+    max-height:34px!important;
+    align-items:center!important;
+    gap:3px!important;
+    padding:2px 8px!important;
+    overflow:hidden!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-head {display:none!important}
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step {
+    display:flex!important;
+    flex:0 0 auto!important;
+    width:auto!important;
+    min-width:0!important;
+    min-height:24px!important;
+    padding:2px 4px!important;
+    gap:2px!important;
+    white-space:nowrap!important;
+    font-size:10.5px!important;
+    line-height:1.1!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step::before,
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step::after {display:none!important}
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step:not(:last-child) code {display:none!important}
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step:not(:last-child) strong::after {content:" →";opacity:.6;font-weight:400}
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail .value-flow .flow-step:last-child code {
+    display:block!important;
+    max-width:170px!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    font-size:10px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .method-rail.is-reading > .method-reader:not([hidden]) {
+    min-height:126px!important;
+    height:126px!important;
+    max-height:126px!important;
+    flex:0 0 126px!important;
+  }
+}
+html body.playground-page .workspace .layout .editor-area[class] .method-rail .method-dock-pane {overflow-y:auto!important}
+
+/* Short landscape phone/tablet: give the Run surface the first screen. The
+   tablet frame otherwise stacks a tall editor with fixed method rows, leaving
+   the Run output as a short strip below the fold. Keep one main row with the
+   editor and Run output side by side; Methods and Code insights follow below. */
+@media (min-width:600px) and (max-width:1099px) and (max-height:520px) and (orientation:landscape) {
+  html body.playground-page .workspace .layout .editor-area[class] {
+    grid-template-columns:minmax(0,1fr) minmax(300px,42%)!important;
+    grid-template-areas:"map runner" "pad runner" "methods methods" "info info"!important;
+    grid-template-rows:36px clamp(290px,calc(100dvh - 100px),420px) 300px auto!important;
+    height:auto!important;
+    min-height:0!important;
+    gap:8px!important;
+    align-items:stretch!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .code-map {
+    grid-area:map!important;
+    width:100%!important;
+    height:36px!important;
+    min-height:0!important;
+    overflow:hidden!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .editor-panel {
+    grid-area:pad!important;
+    width:100%!important;
+    height:100%!important;
+    min-height:0!important;
+    overflow:hidden!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .editor-panel > #editor {
+    min-height:200px!important;
+  }
+  /* On short landscape screens the Run pane is already beside the editor. A
+     floating Run/Results pair would cover the code, so keep Run in the panel
+     bar and drop the redundant Results jump. */
+  html body.playground-page .workspace .layout .editor-area[class] .editor-panel #run {
+    position:static!important;
+    inset:auto!important;
+    z-index:auto!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .mobile-pad-controls [data-result] {
+    display:none!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail {
+    display:contents!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .playground-visualizer {
+    grid-area:runner!important;
+    height:100%!important;
+    min-height:0!important;
+    overflow:hidden!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail {
+    grid-area:methods!important;
+    height:300px!important;
+    min-height:0!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel {
+    grid-area:info!important;
+    height:330px!important;
+    max-height:330px!important;
+    min-height:0!important;
+  }
+  /* Run output owns the visualizer height and keeps its own scroll. */
+  html body.playground-page .workspace .layout .editor-area[class] .playground-visualizer > .output-panel:not([hidden]),
+  html body.playground-page .workspace .layout .editor-area[class] .playground-visualizer > .output-panel:not([hidden]) .compact-runner,
+  html body.playground-page .workspace .layout .editor-area[class] .playground-visualizer > .output-panel:not([hidden]) .compact-runner-panes,
+  html body.playground-page .workspace .layout .editor-area[class] .playground-visualizer > .output-panel:not([hidden]) .compact-runner-pane:not([hidden]) {
+    height:100%!important;
+    min-height:0!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] .playground-visualizer > .output-panel #output {
+    min-height:160px!important;
+  }
+}
+
+/* Phone: compact the heading so the tab rail and dashboard start higher. The
+   tab rail itself is owned by the phone block in playground-cockpit.css. */
+@media (max-width:599px) {
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel .insights-heading {
+    flex-wrap:nowrap!important;
+    align-items:center!important;
+    gap:5px!important;
+    min-height:38px!important;
+    padding:4px 7px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel .insights-heading > strong {
+    flex:0 0 auto!important;
+    font-size:12.5px!important;
+    white-space:nowrap!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel .insights-heading .insights-health {
+    flex:0 0 auto!important;
+    padding:2px 5px!important;
+    font-size:8px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel .insights-heading .insights-summary {
+    flex:1 1 0%!important;
+    min-width:0!important;
+    font-size:9.5px!important;
+    line-height:1.3!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .insights-panel .insights-heading .insights-expand {
+    flex:0 0 auto!important;
+    min-height:30px!important;
+    padding:0 7px!important;
+    font-size:10.5px!important;
+  }
+}
+
+/* Compact reasoning summary in the panel heading; the detailed dashboard keeps
+   its own Overview tab. */
+.insights-heading .insights-summary {flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b9aed0;font:10.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(max-width:759px){.insights-heading .insights-position{display:none!important}}
+
+/* Release cards: the 780 px explorer and the desktop method pane must keep
+   their list and preview inside the rail, and the list must own its scroll. */
+@media (min-width:760px) and (max-width:899px) {
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail > .method-dock {
+    flex:0 0 130px!important;
+    min-height:130px!important;
+    max-height:130px!important;
+  }
+  html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail > .method-reader:not([hidden]) {
+    flex:0 0 126px!important;
+    min-height:126px!important;
+    max-height:126px!important;
+  }
+}
+html body.playground-page .workspace .layout .editor-area[class] > .execution-rail > .method-rail .method-dock .method-dock-body > .method-dock-pane {
+  overflow:auto!important;
+}
+@media (min-width:1100px) {
+  .editor-area #method-pane-methods:not([hidden]) { overflow:auto!important; }
+}

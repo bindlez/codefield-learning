@@ -5,8 +5,8 @@
 - Contract: [parallel-delivery-wave.md](parallel-delivery-wave.md)
 
 The Delivery Pulse page now opens with a four-column Kanban board. It shows the
-first five independent cards after integration and the three phone cards that
-wait in order. The weighted board below it stays the source of truth for the 44
+first five independent cards after integration and all three phone-chain
+cards. The chain is complete. The weighted board below it stays the source of truth for the 44
 release cards. The 22-card ranked table sits under the radar and above the
 existing critical path.
 
@@ -14,14 +14,18 @@ existing critical path.
 
 | Column | Cards |
 | --- | --- |
-| Ready | W2-PHONE-02, W2-PHONE-02C, W2-EDITOR-02 |
+| Ready | None. The phone chain is complete. |
 | Running | None. The first wave is integrated. |
 | Verify | W1-COMPILER (browser smoke pending) |
-| Done | W1-REPLACE, W1-LAYOUT, W1-QUALITY, W1-BOARD |
+| Done | W1-REPLACE, W1-LAYOUT, W1-QUALITY, W1-BOARD, W2-PHONE-02, W2-PHONE-02C, W2-EDITOR-02 |
 
-The Ready cards are serial. Each one needs the card above it to land first.
-The first wave owned different files, so it finished in parallel. W1-QUALITY
+The phone chain was serial: each card needed the one above it. The chain is
+now complete. The first wave owned different files, so it finished in parallel. W1-QUALITY
 reached a measured Layout Quality Index of 100 across three consecutive runs.
+W2-PHONE-02 passes 29/29 focused browser checks at 320, 360, and 844×390.
+W2-PHONE-02C passes 28/28 at 320, 360, 390, and 430.
+W2-EDITOR-02 passes 41/41 at 760, 780, 899, 900, and 1440. The release
+matrix now includes 780×800 and the zero-point hard `layout:method780` check.
 
 ## Rank rule
 

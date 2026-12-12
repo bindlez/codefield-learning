@@ -243,14 +243,16 @@ BASE-01 runs before any feature branch. The current worktree has many uncommitte
 
 **P0:** P0-02, P0-03. **Size:** L. **Lane:** Phone shell. **Depends:** PHONE-01.  
 **Outcome:** replace the layered ≤360 px overrides with one compact workbench. Editor first. Sticky Run. One-row context. Insights below. Method explorer structure is reserved here; behavior and the 780 px split belong to PHONE-02C and EDITOR-02. Landscape 844×390 uses the compact two-pane shape.  
-**Proof:** `--only=PHONE-WIDTH,PHONE-SCROLL,PHONE-EDITOR` passes at 320, 360, and 844×390. The 390, 430, 600, 768, and 844 landscape layouts do not regress.  
+**Proof:** `node tools/phone-layout-check.mjs --card phone02` passes 29/29 at 320, 360, and 844×390. The 390, 430, 600, 768, and 844 landscape layouts do not regress.  
+**Shipped:** the editor is first, the Run bar is sticky, the context is one row, insights sit below the editor, and code-map/result links are hidden on phone.  
 **Note:** this card does not claim `PHONE-METHODS`; PHONE-02C owns that proof.
 
 ### PHONE-02C — Phone method split
 
 **P0:** P0-07. **Size:** M. **Lane:** Editor. **Depends:** EDITOR-01, PHONE-02.  
 **Outcome:** make the method explorer always visible and split on phone, following `PHONE-METHODS`. Keep a selected method preview and a bounded list scroller. The preview is never hidden and the list is never one long page section.  
-**Proof:** `--only=PHONE-METHODS` passes at 320, 360, 390, and 430. With the first method selected, the list has its own scroll owner, the preview is visible, and neither pane grows to page height.  
+**Proof:** `node tools/phone-layout-check.mjs --card phone02c` passes 28/28 at 320, 360, 390, and 430. With the first method selected, the list has its own scroll owner, the preview is 96–140 px, and neither pane grows to page height.  
+**Shipped:** the dock and selected-method preview stay split at every phone width; the ≤360 reading shrink and hidden list are removed.  
 **Note:** 780 px and the release-gate evidence belong to EDITOR-02.
 
 ### PHONE-03 — Safe areas and soft keyboard
@@ -310,8 +312,9 @@ BASE-01 runs before any feature branch. The current worktree has many uncommitte
 **Size:** L. **Lane:** Editor. **Depends:** EDITOR-01, PHONE-02C.  
 **Outcome:** the method explorer works at 780 px without changing the 900 px layout. The list is a bounded scroller, a method is selected without being empty, and the preview is visible beside it. At 900 the existing layout remains.  
 **Root cause to remove:** preview and open-card thresholds at `innerWidth >= 900`; the 780 list grows to 3949 px inside a 375 px rail.  
-**Proof:** new `tools/method-explorer-check.mjs` passes at 760×800, 780×800, 899×800, 900×800, and 1440×900. At 780: at least one method row, detail title visible after selection, the list pane owns `overflow-y: auto|scroll` with bounded height, the preview is visible, no page horizontal overflow, and the list is not a 3949 px page section. A filtered list that fits is allowed; the test checks the scroll owner and bounds, not an unnecessary scrollbar. At 900: the three-column layout is unchanged.  
-**Gate evidence:** add 780×800 to the release layout widths and a zero-point hard `layout:method780` evidence item. A failed 780 check blocks 100 even though it adds no points. Remove the “known gap; gate starts at 900 px” out-of-scope line.
+**Proof:** `node tools/phone-layout-check.mjs --card editor02` passes 41/41 at 760×800, 780×800, 899×800, 900×800, and 1440×900. At 780: at least one method row, detail title visible after selection, the list pane owns `overflow-y: auto|scroll` with bounded height, the preview is 96–140 px, and the page has no horizontal overflow. At 900: the three-column layout is unchanged.  
+**Shipped:** the 760–899 px method rail is one bounded split; the list is a scroller and the preview is compact. The 900 px layout is untouched.  
+**Gate evidence:** the full release widths now include 780×800 and `release-score.js` has a zero-point hard `layout:method780` item. A failed 780 check blocks 100. The “known gap; gate starts at 900 px” out-of-scope line is removed.
 
 ### CLS-01 — Stable Playground and Learn first paint
 

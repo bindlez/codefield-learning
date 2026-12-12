@@ -233,7 +233,7 @@ export function mountPlaygroundStage(options = {}) {
   // The full Atlas snaps into the Live Result column. Auto-run and Run swap
   // the two full-size panels; the Atlas stays hidden until it is asked for.
   const visualizer = livePanel?.closest('.playground-visualizer');
-  const desktop = window.matchMedia('(min-width: 1200px)');
+  const executionRail = visualizer?.parentElement;
   const drawerTabs = {};
   let drawerTab = 'auto';
   let drawerTabsElement = null;
@@ -242,14 +242,11 @@ export function mountPlaygroundStage(options = {}) {
     for (const [name, tab] of Object.entries(drawerTabs)) {
       tab.setAttribute('aria-pressed', String(name === drawerTab));
     }
-    // Small layouts keep their own stacked Result / Run / Methods surfaces.
-    if (!desktop.matches) {
-      livePanel.hidden = false;
-      panel.hidden = false;
-      return;
-    }
+    // One full-size surface at every width. Small layouts let Run take the
+    // whole rail instead of squeezing it under a second live panel.
     livePanel.hidden = open;
     panel.hidden = !open;
+    executionRail?.classList.toggle('is-run-view', open);
   }
   function setDrawerTab(next, {focus = false} = {}) {
     const focusInside = livePanel?.contains(document.activeElement)
@@ -266,8 +263,8 @@ export function mountPlaygroundStage(options = {}) {
     drawerTabsElement.setAttribute('role', 'group');
     drawerTabsElement.setAttribute('aria-label', 'Result view');
     for (const [id, label, title] of [
-      ['auto', 'Auto-run', 'Show the auto-run result'],
-      ['run', 'Run', 'Show the full run atlas and output']
+      ['auto', 'Live result', 'Show the auto-run result'],
+      ['run', 'Run & atlas', 'Show the full run atlas and output']
     ]) {
       const tab = document.createElement('button');
       tab.type = 'button';
@@ -290,7 +287,6 @@ export function mountPlaygroundStage(options = {}) {
       event.preventDefault();
     });
     (visualizer || livePanel).prepend(drawerTabsElement);
-    desktop.addEventListener('change', applyDrawer);
   }
 
   const scene = mountExecutionScene(sceneHost, {
@@ -385,19 +381,21 @@ export function mountPlaygroundStage(options = {}) {
     },
     settle(next = 'done', text = '') {
       paint(next, text);
-      // A failed run needs its message, not the map. A successful run returns
-      // to Auto-run; the full Atlas remains one click away.
+      // A failed run needs its message, not the map. A successful explicit
+      // Run keeps the output open: switching back to Auto-run hid the very
+      // result the learner asked for.
       if (next === 'fail') {
         setDrawerTab('run');
         selectPane('output');
-      } else {
-        setDrawerTab('auto');
       }
     },
     fail(text = 'Did not finish') {
       paint('fail', text);
       setDrawerTab('run');
       selectPane('output');
+    },
+    showAuto() {
+      setDrawerTab('auto');
     },
     showOutput({reveal = true} = {}) {
       setDrawerTab('run');
@@ -471,7 +469,6 @@ export function mountPlaygroundStage(options = {}) {
     destroy() {
       unsubscribe?.();
       scene.destroy();
-      desktop.removeEventListener('change', applyDrawer);
       drawerTabsElement?.remove();
       runner.remove();
       panel.classList.remove('compact-runner-panel');
@@ -504,9 +501,9 @@ export function mountPracticeStage() {
   });
 
   panelBar.after(stage.element);
-  stage.view.append(results);
+  // Practice owns the results in its Tests tab, including during errors.
   const railHeading = rail.querySelector(':scope > h2');
-  if (railHeading) railHeading.textContent = 'Run results';
+  if (railHeading && !railHeading.children.length) railHeading.textContent = 'Run results';
   rail.setAttribute('aria-label', 'Run results and values');
   if (status) status.hidden = true;
 

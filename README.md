@@ -2,7 +2,7 @@
 
 **See your code think.**
 
-Codefield is a local-first coding workspace for learning, experimenting, and practicing problems. It keeps the program visible: live values beside the source, a run atlas built from real trace steps, method previews at the cursor, and guided practice in 11 languages. The core works in the browser without an account. The optional Node server adds live imports, local model connections, and documentation proxying.
+Codefield is a local-first coding workspace for learning, experimenting, and practicing problems. It keeps the program visible: live values beside the source, a run atlas built from real trace steps, method previews at the cursor, and guided practice in 11 languages. The core works in the browser without an account. The optional Node server adds live imports, local model connections, documentation proxying, and account sync for Playground drafts and versions.
 
 ![Codefield for LeetCode: editor, live values, trace, and method explorer](docs/images/leetcode-workspace.png)
 
@@ -28,7 +28,8 @@ Open <http://127.0.0.1:8765/>. The per-page bundles under `app/` ship with the a
 - **See the run.** Live values and a recorded Run Atlas show the line, the locals, the changes, and the next beat.
 - **Learn in context.** The method explorer follows the receiver you are browsing, then keeps the method's real owner when you accept it.
 - **Practice in the same editor.** LeetCode-style problems, published examples, local traces, and a free offline coach share one workspace.
-- **Keep it local.** The core runs in browser workers, saves in this browser, and needs no account. Remote compilers and hosted models are opt-in.
+- **Build a value pipeline.** Program Board attaches pure scripts to a live value, runs every step, stops on a failed guard, and copies the result as pseudocode.
+- **Keep it local.** The core runs in browser workers, saves in this browser, and needs no account. Remote compilers and hosted models are opt-in. An optional local account syncs Playground drafts and named versions, but every save still lands in this browser first.
 
 ### Project map
 
@@ -36,6 +37,7 @@ Open <http://127.0.0.1:8765/>. The per-page bundles under `app/` ship with the a
 | --- | --- |
 | `app/` | Routed pages and their browser modules |
 | `app/delivery-board.html` | Public weighted Delivery Pulse and the Wave 1 Kanban board |
+| `app/program-board.html` | Visual value pipeline with presets, guards, traces, and copyable pseudocode |
 | `src/` | Editor, tokenizers, inference, completion, trace model |
 | `server/` | Optional local server: AI proxy, docs, imports, LAN pairing |
 | `sites/codefield/` | Production Worker and Sites manifest |
@@ -52,9 +54,16 @@ Open <http://127.0.0.1:8765/>. The per-page bundles under `app/` ship with the a
 3. The method explorer resolves the receiver's methods from local catalogues. Preview and autocomplete never execute arbitrary source to make a suggestion.
 4. Learn, Practice, Books, and the LeetCode panel reuse the editor and run stage, so a concept can move from reading to running without a new tool.
 
+### What changed in the 12 December pass
+
+- **Learn paints sooner.** `app/learn.html` now carries a generated conditional `modulepreload` map for the saved path, the Rust entry point, and every lesson track. An early inline preload script chooses the track from the URL and saved state; `app/learn-initial.js` applies the same rule to the first lesson. A focused real-browser test opens Rust Learn at 1440×900 and 320×568 and fails above 1,000 ms. On this machine the loader cleared at 359–444 ms normally and at 1,491–1,519 ms under a 150 ms / 1.2 Mbps profile, against 1,934–1,944 ms before the preload.
+- **Drafts can follow the account.** On the local server, a one-time email code signs in and syncs Playground drafts and named versions. Each saved item has its own timestamp and a durable retry queue. Signing out keeps the local copy, and a different account never receives it. The public site is static, so this service is local-only.
+- **The pipeline is visible.** `app/program-board.html` attaches up to eight pure scripts to one source value, runs each step on every edit, stops on a failed guard, and copies the pipeline as pseudocode. It has four presets and saves in this browser. The model and code renderer are tested without a browser.
+- **Errors are compact.** Run failures become one card with the error code, a line and column that jump to the editor, the source line, and one short help line. The full diagnostic stays under a disclosure, and a generated wrapper never highlights an unrelated editor line.
+
 ### Hosting and quality
 
-The public site is static. [`sites/codefield/worker.js`](sites/codefield/worker.js) adds canonical redirects, `/robots.txt`, security headers, and one-year immutable caching for content-hashed route assets. `/sitemap.xml` is generated from the route catalog at stage time, so it cannot drift from the pages. HTML revalidates so a new deploy is visible. The UI history gallery lazy-loads its screenshots.
+The public site is static. [`sites/codefield/worker.js`](sites/codefield/worker.js) adds canonical redirects, `/robots.txt`, security headers, and one-year immutable caching for content-hashed route assets. `/sitemap.xml` is generated from the route catalog at stage time, so it cannot drift from the pages. HTML revalidates so a new deploy is visible. The UI history gallery lazy-loads its screenshots. The public site has no account service; sign-in and sync run only on the local Node server.
 
 This checkout is the source of truth. `sites/codefield/public/` is generated and git-ignored; `npm run sites:stage` rebuilds it from `app/`, `src/` and `tools/route-catalog.js` every time. `sites:check` compares the staged tree with the checkout byte for byte, so an edited public file fails the gate instead of shipping. The Worker, manifest and site id stay in `sites/codefield/`, next to the app they serve.
 
@@ -66,7 +75,7 @@ npm run sites:check      # byte compare, then run the Worker against the result
 
 Static assets are served before the Worker. Never stage a root `index.html` or a root page: it would shadow the `/` redirect. If an older deploy left root files behind, deploy an empty `assetsDirectory` once, then deploy `sites/codefield/` again.
 
-Then deploy `sites/codefield/manifest.json`, publish production, and check `/`, `/app/`, `/robots.txt`, `/sitemap.xml` and `/healthz` on the live host. The Freebuff Sites uploader reads only the chat workspace folder, so copy `sites/codefield/` into that workspace as transport first. Edit here, never there. A deploy that skips `npm run sites:stage` can ship an old page.
+Then deploy `sites/codefield/manifest.json` from this checkout with the Sites uploader: preview first, then publish production. Never deploy an unstaged `public/`; a deploy that skips `npm run sites:stage` can ship an old page. Check `/`, `/app/`, `/robots.txt`, `/sitemap.xml` and `/healthz` on the live host.
 
 The earlier host, `codefield-gz63gc.freebuff.site`, is a December 9 mirror that this account cannot update. It still serves a self-canonical copy. Retire it or redirect it from the account that owns it.
 
@@ -83,7 +92,7 @@ The first testable demo has one evidence-based gate:
 npm run release:check
 ```
 
-It builds the app, runs the full tests, checks the responsive matrix, measures phone load and memory, drives the real method/run path, and verifies the static tree. The score is 100 only when every measured gate passes. Read the [demo readiness contract](docs/demo-readiness.md) and the [live scorecard](docs/release-scorecard.html). A green gate covers the first demo, not PWA, real-phone or security work.
+It builds the app, runs the full tests, checks the responsive matrix, measures phone load and memory, drives the real method/run path, and verifies the static tree. The score is 100 only when every measured gate passes. The 12 December gate reported **100/100 READY**, **1,261/1,261 layout checks**, **1,067 tests passing with 0 failures and 4 skipped**, and **11/11 browser checks**. Read the [demo readiness contract](docs/demo-readiness.md) and the [live scorecard](docs/release-scorecard.html). A green gate covers the first demo, not PWA, real-phone or security work.
 
 See the [creation process](docs/creation-process.md) for the architecture and the build history, and the [launch kit](docs/marketing/launch-kit.md) for positioning, copy, and channel plans.
 
@@ -111,7 +120,7 @@ The extension runs published examples automatically where supported. A green exa
 
 To use the Codefield editor directly beside a problem on the LeetCode website, install the separate [Codefield for LeetCode extension](leetcode-extension/README.md). Its bundled local runners provide step replay for JavaScript, Ruby and Python without starting the app server.
 
-This cockpit release keeps the completion explorer on the method's receiver, keeps the Run Atlas on the same step as the live result, shows values in short bands, and keeps the code tools on one row. The playground, practice and learning workspaces share the editor. The workspace palette and language runtime now load only when a learner needs them; see the performance notes for the measured request counts. See the [0.6.2 notes](docs/release-0.6.2-alpha.md), the [launch story](https://codefield-y3obq4.freebuff.site/app/blog), and the [next-pass backlog](docs/next-pass.md) for remaining work.
+This cockpit release keeps the completion explorer on the method's receiver, keeps the Run Atlas on the same step as the live result, shows values in short bands, and keeps the code tools on one row. The playground, practice and learning workspaces share the editor. The 12 December pass adds Learn pack preload and a first-paint test, optional local account sync, the Program Board, compact run errors, and the completed phone layout chain. The workspace palette and language runtime now load only when a learner needs them; see the performance notes for the measured request counts. See the [0.6.2 notes](docs/release-0.6.2-alpha.md), the [launch story](https://codefield-y3obq4.freebuff.site/app/blog), and the [next-pass backlog](docs/next-pass.md) for remaining work.
 
 On Windows, double-click `Start Codefield.cmd` for this computer only, or `Start Codefield LAN.cmd` to pair a phone or another device on the same trusted network. To enable the website's **Start local server** link, run `Enable site launcher.ps1` once. The launcher uses the project directory containing that script. Rust, C, C++ and Go use an installed local toolchain when available and otherwise fall back to remote services. Java, Crystal and C# use remote services. Speech recognition depends on browser support and may require a network connection. A third-party recognizer such as Lyra can register through the voice provider contract; see [the Lyra SDK handoff](docs/lyra-integration-handoff.md), [boundaries](docs/lyra-boundaries.md), [status](docs/lyra-status.json), [tasklist](docs/lyra-tasklist.md) and [real-device test plan](docs/lyra-real-device-test-plan.md). The `1.1.0` Lyra canary loads on the voice page with `?lyra=1` or after you choose Lyra once. Browser speech remains the fallback. The canary is unreleased until the real-device plan passes.
 

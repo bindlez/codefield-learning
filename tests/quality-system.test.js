@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { formatScore, renderMarkdown, scoreQuality, validateConfig } from '../tools/quality/score-model.js';
 import { adaptLayoutProbe, describeVector, loadLayoutConfig } from '../tools/quality/layout-adapter.js';
 import { runCli } from '../tools/quality/cli.js';
+import { browserCleanupScript, stopBrowserProfile } from '../tools/quality/browser-cleanup.js';
+import { isPaneScrollEdge, settleRunCheck } from '../tools/quality/probe-rules.js';
 
 const fixturePath = fileURLToPath(new URL('../tools/quality/fixtures/layout-sample.json', import.meta.url));
 const fixture = JSON.parse(await readFile(fixturePath, 'utf8'));
@@ -170,6 +172,56 @@ test('the CLI supports Markdown, dry-run, and one watch iteration', async () => 
   const watch = await runCli(['--watch', '--input', fixturePath, '--iterations', '1', '--no-write']);
   assert.equal(watch.code, 0);
   assert.match(watch.output, /Run 1: 91\.0/);
+});
+
+test('pane scroll exceptions cover only documented split-pane edges', () => {
+  assert.equal(isPaneScrollEdge(['statement'], ['problem-grid']), true);
+  assert.equal(isPaneScrollEdge(['workbench', 'is-wide'], ['problem-grid', 'has-results']), true);
+  assert.equal(isPaneScrollEdge(['problem-list'], ['practice-page']), true);
+  assert.equal(isPaneScrollEdge(['insights-panel'], ['lesson-main']), true);
+  assert.equal(isPaneScrollEdge(['details'], ['lesson-main']), false);
+  assert.equal(isPaneScrollEdge(['insights-panel'], ['workbench-scroll']), false);
+  assert.equal(isPaneScrollEdge(['battle-body'], ['practice-page']), true);
+  assert.equal(isPaneScrollEdge(['battle-body'], ['lesson-main']), false);
+  assert.equal(isPaneScrollEdge(['statement'], ['some-panel']), false);
+  assert.equal(isPaneScrollEdge(['problem-list'], ['problem-grid']), false);
+});
+
+test('browser cleanup targets only the temporary Chrome or Edge profile', () => {
+  const script = browserCleanupScript('C:\\Temp\\codefield-quality-test');
+  assert.match(script, /chrome\.exe/);
+  assert.match(script, /msedge\.exe/);
+  assert.match(script, /codefield-quality-test/);
+  const calls = [];
+  const run = (command, args) => { calls.push([command, args]); return ''; };
+  assert.equal(stopBrowserProfile('C:\\Temp\\codefield-quality-test', { platform: 'win32', run }), true);
+  assert.equal(calls[0][0], 'powershell.exe');
+  assert.match(calls[0][1].join(' '), /chrome\.exe/);
+});
+
+test('browser cleanup falls back to the spawned process tree', () => {
+  const calls = [];
+  const run = (command) => {
+    calls.push(command);
+    if (command === 'powershell.exe') throw Error('blocked');
+    return '';
+  };
+  assert.equal(stopBrowserProfile('C:\\Temp\\codefield-quality-test', {
+    platform: 'win32', browser: { pid: 42 }, run
+  }), true);
+  assert.deepEqual(calls, ['powershell.exe', 'taskkill']);
+});
+
+test('a retry cannot turn a first-run failure into a pass', () => {
+  assert.deepEqual(settleRunCheck(true, false), {
+    pass: true, attempts: 1, firstAttemptPass: true, retried: false
+  });
+  assert.deepEqual(settleRunCheck(false, true), {
+    pass: false, attempts: 2, firstAttemptPass: false, retried: true, retryPassed: true
+  });
+  assert.deepEqual(settleRunCheck(false, false), {
+    pass: false, attempts: 2, firstAttemptPass: false, retried: true, retryPassed: false
+  });
 });
 
 test('an invalid config names the broken rule', () => {

@@ -16,7 +16,7 @@
  * The script prints medians and ranges. It writes every raw sample to the
  * optional --out JSON file so a future run can use the same method.
  */
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -249,7 +249,13 @@ async function runSample(index, executable) {
     };
   } finally {
     await client?.close();
-    child.kill();
+    // On Windows, child.kill() leaves the browser's renderer and utility
+    // children behind. They accumulate across samples and slow later runs.
+    if (process.platform === 'win32') {
+      await new Promise(resolve => execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], () => resolve()));
+    } else {
+      child.kill();
+    }
     // Let crashpad and utility children leave before the next sample starts.
     await sleep(1200);
     await rm(profile, { recursive: true, force: true }).catch(() => {});

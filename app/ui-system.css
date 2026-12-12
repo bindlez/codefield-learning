@@ -111,6 +111,15 @@ body > header.unified-header .brand:hover .brand-icon {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-focus) 10%, transparent);
 }
 
+/* Keep the global header in one box from the first paint. The page script
+   moves the coach and attribute buttons into .top-right, so a header sized by
+   its content alone shifts on load. Reserve the usual height. */
+@media (min-width: 381px) {
+  body > header.unified-header {
+    min-height: 84px;
+  }
+}
+
 body > header.unified-header > .unified-nav {
   order: 1;
   margin-right: auto;
@@ -605,6 +614,27 @@ body :is(.path-button.primary, .path-choice[aria-current="true"]) {
     width: 27px;
     height: 27px;
     font-size: 15px;
+  }
+}
+
+/* On the smallest phones the brand is icon-only. Keep the name for screen
+   readers, but hide the glyph and the label so the header does not clip. */
+@media (max-width: 340px) {
+  body > header.unified-header .brand {
+    gap: 0;
+  }
+
+  body > header.unified-header .brand .brand-icon {
+    display: none;
+  }
+
+  body > header.unified-header .brand .brand-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

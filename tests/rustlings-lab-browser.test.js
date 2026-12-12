@@ -400,6 +400,7 @@ browserTest('Motion mode starts contextually, guides the next step, and persists
   await seed(cdp, progressWith({labs: {}, momentum: null}), '.motion-toggle');
   await evaluate(cdp, `location.href = '/app/learn.html?lesson=values-types&language=javascript'; true`);
   await waitFor(cdp, `document.readyState === 'complete' && !!document.querySelector('.motion-toggle')`, 20000);
+  await waitFor(cdp, `!document.documentElement.classList.contains('cf-learn-booting')`, 15000);
   await evaluate(cdp, `document.querySelector('.motion-toggle').click(); true`);
   await waitFor(cdp, `!!document.querySelector('.motion-panel .motion-step')`, 15000);
   const initial = await evaluate(cdp, `JSON.parse(localStorage.getItem('codefield.motion.v1') || '{}')`);
@@ -409,6 +410,7 @@ browserTest('Motion mode starts contextually, guides the next step, and persists
   assert.match(await evaluate(cdp, `document.querySelector('.motion-panel .motion-step h3')?.textContent`), /values lesson/i);
 
   await evaluate(cdp, `document.querySelector('.motion-panel .motion-primary').click(); true`);
+  await waitFor(cdp, `document.querySelector('.motion-target')?.classList.contains('lesson-main')`, 5000);
   assert.equal(await evaluate(cdp, `document.querySelector('.motion-target')?.classList.contains('lesson-main')`), true);
   await waitFor(cdp, `document.querySelector('.motion-panel .motion-primary')?.textContent.includes('Next stop')`, 3000);
 
@@ -454,6 +456,7 @@ browserTest('Motion finishes from a contextual start without a prefilled orienta
   await seed(cdp, progressWith({labs: {}, momentum: null}), '.motion-toggle');
   await evaluate(cdp, `location.href = '/app/learn.html?lesson=values-types&language=javascript'; true`);
   await waitFor(cdp, `document.readyState === 'complete' && !!document.querySelector('.motion-toggle')`, 20000);
+  await waitFor(cdp, `!document.documentElement.classList.contains('cf-learn-booting')`, 15000);
   await evaluate(cdp, `document.querySelector('.motion-toggle').click(); true`);
   await waitFor(cdp, `document.querySelector('.motion-panel .motion-step h3')?.textContent.includes('values lesson')`, 15000);
 
@@ -483,6 +486,7 @@ browserTest('Motion keeps an off-trail page recoverable instead of dead-ending',
   await seed(cdp, progressWith({labs: {}, momentum: null}), '.motion-toggle');
   await evaluate(cdp, `location.href = '/app/learn.html?lesson=values-types&language=javascript'; true`);
   await waitFor(cdp, `document.readyState === 'complete' && !!document.querySelector('.motion-toggle')`, 20000);
+  await waitFor(cdp, `!document.documentElement.classList.contains('cf-learn-booting')`, 15000);
   await evaluate(cdp, `document.querySelector('.motion-toggle').click(); true`);
   await waitFor(cdp, `!!document.querySelector('.motion-panel .motion-step')`, 15000);
   await evaluate(cdp, `document.querySelector('.motion-panel .motion-primary').click(); true`);

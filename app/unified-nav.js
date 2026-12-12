@@ -8,7 +8,6 @@
 import './signature.js';
 import './brain.js';
 
-import {mountAppAttributes} from './app-attributes.js';
 
 // The display dialog and the non-essential shell enhancements are not needed
 // for first paint. Load them on intent or after the page is interactive so
@@ -23,10 +22,15 @@ function loadEnhancements() {
   enhancementPromise ??= import('./core-foundation.js').catch(() => {});
   return enhancementPromise;
 }
-if ('requestIdleCallback' in window) {
-  requestIdleCallback(() => loadEnhancements(), {timeout: 2500});
-} else {
-  setTimeout(loadEnhancements, 1800);
+// The visual Program Board has no code editor, lesson tools, or editor review
+// strip. Its two enhancement sheets are large, so skip that whole layer here.
+// A page opts out with data-core="off" instead of matching its class name.
+if (document.body.dataset.core !== 'off') {
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(() => loadEnhancements(), {timeout: 2500});
+  } else {
+    setTimeout(loadEnhancements, 1800);
+  }
 }
 
 const path = location.pathname.split('/').pop() || 'index.html';
@@ -39,6 +43,7 @@ const GROUPS = [
   ['Practice', './problems-v2.html?mode=problem', ['problems-v2.html', 'practice.html']],
   ['Programs', './problem-trails.html', ['problem-trails.html', 'learning-paths.html', 'skill-explorer.html']],
   ['Board', './script-board.html', ['script-board.html']],
+  ['Program Board', './program-board.html', ['program-board.html']],
   ['Voice', './voice.html', ['voice.html']]
 ];
 
@@ -317,15 +322,23 @@ function mount() {
     more.querySelector('summary')?.focus();
   });
 
-  mountAppAttributes(header);
-  const attributes = header.querySelector('.attr-toggle');
-  if (attributes) {
-    if (!actions) {
-      actions = document.createElement('div');
-      actions.className = 'unified-actions';
-      header.append(actions);
-    }
-    actions.prepend(attributes);
+  // The app inspector is not used on board pages, and it is not needed for
+  // first paint anywhere. Load it on its own so the header stays light.
+  let attributes = header.querySelector('.attr-toggle');
+  if (!document.body.classList.contains('board-page')) {
+    import('./app-attributes.js').then(({mountAppAttributes}) => {
+      mountAppAttributes(header);
+      attributes = header.querySelector('.attr-toggle');
+      if (!attributes) return;
+      if (!actions) {
+        actions = document.createElement('div');
+        actions.className = 'unified-actions';
+        header.append(actions);
+      }
+      const motion = actions.querySelector('.motion-toggle');
+      if (motion) actions.insertBefore(attributes, motion.nextSibling);
+      else actions.prepend(attributes);
+    }).catch(() => {});
   }
 
   // Motion is opt-in and lazy. Every route gets the same launcher, but the

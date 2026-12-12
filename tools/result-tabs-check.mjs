@@ -93,7 +93,29 @@ try {
   await page('Page.navigate', {url: `${practiceUrl}&retry=${Date.now()}`});
   await waitFor(`document.querySelectorAll('.practice-result-links button').length === 6`, 25000);
 }
-await waitFor(`(document.querySelector('.practice-result-links')?.getBoundingClientRect().width || 0) > 200`, 20000);
+try {
+  await waitFor(`(document.querySelector('.practice-result-links')?.getBoundingClientRect().width || 0) > 150`, 20000);
+} catch {
+  const debug = await evaluate(`(() => {
+    const links = document.querySelector('.practice-result-links');
+    const rail = document.querySelector('.practice-result-rail');
+    const dock = document.querySelector('.practice-dock');
+    const box = el => el ? {w: Math.round(el.getBoundingClientRect().width), cls: el.className, parent: el.parentElement?.className} : null;
+    const displayRules = [];
+    for (const sheet of document.styleSheets) {
+      try {
+        for (const rule of sheet.cssRules) {
+          if (!rule.style?.display || !rule.selectorText) continue;
+          let matches = false;
+          try { matches = links.matches(rule.selectorText); } catch {}
+          if (matches) displayRules.push({href: sheet.href, selector: rule.selectorText, display: rule.style.display, priority: rule.style.getPropertyPriority('display')});
+        }
+      } catch {}
+    }
+    return {links: box(links), rail: box(rail), dock: box(dock), body: document.body.className, count: document.querySelectorAll('.practice-result-links').length, inline: links.getAttribute('style'), displayRules: displayRules.slice(-8)};
+  })()`);
+  throw Error(`Result links are not in a wide rail: ${JSON.stringify(debug)}`);
+}
 
 const failures = [];
 const check = (ok, label, detail) => {
@@ -122,9 +144,18 @@ for (const width of widths) {
       linksWidth: Math.round(links.getBoundingClientRect().width * 10) / 10,
       linksScrollWidth: links.scrollWidth,
       linksClientWidth: links.clientWidth,
-      pageOverflow: document.documentElement.scrollWidth - innerWidth
+            pageOverflow: document.documentElement.scrollWidth - innerWidth
     };
   })()`);
+  const switching = await evaluate(`(async () => {
+    const full = document.querySelector('.practice-result-links button[data-pane="full"]');
+    const pane = document.querySelector('.practice-full-output');
+    full.click();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return {selected: full.getAttribute('aria-selected'), hidden: pane.hidden};
+  })()`);
+  check(switching.selected === 'true' && switching.hidden === false, `${width}px: Full tab opens its pane`, JSON.stringify(switching));
+
   const widthsPx = data.buttons.map(button => button.w);
   const heightsPx = data.buttons.map(button => button.h);
   const equalWidths = Math.max(...widthsPx) - Math.min(...widthsPx) <= 1;

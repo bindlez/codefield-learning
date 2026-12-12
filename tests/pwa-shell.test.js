@@ -44,15 +44,66 @@ test('the manifest ships 192, 512, and maskable icons at real sizes', async () =
   }
 });
 
-test('the shell caches the installed start route, offline page, and maskable icon', async () => {
+test('the shell caches the installed start route, offline page, runtimes, and maskable icon', async () => {
   const sw = await read('sw.js');
   assert.match(sw, /const CACHE = 'codefield-shell-v\d+'/);
-  for (const asset of ['./index.html?source=pwa', './offline.html', './manifest.webmanifest', './pwa.js', './workspace-palette.js', './icon-192.png', './icon-512.png', './icon-maskable-512.png']) {
+  for (const asset of ['./index.html?source=pwa', './offline.html', './manifest.webmanifest', './pwa.js', './workspace-palette.js', './javascript-worker.js', './ruby-worker.js', './ruby-value-history.js', './python-worker.js', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png']) {
     assert.ok(sw.includes(`'${asset}'`), `shell includes ${asset}`);
   }
   assert.match(sw, /SKIP_WAITING/);
   assert.match(sw, /startsWith\('codefield-'\)/);
   assert.match(sw, /request\.mode === 'navigate'/);
+  assert.match(sw, /cdn\.jsdelivr\.net/);
+  assert.match(sw, /runtimeResponse/);
+});
+
+test('the install surface has a 180 icon, phone screenshots, and a More entry', async () => {
+  const manifest = JSON.parse(await read('manifest.webmanifest'));
+  const shots = new Map(manifest.screenshots.map(shot => [shot.src, shot]));
+  for (const [src, label] of [['./screenshots/playground-phone.png', 'Playground'], ['./screenshots/practice-phone.png', 'Practice']]) {
+    assert.equal(shots.get(src)?.sizes, '390x844');
+    assert.equal(shots.get(src)?.form_factor, 'narrow');
+    assert.ok(shots.get(src)?.label.includes(label));
+    const size = pngSize(await readFile(new URL(src, app)));
+    assert.deepEqual(size, {width: 390, height: 844});
+  }
+  const index = await read('index.html');
+  assert.match(index, /rel="apple-touch-icon" sizes="180x180" href="\.\/icon-180\.png"/);
+  const icon = pngSize(await readFile(new URL('./icon-180.png', app)));
+  assert.deepEqual(icon, {width: 180, height: 180});
+  const pwa = await read('pwa.js');
+  assert.match(pwa, /cf-install-more/);
+  assert.match(pwa, /beforeinstallprompt/);
+  assert.match(pwa, /Add to Home Screen/);
+  assert.match(index, /apple-touch-startup-image/);
+  assert.match(pwa, /cf-appbar/);
+  assert.match(pwa, /cf-app-title/);
+});
+
+test('the installed iPhone shell has safe areas, a tab bar, and launch screens', async () => {
+  const pwa = await read('pwa.js');
+  assert.match(pwa, /navigator\.standalone === true/);
+  assert.match(pwa, /safe-area-inset-top/);
+  assert.match(pwa, /safe-area-inset-bottom/);
+  assert.match(pwa, /cf-app-shell/);
+  assert.match(pwa, /event\.stopPropagation\(\)/);
+  const screens = [
+    ['./splash-1170x2532.png', 1170, 2532],
+    ['./splash-2532x1170.png', 2532, 1170],
+    ['./splash-1179x2556.png', 1179, 2556],
+    ['./splash-2556x1179.png', 2556, 1179],
+    ['./splash-1284x2778.png', 1284, 2778],
+    ['./splash-2778x1284.png', 2778, 1284]
+  ];
+  for (const [src, width, height] of screens) {
+    const file = new URL(src, app);
+    assert.ok((await stat(file)).size > 10000, `${src} is a real launch screen`);
+    assert.deepEqual(pngSize(await readFile(file)), {width, height});
+  }
+  const index = await read('index.html');
+  assert.match(index, /device-width: 390px/);
+  assert.match(index, /device-width: 393px/);
+  assert.match(index, /device-width: 428px/);
 });
 
 test('the registration offers a controlled update and reload', async () => {

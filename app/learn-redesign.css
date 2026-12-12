@@ -225,6 +225,16 @@ body.learn-page .learn-workbench .checkpoint-actions {
   background: #171025f2;
   box-shadow: 0 -8px 18px #0b0714cc;
 }
+/* At the smallest width the pinned action bar sits over the code editor. Let
+   it follow the editor in normal flow there; every larger width keeps it
+   pinned to the workbench. */
+@media (max-width: 359px) {
+  body.learn-page .learn-workbench .checkpoint-actions {
+    position: static !important;
+    margin: 10px 0 0 !important;
+    box-shadow: none;
+  }
+}
 /* One scroll owner per pane: the lesson and workbench scroll, not the cards
    inside them. Nested scrollers hid the bottom of long values and results. */
 body.learn-page .lesson-main :is(.study-script-lines, .type-actions, .method-peek, .editor-values-list, .insights-body, .xray-map),
@@ -248,11 +258,16 @@ body.learn-page .learn-workbench .checkpoint-head h2 { font-size: 16px; }
 body.learn-page .learn-workbench .checkpoint-body { padding: 0 14px 14px; }
 body.learn-page .learn-workbench .checkpoint-editor .code-editor { height: 245px; }
 body.learn-page .learn-workbench .learning-workspace { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-body.learn-page .learn-workbench .learning-output { height: 158px; }
 body.learn-page .learn-workbench .learning-workspace .checkpoint-editor { max-height: 320px; }
 body.learn-page .learn-workbench .lesson-language-note { font-size: 11px; }
 
 body.learn-page .mobile-learn-tabs { display: none; }
+
+/* Short landscape: the sticky checkpoint bar would cover the middle of the
+   editor. Keep it in flow so the code surface stays the hit target. */
+@media (max-height: 520px) and (orientation: landscape) {
+  body.learn-page .learn-workbench .checkpoint-actions { position: static !important; bottom: auto !important; }
+}
 
 /* The path is a modal now, not a permanent tax on the reading width. */
 .path-modal {
@@ -735,9 +750,9 @@ body.learn-page .learn-workbench .learning-output.has-replay .checkpoint-result 
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
   }
   body.learn-page .learn-workbench .checkpoint-editor .code-editor {
-    height: 180px !important;
-    min-height: 180px !important;
-    max-height: 180px !important;
+    height: 240px !important;
+    min-height: 240px !important;
+    max-height: 240px !important;
   }
   body.learn-page .workbench-scroll {
     overflow: auto !important;

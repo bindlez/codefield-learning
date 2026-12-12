@@ -33,7 +33,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const round = value => Math.round(Number(value) * 10) / 10;
 const widths = quick
   ? '390x844,768x1024,1024x768,1440x900'
-  : '320x568,360x800,375x667,390x844,393x852,412x915,430x932,600x960,768x1024,820x1180,844x390,932x430,1024x768,1200x800,1440x900,1512x950';
+  : '320x568,360x800,375x667,390x844,393x852,412x915,430x932,600x960,768x1024,780x800,820x1180,844x390,932x430,1024x768,1200x800,1440x900,1512x950';
 const routes = 'playground,practice,learn,leetcode';
 
 await mkdir(cache, {recursive: true});
@@ -144,6 +144,37 @@ async function main() {
     }
   }
 
+  let methodExplorer = {unknown: true, ok: false, total: 0, passed: 0, failed: 0, checks: []};
+  if (!skip.has('methods')) {
+    console.log('Method explorer cards ...');
+    const cards = [
+      ['editor02', 'method-explorer.json', 'editor02.log'],
+      ['phone02', 'phone02.json', 'phone02.log'],
+      ['phone02c', 'phone02c.json', 'phone02c.log']
+    ];
+    const checks = [];
+    let passed = 0;
+    let total = 0;
+    let ok = true;
+    let unknown = false;
+    for (const [card, file, log] of cards) {
+      const methodRun = await run(process.execPath, ['tools/phone-layout-check.mjs', '--card', card, '--base', base, '--out', join(cache, file)], log, 6 * 60 * 1000);
+      await writeLog(log, methodRun.output);
+      try {
+        const parsed = JSON.parse(await readFile(join(cache, file), 'utf8'));
+        checks.push(...(parsed.checks || []));
+        passed += parsed.passed || 0;
+        total += parsed.total || 0;
+        if (methodRun.status !== 0 || parsed.failed !== 0 || !(parsed.total > 0)) ok = false;
+      } catch {
+        unknown = true;
+        ok = false;
+        checks.push({name: `${card} check`, ok: false, detail: 'did not return JSON'});
+      }
+    }
+    methodExplorer = {ok: ok && !unknown, unknown, total, passed, failed: total - passed, checks};
+  }
+
   let perf = {results: [], unknown: true};
   if (!skip.has('perf')) {
     console.log('Performance ...');
@@ -157,9 +188,9 @@ async function main() {
         viewport: raw.browser?.viewport || '',
         results: results.map(result => ({
           pathname: result.pathname,
-          loadMs: round(result.cold?.loadMs || 0),
-          lcpMs: round(result.cold?.lcpMs || 0),
-          longTaskMs: round(result.cold?.longTaskMs || 0),
+          loadMs: round(result.cold?.loadMs ?? result.loadMs ?? 0),
+          lcpMs: round(result.cold?.lcpMs || result.lcpMs || 0),
+          longTaskMs: round(result.cold?.longTaskMs ?? result.longTaskMs ?? 0),
           heapUsedBytes: result.heapUsedBytes || 0
         }))
       };
@@ -210,6 +241,7 @@ async function main() {
     build,
     tests,
     layout,
+    methodExplorer,
     perf,
     probe,
     sites,

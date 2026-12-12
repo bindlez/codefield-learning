@@ -18,6 +18,8 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {adaptLayoutProbe, loadLayoutConfig} from './layout-adapter.js';
+import {stopBrowserProfile} from './browser-cleanup.js';
+import {PANE_SCROLL_EDGES, paneEdgeMatches, settleRunCheck} from './probe-rules.js';
 import {formatScore, scoreQuality} from './score-model.js';
 
 const options = parseArgs(process.argv.slice(2));
@@ -133,12 +135,26 @@ const browser = spawn(browserPath, [
   'about:blank'
 ], {stdio: 'ignore'});
 
+// Kill every Chrome or Edge process that uses this run's temporary profile.
+// Edge relaunches itself, so the spawned pid can exit before its renderers do.
+let browserStopped = false;
+function stopBrowser() {
+  if (browserStopped) return;
+  browserStopped = true;
+  if (!stopBrowserProfile(profile, {browser})) {
+    process.stderr.write('warning: could not stop the browser profile\n');
+  }
+}
+process.once('exit', stopBrowser);
+process.once('SIGINT', () => { stopBrowser(); process.exit(130); });
+process.once('SIGTERM', () => { stopBrowser(); process.exit(143); });
+
 let version = null;
 for (let attempt = 0; attempt < 100 && !version; attempt += 1) {
   try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(200); }
 }
 if (!version) {
-  browser.kill();
+  stopBrowser();
   await rm(profile, {recursive: true, force: true}).catch(() => {});
   fail('Browser did not start.');
 }
@@ -261,6 +277,8 @@ async function navigate(route, viewport) {
 function measureExpression(route) {
   return `(() => {
     const route = ${JSON.stringify(route)};
+    const paneEdges = ${JSON.stringify(PANE_SCROLL_EDGES)};
+    const isPaneEdge = ${paneEdgeMatches.toString()};
     const visible = el => {
       if (!el) return false;
       const c = getComputedStyle(el);
@@ -315,21 +333,25 @@ function measureExpression(route) {
       }
     }
     const nestedScrolls = [];
+    const paneScrolls = [];
+    const classes = el => [...(el?.classList || [])];
+    const nameOf = el => (el.className || '').toString().split(' ')[0] || el.tagName.toLowerCase();
     for (const el of document.querySelectorAll('body *')) {
       if (!visible(el)) continue;
       const c = getComputedStyle(el);
       if (!/auto|scroll/.test(c.overflowY) || el.scrollHeight - el.clientHeight < 8 || el.clientHeight < 20) continue;
+      let allowedPane = false;
       for (let parent = el.parentElement; parent && parent !== document.documentElement; parent = parent.parentElement) {
         const pc = getComputedStyle(parent);
         if (/auto|scroll/.test(pc.overflowY) && parent.scrollHeight - parent.clientHeight > 8 && parent.clientHeight > 20) {
-          // Separate panes may each own a scrollbar. Only a scroller inside a
-          // pane is a nested-scroll failure. A <details> disclosure is its own
-          // pane, not a second scroll owner inside the page.
-          const pane = (el.matches('.statement, .workbench') && parent.matches('.problem-grid'))
-            || (el.matches('.problem-list, .battle-body') && parent.matches('.practice-page'))
-            || (el.matches('.insights-panel') && parent.matches('.tw-editor-host, .workbench-scroll, .lesson-main'))
-            || el.matches('details');
-          if (!pane) nestedScrolls.push({child: (el.className || '').toString().split(' ')[0] || el.tagName.toLowerCase(), parent: (parent.className || '').toString().split(' ')[0] || parent.tagName.toLowerCase()});
+          // One named split-pane edge may scroll. Keep walking upward: a
+          // second scroll owner, even another allowed edge, is a failure.
+          if (!allowedPane && isPaneEdge(paneEdges, classes(el), classes(parent))) {
+            allowedPane = true;
+            paneScrolls.push({child: nameOf(el), parent: nameOf(parent)});
+            continue;
+          }
+          nestedScrolls.push({child: nameOf(el), parent: nameOf(parent)});
           break;
         }
       }
@@ -379,6 +401,7 @@ function measureExpression(route) {
       smallCount: small.length,
       overlaps,
       nestedScrolls: [...new Map(nestedScrolls.map(item => [item.child + '>' + item.parent, item])).values()].slice(0, 6),
+      paneScrolls: [...new Map(paneScrolls.map(item => [item.child + '>' + item.parent, item])).values()].slice(0, 6),
       maxGap,
       duplicate,
       required,
@@ -421,7 +444,7 @@ for (const viewport of viewports) {
       id: `${route.id}-${viewport.id}`,
       route: route.id,
       viewport: viewport.id,
-      evidence: `browser probe ${route.id} at ${viewport.id}; key ${metrics.key?.w || 0}x${metrics.key?.h || 0}; action ${metrics.actionVisible ? 'visible' : 'missing'}; gap ${metrics.maxGap}px; controls under 24px ${metrics.small.length}`,
+      evidence: `browser probe ${route.id} at ${viewport.id}; key ${metrics.key?.w || 0}x${metrics.key?.h || 0}; action ${metrics.actionVisible ? 'visible' : 'missing'}; gap ${metrics.maxGap}px; controls under 24px ${metrics.small.length}; allowed pane scrolls ${metrics.paneScrolls.length}`,
       observations,
       metrics: {
         keyShare: metrics.keyShare,
@@ -431,6 +454,7 @@ for (const viewport of viewports) {
         smallItems: metrics.small,
         overlaps: metrics.overlaps,
         nestedScrolls: metrics.nestedScrolls,
+        paneScrolls: metrics.paneScrolls,
         duplicates: metrics.duplicate,
         hiddenRequired: metrics.hiddenRequired,
         action: metrics.action,
@@ -514,21 +538,23 @@ async function runPlayground() {
     document.querySelector('#run')?.click();
     return 'started';
   })()`);
-  try {
-    await waitFor(`(() => /quality probe ok/.test(document.querySelector('#output')?.textContent || ''))()`, 12000);
-    return {pass: true, note: 'playground output contained the probe text'};
-  } catch {
-    // A local worker can miss the first run while the page is still warming up.
-    // Retry once before calling this a product failure.
-    await evaluate(`document.querySelector('#run')?.click(); true`);
-    try {
-      await waitFor(`(() => /quality probe ok/.test(document.querySelector('#output')?.textContent || ''))()`, 12000);
-      return {pass: true, note: 'playground output contained the probe text after retry'};
-    } catch {
-      const text = await evaluate(`(document.querySelector('#output')?.textContent || '').trim().slice(0, 120)`);
-      return {pass: false, note: `${output}; output: ${text || 'empty'}`};
-    }
+  const firstPass = await waitFor(`(() => /quality probe ok/.test(document.querySelector('#output')?.textContent || ''))()`, 12000)
+    .then(() => true, () => false);
+  if (firstPass) {
+    return {...settleRunCheck(true, false), note: 'playground output contained the probe text'};
   }
+  // The retry is diagnostic only. A first-run failure stays a failure, even if
+  // the second click produces the expected text.
+  await evaluate(`document.querySelector('#run')?.click(); true`);
+  const retryPass = await waitFor(`(() => /quality probe ok/.test(document.querySelector('#output')?.textContent || ''))()`, 12000)
+    .then(() => true, () => false);
+  const text = await evaluate(`(document.querySelector('#output')?.textContent || '').trim().slice(0, 120)`);
+  return {
+    ...settleRunCheck(false, retryPass),
+    note: retryPass
+      ? `first run missed the probe text; retry produced it; output: ${text}`
+      : `two runs missed the probe text; output: ${text || 'empty'}`
+  };
 }
 
 async function runPractice() {
@@ -536,19 +562,22 @@ async function runPractice() {
   await navigate(route, {id: '1440x900', width: 1440, height: 900});
   await waitFor(`!!document.querySelector('#practice-editor .code-editor')`, 20000);
   await evaluate(`document.querySelector('#test-run')?.click(); true`);
-  try {
-    await waitFor(`(() => { const text = document.querySelector('#results')?.textContent || ''; return text.length > 20 && !/Run the examples/i.test(text); })()`, 12000);
-    return {pass: true, note: 'practice results updated'};
-  } catch {
-    await evaluate(`document.querySelector('#test-run')?.click(); true`);
-    try {
-      await waitFor(`(() => { const text = document.querySelector('#results')?.textContent || ''; return text.length > 20 && !/Run the examples/i.test(text); })()`, 12000);
-      return {pass: true, note: 'practice results updated after retry'};
-    } catch {
-      const text = await evaluate(`(document.querySelector('#results')?.textContent || '').trim().slice(0, 120)`);
-      return {pass: false, note: `results: ${text || 'empty'}`};
-    }
+  const firstPass = await waitFor(`(() => { const text = document.querySelector('#results')?.textContent || ''; return text.length > 20 && !/Run the examples/i.test(text); })()`, 12000)
+    .then(() => true, () => false);
+  if (firstPass) {
+    return {...settleRunCheck(true, false), note: 'practice results updated'};
   }
+  // Same rule as the playground: the retry collects evidence, not a pass.
+  await evaluate(`document.querySelector('#test-run')?.click(); true`);
+  const retryPass = await waitFor(`(() => { const text = document.querySelector('#results')?.textContent || ''; return text.length > 20 && !/Run the examples/i.test(text); })()`, 12000)
+    .then(() => true, () => false);
+  const text = await evaluate(`(document.querySelector('#results')?.textContent || '').trim().slice(0, 120)`);
+  return {
+    ...settleRunCheck(false, retryPass),
+    note: retryPass
+      ? `first practice run did not update results; retry did; results: ${text}`
+      : `two practice runs did not update results; results: ${text || 'empty'}`
+  };
 }
 
 async function emptyState() {
@@ -692,7 +721,7 @@ if (options.json) {
 }
 
 socket.close();
-browser.kill();
+stopBrowser();
 await sleep(300);
 await rm(profile, {recursive: true, force: true}).catch(() => {});
 process.exitCode = 0;

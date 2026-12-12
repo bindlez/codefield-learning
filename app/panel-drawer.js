@@ -72,10 +72,25 @@ export function mountPanelDrawer({
   };
 
   let lastFocus = null;
+  let restoreFocusOnClose = true;
+
+  const finishClose = () => {
+    if (drawer.open) return;
+    triggerElement.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('space-drawer-visible');
+    if (restoreFocusOnClose) {
+      const target = lastFocus instanceof HTMLElement && lastFocus !== document.body && lastFocus.isConnected
+        ? lastFocus
+        : triggerElement;
+      target.focus({preventScroll: true});
+    }
+    onClose?.();
+  };
 
   const open = () => {
     if (drawer.open) return;
     lastFocus = document.activeElement;
+    restoreFocusOnClose = true;
     const useModal = wantsModal();
     drawer.dataset.modal = String(useModal);
     if (useModal) drawer.showModal();
@@ -89,20 +104,14 @@ export function mountPanelDrawer({
 
   const closeDrawer = ({restoreFocus = true} = {}) => {
     if (!drawer.open) return;
+    restoreFocusOnClose = restoreFocus;
     drawer.close();
-    triggerElement.setAttribute('aria-expanded', 'false');
-    document.body.classList.remove('space-drawer-visible');
-    if (restoreFocus) (lastFocus instanceof HTMLElement ? lastFocus : triggerElement).focus({preventScroll: true});
-    onClose?.();
   };
 
   const onTriggerClick = () => open();
   triggerElement.addEventListener('click', onTriggerClick);
   close.addEventListener('click', () => closeDrawer());
-  drawer.addEventListener('close', () => {
-    triggerElement.setAttribute('aria-expanded', 'false');
-    document.body.classList.remove('space-drawer-visible');
-  });
+  drawer.addEventListener('close', finishClose);
   drawer.addEventListener('click', event => {
     if (event.target !== drawer || !drawer.open || drawer.dataset.modal !== 'true') return;
     const rect = drawer.getBoundingClientRect();

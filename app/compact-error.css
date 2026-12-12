@@ -1,0 +1,22 @@
+.compact-error {
+  display:grid!important;grid-template-columns:minmax(0,1fr);gap:9px;flex:none!important;
+  background:color-mix(in srgb,#ed506b 10%,var(--panel,#191625))!important;
+  border:1px solid #ea71875e!important;border-inline-start:3px solid #ff708a!important;
+  border-radius:9px!important;padding:12px!important;margin:0 0 8px!important;
+  color:inherit!important;text-align:left;white-space:normal!important;overflow-wrap:anywhere;
+  font:500 13px/1.45 system-ui,sans-serif!important;min-width:0;box-sizing:border-box;
+}
+.compact-error .error-location {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;color:color-mix(in srgb,currentColor 30%,#fa536b)}
+.compact-error .error-location button,.compact-error summary {cursor:pointer;font:600 12px/1.5 system-ui!important;color:inherit!important;background:none!important;border:none!important;padding:2px!important;text-decoration:underline;text-underline-offset:3px}
+.compact-error .error-message {font:650 15px/1.4 system-ui!important;white-space:normal!important;color:inherit!important}
+.compact-error pre {font:13px/1.5 ui-monospace,monospace!important;color:inherit!important;overflow:auto!important;white-space:pre-wrap!important;margin:0!important;overflow-wrap:anywhere!important}
+.compact-error .error-line {white-space:pre!important;tab-size:2;padding:7px!important;background:#0002!important;border-radius:6px}
+.compact-error .error-help {font:500 13px/1.5 system-ui!important;color:inherit!important;margin:0!important}
+.compact-error details {min-width:0}
+.compact-error summary {opacity:.82;text-decoration:none}
+.practice-program-output:has(.compact-error) {overflow:auto!important;display:block!important}
+.practice-program-output:has(.compact-error)[hidden] {display:none!important}
+.practice-program-output:has(.compact-error) > pre:empty {display:none!important}
+.practice-program-output:has(.compact-error) > pre:not(:empty) {height:auto!important}
+.practice-program-output[data-verdict=pass] {border-color:#72e7b5!important}
+.practice-program-output[data-verdict=pass] > :first-child {color:#72e7b5!important}

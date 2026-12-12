@@ -2,6 +2,14 @@
 
 This release is about the moment after the code runs. The workspace had the features; this pass made the run, the method explorer, and the surrounding controls agree.
 
+## 12 December update
+
+- **Learn first paint.** `app/learn.html` carries a generated conditional `modulepreload` map for the saved path, the Rust entry point, and the full pack graph. An early inline preload script chooses the track from the URL and saved state; `app/learn-initial.js` applies the same rule to the first lesson. A focused browser test opens Rust Learn at 1440×900 and 320×568 and fails above 1,000 ms.
+- **Local account sync.** On the local server, a one-time email code signs in and syncs Playground drafts and named versions. Saves always write to the browser first; a per-item queue retries after an offline session. Signing out keeps the local copy, and a browser with another account's sync data pauses instead of uploading it. The public site is static and has no account service.
+- **Program Board.** `app/program-board.html` attaches up to eight pure scripts to one source value, runs each step on every edit, stops on a failed guard, and copies the pipeline as pseudocode. Four presets cover request, order state, number branch, and retry. The model and code renderer are tested without a browser.
+- **Compact errors.** Run failures render as one card with the code, a line and column that jump to the editor, the source line, and one short help line. The full diagnostic stays under a disclosure.
+- **Phone layout.** The phone, editor-split, and first-paint cards in the delivery wave passed at their target widths.
+
 ## Playground
 
 - The method explorer now stays on the receiver while completion is open. Typing `word.ch` keeps `String` methods visible and centers `chars` in the list.
@@ -37,16 +45,21 @@ This release is about the moment after the code runs. The workspace had the feat
 
 Measurements and limits are in [the performance notes](./performance-notes.md).
 
-## Checks
+## Checks (12 December update)
 
-- Playground layout audit: **330/330**.
-- Focused scene, completion, and run-output tests: **48/48**.
-- UI history checks: **3/3**.
-- Full unit run: **1,002 tests, 999 pass, 3 skipped, 0 fail**; the Book Code Lab browser test passes 1/1.
+- Release gate: **100/100 READY**, exit 0.
+- Layout matrix: **1,261/1,261** checks pass across 20 surfaces and five widths.
+- Gate tests: **1,067 pass, 0 fail, 4 skipped**; the browser suite passes **11/11**, including the first-paint test.
+- UI history checks: **8/8**.
+- Learn CLS: **0.053**.
+- Normal 1440 measurements: default Learn loader clears in **359 ms** with **388 ms LCP**; arrays and loops **388 / 424 ms**; Rust **420 / 444 ms**.
+- Throttled 150 ms / 1.2 Mbps: the selected pack starts at **174 ms** with the preload and **1,298 ms** without it. The loader clears at **1,491 ms** against **1,934 ms** with a saved Rust lesson, and **1,519 ms** against **1,944 ms** on the Rust URL.
 - Result tabs: **35/35** checks pass at 1440, 1024, 780, 390, and 320.
 - Motion mode: **22/22** checks pass at 1440 and 390.
 - Method explorer: the browser contract passes at 1440, 900, and 780; the 390 px Browse-all dialog step remains open. The 100-row render budget passes; the seven captured states are in [the visual matrix](./method-visual-matrix.md).
 
+These results are from local headless browsers. They do not prove real-phone, screen-reader, PWA, or security behavior.
+
 ## Try it
 
-<https://codefield-y3obq4.freebuff.site/app/> · [Launch story](../app/blog.html) · [Creation process](./creation-process.md)
+<https://codefield-y3obq4.freebuff.site/app/> · [Program Board](https://codefield-y3obq4.freebuff.site/app/program-board) · [Launch story](../app/blog.html) · [Creation process](./creation-process.md)

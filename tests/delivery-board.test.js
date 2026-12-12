@@ -51,19 +51,19 @@ test('done cards carry evidence, and verify cards carry a next action', () => {
 });
 
 test('the exact pulse, score left, and proof debt are coherent', () => {
-  assert.equal(formatScore(board.score), '53.5');
-  assert.equal(formatScore(board.pointsLeft), '46.5');
+  assert.equal(formatScore(board.score), '59.0');
+  assert.equal(formatScore(board.pointsLeft), '41.0');
   assert.equal(Number(formatScore(board.score)) + Number(formatScore(board.pointsLeft)), 100);
   assert.equal(board.proofDebt, 29);
   assert.equal(board.proofDebtCards, 10);
   assert.equal(board.totalCardWeight, 114);
-  assert.equal(board.done, 16);
+  assert.equal(board.done, 19);
   assert.equal(board.verify, 10);
-  assert.equal(board.open, 18);
+  assert.equal(board.open, 15);
   assert.equal(board.done + board.verify + board.open, 44);
   assert.deepEqual(
     board.categories.map(category => [category.id, Number(formatScore(category.score))]),
-    [['layout', 19.4], ['fun', 80.0], ['dopamine', 100.0], ['visualization', 49.1], ['tutoring', 50.5], ['optimizations', 66.7], ['speed', 36.7], ['stability', 54.7], ['security', 40.0]]
+    [    ['layout', 53.7], ['fun', 80.0], ['dopamine', 100.0], ['visualization', 49.1], ['tutoring', 50.5], ['optimizations', 66.7], ['speed', 36.7], ['stability', 54.7], ['security', 40.0]]
   );
 });
 
@@ -82,10 +82,10 @@ test('status factors make a done card worth full weight, verify 60%, open none',
 });
 
 test('the critical path shows the release chain before ready work', () => {
-  assert.deepEqual(board.criticalPath.map(card => card.id), ['PHONE-02', 'PHONE-02C', 'EDITOR-02', 'CLS-01', 'PHONE-01', 'EDITOR-01', 'PHONE-03', 'PHONE-04']);
-  const chain = board.criticalPath.slice(0, 4);
+  assert.deepEqual(board.criticalPath.map(card => card.id), ['CLS-01', 'PHONE-01', 'EDITOR-01', 'PHONE-03', 'PHONE-04', 'PHONE-05', 'PHONE-06', 'USABLE-01']);
+  const chain = board.criticalPath.slice(0, 1);
   assert.equal(chain.at(-1).release, true);
-  assert.deepEqual(chain.map(card => card.blockedBy), [[], ['PHONE-02'], ['PHONE-02C'], ['EDITOR-02']]);
+  assert.deepEqual(chain.map(card => card.blockedBy), [[]]);
   assert.ok(chain.slice(1).every(card => card.ready === false));
   assert.ok(board.criticalPath.slice(4).every(card => card.ready === true));
 });

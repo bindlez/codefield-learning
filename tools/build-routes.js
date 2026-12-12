@@ -2,7 +2,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PurgeCSS } from 'purgecss';
 import { routes } from './route-catalog.js';
 
@@ -139,6 +139,69 @@ async function syncMarkup(route, modules, bundle) {
   return true;
 }
 
+const packPreloadStart = '<!-- cf-learn-pack-preload:start -->';
+const packPreloadEnd = '<!-- cf-learn-pack-preload:end -->';
+async function syncLearnPackPreload(bundleSource) {
+  const htmlPath = join(appDirectory, 'learn.html');
+  const markup = await readFile(htmlPath, 'utf8');
+  const from = markup.indexOf(packPreloadStart);
+  const to = markup.indexOf(packPreloadEnd, from + packPreloadStart.length);
+  if (from < 0 || to < 0) return false;
+
+  // The Learn bundle owns the lazy pack imports. Read their final hashed URLs
+  // from the built bundle so the page can start the matching fetch before the
+  // big route bundle has parsed.
+  const urls = {};
+  const pattern = /(?:"([^"]+)"|'([^']+)'|([A-Za-z][\w-]*)):\(\)=>import\("\.\/(route-chunk-[A-Z0-9]+\.js)"\)\.then\([^)]*\)/g;
+  for (const match of bundleSource.matchAll(pattern)) {
+    const track = match[1] || match[2] || match[3];
+    urls[track] = `./${match[4]}`;
+  }
+  if (!urls.rust) throw new Error('Could not find the Rust content pack in the Learn bundle.');
+
+  // A pack entry is tiny and imports the real content. Start the whole pack
+  // graph, not just the entry, so the lesson text is already in flight while
+  // the main Learn bundle loads.
+  const graph = async entry => {
+    const seen = new Set();
+    const queue = [entry];
+    while (queue.length) {
+      const href = queue.shift();
+      if (seen.has(href)) continue;
+      seen.add(href);
+      const source = await readFile(join(appDirectory, href.replace(/^\.\//, '')), 'utf8');
+      for (const match of source.matchAll(/(?:from|import)\s*["'](\.\/route-chunk-[A-Z0-9]+\.js)["']/g)) {
+        queue.push(match[1]);
+      }
+    }
+    return [...seen];
+  };
+  for (const track of Object.keys(urls)) urls[track] = await graph(urls[track]);
+
+  const stamp = `?pack-preload=${Date.now()}`;
+  const [{ curriculum }, { curriculumIndex }, { LEARN_PROGRESS_KEY }, { CODE_LANGUAGES }, { languageStarts }] = await Promise.all([
+    import(`${pathToFileURL(join(appDirectory, 'curriculum.js')).href}${stamp}`),
+    import(`${pathToFileURL(join(appDirectory, 'content', 'curriculum-index.js')).href}${stamp}`),
+    import(`${pathToFileURL(join(appDirectory, 'learn-progress.js')).href}${stamp}`),
+    import(`${pathToFileURL(join(appDirectory, 'code-languages.js')).href}${stamp}`),
+    import(`${pathToFileURL(join(appDirectory, 'learn-initial.js')).href}${stamp}`)
+  ]);
+  const allLessons = [...(curriculum.lessons || []), ...(curriculumIndex.lessons || [])];
+  const lessons = {};
+  for (const lesson of allLessons) {
+    if (lesson.id && lesson.track) lessons[lesson.id] = lesson.track;
+  }
+  const byId = new Map(allLessons.map(lesson => [lesson.id, lesson]));
+  const ordered = [...(curriculum.tracks || []), ...(curriculumIndex.tracks || [])]
+    .flatMap(track => (track.lessonIds || []).map(id => byId.get(id)).filter(Boolean));
+  const languageStart = languageStarts(ordered, CODE_LANGUAGES);
+  const script = `<script>window.__cfLearnPackPreload=${JSON.stringify({key: LEARN_PROGRESS_KEY, urls, lessons, languageStart})};</script>`;
+  const next = markup.slice(0, from + packPreloadStart.length) + `\n${script}\n` + markup.slice(to);
+  if (next === markup) return false;
+  await writeFile(htmlPath, next);
+  return true;
+}
+
 async function main() {
   const temporaryDirectory = await mkdtemp(join(root, 'tools', '.route-build-'));
   let outputs;
@@ -214,6 +277,10 @@ async function main() {
     const bundle = bundleByRoute.get(route);
     if (!bundle) throw new Error(`No bundle was produced for ${route}.html`);
     if (await syncMarkup(route, modules, bundle)) changedMarkup.add(route + '.html');
+    if (route === 'learn') {
+      const source = await readFile(join(appDirectory, bundle), 'utf8');
+      if (await syncLearnPackPreload(source)) changedMarkup.add('learn.html');
+    }
   }
 
   const generated = new Set(outputs.map(output => output.path.slice(appDirectory.length + 1)));

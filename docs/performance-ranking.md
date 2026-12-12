@@ -2,6 +2,12 @@
 
 Status: **analysis only**. No application code changed for this ranking.
 
+Follow-up (11 December 2026, later): the machine was carrying about 2,000
+leaked headless browsers when this table was recorded. After cleanup, the
+unchanged build measured 287 ms load and 396 ms LCP, with 114–139 ms long
+tasks. The expected gains below are based on the older, loaded profile and
+should be re-ranked against the clean baseline in `docs/performance-notes.md`.
+
 Baseline: `npm run perf:cold`, seven cold samples, 1440×900, headless Edge
 158.0.4370.61, local server, build `route-index.6900471865.bundle.js`.
 

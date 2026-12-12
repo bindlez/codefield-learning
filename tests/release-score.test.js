@@ -11,6 +11,18 @@ function passingEvidence(overrides = {}) {
     build: {ok: true, ms: 1200},
     tests: {ok: true, total: 950, pass: 947, fail: 0, skipped: 3},
     layout: {failed: 0, total: 64, passed: 64},
+    methodExplorer: {
+      ok: true,
+      passed: 5,
+      total: 5,
+      checks: [
+        {name: '760x800: 780 split pass', ok: true},
+        {name: '780x800: 780 split pass', ok: true},
+        {name: '899x800: 780 split pass', ok: true},
+        {name: '900x800: 780 split pass', ok: true},
+        {name: '1440x900: 780 split pass', ok: true}
+      ]
+    },
     perf: {results: [
       {pathname: '/app/index.html', loadMs: 900, longTaskMs: 0},
       {pathname: '/app/learn.html', loadMs: 1100, longTaskMs: 20},
@@ -88,7 +100,13 @@ test('missing evidence scores zero instead of quietly passing', () => {
   const report = scoreEvidence({});
   assert.equal(report.total, 0);
   assert.equal(report.status, 'blocked');
-  assert.ok(report.gaps.every(item => item.pointsLost > 0));
+  const positivePointGaps = report.gaps.filter(item => item.pointsLost > 0);
+  assert.ok(positivePointGaps.length > 0);
+  assert.ok(positivePointGaps.every(item => item.pointsLost > 0));
+  const method780 = report.gaps.find(item => item.id === 'layout:method780');
+  assert.ok(method780, 'the zero-point 780 px hard gate is still reported');
+  assert.equal(method780.pointsLost, 0);
+  assert.ok(report.blockers.some(item => item.id === 'layout:method780'));
   assert.ok(report.gaps.some(item => /No test evidence/.test(item.detail)));
 });
 

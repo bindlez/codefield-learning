@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" class="program-board-html">
+<head>
+  <meta charset="utf-8">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+  <meta name="theme-color" content="#121826">
+  <meta name="application-name" content="Codefield">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Codefield">
+  <script defer src="./pwa.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <title>Program Board · Codefield</title>
+  <link rel="stylesheet" href="./route-program-board.276CD6636E.css" data-sources="./shell.css,./script-board.css,./program-board.css,./unified-nav.css,./ui-system.css,./space-workspace.css,./board-workspace.css">
+  <script type="module" src="./route-program-board.56B8ADE96F.bundle.js" data-modules="unified-nav.js,program-board.js"></script>
+</head>
+<body class="board-page program-board-page" data-core="off">
+<header class="top board-top">
+  <a class="brand" href="./index.html"><span class="brand-icon">⌘</span> codefield <span class="badge">PROGRAM BOARD</span></a>
+  <nav aria-label="Main navigation"><a href="./index.html">Playground</a><a href="./script-board.html">Board</a></nav>
+  <span class="local" id="save-status" role="status">Saved locally</span>
+  <a class="board-back" href="./script-board.html">Board ↗</a>
+</header>
+
+<main class="script-board-shell">
+  <header class="board-hero">
+    <div class="board-hero-copy">
+      <p class="eyebrow">RUNTIME / 01 <span>/</span> PROGRAM BOARD</p>
+      <div class="board-title-row">
+        <h1>Program Board<span class="accent">.</span></h1>
+      </div>
+      <p class="board-subtitle" id="board-hero-meta">Attach scripts to a live value. Trace every change, test a guard, and copy the pipeline.</p>
+    </div>
+    <div class="board-hero-actions">
+      <label class="pb-preset">
+        <span>Preset</span>
+        <select id="preset-select" aria-label="Pipeline preset"></select>
+      </label>
+      <button class="board-quiet-button" id="inspector-toggle" type="button">▤ Inspector</button>
+      <button class="board-quiet-button" id="reset-board" type="button">Restore preset</button>
+    </div>
+  </header>
+
+  <div class="script-board-layout">
+    <aside class="script-shelf" aria-label="Pipeline hierarchy and script library">
+      <div class="panel-bar">
+        <div>
+          <p class="eyebrow">PIPELINE</p>
+          <h2 id="hierarchy-title">Execution order</h2>
+        </div>
+        <span class="board-count" id="hierarchy-count">0</span>
+      </div>
+      <p class="shelf-status" id="board-status" role="status">Ready.</p>
+      <div class="hierarchy-list" id="hierarchy-list" role="tree" aria-labelledby="hierarchy-title"></div>
+      <div class="panel-divider"></div>
+      <div class="panel-bar panel-bar-add">
+        <div>
+          <p class="eyebrow">LIBRARY</p>
+          <h2 id="shelf-title">Add script</h2>
+        </div>
+        <span class="board-count" id="shelf-count">0</span>
+      </div>
+      <p class="shelf-intro">Tap to attach a step.</p>
+      <div class="shelf-list" id="shelf-list"></div>
+      <p class="shelf-scroll-note">Scroll for all scripts →</p>
+      <p class="shelf-foot"><span>Autosaved in this browser</span><span>LOCAL</span></p>
+    </aside>
+
+    <section class="board-center">
+      <section class="scene-panel runtime-panel" aria-labelledby="scene-title">
+        <div class="scene-head">
+          <div class="scene-heading">
+            <p class="eyebrow">RUNTIME</p>
+            <div class="scene-title-row">
+              <span class="live-mark" id="scene-live" data-live="live">LIVE</span>
+              <h2 id="scene-title">Value pipeline</h2>
+            </div>
+          </div>
+          <div class="scene-actions">
+            <button class="board-quiet-button" id="auto-toggle" type="button" aria-pressed="true">Auto: on</button>
+            <button class="board-quiet-button" id="run-pipeline" type="button">▶ Run</button>
+            <button class="board-quiet-button" id="step-pipeline" type="button">Step</button>
+            <button class="board-quiet-button" id="reset-run" type="button">Reset</button>
+            <button class="board-quiet-button" id="clear-pipeline" type="button">Clear</button>
+          </div>
+        </div>
+        <p class="runtime-status-line" id="runtime-status-line" aria-hidden="true"></p>
+        <div class="runtime-stage">
+          <div class="runtime-source">
+            <label for="source-value">Source value</label>
+            <input id="source-value" type="text" autocomplete="off" spellcheck="false" aria-label="Source value">
+            <select id="source-type" aria-label="Source type">
+              <option value="text">Text</option>
+              <option value="number">Number</option>
+              <option value="json">JSON</option>
+            </select>
+          </div>
+          <div class="runtime-flow" id="runtime-flow" aria-label="Pipeline steps"></div>
+          <div class="runtime-readout">
+            <div class="pb-readout pb-readout-value">
+              <span>Current value</span>
+              <strong id="runtime-value">—</strong>
+            </div>
+            <div class="pb-readout">
+              <span>Status</span>
+              <strong id="runtime-status">READY</strong>
+            </div>
+            <div class="pb-readout">
+              <span>Step</span>
+              <strong id="runtime-step">0 / 0</strong>
+            </div>
+          </div>
+          <div class="runtime-trace" id="runtime-trace" aria-label="Value trace"></div>
+        </div>
+        <div class="scene-foot">
+          <span id="scene-note">Every edit runs the pipeline.</span>
+          <span class="scene-foot-right">
+            <span class="scene-time" id="scene-time">STEP 0/0</span>
+            <button class="board-quiet-button" id="copy-pipeline" type="button">Copy pseudocode</button>
+          </span>
+        </div>
+      </section>
+
+    </section>
+
+    <aside class="inspector-panel" id="inspector" aria-label="Script inspector"></aside>
+  </div>
+
+  <footer class="editor-statusbar">
+    <div class="statusbar-left"><span class="status-dot" aria-hidden="true"></span><span id="footer-summary">0 steps · 0 passed</span></div>
+    <div class="statusbar-hints"><span><kbd>Click</kbd> inspect</span><span><kbd>Step</kbd> debug</span><span><kbd>Auto</kbd> live</span></div>
+    <div class="statusbar-right"><span id="footer-save">AUTOSAVED</span><span class="statusbar-version">v1</span></div>
+  </footer>
+
+  <p class="sr-only" id="scene-description" aria-live="polite"></p>
+</main>
+</body>
+</html>

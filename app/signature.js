@@ -267,21 +267,10 @@ function addPracticeBrief() {
     pulseClass: 'statement-rail-calling',
     wide: '(min-width: 761px)',
     className: 'sig-brief-toggle statement-rail-tab',
-    mountTo: statement,
-    onChange: collapsed => {
-      // The route bundles set grid widths with higher-specificity !important
-      // rules. Own the track inline so the spec's 40% open width and the 44px
-      // collapsed rail survive every desktop band.
-      const width = collapsed ? 44 : Math.min(560, Math.max(340, Math.round((grid.clientWidth || 0) * .4)));
-      grid.style.setProperty('grid-template-columns', `${width}px minmax(0, 1fr)`, 'important');
-    },
+    mountTo: document.querySelector('.practice-status-strip') || statement,
     focusOnOpen: () => (statement.querySelector('.statement-tabs button[aria-selected="true"]') || statement.querySelector('.statement-body a, .statement-body button'))?.focus()
   });
   practiceBrief = tab ? { ...tab, statement } : null;
-  if (practiceBrief && 'ResizeObserver' in window) {
-    practiceBriefObserver = new ResizeObserver(() => practiceBrief?.apply?.());
-    practiceBriefObserver.observe(grid);
-  }
 }
 
 function addLearnDocs() {

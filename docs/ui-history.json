@@ -185,14 +185,82 @@
       "visualFingerprint": "cb6fed6c4602d41ef2526459a1931b75706462e24bc28029ebf2d8de0773a1eb"
     },
     {
-      "id": "c545da636f79",
+      "id": "de5cb16c6e5e",
       "capturedAt": "2026-12-11",
       "routes": 27,
       "surfaces": 11,
       "sourceFiles": 350,
-      "bytes": 5764262,
-      "fingerprint": "c545da636f7931467455907500d73a23f2ae3ee0629bc5e5e40a580d5736be6e",
+      "bytes": 5759837,
+      "fingerprint": "de5cb16c6e5ee3af604c0029fbd6d0d0f4b5ff6503504a7f705627e6ca22f52b",
       "images": []
+    },
+    {
+      "id": "88dae13066bf",
+      "capturedAt": "2026-12-12",
+      "routes": 28,
+      "surfaces": 11,
+      "sourceFiles": 362,
+      "bytes": 5980717,
+      "fingerprint": "88dae13066bf50dd32ba64f07b9f0d045132b61e9119d025f9481dee3ef3fcfb",
+      "images": [
+        {
+          "id": "playground",
+          "label": "Playground",
+          "src": "./ui-history/2026-12-12/playground.png",
+          "alt": "The editor, live run rail, and reference shelf.",
+          "bytes": 477192
+        },
+        {
+          "id": "practice",
+          "label": "Practice",
+          "src": "./ui-history/2026-12-12/practice.png",
+          "alt": "A problem, examples, and the run rail.",
+          "bytes": 416591
+        },
+        {
+          "id": "learn",
+          "label": "Learn",
+          "src": "./ui-history/2026-12-12/learn.png",
+          "alt": "A lesson with its workbench and study tools.",
+          "bytes": 416512
+        },
+        {
+          "id": "book-studio",
+          "label": "Book Studio",
+          "src": "./ui-history/2026-12-12/book-studio.png",
+          "alt": "The Book Studio shelf, with import and a private local library.",
+          "bytes": 421847
+        },
+        {
+          "id": "reference",
+          "label": "Language Reference",
+          "src": "./ui-history/2026-12-12/reference.png",
+          "alt": "Official docs beside a runnable editor.",
+          "bytes": 314857
+        },
+        {
+          "id": "delivery-board",
+          "label": "Delivery Board",
+          "src": "./ui-history/2026-12-12/delivery-board.png",
+          "alt": "The weighted Delivery Pulse, category radar, critical path, and living card list.",
+          "bytes": 240629
+        },
+        {
+          "id": "project-map",
+          "label": "Project Map",
+          "src": "./ui-history/2026-12-12/project-map.png",
+          "alt": "The project tree, area canvas, and proof inspector built from the delivery data.",
+          "bytes": 435276
+        },
+        {
+          "id": "ui-history",
+          "label": "UI History",
+          "src": "./ui-history/2026-12-12/ui-history.png",
+          "alt": "The living map itself.",
+          "bytes": 441467
+        }
+      ],
+      "visualFingerprint": "88dae13066bf50dd32ba64f07b9f0d045132b61e9119d025f9481dee3ef3fcfb"
     }
   ]
 }

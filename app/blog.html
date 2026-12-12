@@ -10,7 +10,7 @@
   <title>See your code think — the Codefield launch story</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
   <meta name="application-name" content="Codefield">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -301,7 +301,7 @@
       <p class="kicker">Field notes / 01 · Launch story</p>
       <h1>See your code <span>think.</span></h1>
       <p class="dek">Most tools tell you what your program printed. Codefield shows how it got there: the values, the path, and the method you are about to use — while the code is still under your hands.</p>
-      <p class="byline"><span>December 11, 2026</span><span class="dot" aria-hidden="true"></span><span>8 min read</span><span class="dot" aria-hidden="true"></span><span>Alpha field notes</span></p>
+      <p class="byline"><span>December 12, 2026</span><span class="dot" aria-hidden="true"></span><span>9 min read</span><span class="dot" aria-hidden="true"></span><span>Alpha field notes</span></p>
     </header>
 
     <figure class="hero-shot shot">
@@ -314,7 +314,9 @@
 
       <p>Codefield started as a different kind of editor: one that keeps the program in view. It is a coding workspace for learning, experimenting, and practicing problems. It runs in the browser, keeps your work on your machine, and works best when you can see the shape of an idea before you name it.</p>
 
-      <p>This is the launch story: the idea, the build behind it, and the small cockpit changes that made it feel ready to sit in front of.</p>
+      <p>This is the launch story: the idea, the build behind it, and the small cockpit changes that made it feel ready to sit in front of. It now includes the 12 December pass.</p>
+
+      <div class="note"><strong>12 December update</strong>This story was first published on 11 December. It now covers the Learn first-paint work, local-first account sync, the Program Board, compact run errors, and the completed phone layout chain.</div>
 
       <h2>The problem with “it works”</h2>
       <p>When a run only returns output, a learner has very little to hold. A string becomes an array; an array becomes a tally; a loop visits one more element than expected. The final line can be right while the mental model is wrong.</p>
@@ -351,6 +353,25 @@
         <li><strong>Get out of the data’s way.</strong> The floating help pill no longer covers the Atlas on short desktop screens; Brain stays in the header.</li>
       </ul>
 
+      <h2>The 12 December pass</h2>
+      <p>This pass was about the moments around the lesson: the second before it appears, the work that should still be there when you come back, and the error that should not arrive as a wall of text.</p>
+
+      <h3>A first lesson that is already there</h3>
+      <p>Learn used to parse the page, choose a lesson, and only then ask for its pack. The build now writes a conditional <code>modulepreload</code> map into the page for the saved path or the Rust entry point, including every lesson track. The page's early preload script chooses the track from the URL and saved state, and <code>learn-initial.js</code> applies the same rule as the lesson renders. The shell and the lesson text can paint earlier.</p>
+      <p>A focused browser test opens the Rust lesson at 1440×900 and at 320×568 and fails if the shell or the title is not ready within 1,000 ms. On this machine the loader cleared at 359 ms for the default lesson, 388 ms for arrays and loops, and 420 ms for Rust. Under a 150 ms / 1.2 Mbps profile it cleared at 1,491–1,519 ms, against 1,934–1,944 ms before the preload. The pack still has to arrive; the request just starts earlier.</p>
+
+      <h3>Work that stays with the account</h3>
+      <p>Account sync is local-first. On the local server, a one-time email code opens an account. Playground drafts and named versions save to this browser first, then a durable queue catches up in the background. An offline edit stays queued. Signing out keeps the local copy, and a browser that already holds another account's work pauses instead of uploading it to the new one.</p>
+      <p>The public site is static, so it has no account service. This is a local-server feature, and only Playground drafts and named versions sync. Other tools and preferences stay on the device.</p>
+
+      <h3>A pipeline you can see</h3>
+      <p>The <a href="./program-board.html">Program Board</a> is a different kind of script board. Attach up to eight small, pure scripts to one source value: trim it, replace text, validate it, branch, retry, format, or log. Every edit runs the pipeline in the browser. A failed guard stops the later steps and says which condition failed. Presets cover a request, an order state machine, a number branch, and a retry path. The board autosaves locally and can copy the whole pipeline as pseudocode.</p>
+
+      <h3>Read the error, not the wall</h3>
+      <p>Run errors now become one compact card: the error code, a line and column that jump back to the editor, the source line, and one short help line. The full compiler or runtime diagnostic is still there under a disclosure. The card does not guess a line when the runner mapped the error to a generated wrapper.</p>
+
+      <p>The phone chain closed in the same pass. The layout probe now records 1,261 checks across 20 surfaces and five widths, all passing. The release gate is 100/100. These are headless local-browser results, not a real-phone result.</p>
+
       <h2>Not just a playground</h2>
       <p>Codefield grew into one workspace with several kinds of attention. The same editor appears in lessons, practice, books, and the reference shelf, so a concept can move from reading to running without a new tool.</p>
       <ul class="feature-list">
@@ -359,7 +380,8 @@
         <li>LeetCode-style practice with published examples and local traces</li>
         <li>Books: import a PDF or EPUB and read it beside the code</li>
         <li>Rustlings Rebuilt and the Rustlings 6.5.0 port</li>
-        <li>Algorithm Studio and a spatial Script Board</li>
+        <li>Algorithm Studio, a spatial Script Board, and Program Board pipelines</li>
+        <li>Optional local account sync for Playground drafts and versions</li>
         <li>Web Lab, Voice, Bug Hunt, and Learning Lab</li>
         <li>An offline coach that never calls a model</li>
         <li>Local files, versions, recall cards, and progress</li>
@@ -371,11 +393,11 @@
       <p>The aim is not to hide those edges. It is to make every result, estimate, and suggestion clear enough that a learner can decide what to trust.</p>
 
       <h2>The board is part of the product</h2>
-      <p>The last mile is not a feeling. The <a href="./delivery-board.html#wave">Delivery Pulse</a> makes it visible: 44 weighted release cards, a public Kanban for the current wave, and a ranked list of the next 22. The first wave moved five independent cards in parallel. Three are done, two are in verify, and the phone chain is queued in order because it shares layout and editor files.</p>
-      <p>The layout work has a score, not an opinion. The real browser probe covers 20 surfaces at five widths and four dimensions: complete, efficient, effective, and visible. The current Layout Quality Index is <strong>100</strong>, ready on three consecutive runs. That number only counts when the primary action is in the viewport, every pane has one scroll owner, touch targets are at least 24 px, and the reading surface is visible. The probe and its history ship with the source.</p>
+      <p>The last mile is not a feeling. The <a href="./delivery-board.html#wave">Delivery Pulse</a> makes it visible: 44 weighted release cards, a public Kanban for the current wave, and a ranked list of the next 22. The first wave moved five independent cards in parallel. Three are done, first-paint verification is in progress, and the preview-owner card is next. The phone chain is done: the mobile and editor layout cards passed at their target widths.</p>
+      <p>The layout work has a score, not an opinion. The real browser probe covers 20 surfaces at five widths and four dimensions: complete, efficient, effective, and visible. The current Layout Quality Index is <strong>100</strong> over 1,261 checks, ready on three consecutive runs. That number only counts when the primary action is in the viewport, every pane has one scroll owner, touch targets are at least 24 px, and the reading surface is visible. The probe and its history ship with the source.</p>
 
       <h2>What comes next</h2>
-      <p>The next work is practical: stronger mobile and screen-reader coverage, deeper trace support in more languages, clearer comparisons between approaches, and more ways to carry a lesson into a real project. The learning loop is already here. The work is to make it feel inevitable at every width and every step.</p>
+      <p>The next work is practical: real-phone and screen-reader coverage, sync for more local tools, deeper trace support in more languages, clearer comparisons between approaches, and more ways to carry a lesson into a real project. The learning loop is already here. The work is to make it feel inevitable at every width and every step.</p>
 
       <div class="cta">
         <h2>Open the cockpit.</h2>

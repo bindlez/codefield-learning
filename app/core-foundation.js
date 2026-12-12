@@ -81,7 +81,23 @@ function mountTools() {
   }
   const status = document.createElement('span');
   status.setAttribute('role', 'status');
-  tools.append(status); host.after(tools);
+  tools.append(status);
+  if (!document.body.classList.contains('playground-page')) { host.after(tools); return; }
+  const assist = document.createElement('button');
+  assist.className = 'text-button assist-toggle';
+  assist.type = 'button';
+  assist.textContent = '✦ Assist';
+  tools.id = 'editor-assistance';
+  tools.popover = 'auto';
+  assist.popoverTargetElement = tools;
+  host.prepend(assist);
+  host.after(tools);
+  tools.addEventListener('beforetoggle', event => {
+    if(event.newState !== 'open') return;
+    const rect = assist.getBoundingClientRect();
+    tools.style.left = Math.max(8, Math.min(rect.left, innerWidth - 278))+'px';
+    tools.style.top = Math.max(8, Math.min(rect.bottom + 5, innerHeight - 292))+'px';
+  });
 }
 
 function expandPanel(panel, trigger) {

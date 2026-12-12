@@ -165,6 +165,11 @@ try {
     await waitFor('document.readyState === "complete"', 15000);
     let readyMs = null;
     try { readyMs = await waitFor(`(() => { const el = document.querySelector(${JSON.stringify(route.ready)}); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 10 && r.height > 10; })()`, 12000); } catch {}
+    // Learn paints a loader while its content pack hydrates. Do not measure a
+    // hidden shell as the ready surface.
+    if (route.route === 'learn') {
+      try { await waitFor('!document.documentElement.classList.contains("cf-learn-booting")', 5000); } catch {}
+    }
     await sleep(900);
     const mark = 0;
     const errors = errorsSince(mark);

@@ -100,7 +100,8 @@ test('the CLI returns code 1 only for an invalid board', async () => {
 test('text rendering includes history state when asked', () => {
   const text = renderText(buildReport(), { written: false, filePath: 'docs/delivery-pulse-history.json' });
   assert.match(text, /History: unchanged/);
-  assert.match(text, /01\. PHONE-02/);
+  assert.match(text, /Critical path\n  01\. CLS-01 · Stable Playground and Learn first paint/);
+  assert.match(text, /PHONE-01/);
   assert.match(text, /PHONE-03/);
   assert.match(text, /PHONE-04/);
 });

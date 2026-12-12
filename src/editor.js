@@ -1,7 +1,7 @@
 import { nextLineIndent, closerLineEdit, indentUnit, indentStepFor } from './indent.js';
 import { completionContext } from './completion.js';
 import { functionSuggestions } from './function-calls.js';
-import { matchingBrackets, nextOccurrence, wordOccurrences } from './brackets.js';
+import { matchingBrackets, nextOccurrence, wordOccurrences, replaceAllRanges } from './brackets.js';
 import { findMatches, matchIndexAt, nextMatch, replaceMatches } from './find-replace.js';
 import { formatRange } from './format.js';
 import { duplicateLines, indentLines, insertLineBelow, outdentLines } from './editing.js';
@@ -326,12 +326,16 @@ export function createEditor(target, options = {}) {
         const byLabel = new Map((methods || []).map(method => [method.label, method]));
         const mergedFunctions = functions.map(fn => {
           const method = byLabel.get(fn.label);
-          return method ? {...fn, detail: method.detail || fn.detail, preview: fn.preview || method.preview, receiverType: fn.receiverType || method.receiverType} : fn;
+          return method ? {...method,...fn, detail: method.detail || fn.detail, preview: fn.preview || method.preview, receiverType: fn.receiverType || method.receiverType} : fn;
         });
         const items = [...mergedFunctions, ...(methods || []).filter(method => !functions.some(fn => fn.label === method.label))];
         if (request !== completionRequest || input.selectionStart !== caret || document.activeElement !== input) return;
         completionItems = (items || []).filter(item => item.label.toLowerCase().startsWith(prefix.toLowerCase())).map(item => ({ ...item, from: item.replaceReceiver ? caret - prefix.length - (input.value.slice(0, caret - prefix.length).match(/[ \t]*\.$/)?.[0].length || 1) - context.receiver.length : caret - prefix.length }));
         if (!completionItems.length) { closeCompletion(); return; }
+        if(language==='ruby' && context.receiver && /^c(?:h(?:a(?:r(?:s)?)?)?)?$/.test(prefix)){
+          const chars=completionItems.findIndex(item=>item.label==='chars');
+          if(chars>0)completionItems.unshift(...completionItems.splice(chars,1));
+        }
         completionIndex = 0; completion.hidden = false; input.setAttribute('aria-expanded', 'true'); paintCompletion();
       } catch { if (request === completionRequest) closeCompletion(); }
     }, 120);
@@ -373,7 +377,63 @@ export function createEditor(target, options = {}) {
     span.textContent = text;
     fragment.append(span);
   };
+  let linked=null;
+  function finishLinked(){
+    if(!linked)return;
+    commandJournal.record(linked.source,input.value);
+    linked=null;
+    render();
+  }
+  function addOccurrence(){
+    closeCompletion();
+    flushTyping();
+    const start=input.selectionStart,end=input.selectionEnd;
+    if(start===end){finishLinked();selectNextOccurrence();return;}
+    if(!linked || linked.start!==start || linked.end!==end){
+      finishLinked();
+      linked={source:input.value,ranges:[{start,end}],start,end,text:null};
+    }
+    const query=input.value.slice(start,end);
+    let next=input.value.indexOf(query,end);
+    if(next<0)next=input.value.indexOf(query);
+    if(next<0 || linked.ranges.some(r=>next<r.end && next+query.length>r.start))return;
+    linked.ranges.push({start:next,end:next+query.length});
+    linked.start=next;linked.end=next+query.length;
+    input.setSelectionRange(linked.start,linked.end);
+    const line=input.value.slice(0,next).split('\n').length-1;
+    const y=line*parseFloat(getComputedStyle(input).lineHeight);
+    if(y<input.scrollTop || y>input.scrollTop+input.clientHeight-32)input.scrollTop=Math.max(0,y-input.clientHeight/2);
+    render();
+  }
+  function linkedInput(event){
+    if(!linked)return;
+    const {source,ranges,start,end,text}=linked;
+    const deleting=event.inputType==='deleteContentBackward'||event.inputType==='deleteContentForward';
+    if(!event.cancelable || event.isComposing || input.selectionStart!==start || input.selectionEnd!==end ||
+      (!deleting && (!['insertText','insertFromPaste'].includes(event.inputType)||event.data==null)) ||
+      (deleting && text!==null && (!text || event.inputType==='deleteContentForward'))){
+      finishLinked();return;
+    }
+    event.preventDefault();
+    const replacement=deleting?Array.from(text||'').slice(0,-1).join(''):(text||'')+event.data;
+    const result=replaceAllRanges(source,ranges,replacement);
+    const last=ranges.at(-1);
+    const position=last.start+replacement.length+ranges.filter(r=>r.start<last.start).length*(replacement.length-(last.end-last.start));
+    linked.text=replacement;
+    linked.start=linked.end=position;
+    input.value=result.text;
+    input.setSelectionRange(position,position);
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
   const decorations = () => {
+    if(linked){
+      let delta=0;
+      return [...linked.ranges].sort((a,b)=>a.start-b.start).map(r=>{
+        const start=r.start+delta,length=linked.text?.length??(r.end-r.start);
+        delta+=length-(r.end-r.start);
+        return {start,end:start+length,className:'code-linked-selection'};
+      });
+    }
     const ranges = [];
     if (options.matchBrackets !== false) {
       const match = matchingBrackets(input.value, input.selectionStart, language);
@@ -423,6 +483,7 @@ export function createEditor(target, options = {}) {
   };
   // insertText uses the browser's editing history when supported, preserving undo.
   const insertText = text => {
+    finishLinked();
     if (!document.execCommand('insertText', false, text)) {
       input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -460,7 +521,7 @@ export function createEditor(target, options = {}) {
         input.setSelectionRange(closer.caret, closer.caret);
       }
     }
-    render(); options.onChange?.(input.value, { caret: input.selectionStart }); requestCompletion();
+    render(); options.onChange?.(input.value, { caret: input.selectionStart }); if(!linked)requestCompletion();
     options.onCaret?.(input.value, input.selectionStart);
   };
   const onScroll = () => { gutter.scrollTop = input.scrollTop; if (display) { display.scrollTop = input.scrollTop; display.scrollLeft = input.scrollLeft; } positionCurrentLine(); positionErrorLine(); positionTraceLine(); positionReviewLines(); positionCompletion(); };
@@ -643,6 +704,8 @@ export function createEditor(target, options = {}) {
   // Opt in: preserve and extend indentation on Enter. Tab stays available for
   // keyboard navigation when the editor is not in an indenting mode.
   const onKeyDown = event => {
+    if(linked && (event.key==='Escape'||event.key.startsWith('Arrow')||['Home','End','Enter','Tab','PageDown','PageUp'].includes(event.key)||
+      ((event.ctrlKey||event.metaKey)&&!['d','v','Control','Meta'].includes(event.key))))finishLinked();
     if((event.ctrlKey || event.metaKey) && !event.altKey && (event.key.toLowerCase()==='z' || event.key.toLowerCase()==='y')) {
       const redo=event.key.toLowerCase()==='y' || event.shiftKey;
       flushTyping();
@@ -662,7 +725,10 @@ export function createEditor(target, options = {}) {
       event.preventDefault(); openFindReplace(); return;
     }
     if (command && !event.altKey && event.key.toLowerCase() === 'd') {
-      event.preventDefault(); selectNextOccurrence(); return;
+      event.preventDefault();
+      if(event.shiftKey){finishLinked();selectNextOccurrence();}
+      else addOccurrence();
+      return;
     }
     if (event.altKey && event.shiftKey && event.key === 'ArrowDown') {
       event.preventDefault(); duplicateSelection(); return;
@@ -726,6 +792,9 @@ export function createEditor(target, options = {}) {
   };
   const onSelectionChange = () => { if (document.activeElement === input) scheduleHints(); };
   input.addEventListener('keydown', onKeyDown);
+  input.addEventListener('pointerdown',finishLinked);
+  input.addEventListener('blur',finishLinked);
+  input.addEventListener('beforeinput',linkedInput);
   input.addEventListener('input', onInput);
   input.addEventListener('scroll', onScroll);
   input.addEventListener('blur', closeCompletion);
@@ -883,7 +952,7 @@ export function createEditor(target, options = {}) {
     replaceRange(start, end, text) { replaceRange(start, end, text); },
     undo() { input.focus(); if(!restoreCommand(false))document.execCommand('undo'); },
     redo() { input.focus(); if(!restoreCommand(true))document.execCommand('redo'); },
-    setValue(value) { closeCompletion(); commandJournal.reset(); input.value = String(value); clearReviewLines(); clearTraceLine(); render(); options.onSetValue?.(input.value); announceValueChange(); },
+    setValue(value) { linked=null; closeCompletion(); commandJournal.reset(); input.value = String(value); clearReviewLines(); clearTraceLine(); render(); options.onSetValue?.(input.value); announceValueChange(); },
     focus: () => input.focus(),
     find(text, backwards = false) {
       if (!text) return false;
@@ -925,6 +994,9 @@ export function createEditor(target, options = {}) {
       clearTimeout(tabEscapeTimer);
       cancelAnimationFrame(hintFrame);
       input.removeEventListener('keydown', onKeyDown);
+      input.removeEventListener('pointerdown',finishLinked);
+      input.removeEventListener('blur',finishLinked);
+      input.removeEventListener('beforeinput',linkedInput);
       input.removeEventListener('input', onInput);
       input.removeEventListener('scroll', onScroll);
       input.removeEventListener('blur', closeCompletion);

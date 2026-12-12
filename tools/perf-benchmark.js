@@ -296,8 +296,12 @@ async function benchmarkBrowser() {
         const values = runs.map(run => Number(run.cold[key] || 0)).sort((a, b) => a - b);
         return values[Math.floor(values.length / 2)];
       };
+      // The release score reads loadMs and longTaskMs at the top level.
+      // Keep them next to the detailed cold and warm blocks.
       const med = {
         pathname,
+        loadMs: median('loadMs'),
+        longTaskMs: median('longTaskMs'),
         cold: {
           ttfbMs: median('ttfbMs'),
           domContentLoadedMs: median('domContentLoadedMs'),

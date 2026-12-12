@@ -774,7 +774,6 @@ body.practice-page .live-value-input {
   }
 
   html body.practice-page.practice-problem-open .practice-result-rail[class] > h2,
-  html body.practice-page.practice-problem-open .practice-result-rail[class] > .practice-result-links,
   html body.practice-page.practice-problem-open .practice-result-rail[class] > .practice-result-status {
     flex: none !important;
   }
@@ -782,20 +781,6 @@ body.practice-page .live-value-input {
   html body.practice-page.practice-problem-open .practice-result-rail[class] > h2 {
     margin: 0 !important;
     font-size: 12px !important;
-  }
-
-  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 3px !important;
-    overflow: visible !important;
-  }
-
-  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links button {
-    flex: 0 1 auto !important;
-    min-height: 24px !important;
-    padding: 3px 6px !important;
-    font-size: 10px !important;
   }
 
   html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-status {
@@ -1048,21 +1033,6 @@ body.practice-page .live-value-input {
     font-size: 11px !important;
   }
 
-  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 2px !important;
-    flex: none !important;
-    overflow: visible !important;
-  }
-
-  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links button {
-    flex: 0 1 auto !important;
-    min-height: 24px !important;
-    padding: 2px 5px !important;
-    font-size: 9.5px !important;
-  }
-
   html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-status {
     flex: none !important;
     max-height: 40px !important;
@@ -1288,26 +1258,6 @@ body.practice-page .live-value-input {
     display: none !important;
   }
 
-  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    gap: 2px !important;
-    flex: none !important;
-    overflow-x: auto !important;
-    scrollbar-width: none !important;
-  }
-
-  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links::-webkit-scrollbar {
-    display: none !important;
-  }
-
-  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links button {
-    flex: 0 0 auto !important;
-    min-height: 24px !important;
-    padding: 2px 5px !important;
-    font-size: 9px !important;
-  }
-
   html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-status {
     flex: none !important;
     max-height: 32px !important;
@@ -1518,15 +1468,6 @@ html body.practice-page :is(.space-drawer-close, .path-dialog-close) {
   html body.practice-page.practice-problem-open .problem-grid[class] > .workbench[class] {
     position: static !important;
     width: 100% !important;
-  }
-  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links {
-    flex-wrap: wrap !important;
-    overflow: visible !important;
-  }
-  html body.practice-page.practice-problem-open .practice-result-rail[class] .practice-result-links button {
-    min-height: 34px !important;
-    padding: 4px 7px !important;
-    font-size: 10px !important;
   }
   html body.practice-page.practice-problem-open[data-practice-tab="study"] .problem-grid[class] > .workbench[class] {
     display: none !important;
@@ -1951,7 +1892,6 @@ html body.practice-page :is(.space-drawer-close, .path-dialog-close) {
   .practice-dock > summary::-webkit-details-marker { display: none; }
   .practice-dock > summary span:last-child { color: #718994; font-weight: 500; }
   .practice-dock[open] > summary { border-bottom: 1px solid #24333e; }
-  .practice-dock .practice-result-links { padding: 4px; }
   .practice-dock-actions { display: flex; flex-wrap: wrap; gap: 3px; padding: 0 4px 5px; }
   .practice-dock-action { border: 1px solid #334a56; border-radius: 5px; background: #13212b; color: #a9c0c9; padding: 3px 6px; font: 600 10px/1.2 system-ui, sans-serif; cursor: pointer; }
   .practice-dock-action:hover { border-color: #5b8c82; color: #e4f7ef; }
@@ -1985,21 +1925,6 @@ html body.practice-page :is(.space-drawer-close, .path-dialog-close) {
     text-overflow: ellipsis;
   }
 
-  /* The dock owns the tab list beside the results. Two columns keep every
-     label readable; the old flex row collapsed each tab to about 33px. */
-  html body.practice-page.practice-problem-open .problem-main .practice-dock .practice-result-links[class] {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 3px !important;
-    padding: 4px !important;
-  }
-  html body.practice-page.practice-problem-open .problem-main .practice-dock .practice-result-links[class] button {
-    flex: 1 1 auto !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    white-space: nowrap;
-  }
-
   @media (min-width: 1050px) {
     /* Keep the statement readable but stop it taking a third of the canvas.
        The editor gets the difference; Focus code still gives it the full row. */
@@ -2011,22 +1936,6 @@ html body.practice-page :is(.space-drawer-close, .path-dialog-close) {
     }
   }
 
-  /* Keep the new dock readable and give the desktop code header a real title.
-     These stay in the same layer as the legacy practice rules so their
-     specificity, not a layer-order accident, decides the result. */
-  html body.practice-page.practice-problem-open[data-practice-tab="code"] .problem-main .practice-dock .practice-result-links[class] {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    grid-auto-flow: row !important;
-    gap: 3px !important;
-    padding: 4px !important;
-  }
-  html body.practice-page.practice-problem-open[data-practice-tab="code"] .problem-main .practice-dock .practice-result-links[class] button {
-    flex: 1 1 auto !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    white-space: nowrap;
-  }
   @media (min-width: 1050px) {
     html body.practice-page.practice-problem-open[data-practice-tab="code"] .problem-head > div:first-child {
       flex: 1 1 420px !important;
@@ -2101,4 +2010,23 @@ html body.practice-page :is(.space-drawer-close, .path-dialog-close) {
 .practice-more-menu a:focus-visible {
   background: var(--cf-7aa2ff22, #7aa2ff22);
   outline: none;
+}
+
+/* Match the Playground's compact gutter: line numbers sit closer to the code
+   and the first line no longer starts 23px down. */
+html body.practice-page .code-editor .code-gutter {
+  width: 2.3rem;
+  padding: 16px 5px 16px 0;
+}
+html body.practice-page .code-editor .code-input,
+html body.practice-page .code-editor .code-highlight {
+  padding: 16px 14px 16px 3rem;
+}
+html body.practice-page .code-editor :is(.code-trace-line, .code-error-line, .code-review-line) {
+  left: 3rem;
+}
+html body.practice-page .code-editor .code-trace-line {
+  border-left-color: #7aa2ff;
+  background: linear-gradient(90deg, #7aa2ff2e, #c9b6ff12 55%, #7aa2ff05);
+  box-shadow: inset 0 1px #7aa2ff2e, inset 0 -1px #7aa2ff1f;
 }

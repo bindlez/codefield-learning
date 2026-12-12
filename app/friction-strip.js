@@ -248,6 +248,8 @@ function buildStrip() {
 
 function mountStrip(target, input = currentInput) {
   const note = buildStrip();
+  const dock=input?.closest('#practice-editor') && document.querySelector('.practice-dock');
+  if(dock){if(note.parentElement!==dock)dock.append(note);return;}
   const editorEl = input?.closest?.('.code-editor') || target.querySelector('.code-editor');
   const preview = editorEl?.closest('.editor-preview-layout');
   const anchor = preview || editorEl?.closest('.editor-host, #editor') || editorEl;

@@ -239,6 +239,9 @@ export function createEditor(target,options) {
       peekDescription.textContent=description || 'Select the language reference for more details.';
       peekValues.replaceChildren();
       if(result.available){
+        const selected=host.querySelector('.code-completion.selected');
+        if(selected)selected.dataset.transform='→ '+JSON.stringify(result.after);
+        peek.scrollTop=0;
         for(const [label,value] of [['Before',result.before],['After',result.after]]){
           const cell=document.createElement('div'),caption=document.createElement('small'),text=document.createElement('code');
           caption.textContent=label;text.textContent=JSON.stringify(value);cell.append(caption,text);peekValues.append(cell);

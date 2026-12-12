@@ -139,19 +139,19 @@ export const cards = [
     title: 'Ground-up 320/360 layout',
     category: 'layout',
     weight: 4,
-    status: 'queued',
-    evidence: 'The smallest layouts still use layered overrides.',
-    next: 'Replace the ≤360 overrides with one compact workbench.'
+    status: 'done',
+    evidence: '29/29 focused browser checks at 320, 360, and 844×390: editor floors, sticky Run, one-row context, and insights order.',
+    next: '—'
   },
   {
     id: 'PHONE-02C',
     title: 'Phone method split',
     category: 'layout',
     weight: 4,
-    status: 'queued',
+    status: 'done',
     depends: ['PHONE-02'],
-    evidence: 'The method split is proven at 320–430 only by the current browser check.',
-    next: 'Keep the list and preview split, with a bounded list scroller.'
+    evidence: '28/28 focused browser checks at 320, 360, 390, and 430: list visible, preview 96–140 px, own scroller, no page overflow.',
+    next: '—'
   },
   {
     id: 'PHONE-03',
@@ -230,10 +230,10 @@ export const cards = [
     title: '780 px Method explorer and release evidence',
     category: 'layout',
     weight: 4,
-    status: 'queued',
+    status: 'done',
     depends: ['PHONE-02C'],
-    evidence: 'The 780 px split is not proven in the release matrix.',
-    next: 'Make the 780 split work and add the zero-point hard gate check.'
+    evidence: '41/41 browser checks at 760, 780, 899, 900, and 1440. The release matrix has 780×800 and the zero-point layout:method780 gate.',
+    next: '—'
   },
   {
     id: 'CLS-01',

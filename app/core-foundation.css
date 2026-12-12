@@ -46,7 +46,7 @@ html body .code-token-punctuation { color: var(--editor-punctuation, #bcb0e8) !i
   html body .code-highlight { display: none !important; }
 }
 html body :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #a9eaff !important; outline-offset: 3px; }
-html body :is(.editor-tools, .workbench-actions, .problem-head, .panel-bar) { flex-wrap: wrap; height: auto !important; overflow: visible; }
+html body :is(.editor-tools, .workbench-actions, .problem-head) { flex-wrap: wrap; height: auto !important; overflow: visible; }
 html body :is(.editor-tools, .workbench-actions) button { min-height: 32px; }
 html body.playground-page .editor-panel > .editor-tools { flex-wrap: wrap !important; height: auto !important; overflow: visible !important; white-space: normal !important; }
 html body :is(.code-editor, .statement, .problem-main, .learn-workbench, .run-stage) { min-width: 0; }
@@ -1828,14 +1828,23 @@ html body.playground-page .method-reader .selected-message { display: none !impo
       min-height: 280px !important;
       max-height: 340px !important;
     }
-    /* While a method is being read on a phone, the reading pane owns the whole
-       rail. The list comes back when the reader closes. */
+    /* PHONE-02C: the list and the selected method preview stay visible as a
+       split panel. The list keeps its own scroller; the preview stays compact
+       so it never becomes a second page section. */
     html body.playground-page .workspace .editor-area > .execution-rail > .method-rail.is-reading > .method-dock {
-      display: none !important;
-    }
-    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail.is-reading > .method-reader {
+      display: flex !important;
       flex: 1 1 auto !important;
       min-height: 0 !important;
+      max-height: none !important;
+      overflow: hidden !important;
+    }
+    html body.playground-page .workspace .editor-area > .execution-rail > .method-rail.is-reading > .method-reader {
+      display: flex !important;
+      flex: 0 0 140px !important;
+      min-height: 96px !important;
+      height: 140px !important;
+      max-height: 140px !important;
+      overflow: hidden !important;
     }
   }
 }
@@ -1843,8 +1852,8 @@ html body.playground-page .method-reader .selected-message { display: none !impo
 @layer core-visibility {
   @media (max-width: 759px) {
     html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
-      height: clamp(240px, calc(100dvh - 460px), 330px) !important;
-      min-height: 240px !important;
+      height: clamp(280px, 42dvh, 340px) !important;
+      min-height: 280px !important;
       max-height: 340px !important;
     }
     html body.playground-page .workspace .editor-area > .execution-rail > .method-rail > .core-expand {
@@ -1925,24 +1934,6 @@ html body.playground-page .execution-rail .method-rail #parent-path {
     }
     html body.playground-page .workspace .editor-area > .editor-panel > .core-tools strong {
       display: none !important;
-    }
-  }
-  @media (max-width: 360px) {
-    /* Reading focus: at 320px the toolbar and a full editor crowd out the
-       description. While a method is open, hand that space to the reader. The
-       code stays visible above it and the toolbar returns on close. */
-    html body.playground-page .workspace:has(.method-rail.is-reading) .editor-panel > .editor-tools {
-      display: none !important;
-    }
-    html body.playground-page .workspace:has(.method-rail.is-reading) #editor .code-editor {
-      height: 120px !important;
-      min-height: 120px !important;
-      max-height: 120px !important;
-    }
-    html body.playground-page .workspace:has(.method-rail.is-reading) .editor-area > .execution-rail > .method-rail {
-      height: 300px !important;
-      min-height: 300px !important;
-      max-height: 300px !important;
     }
   }
 }
@@ -2469,30 +2460,15 @@ html body.playground-page .workspace .editor-area .execution-rail > .method-rail
     display: none !important;
   }
   html body.learn-page.learn-page .learn-workbench .checkpoint-editor .code-editor {
-    height: 180px !important;
-    min-height: 180px !important;
-    max-height: 180px !important;
+    height: 240px !important;
+    min-height: 240px !important;
+    max-height: 240px !important;
   }
 }
 
 /* Phone and tablet editor chrome: let the run row wrap instead of clipping
    the Run button, and keep the terminal launcher above the Learn tabs. */
 @media (max-width: 950px) {
-  html body.playground-page .editor-panel > .panel-bar {
-    flex-wrap: wrap !important;
-    height: auto !important;
-    min-height: 42px !important;
-    padding-block: 5px !important;
-    row-gap: 4px !important;
-  }
-  html body.playground-page .editor-panel > .panel-bar .panel-title {
-    flex: 1 1 140px !important;
-  }
-  html body.playground-page .editor-panel > .panel-bar .actions {
-    flex: 0 0 auto !important;
-    flex-wrap: nowrap !important;
-    margin-left: auto !important;
-  }
   html body.playground-page .editor-panel > .editor-tools {
     -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent 100%);
     mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent 100%);
@@ -2510,7 +2486,7 @@ html body.playground-page .workspace .editor-area .execution-rail > .method-rail
 /* The same chrome fixes inside the layer so they beat the earlier layered
    cockpit rules, which reverse the importance order. */
 @layer core-visibility {
-@media (max-width: 950px) {
+@media (min-width: 600px) and (max-width: 950px) {
   html body.playground-page .editor-panel > .panel-bar {
     flex-wrap: wrap !important;
     height: auto !important;
@@ -2819,7 +2795,8 @@ html body.playground-page .workspace .editor-area .execution-rail > .method-rail
     height: 100% !important;
     min-width: 0 !important;
     min-height: 0 !important;
-    overflow: hidden !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
   }
   html body.playground-page .workspace .layout .editor-area[class] > .insights-panel {
     grid-column: 1 !important;
@@ -3009,7 +2986,8 @@ html body.playground-page .workspace .editor-area .execution-rail > .method-rail
     height: 100% !important;
     min-width: 0 !important;
     min-height: 0 !important;
-    overflow: hidden !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
   }
   html body.playground-page .workspace .layout .editor-area[class] > .insights-panel {
     grid-column: 1 !important;
@@ -3211,4 +3189,39 @@ html body.playground-page .workspace .editor-area .execution-rail > .method-rail
       display: none !important;
     }
   }
+}
+
+/* EDITOR-02: between the phone and the 900 px three-column layout, the method
+   explorer keeps the list and a 96-140 px preview inside one bounded rail.
+   Keep this in the first layer so it beats the older method min-heights. */
+@layer core-visibility {
+@media (min-width: 760px) and (max-width: 899px) {
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail {
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail.is-reading > .method-dock {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail.is-reading > .method-reader {
+    display: flex !important;
+    flex: 0 0 140px !important;
+    min-height: 96px !important;
+    height: 140px !important;
+    max-height: 140px !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail > .method-dock .method-dock-body {
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  html body.playground-page .workspace .editor-area > .execution-rail > .method-rail > .method-dock .method-dock-pane {
+    overflow-y: auto !important;
+  }
+}
 }
