@@ -4,7 +4,7 @@ Status: proposed; none of the features below are claimed as implemented. Baselin
 
 ## Milestone 1 — shared foundations
 
-- [ ] **CF-01 — Audit editor parity.** Inventory every editor surface, controls, languages, completion, selection, inspection, persistence, run and accessibility differences. Acceptance: a checked-in capability matrix and reproducible parity cases for Playground, Practice, Learn, notebook, comparison and floating editor.
+- [x] **CF-01 — Audit editor parity.** Inventory every editor surface, controls, languages, completion, selection, inspection, persistence, run and accessibility differences. Acceptance: a checked-in capability matrix and reproducible parity cases for Playground, Practice, Learn, notebook, comparison and floating editor.
 - [ ] **CF-02 — Extract full editor integration.** Share capabilities and configuration across surfaces without coupling their drafts. Acceptance: same core editing, completion, inspection and history features where applicable; switching views/languages preserves each draft; parity tests cover representative surfaces. Depends: CF-01.
 - [ ] **CF-03 — Unify execution contract.** Define request/result, backend capability, cancellation, timeout and output limits; distinguish local/remote. Acceptance: adapter contract tests cover success, compile failure, timeout, cancellation and stale responses.
 - [ ] **CF-04 — Opt-in Rust/C++ auto-run.** Add debounce, concurrency/rate limits, source-destination consent, cancellation and clear status. Acceptance: both languages run after an edit and pause when enabled, stale results never win, no remote request before opt-in, manual run works, network failure is visible. Depends: CF-03.
